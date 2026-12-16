@@ -2,7 +2,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from ci_common import MACHINE_TEXT_PREFIXES, harness_file, methodology, msg, title, warn
+from ci_common import MACHINE_TEXT_PREFIXES, extension_paths, harness_file, methodology, msg, title, warn
 from review_inputs import prose_suffixes
 from text_data import marked
 import text_templates
@@ -76,14 +76,15 @@ def absent() -> set[str]:
 def not_prose() -> set[str]:
     prose = methodology("review.prose")
     shared = set(MACHINE_TEXT_PREFIXES)
-    return (shared - set(prose.get("machineTextExcept", []))) | round_paths() | set(prose.get("except", []))
+    return (shared - set(extension_paths("prose", "machineTextExcept"))) | round_paths() \
+        | set(prose.get("except", []))
 
 
 def prose_only(entry: dict, changed: list[str]) -> bool:
     if "prose" not in entry or not changed:
         return False
     skipped = tuple((set(entry["prose"].get("except", [])) - absent()) | not_prose())
-    named = set(methodology("review.prose").get("also", []))
+    named = set(extension_paths("prose", "also"))
     return all(path in named or (path.endswith(prose_suffixes()) and not path.startswith(skipped))
                for path in changed)
 
@@ -137,8 +138,8 @@ def mine(mark: Mark, marker: str) -> bool:
     return MARKUP.sub("", mark.headline).startswith(marker)
 
 
-def counts(marks: list[Mark], marker: str, head: str, base: str = "", policy: str = "", task: str = "") -> tuple[int, str, int, str]:
-    spent, last, streak, since = 0, "", 0, ""
+def counts(marks: list[Mark], marker: str, head: str, base: str = "", policy: str = "", task: str = "") -> tuple[int, str, int, str, str]:
+    spent, last, streak, since, first = 0, "", 0, "", ""
     for mark in marks:
         if not mine(mark, marker):
             continue
@@ -147,16 +148,15 @@ def counts(marks: list[Mark], marker: str, head: str, base: str = "", policy: st
         if current:
             spent += 1
         if held(mark.state, mark.headline):
-            last = BLOCK
+            last, since = BLOCK, mark.sha or since
             streak += 1
-            if streak == 1:
-                since = mark.sha
+            first = first or mark.sha
         elif settled(mark.state, mark.headline) and not local(mark.headline) and mark.sha:
-            streak, since = 0, ""
+            streak, since, first = 0, "", ""
             last = OK
         elif current:
             last = mark.state
-    return spent, last, streak, since
+    return spent, last, streak, since, first
 
 
 def covered(events: list[tuple[str, str, str]]) -> dict[str, str]:
@@ -182,7 +182,7 @@ def route(marks: list[Mark], changed: list[str], head: str, base: str = "", poli
     found = []
     for entry in passes():
         name = entry["id"]
-        spent, last, streak, since = counts(marks, marker(entry), head, base, policy, task)
+        spent, last, streak, since, first = counts(marks, marker(entry), head, base, policy, task)
         budget = entry["budget"]
 
         within = spent < budget
@@ -199,8 +199,8 @@ def route(marks: list[Mark], changed: list[str], head: str, base: str = "", poli
             print(f"{BUDGET_MARK} {json.dumps({'v': RECORD_VERSION, 'pass': name, 'at_limit': limit})}")
 
         stalled = ""
-        if stall and streak >= stall and since:
-            values = {"ReviewTitle": title("pass", name), "SHA": since, "StallRounds": streak,
+        if stall and streak >= stall and first:
+            values = {"ReviewTitle": title("pass", name), "SHA": first, "StallRounds": streak,
                       "StallLimit": stall}
             stalled = (text_templates.render("comment/review-stalled", values) + "\n\n"
                        + text_templates.mark("comment/review-stalled", {"ReviewTitle": values["ReviewTitle"],

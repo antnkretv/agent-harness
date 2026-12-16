@@ -1,4 +1,4 @@
-name: issue-agent
+name: issue
 
 on:
   issue_comment:
@@ -18,7 +18,7 @@ permissions:
   actions: read
 
 env:
-  AGENT_PROVIDER: '{{modules.agents.settings.developer}}'
+  AGENT_PROVIDER: '{{modules.ci.extensions.issue.settings.agent}}'
 
 jobs:
   gate:
@@ -26,7 +26,7 @@ jobs:
       ${{ (github.event_name == 'workflow_run' && contains(github.event.workflow_run.display_title, 'run-review'))
           || startsWith(github.event.comment.body, '@')
           || startsWith(github.event.review.body, '@') }}
-    runs-on: {{harness.runner.agent}}
+    runs-on: {{harness.runner.issue}}
     timeout-minutes: 5
     outputs:
       enabled: ${{ steps.gate.outputs.enabled }}
@@ -67,10 +67,10 @@ jobs:
   react:
     needs: gate
     if: needs.gate.outputs.enabled == 'true'
-    runs-on: {{harness.runner.agent}}
+    runs-on: {{harness.runner.issue}}
     timeout-minutes: 60
     concurrency:
-      group: issue-agent-${{ needs.gate.outputs.number }}
+      group: issue-${{ needs.gate.outputs.number }}
       cancel-in-progress: true
     permissions:
       contents: read
@@ -96,7 +96,7 @@ jobs:
       - name: agent-provider
         run: |
           set -euo pipefail
-          provider=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/check/check-pipeline.py --emit-provider issue-agent)
+          provider=$("$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/check/check-pipeline.py --emit-provider issue)
           "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/lib/forge.py export-env "AGENT_PROVIDER=$provider"
 
       - name: agent-cli
@@ -130,6 +130,6 @@ jobs:
       - name: session-digest
         if: always() && steps.session.outcome != 'skipped'
         env:
-          PASS: issue-agent
+          PASS: issue
         run: >-
           "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/agent/session-log-digest.py "$RUNNER_TEMP/agent-session.jsonl" "$AGENT_PROVIDER"

@@ -9,7 +9,7 @@ workflow:
     - python3 .harness/ah.py install
   tags: {{harness.runner.review}}
   variables:
-    AGENT_PROVIDER: '{{modules.agents.settings.reviewer}}'
+    AGENT_PROVIDER: '{{modules.ci.extensions.review.settings.agent}}'
     GIT_DEPTH: "1"
 
 .review-account:
@@ -149,7 +149,7 @@ review-pipeline-readiness:
       fi
       ./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py check-ready change --change "$HARNESS_REVIEW" --report .review-round/pipeline-audit.json --required-check harness-check --wait-minutes 55 --publish-context pipeline/ready
 
-{{#if module:issue-agent}}
+{{#if module:ci/issue}}
 review-after-round:
   extends: .review-account
   timeout: 10m

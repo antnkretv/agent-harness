@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import script_paths  # noqa: E402,F401
-from ci_common import ROOT, UNCHECKED, bash, git, git_run, harness_file, msg, required  # noqa: E402
+from ci_common import ROOT, UNCHECKED, bash, git, git_run, harness_file, load_prompt, msg, required  # noqa: E402
 from manifest import session_folder  # noqa: E402
 import template_files  # noqa: E402
 import text_data  # noqa: E402
@@ -82,8 +82,7 @@ def prompt(name: str, values: Mapping[str, object] | None = None) -> str:
 def prompt_file(path: str, values: Mapping[str, object] | None = None) -> str:
     local = os.path.join(os.path.dirname(TEMPLATES), path.removeprefix(KIT_PREFIX))
     try:
-        with open(local, encoding="utf-8") as handle:
-            text = handle.read().rstrip("\n")
+        text = load_prompt(local).rstrip("\n")
     except OSError:
         raise ValueError(msg("prompt_missing", path)) from None
     return fill(text, values or {})
@@ -364,21 +363,22 @@ def command_form(args: argparse.Namespace) -> int:
     spec = variables().get(args.name, {}).get("form")
     if not spec:
         raise ValueError(msg("template_form_unknown", args.name))
-    emit(args.out, text_forms.skeleton(spec), args.name)
+    sys.stdout.write(text_forms.skeleton(spec))
     print(requirement_text(args.name) + "\n" + manner(), file=sys.stderr)
     return 0
 
 
-def task_report(tree: str, template: str, branch: str, head: str, round_: int | None = None) -> tuple[str, dict]:
+def task_report(tree: str, template: str, branch: str, head: str) -> tuple[str, dict]:
     folder = session_folder(Path(tree))
     found = sorted(folder.glob(template.replace("/", "-") + "-*.md"), key=lambda path: path.stat().st_mtime, reverse=True) \
-        if folder.is_dir() else []
+        if folder and folder.is_dir() else []
+    fits = []
     for path in found:
         data = text_data.marked(path.read_text(encoding="utf-8"), template)
-        if (data.get("SHA") and data.get("Branch") == branch and (round_ is None or data.get("Round") == str(round_))
+        if (data.get("SHA") and data.get("Branch") == branch
                 and git_run("merge-base", "--is-ancestor", data["SHA"], head, cwd=tree, check=False).returncode == 0):
-            return str(path), data
-    return "", {}
+            fits.append((int(git_run("rev-list", "--count", data["SHA"], cwd=tree).stdout), str(path), data))
+    return max(fits, key=lambda fit: fit[0], default=(0, "", {}))[1:]
 
 
 def form_text(name: str, body: str) -> str:
@@ -387,21 +387,13 @@ def form_text(name: str, body: str) -> str:
 
 def write_report(tree: str, path: str, template: str, data: Mapping[str, str], text: str) -> str:
     folder = session_folder(Path(tree))
+    if folder is None:
+        raise ValueError(msg("gate_session_unknown", tree))
     folder.mkdir(parents=True, exist_ok=True)
     path = path or str(folder / f"{template.replace('/', '-')}-{text_data.digest(text + data['SHA'])[:12]}.md")
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(text + "\n\n" + mark(template, {**data, "Digest": text_data.digest(text)}) + "\n")
     return path
-
-
-def emit(out: str | None, text: str, name: str) -> None:
-    if not out:
-        folder = session_folder(Path(ROOT))
-        folder.mkdir(parents=True, exist_ok=True)
-        out = str(folder / f"{name.replace('/', '-')}-{text_data.digest(text)[:12]}.md")
-        print(out)
-    with open(out, "w", encoding="utf-8") as handle:
-        handle.write(text)
 
 
 def pairs(items: list[str], read: bool) -> dict[str, str]:
@@ -410,7 +402,9 @@ def pairs(items: list[str], read: bool) -> dict[str, str]:
         name, sep, value = item.partition("=")
         if not sep or not NAME.fullmatch(name):
             raise ValueError(msg("template_value_pair", item))
-        if read:
+        if read and value == "-":
+            value = sys.stdin.read()
+        elif read:
             try:
                 with open(value, encoding="utf-8") as handle:
                     value = handle.read()
@@ -558,7 +552,7 @@ def command_title(args: argparse.Namespace) -> int:
         fits = template_files.title_match(args.template, title, stored=False) is not None
     if not fits:
         raise ValueError(msg("template_title_mismatch", args.template, title))
-    emit(args.out, title + "\n", args.template) if args.out else print(title)
+    print(title)
     return 0
 
 
@@ -603,7 +597,7 @@ def command_render(args: argparse.Namespace) -> int:
         body = text + "\n\n" + record + ("\n\n" + tail if tail else "") + "\n"
     if args.template == COMMIT and (refusal := commit_refusal(body)):
         raise ValueError(refusal)
-    emit(args.out, body, args.template)
+    sys.stdout.write(body)
     return 0
 
 
@@ -616,7 +610,6 @@ def main() -> int:
     show.set_defaults(run=command_show)
     blank = commands.add_parser("form")
     blank.add_argument("name", metavar="ИМЯ")
-    blank.add_argument("--out")
     blank.set_defaults(run=command_form)
     draft = commands.add_parser("render")
     draft.add_argument("template")
@@ -627,7 +620,6 @@ def main() -> int:
     draft.add_argument("--issue", action="append", default=[], metavar="ЗАДАЧА")
     draft.add_argument("--refs", action="append", default=[], metavar="ЗАДАЧА")
     draft.add_argument("--attribution", metavar="СТРОКА")
-    draft.add_argument("--out")
     draft.set_defaults(run=command_render)
     args = parser.parse_args()
     try:

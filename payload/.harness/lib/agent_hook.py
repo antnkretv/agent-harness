@@ -155,6 +155,9 @@ class Agent:
     def subagents(self, items: list) -> list[tuple[str, str]]:
         return []
 
+    def pending(self, path: str) -> bool:
+        return False
+
     def said(self, items: list) -> list[str]:
         return assistant_texts(items)
 

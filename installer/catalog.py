@@ -133,7 +133,7 @@ def missing_path(meta: dict, paths: frozenset[str]) -> str | None:
     choices = file_modules(meta)
     if not any(path in paths for path in choices):
         return choices[0]
-    return next((path for path in meta.get("also", []) if path not in paths), None)
+    return next((path for path in meta.get("also", []) if not any(option in paths for option in path.split("|"))), None)
 
 
 def wanted(meta: dict, paths: frozenset[str]) -> bool:
@@ -260,8 +260,8 @@ def module_problems(project: dict, catalog: dict) -> list[str]:
         holders = [(name, spec)] + [(f"{name}/{extension}", spec.get("extensions", {}).get(extension, {})) for extension in extensions]
         problems += [msg("param_module_requires", manifest_place(path), manifest_place(required))
                      for path, meta in holders for required in unmet(meta, paths)]
-    problems += [msg("param_agent_off", f"modules.agents.settings.{key}", value) for key in ("developer", "reviewer")
-                 if (value := setting(project, "agents", key)) and f"agents/{value}" not in paths]
+    problems += [msg("param_agent_off", f"{manifest_place(path)}.settings.agent", value) for path in sorted(paths)
+                 if (value := setting(project, path, "agent")) and f"agents/{value}" not in paths]
     return problems
 
 

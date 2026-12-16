@@ -80,10 +80,12 @@ def main() -> int:
             workspace = Workspace(worktree)
             data = workspace.prepare(issue=args.issue, key=args.task_key, kind=args.task_type, base=args.base, change=args.change,
                                      resume_merged=True)
-            if data:
-                worktree = data["path"]
-                args.base = data["base"]
-        args.unallocated = data is None
+            if data is None:
+                raise Blocked(msg("gate_session_unknown", worktree))
+            worktree = data["path"]
+            args.base = data["base"]
+        elif args.command in ("run", "verify") and engine.entry_of(args.pipeline).get("workspace") == "main":
+            worktree = Workspace(worktree).release({})["path"]
         if not args.base:
             current = forge.change(args.change) if args.change else None
             if args.change and current is None:
@@ -97,7 +99,7 @@ def main() -> int:
         if args.command == "ready":
             return pipeline.readiness.ready()
         guard = Workspace(worktree).pipeline_session() if data else nullcontext()
-        with guard, locked(pipeline.work / "runner.lock"):
+        with guard, locked(pipeline.journal.folder / "runner.lock"):
             pipeline.state = pipeline.journal.load()
             pipeline.records = pipeline.state["records"]
             result = pipeline.run()

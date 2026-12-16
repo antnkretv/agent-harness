@@ -106,7 +106,7 @@ def plan(base: str, changed: list[str], docs: bool = False,
         Gate("workflow-shell", [python, scripts + "check-workflow-shell.py"]),
         Gate("workflow-names", [python, scripts + "check-workflow-names.py"]),
         Gate("doc-symbols", [python, scripts + "check-doc-symbols.py", "--all"], docs=True),
-        Gate("docs-structure", [python, scripts + "check-docs.py", "--retired-specs", "--anchors"], docs=True),
+        Gate("docs-structure", [python, scripts + "check-docs.py", "--anchors"], docs=True),
         Gate("pipeline", [python, scripts + "check-pipeline.py"], docs=True),
         Gate("requirements-registry", [python, scripts + "check-requirements-registry.py", "--base", base], docs=True),
         Gate("test-usefulness", [python, scripts + "check-test-budget.py", "--base", base]),
@@ -128,7 +128,8 @@ def plan(base: str, changed: list[str], docs: bool = False,
         gates.append(Gate(CHANGE_GATES[0], [python, ".harness/kit/scripts/pipeline/task-worktree.py", "ci", "--base", base]))
         gates.append(Gate(CHANGE_GATES[1], [python, scripts + "check-pr-issue-link.py"]))
         gates.append(Gate(CHANGE_GATES[2], [python, scripts + "check-pr-size.py", "--base", base]))
-    gates += [Gate(rule, record["command"], env=kit_env()) for rule, record in rules_by_id().items() if record.get("command")]
+    gates += [Gate(rule, record["command"], docs=bool(record.get("docs")), env=kit_env())
+              for rule, record in rules_by_id().items() if record.get("command")]
 
     apps = [app for app in get_records("apps", [])
             if stage or app.get("id") in code_raised]

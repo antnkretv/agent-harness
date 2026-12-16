@@ -3,51 +3,51 @@
   "hooks": {
     "workspaceOpen": [
       {
-        "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py --fetch session-start cursor",
+        "command": "./.harness/hooks/agent.cmd --fetch session-start cursor",
         "timeout": 900
       }
     ],
     "sessionStart": [
       {
-        "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py --fetch session-start cursor",
+        "command": "./.harness/hooks/agent.cmd --fetch session-start cursor",
         "timeout": 900
       }
     ],
     "beforeSubmitPrompt": [
       {
-        "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py agent-gate cursor prompt",
+        "command": "./.harness/hooks/agent.cmd agent-gate cursor prompt",
         "timeout": 60
       }
     ],
     "preToolUse": [
       {
-        "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py agent-deny cursor"
+        "command": "./.harness/hooks/agent.cmd agent-deny cursor"
       },
       {
-        "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py agent-gate cursor tool",
+        "command": "./.harness/hooks/agent.cmd agent-gate cursor tool",
         "timeout": 60
       },
       {
-        "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py forge-text-lint cursor",
+        "command": "./.harness/hooks/agent.cmd forge-text-lint cursor",
         "timeout": 60
       }
     ],
     "beforeReadFile": [
       {
-        "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py agent-gate cursor read",
+        "command": "./.harness/hooks/agent.cmd agent-gate cursor read",
         "timeout": 60
       }
     ],
     "postToolUse": [
       {
-        "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py cursor-relay cursor edit comments-file",
+        "command": "./.harness/hooks/agent.cmd cursor-relay cursor edit comments-file",
         "matcher": "Write",
         "timeout": 120
       }
     ],
     "stop": [
       {
-        "command": "./.harness/hooks/python.cmd .harness/hooks/dispatch.py agent-gate cursor stop",
+        "command": "./.harness/hooks/agent.cmd agent-gate cursor stop",
         "timeout": 180,
         "loop_limit": 50
       }

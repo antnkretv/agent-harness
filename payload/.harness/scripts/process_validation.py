@@ -8,7 +8,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, ROOT, forge, git, heading_anchor, methodology, msg, platform_messages, processes, reported, rules_by_id, step_docs, title_key, workflow, workflow_files
+from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, ROOT, forge, git, heading_anchor, load_prompt, methodology, msg, platform_messages, processes, reported, rules_by_id, step_docs, title_key, workflow, workflow_files
 from kit_paths import visible_path
 from manifest import AGENTS, METHODOLOGY, extensions, catalog as manifest_catalog, event_readers, methodology as manifest_methodology, harness_file, kit_gates, module_paths, problems as manifest_problems, project as manifest_project, rule_records
 from message_format import load as load_messages
@@ -198,10 +198,11 @@ def check_fallback(problems: list[str]) -> None:
         problems.append(msg("pipeline_fallback_label_clash"))
 
     try:
-        with open(os.path.join(ROOT, review_prompt("local")), encoding="utf-8") as handle:
-            text = handle.read()
-    except OSError:
+        text = load_prompt(os.path.join(ROOT, review_prompt("local")))
+    except FileNotFoundError:
         return
+    except OSError:
+        text = ""
     if RELATIVE_LINK.search(text):
         problems.append(msg("pipeline_prompt_relative_link", review_prompt("local")))
     for token in ("${LocalBaseRef}", "${LocalReason}", "${LocalContext}"):
@@ -628,11 +629,12 @@ def check_actions(facts: dict, actions: dict, problems: list[str]) -> None:
 def check_variant(spec: dict, values: set[str], where: str, actions: dict, problems: list[str]) -> None:
     for path in spec["prompts"]:
         try:
-            with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
-                text = handle.read()
-        except OSError:
+            text = load_prompt(os.path.join(ROOT, path))
+        except FileNotFoundError:
             problems.append(msg("pipeline_path_missing", where, path))
             continue
+        except OSError:
+            text = ""
         for name in sorted(set(template_files.names(text)) - values):
             problems.append(msg("pipeline_variant_value", where, path, name))
     action = spec.get("action") or spec.get("run")
@@ -984,7 +986,8 @@ def diverged(problems: list[str]) -> int:
 
 def check_prompts(problems: list[str]) -> None:
     for kind, spec in KINDS.items():
-        check_target(spec["commonPrompt"], msg("pipeline_where_agent_prompt", kind), problems)
+        for path in spec["commonPrompts"]:
+            check_target(path, msg("pipeline_where_agent_prompt", kind), problems)
     for item in agent_prompts():
         check_target(item["prompt"], msg("pipeline_where_agent_prompt", item["id"]), problems)
         for key in ("allow", "deny"):

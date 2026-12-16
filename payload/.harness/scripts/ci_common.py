@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import atexit
+import errno
 import functools
 import glob
 import hashlib
@@ -41,11 +42,12 @@ from text_data import file_hash  # noqa: E402,F401
 from agent_links import AGENT_DIRS, linked, make as ensure_link  # noqa: E402
 from kit_paths import KIT_LINK  # noqa: E402
 from forge import READY_STATUS  # noqa: E402,F401
-from manifest import doc_path, get_list, get_records, harness_file, ignored, installed_file, machine_text, methodology, module_paths, project_solutions, required, root, rule_setting, rules_by_id, secrets, setting, workflow  # noqa: E402,F401
+from manifest import doc_path, extension_paths, get_list, get_records, harness_file, ignored, installed_file, machine_text, methodology, module_paths, project_solutions, required, root, rule_setting, rules_by_id, secrets, setting, workflow  # noqa: E402,F401
 from manifest_defaults import app_prefix  # noqa: E402,F401
 
 ROOT = root()
 UNCHECKED = 3
+VENDORED = tuple(extension_paths("vendored"))
 
 
 def log_tail(path: str | os.PathLike[str], limit: int = 200) -> str:
@@ -61,6 +63,14 @@ def moment(value: str) -> float:
 
 
 STEP_PROMPTS = ".harness/kit/prompts/steps"
+
+
+def load_prompt(path: str | Path) -> str:
+    with open(path, encoding="utf-8") as handle:
+        text = handle.read()
+    if not text.strip():
+        raise OSError(errno.ENODATA, msg("agent_run_no_prompt"), str(path))
+    return text
 
 
 def step_docs(declared: dict) -> dict[str, dict]:
@@ -159,8 +169,21 @@ def opened_from(branch: str):
 
 
 def threads_resolved(number: int) -> bool:
-    threads = importlib.import_module("forge").review_threads(number)
-    return threads is not None and all(thread.resolved for thread in threads)
+    from review_evidence import human_note, signed
+    from review_policy import head_of
+    from text_data import marks
+
+    forge = importlib.import_module("forge")
+    threads = forge.review_threads(number)
+    if threads is None or not all(thread.resolved for thread in threads):
+        return False
+    notes = forge.notes(number)
+    asked = max((note.created for note in notes if human_note(note) and note.member), default="")
+    return asked <= max((note.created for note in notes if signed(note.body) and not head_of(note.body)
+                         and {data.get("template") for _, data in marks(note.body)} <= REPLIES), default="")
+
+
+REPLIES = {"comment/note", "comment/thread-reply"}
 
 
 def release_branches() -> tuple[str, str]:
@@ -176,7 +199,6 @@ FILES_STATE = "state/files.json"
 
 
 KIT_ROLES = ("managed", "json")
-VENDORED = (".specify/",)
 
 
 def kit_of(text: str) -> dict:
@@ -405,17 +427,21 @@ DOTNET_SCENARIO = re.compile(
     r"(?:Attribute)?(?=\s*(?:\(|\])))", re.M
 )
 NODE_SCENARIO = re.compile(r"^\s*(?:it|test)\s*(?:\.\s*each\s*(?:\(|`)|\()", re.M)
+PYTHON_TEST_PATH = re.compile(r"(?:^|/)(?:test_[^/]*|[^/]*_test)\.py$")
+PYTHON_SCENARIO = re.compile(r"^\s*(?:async\s+)?def\s+test\w*\s*\(", re.M)
 
 
 def scenario_pattern(path: str) -> re.Pattern | None:
     if path.endswith(".cs"):
         return DOTNET_SCENARIO
+    if PYTHON_TEST_PATH.search(path):
+        return PYTHON_SCENARIO
     return NODE_SCENARIO if TEST_PATH.search(path) else None
 
 
 def test_file(path: str, text: str) -> bool:
     pattern = scenario_pattern(path)
-    return bool(pattern and (pattern is NODE_SCENARIO or pattern.search(text)))
+    return bool(pattern and (pattern is not DOTNET_SCENARIO or pattern.search(text)))
 
 SKILL_DIRS = (".agents/skills/", *(f"{folder}skills/" for folder in AGENT_DIRS))
 

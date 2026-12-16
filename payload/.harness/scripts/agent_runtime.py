@@ -10,13 +10,13 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from ci_common import GitError, annotation, msg, warn
+from ci_common import GitError, annotation, load_prompt, msg, warn
 from manifest import methodology
 from agent_lifecycle import execute, on_signal
 from agent_hook import DENIALS_ENV, agent
 import agent_links
 from agent_models import Outcome, Refused, Session, SessionError, Stopped
-from agent_provider import KINDS, SCHEMA, command, environment, identity, read_prompt
+from agent_provider import KINDS, SCHEMA, command, environment, identity
 from agent_results import classes, coverage, coverage_report, events, verdict
 from permission_policy import WRITE_TOOLS, declared_denies, tool_entries
 from pipeline_state import Blocked
@@ -43,7 +43,10 @@ def run(args: argparse.Namespace) -> int:
         signal.signal(getattr(signal, name), on_signal)
     try:
         declared = methodology("policies.permissions.deny")
-        prompt = read_prompt(args.prompt_file)
+        try:
+            prompt = load_prompt(args.prompt_file)
+        except OSError as error:
+            raise SessionError(msg("agent_run_prompt_unread", args.prompt_file, error.strerror or error)) from error
         numbers = classes(prompt) if args.mode == "review" and args.review_purpose == "review" else []
         if args.mode == "review":
             contract = text_templates.prompt("stage/audit-output" if args.review_purpose == "process-audit"
@@ -65,7 +68,6 @@ def run(args: argparse.Namespace) -> int:
                 if not args.read_only_fallback:
                     raise
                 print(annotation("warning", "agent_run_read_only", error), flush=True)
-                workspace.hooks()
                 prompt += "\n\n" + text_templates.prompt("agent/read-only", {"ReadOnlyReason": error})
                 args.mode = "reply"
                 env = environment(args)

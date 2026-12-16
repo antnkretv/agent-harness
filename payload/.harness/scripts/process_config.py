@@ -2,9 +2,9 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Mapping
-from ci_common import ROOT, msg, processes
+from ci_common import ROOT, load_prompt, msg, processes
 from text_templates import fill
-from manifest import catalog_module, methodology, rules_by_id, setting
+from manifest import AGENTS, extensions, methodology, rules_by_id, setting
 from agent_provider import KINDS
 from review_inputs import body_chars
 from review_policy import PHRASES, passes, review_prompt
@@ -42,8 +42,8 @@ def phrases(root: str = ROOT) -> dict[str, str]:
         return {}
 
 
-def ci_kind(role: str) -> str:
-    return setting("agents", role)
+def ci_kind(*names: str) -> str:
+    return next((kind for name in names if (kind := setting(f"ci/{name}", "agent"))), next(iter(extensions(AGENTS)), ""))
 
 
 def effort(name: str) -> str:
@@ -52,7 +52,7 @@ def effort(name: str) -> str:
 
 def tools(name: str) -> dict[str, list[str]]:
     kit = runners().get(name, {}).get("tools", {})
-    own = setting(name, "tools", {}) if catalog_module(name) else {}
+    own = setting(f"ci/{name}", "tools", {})
     return {kind: list(dict.fromkeys([*kit.get(kind, []), *own.get(kind, [])])) for kind in ("allow", "deny")}
 
 
@@ -61,11 +61,11 @@ def runner_for(name: str, kind: str) -> dict:
         raise ValueError(msg("pipeline_runner_kind_unknown", name, repr(kind), ', '.join(RUNNER_KINDS)))
     spec = KINDS[kind]
     return {"kind": kind, "model": spec["model"], "effort": spec["efforts"].get(effort(name), ""), "tools": tools(name),
-            "commonPrompt": spec["commonPrompt"]}
+            "commonPrompts": spec["commonPrompts"]}
 
 
 def selected_runner(name: str) -> dict:
-    return runner_for(name, ci_kind("developer"))
+    return runner_for(name, ci_kind(name))
 
 
 def phrase(name: str) -> str:
@@ -87,11 +87,8 @@ def gate_paths(step: dict) -> list[tuple[str, bool]]:
 
 
 def prompt_text(entry: dict) -> str:
-    parts = []
-    for path in (review_prompt("common"), entry["prompt"]):
-        with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
-            parts.append(handle.read().strip())
-    return "\n\n".join(parts) + "\n"
+    paths = (review_prompt("common"), entry["prompt"])
+    return "\n\n".join(load_prompt(os.path.join(ROOT, path)).strip() for path in paths) + "\n"
 
 
 def pass_values(entry: dict, change: str = "", data: str = "", decided: str = "") -> dict[str, str]:
@@ -114,7 +111,7 @@ def session(name: str, change: str = "", data: str = "", decided: str = "", kind
         prompt = prompt_text(entry)
     except OSError:
         raise ValueError(msg("pipeline_no_prompt_files", name)) from None
-    runner = runner_for(entry["runner"], kind or ci_kind("reviewer"))
+    runner = runner_for(entry["runner"], kind or ci_kind("review"))
     return {
         "kind": runner["kind"],
         "model": runner["model"],
@@ -128,10 +125,9 @@ def session(name: str, change: str = "", data: str = "", decided: str = "", kind
 
 def agent_text(entry: dict, runner: dict) -> str:
     parts = []
-    for path in (entry.get("prompt", ""), runner["commonPrompt"]):
+    for path in (entry.get("prompt", ""), *runner["commonPrompts"]):
         try:
-            with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
-                parts.append(handle.read().strip())
+            parts.append(load_prompt(os.path.join(ROOT, path)).strip())
         except OSError:
             raise ValueError(msg("pipeline_no_agent_prompt", entry.get("id"), path)) from None
     return "\n\n".join(parts) + "\n"

@@ -170,7 +170,7 @@ class Pipeline:
         reference = methodology('auditRunner' if audit else 'runner')
         if not process_config.effort(reference):
             raise Blocked(msg('runtime_missing_agent_runner') + str(reference))
-        selected = process_config.runner_for(str(reference), process_config.ci_kind("reviewer" if audit else "developer"))
+        selected = process_config.runner_for(str(reference), process_config.ci_kind(*(("review",) if audit else ()), "issue"))
         kind = selected['kind']
         owners = definition.get('steps', []) if step.get('processAudit') else []
         paths = list(dict.fromkeys(filter(None, [definition.get('doc', ''), step.get('doc', ''),
@@ -193,7 +193,7 @@ class Pipeline:
         allowed = ','.join(selected['tools']['allow'])
         disallowed = ','.join(selected['tools']['deny'])
         argv = agent_run_command(kind, 'review' if audit else 'agent', selected['model'], selected.get('effort', ''), prompt_file, log, workdir=self.runtime.path, allowed=allowed, disallowed=disallowed, minutes=self.args.timeout_minutes,
-                                detached=getattr(self.args, "unallocated", True), purpose='process-audit' if audit else '')
+                                detached=self.journal is None or engine.entry_of(self.args.pipeline).get("workspace") != "task", purpose='process-audit' if audit else '')
         Path(log).unlink(missing_ok=True)
         try:
             invocation = self.command(argv, key + ('-audit' if audit else '-agent'))
@@ -242,26 +242,35 @@ class Pipeline:
     def observed(self, step: dict) -> bool:
         return any(item['reader'] == engine.CHECKS for item in step.get('readiness', []))
 
+    def once(self, key: str) -> bool:
+        stage, name = key.split('/', 1)
+        process = next((entry['process'] for entry in self.steps if entry['id'] == stage), '')
+        step = next((step for step in self.processes.get(process, {}).get('steps', []) if step['id'] == name), {})
+        return any(fact.once for fact in pipeline_facts.facts(step))
+
     def run_step(self, definition: dict, step: dict, key: str) -> str:
         if step.get('interactive'):
             return 'success'
         executor = step['executor']
-        command = step.get('command') or []
+        command = [part for part in step.get('command') or [] if part != '--change']
         external = executor == 'human' or executor == 'script' and not command
         gates = process_config.gate_paths(step)
         if external and (not self.external(step)):
             raise Blocked(msg('runtime_stage_needs_an_external_executor') + key)
         record = self.records.get(key, {})
         snapshot = self.snapshot()
-        known = pipeline_facts.journaled(step)
+        done = pipeline_facts.facts(step)
+        known = [fact for fact in done if fact.journaled]
         actions = pipeline_facts.actions()
         acts = [actions[fact.then] for fact in known if fact.then]
         historical = any(fact.history for fact in known)
-        if historical and self.valid(record, record.get('snapshot', {})) and all((record.get('snapshot', {}).get(field) == snapshot[field] for field in ('task', 'policy', 'composition'))):
-            observed = self.external(step)
-            old_head = record.get('snapshot', {}).get('head', '')
-            ancestry = git_run('merge-base', '--is-ancestor', old_head, snapshot['head'], cwd=self.runtime.path, check=False) if old_head else None
-            if observed and ancestry is not None and (ancestry.returncode == 0):
+        once = any(fact.once for fact in done)
+        earlier = record.get('snapshot', {})
+        if (historical or once) and self.valid(record, earlier) and all((earlier.get(field) == snapshot[field] for field in ('task', 'policy', 'composition'))):
+            observed = once or self.external(step)
+            old_head = earlier.get('head', '')
+            ancestry = git_run('merge-base', '--is-ancestor', old_head, snapshot['head'], cwd=self.runtime.path, check=False) if old_head and not once else None
+            if observed and (once or ancestry is not None and ancestry.returncode == 0):
                 return 'success'
         stage, name = key.split('/', 1)
         process = next(entry['process'] for entry in self.steps if entry['id'] == stage)
@@ -403,7 +412,7 @@ class Pipeline:
                 target = transition['target']
                 position = next((index for index, entry in enumerate(self.steps) if entry['id'] == target))
                 affected = {entry['id'] for entry in self.steps[position:]}
-                self.state['records'] = {key: value for key, value in self.records.items() if key.partition('/')[0] not in affected}
+                self.state['records'] = {key: value for key, value in self.records.items() if key.partition('/')[0] not in affected or self.once(key)}
                 self.records = self.state['records']
                 completed -= affected
                 self.save()

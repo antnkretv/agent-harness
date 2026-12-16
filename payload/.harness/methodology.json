@@ -73,10 +73,9 @@
         ".codex/agents/*.toml", ".harness/kit/scripts/messages.env", ".harness/kit/scripts/*/messages.env", ".harness/kit/scripts/*.py",
         ".harness/kit/scripts/*/*.py", ".harness/kit/lib/*.py", "README.md"
       ]
-    },
-    {"id": "project-gate", "doc": "{{harness.docs}}/gates.md#гейт-проекта", "gate": ".harness/kit/scripts/check/check-all.py", "base": true}
+    }
   ],
-  "runner": "issue-agent",
+  "runner": "issue",
   "auditRunner": "review-requirements",
   "runners": {
     "review-code": {
@@ -100,7 +99,7 @@
         "deny": ["Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "Bash(git push:*)", "Bash(git commit:*)"]
       }
     },
-    "issue-agent": {
+    "issue": {
       "effort": "high",
       "prompt": ".harness/kit/prompts/agent/issue.md",
       "tools": {
@@ -111,9 +110,9 @@
         "deny": ["Bash(git push --force)", "Bash(git push --force *)", "Bash(git push -f:*)"]
       }
     },
-    "alert-triage": {
+    "alerts": {
       "effort": "high",
-      "prompt": ".harness/kit/prompts/agent/alert-triage.md",
+      "prompt": ".harness/kit/prompts/agent/alerts.md",
       "tools": {
         "allow": [
           "Read", "Grep", "Glob", "TodoWrite", "Task", "Skill", "Edit", "Write", "Bash(git:*)", "Bash(npm:*)", "Bash(dotnet:*)",
@@ -138,10 +137,10 @@
       "workspace": "task",
       "until": ["merge/ready"],
       "delegate": ".agents/skills/ah-issue-dev/delegated-task.md",
-      "flags": {"base": ".+", "review": "ci|local", "rounds": "0|[1-9][0-9]*|max", "merge": "human|agent", "checks": "ci|local|none"}
+      "flags": {"base": ".+", "review": "ci|local", "rounds": "0|[1-9][0-9]*|max", "merge": "human|agent", "checks": "ci|local|none", "plan": "(true)?", "worktree": "(true)?"}
     },
     "ah-release": {"kind": "skill", "pipeline": "release", "workspace": "main", "module": "release/tag-flow", "flags": {"merge": "human|agent"}},
-    "issue-agent": {"kind": "agent", "module": "issue-agent", "pipeline": "change", "workspace": "task", "until": ["draft-pr", "review"]}
+    "issue": {"kind": "agent", "module": "ci/issue", "pipeline": "change", "workspace": "task", "until": ["draft-pr", "review"]}
   },
   "session": {
     "ack": {},
@@ -154,7 +153,7 @@
     "commit": {},
     "release-wait": {"id": "release-wait"}
   },
-  "tasks": {"root": ".harness/worktrees", "session": ".harness/session", "paths": {"tree": "tree", "session": "session", "review": "session/review-{head}"}},
+  "tasks": {"root": ".harness/worktrees", "paths": {"tree": "tree", "session": "session", "review": "session/review-{head}"}},
   "pipelines": {
     "change": ["develop", "simplification", "draft-pr", "review", "final-gates", "merge"],
     "release": ["release-cut", "release-merge", "release-deliver", "release-back-merge"],
@@ -176,7 +175,8 @@
           "guard": true,
           "prompts": {"wait": {"id": "clarify-wait"}, "answered": {"id": "clarify-answered"}}
         },
-        {"id": "sync-base", "executor": "agent", "needs": ["clarified"], "done": ["base-merged"]},
+        {"id": "plan", "executor": "agent", "needs": ["clarified"], "done": ["planned"]},
+        {"id": "sync-base", "executor": "agent", "needs": ["planned"], "done": ["base-merged"]},
         {"id": "implement", "executor": "agent", "needs": ["base-merged"], "done": ["committed"], "gates": ["commit-format"]}
       ]
     },
@@ -192,8 +192,7 @@
           "done": ["simplified"],
           "prompts": {
             "launch": {"run": "simplify", "action": "subagent", "shared": true},
-            "answer": {"shared": true},
-            "build": {"run": "simplify", "action": "build", "shared": true, "prompt": ".harness/kit/prompts/session/command.md"}
+            "answer": {"shared": true}
           }
         },
         {"id": "checkpoint", "executor": "agent", "needs": ["committed"], "done": ["clean"], "gates": ["commit-format"]},
@@ -204,8 +203,7 @@
           "done": ["self-checked"],
           "prompts": {
             "launch": {"run": "self-check", "action": "subagent", "shared": true},
-            "answer": {"shared": true},
-            "build": {"run": "self-check", "action": "build", "shared": true, "prompt": ".harness/kit/prompts/session/command.md"}
+            "answer": {"shared": true}
           }
         }
       ]
@@ -217,8 +215,8 @@
           "id": "draft-pr",
           "executor": "agent",
           "needs": ["clean"],
-          "done": ["pushed", "draft-open"],
-          "gates": ["project-gate", "pr-issue-link"],
+          "done": ["pushed", "change-open"],
+          "gates": ["pr-issue-link"],
           "prompts": {
             "draft": {"prompt": ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"},
             "stats": {"prompt": ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"}
@@ -233,7 +231,7 @@
           "id": "review",
           "executor": "script",
           "workflow": "review",
-          "needs": ["draft-open"],
+          "needs": ["change-open"],
           "done": ["reviewed"],
           "transitions": {"changes": {"target": "develop"}},
           "prompts": {
@@ -409,13 +407,13 @@
     }
   },
   "review": {
-    "module": "review",
+    "module": "ci/review",
     "doc": ".agents/skills/ah-review/SKILL.md",
     "workflow": "review",
     "verdict": ".harness/kit/scripts/review_verdict.py",
     "labels": {"request": "run-review", "failed": "review-failed", "managed": "agent-managed", "local": "review-local"},
     "limits": {"stallRounds": 4, "decidedChars": 800, "contextChars": 6000, "bodyChars": 1500, "maps": {"entries": 200, "places": 3, "frequent": 30}},
-    "prose": {"suffixes": [".md", ".mdx", ".txt"], "also": [".specify/feature.json"], "except": [".harness/kit/templates/"], "machineTextExcept": ["specs/"]},
+    "prose": {"suffixes": [".md", ".mdx", ".txt"], "except": [".harness/kit/templates/"]},
     "passes": [
       {
         "id": "code",

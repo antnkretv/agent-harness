@@ -10,8 +10,21 @@ from ci_common import foreign, git, git_run, kit_owned, linked, msg, placed_dige
 from manifest import methodology
 
 
+CLASS = r"\s*(\d+)[.):] +"
+CLASSES = re.compile(rf"\A(?:{CLASS}\S.*(?:\n|$))+")
+QUIET_LINE = re.compile(rf"^{CLASS}(?:нет находок|неприменимо\b).*(?:\n|$)", re.M | re.I)
+
+
 def body_chars() -> int:
     return methodology("review.limits.bodyChars")
+
+
+def judgement(body: str) -> str:
+    return CLASSES.sub("", body.strip()).strip()
+
+
+def without_quiet(body: str) -> str:
+    return QUIET_LINE.sub("", body).strip()
 
 
 def prose_suffixes() -> tuple[str, ...]:

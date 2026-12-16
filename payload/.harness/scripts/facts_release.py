@@ -4,12 +4,14 @@ from dataclasses import replace
 import os
 import re
 import subprocess
+import tempfile
 
 from ci_common import (CUT_PREFIX, READY_STATUS, agent_context, change_env, check_context, checks_state, failing,
-                       forge, git, git_run, head_checks, moment, msg, opened_into, protected_status, release_branches, runs_finished)
+                       forge, git, git_run, head_checks, moment, msg, opened_into, place_trusted, protected_status, release_branches,
+                       runs_finished)
 import ci_common
 from executables import executable
-from facts_change import awaited, current_draft, labelled, mark_ready
+from facts_change import awaited, current_change, labelled, mark_ready
 from manifest import workflow
 from facts_review import observe_merged, observe_ready, task_default
 from pipeline_facts import Action, Fact, act, end, wait
@@ -114,7 +116,7 @@ def cuttable(context) -> bool:
 
 
 def observe_release(pipeline) -> dict:
-    return current_draft(pipeline)
+    return current_change(pipeline)
 
 
 def release_ready(context, stage: dict, step: dict):
@@ -282,12 +284,18 @@ def start_detour(context, step, args, head: str = "") -> None:
     into = target(context, spec["into"])
     if found is None or found.state != "open" or found.base != into:
         raise RuntimeError(msg("gate_release_fix_target", args.fix, into))
-    current = git("rev-parse", "HEAD", cwd=context.root)
-    if current != found.head_sha:
-        raise RuntimeError(msg("gate_release_fix_head", args.fix, current, found.head_sha))
     env = {**os.environ, **change_env(found)}
     command = [executable(part) if part == "python3" else part for part in spec["command"]]
-    if subprocess.run([*command, "--base", "origin/" + into], cwd=context.root, env=env, check=False).returncode:
+    git("fetch", "--quiet", "origin", found.head, cwd=context.root, auth=True)
+    with tempfile.TemporaryDirectory(prefix="release-fix-") as folder:
+        tree = os.path.join(folder, "head")
+        git("worktree", "add", "--quiet", "--detach", tree, found.head_sha, cwd=context.root)
+        try:
+            place_trusted(tree)
+            failed = subprocess.run([*command, "--base", "origin/" + into], cwd=tree, env=env, check=False).returncode
+        finally:
+            git("worktree", "remove", "--force", tree, cwd=context.root)
+    if failed:
         raise RuntimeError(msg("gate_release_fix_gates", args.fix))
     context.keep(detour={**spec, "change": args.fix, "from": step.key})
 

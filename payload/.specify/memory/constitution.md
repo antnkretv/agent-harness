@@ -42,7 +42,7 @@
 
 Язык спек и docs - **русский**. Источник архитектурных решений -
 [`{{docs.adr}}/`](../../{{docs.adr}}/README.md); правила ADR -
-`ah-documentation`, раздел "Архитектурные решения".
+`ah-adr`.
 Карта SDD-артефактов - `ah-specs`. Базовая ветка -
 `{{git.settings.baseBranch}}` (ключ `git.settings.baseBranch` манифеста).
 

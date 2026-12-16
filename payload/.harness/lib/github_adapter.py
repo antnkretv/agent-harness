@@ -79,10 +79,6 @@ RESOLVE = """mutation($thread: ID!) {
   resolveReviewThread(input: {threadId: $thread}) { thread { id isResolved } }
 }"""
 
-DRAFT = """mutation($id: ID!) {
-  convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { isDraft } }
-}"""
-
 READY = """mutation($id: ID!) {
   markPullRequestReadyForReview(input: {pullRequestId: $id}) { pullRequest { isDraft } }
 }"""
@@ -226,6 +222,7 @@ class GitHubForge(forge.Forge):
     tools = TOOLS
     git_user = "x-access-token"
     token_names = (TOKEN,)
+    tokenless = True
 
     def __init__(self, settings: dict):
         self.settings = settings
@@ -234,6 +231,9 @@ class GitHubForge(forge.Forge):
 
     def rights(self) -> str:
         return self.api.rights()
+
+    def token(self) -> str:
+        return self.api.token()
 
     def review_run(self, number: int, url: str, snapshot: dict) -> dict:
         return self.evidence.review_run(number, url, snapshot)
@@ -557,12 +557,6 @@ class GitHubForge(forge.Forge):
             self.api.gh_graphql_or(lambda: self.api.gh_graphql(READY, id=pull["node_id"]),
                                    lambda: self._call("POST", "pulls", str(number), CCR, "ready_for_review"))
 
-    def mark_draft(self, number: int) -> None:
-        pull = self._call("GET", "pulls", str(number))
-        if not pull.get("draft"):
-            self.api.gh_graphql_or(lambda: self.api.gh_graphql(DRAFT, id=pull["node_id"]),
-                                   lambda: self._call("POST", "pulls", str(number), CCR, "convert_to_draft"))
-
     def close_change(self, number: int) -> None:
         self._call("PATCH", "pulls", str(number), payload={"state": "closed"})
 
@@ -794,7 +788,7 @@ class GitHubIssues(tracker.Tracker):
         self.api = Api(self.repo(), tracker.TrackerError, tracker.TrackerUnavailable, self._server())
 
     def missing(self) -> str:
-        return self.api.missing() or ("" if self.api.token() else msg("forge_no_token", TOKEN))
+        return self.api.missing()
 
     def repo(self) -> str:
         code = self._code()

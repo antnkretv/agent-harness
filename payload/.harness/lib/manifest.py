@@ -17,7 +17,7 @@ from manifest_defaults import GIT, STACK, dotnet_solutions, effective, kit_gates
 
 MANIFEST = "project/manifest.json"
 AGENTS = "agents"
-CI_MODULES = ("ci", "review", "issue-agent", "release")
+CI_MODULES = ("ci", "release")
 CATALOG = "state/modules.json"
 METHODOLOGY = "methodology.json"
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -115,6 +115,17 @@ def machine_text() -> list[str]:
         found += [item for extension, meta in (spec.get("extensions") or {}).items() if f"{name}/{extension}" in paths
                   for item in meta.get("machineText") or []]
     return found
+
+
+def extension_paths(*keys: str) -> list[str]:
+    paths = enabled(_data(MANIFEST))
+    found = []
+    for path, spec in manifest_defaults.catalog_specs(catalog()).items():
+        node = spec.get("paths") or {} if path in paths else {}
+        for key in keys:
+            node = node.get(key) or {} if isinstance(node, dict) else {}
+        found += node if isinstance(node, list) else []
+    return list(dict.fromkeys(found))
 
 
 def ignored(path: str) -> bool:
@@ -232,12 +243,16 @@ def catalog_module(name: str) -> dict:
     return (catalog().get(GIT) if name == GIT else (catalog().get("modules") or {}).get(name)) or {}
 
 
+def catalog_spec(path: str) -> dict:
+    return manifest_defaults.catalog_specs(catalog()).get(path) or {}
+
+
 def module_entry(project: dict, name: str):
     return project.get(GIT) if name == GIT else (project.get("modules") or {}).get(name)
 
 
 def event_readers() -> list[str]:
-    return sorted(name for name, spec in (_data(CATALOG).get("modules") or {}).items() if spec.get("events"))
+    return sorted(path for path, spec in manifest_defaults.catalog_specs(_data(CATALOG)).items() if spec.get("events"))
 
 
 def module_setting(project: dict, module: str, key: str):
@@ -262,6 +277,8 @@ def off_texts(catalog: dict, project: dict, path: str) -> dict:
         return manifest_off(path)
     if name == STACK:
         return {"reason": msg("off_stack", extension), "module": path}
+    if own := (manifest_defaults.catalog_specs(catalog).get(path) or {}).get("off"):
+        return {"reason": own["reason"], "module": path}
     if extension and module_on(entry):
         return {"reason": msg("off_extension", extension, name), "module": path}
     off = ((catalog.get("modules") or {}).get(name) or {}).get("off") or {}
@@ -281,8 +298,8 @@ def rule_records(methodology: dict, project: dict, catalog: dict) -> list[dict]:
         if record["module"] not in paths:
             record["off"] = off_texts(catalog, project, record["module"])
         records.append(record)
-    return records + [{"id": name, **record} for name, record in given.items()
-                      if name not in known and isinstance(record, dict) and not switched_off(record)]
+    return records + [{"id": name, **record, **({"off": manifest_off()} if switched_off(record) else {})}
+                      for name, record in given.items() if name not in known and isinstance(record, dict)]
 
 
 def rules() -> list[dict]:
@@ -424,7 +441,8 @@ def common_dir(root: Path) -> Path:
 
 
 TASK = "task.json"
-PIPELINE = "pipeline.json"
+STATE = "state.json"
+ENTRY = ".entry.json"
 
 
 def top(path: Path) -> Path:
@@ -433,15 +451,11 @@ def top(path: Path) -> Path:
 
 
 def installed_file(root: Path) -> Path:
-    return root / methodology("tasks.session") / "installed.json"
+    return root / ".harness" / "project" / "installed.json"
 
 
 def tasks_dir(root: Path) -> Path:
     return common_dir(root).parent / methodology("tasks.root")
-
-
-def main_session(root: Path) -> Path:
-    return common_dir(root).parent / methodology("tasks.session")
 
 
 def json_file(path: Path) -> dict:
@@ -468,20 +482,22 @@ def task_folder(root: Path) -> Path | None:
         data = json_file(folder / TASK)
         if Path(os.path.normpath(folder / data.get("paths", {}).get("tree", ""))) == root:
             return folder
-    if root != common_dir(root).parent:
-        return None
-    pointer = json_file(main_session(root) / PIPELINE).get("pipeline", {}).get("task", "")
-    return tasks / pointer if pointer and (tasks / pointer / TASK).is_file() else None
+    return None
 
 
-def session_folder(root: Path) -> Path:
+def session_folder(root: Path) -> Path | None:
     folder = task_folder(root)
-    return folder / methodology("tasks.paths.session") if folder else main_session(root)
+    return folder / methodology("tasks.paths.session") if folder else None
+
+
+def state_file(root: Path) -> Path | None:
+    folder = session_folder(root)
+    return folder / STATE if folder else None
 
 
 def piped(root: Path) -> bool:
-    folder = task_folder(root)
-    return bool(json_file(folder / TASK).get("pipeline")) if folder else (main_session(root) / PIPELINE).is_file()
+    found = state_file(root)
+    return bool(found and json_file(found))
 
 
 def main_root() -> str:
@@ -516,8 +532,8 @@ def masked(text: object) -> str:
 
 
 def configured_value(name: str, kind: str) -> str:
-    if kind == "secret" and not in_ci():
-        return local_settings().get(name, "")
+    if kind == "secret" and not in_ci() and (value := local_settings().get(name)):
+        return value
     if os.environ.get(name):
         return os.environ[name]
     prefix = _SLOTS[kind]
@@ -572,8 +588,8 @@ def secrets(path: str) -> list[str]:
         return []
     values, entry = found
     names = [str(name) for name in entry.get("secrets") or []]
-    if entry.get("agent"):
-        names += secrets(f"{AGENTS}/{setting(AGENTS, entry['agent'])}")
+    if "agent" in (entry.get("settings") or {}):
+        names += secrets(f"{AGENTS}/{setting(path, 'agent')}")
     for key, spec in (entry.get("settings") or {}).items():
         chosen = spec.get("secrets") if isinstance(spec.get("secrets"), dict) else {}
         names += [str(name) for name in chosen.get(str(values.get(key, spec.get("default")))) or []]

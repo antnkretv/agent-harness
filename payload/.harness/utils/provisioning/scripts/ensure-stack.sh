@@ -6,7 +6,7 @@
 #
 #   ensure-stack.sh
 #
-# Код возврата: 0 - инструменты на месте; 1 - хотя бы один не поставлен.
+# Код возврата: 0 - инструменты на месте; 1 - хотя бы один не поставлен; 3 - у решения .NET нет global.json.
 set -euo pipefail
 
 export HARNESS_SAY_PREFIX="stack: "
@@ -25,8 +25,10 @@ status=0
 
 while IFS= read -r solution; do
   [ -n "$solution" ] || continue
-  bash "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")" \
-    || { warn @stack_failed "$(msg stack_dotnet "$solution")" ensure-dotnet-sdk.sh; status=1; }
+  code=0
+  bash "$scripts/ensure-dotnet-sdk.sh" --repo "$(dirname "$solution")" || code=$?
+  [ "$code" -ne 3 ] || [ "$status" -ne 0 ] || status=3
+  [ "$code" -eq 0 ] || [ "$code" -eq 3 ] || { warn @stack_failed "$(msg stack_dotnet "$solution")" ensure-dotnet-sdk.sh; status=1; }
 done <<<"$(manifest_list '.apps[].solution' '')"
 
 roots="$(node_stack roots)" || { warn @stack_failed "$(msg stack_node)" node_stack.py; roots=""; status=1; }

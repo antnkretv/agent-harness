@@ -13,6 +13,7 @@ from .catalog import (
     docs_target,
     enabled,
     holds,
+    load_catalog,
     load_methodology,
     lookup,
     manifest_defaults,
@@ -81,6 +82,16 @@ def entry_cell(app: dict) -> str:
 ALL_GATES = "./.harness/hooks/python.cmd .harness/kit/scripts/check/check-all.py"
 
 
+def extension_texts(paths: frozenset[str]) -> dict[str, str]:
+    specs = manifest_defaults().catalog_specs(load_catalog())
+    found = {f"harness.fragment.{name}": "" for spec in specs.values() for name in spec.get("fragments") or {}}
+    for path, spec in specs.items():
+        for name, text in (spec.get("fragments") or {}).items() if path in paths else ():
+            found[f"harness.fragment.{name}"] += text
+    released = [item for path, spec in specs.items() if path in paths for item in (spec.get("paths") or {}).get("release", [])]
+    return {**found, "harness.releaseIgnored": "".join(f"      - '{item}'\n" for item in released)}
+
+
 def computed(kit: dict, project: dict) -> dict[str, str]:
     paths = enabled(project)
     tasks = load_methodology()["tasks"]
@@ -95,7 +106,6 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
     return {
         "harness.kitVersion": kit["version"],
         "harness.tasksRoot": tasks["root"],
-        "harness.tasksSession": tasks["session"],
         "harness.areasTable": "\n".join(areas),
         "harness.entryRows": "\n".join(entries),
         "harness.appRows": "\n".join(rows) or "| - | - | - | - |",
@@ -107,6 +117,7 @@ def computed(kit: dict, project: dict) -> dict[str, str]:
         "harness.valeAttributes": ".vale/** text=auto eol=lf\n" if vale else "",
         "docs.platform": manifest_defaults().doc_places(project["docs"])["platform"],
         **runner_pools(project),
+        **extension_texts(paths),
     }
 
 
@@ -387,9 +398,14 @@ def wiring_text(root: Path, config: Path) -> tuple[str, list[str]]:
             found = next((Path(base + suffix).resolve() for suffix in IMPORT_SUFFIXES if os.path.isfile(base + suffix)), None)
             if found is None and not Path(base).is_relative_to(root / KIT_LINK):
                 lost.append(f"{current.relative_to(root.resolve()).as_posix()} => {specifier}")
-            elif found.is_relative_to(root.resolve()) and "node_modules" not in found.parts:
+            elif found is not None and found.is_relative_to(root.resolve()) and "node_modules" not in found.parts:
                 pending.append(found)
     return "\n".join(texts), lost
+
+
+def node_wiring(root: Path, path: str) -> tuple[bool, list[str]]:
+    found = [wiring_text(root, config) for config in sorted((root / path).glob("eslint.config.*"))]
+    return NODE_ADAPTER in "".join(text for text, _ in found), [item for _, lost in found for item in lost]
 
 
 def remediation(root: Path, project: dict) -> list[str]:
@@ -407,8 +423,8 @@ def remediation(root: Path, project: dict) -> list[str]:
     for app in project.get("apps", []) if "stack/node" in enabled(project) else []:
         if app.get("stack") != "node":
             continue
-        found = [wiring_text(root, path) for path in sorted((root / app["path"]).glob("eslint.config.*"))]
-        lines += [msg("remediation_node_import", app["id"], item) for _, lost in found for item in lost]
-        if NODE_ADAPTER not in "".join(text for text, _ in found) and not role_off(app, "architecture"):
+        wired, lost = node_wiring(root, app["path"])
+        lines += [msg("remediation_node_import", app["id"], item) for item in lost]
+        if not wired and not role_off(app, "architecture"):
             lines.append(msg("remediation_node", app["id"], app["path"], NODE_ADAPTER))
     return lines

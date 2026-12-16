@@ -2,11 +2,11 @@
 	"hooks": {
 		"PostToolUse": [
 			{
-				"matcher": "Edit|Write",
+				"matcher": "Edit|Write|MultiEdit",
 				"hooks": [
 					{
-						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/python.cmd\" \"$CLAUDE_PROJECT_DIR/.harness/hooks/dispatch.py\" eslint-file",
-						"statusMessage": "ESLint по изменённому файлу…",
+						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" eslint-file",
+						"statusMessage": "Проверка ESLint в измененном файле",
 						"timeout": 120,
 						"type": "command"
 					}

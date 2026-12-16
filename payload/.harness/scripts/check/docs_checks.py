@@ -16,6 +16,7 @@ import agent_links  # noqa: E402
 from path_glob import glob_matches  # noqa: E402
 from ci_common import (  # noqa: E402
     KIT_LINK,
+    extension_paths,
     reported,
     UNCHECKED,
     git,
@@ -57,7 +58,9 @@ LIST_ITEM = re.compile(r"^\s*-\s+(.*)$")
 MAX_BYTES = 1024 * 1024
 INDEX = doc_path("index")
 SIZE_EXEMPT_PREFIXES = (DOCS_DIR + "assets/", DOCS_DIR + "legal/")
-TOOLING_PREFIXES = (".github/", *AGENT_DIRS, ".agents/", ".specify/")
+EXTENSION_TOOLING = tuple(extension_paths("tooling"))
+TOOLING_PREFIXES = (".github/", *AGENT_DIRS, ".agents/", *EXTENSION_TOOLING)
+DOCS_PREFIXES = (DOCS_DIR, *extension_paths("docs"))
 
 SECRET_PATTERNS = (
     r"\.kdbx$", r"\.env$", r"(^|/)\.env\.", r"creds", r"recovery",
@@ -116,7 +119,7 @@ APP_ROOTS = tuple(prefix for prefix in map(app_prefix, get_list("apps[].path", [
 def in_docs_area(path: str) -> bool:
     if skill_path(path):
         return False
-    if path.startswith((DOCS_DIR, "specs/") + LIVE_DOC_PREFIXES):
+    if path.startswith(DOCS_PREFIXES + LIVE_DOC_PREFIXES):
         return True
     if "/" not in path and path.endswith(".md"):
         return True
@@ -132,7 +135,7 @@ def platform_document(path: str) -> bool:
 
 
 def in_agents_area(path: str) -> bool:
-    return path.startswith((*AGENT_DIRS, ".specify/", ".agents/", ".harness/kit/hooks/"))
+    return path.startswith((*AGENT_DIRS, *EXTENSION_TOOLING, ".agents/", ".harness/kit/hooks/"))
 
 
 def rooted(base: str, target: str) -> str:
@@ -180,41 +183,6 @@ def check_links(files: list[str]) -> list[str]:
                 missing.append((path, target, {resolved, written}))
     skipped = git_ignored({place for _, _, places in missing for place in places})
     return [f"{path} => {target}" for path, target, places in missing if not places & skipped]
-
-
-SPEC_NUMBERS = {"timestamp": r"\d{8}-\d{6}", "sequential": r"\d{3,}"}
-
-
-@functools.cache
-def retired_spec() -> re.Pattern:
-    try:
-        with open(os.path.join(ROOT, ".specify", "init-options.json"), encoding="utf-8-sig") as handle:
-            numbering = json.load(handle).get("feature_numbering", "sequential")
-    except (OSError, ValueError):
-        numbering = "sequential"
-    number = SPEC_NUMBERS.get(numbering) or "|".join(SPEC_NUMBERS.values())
-    return re.compile(rf"(?:(?<![\w./-])|(?<=\.\./))specs/((?:{number})-[a-z0-9-]+)")
-SCANNED_SUFFIXES = (".md", ".py", ".sh", ".json", ".yml", ".yaml", ".cs", ".ts", ".tsx", ".js", ".mjs", ".txt")
-
-
-def check_retired_specs(files: list[str]) -> list[str]:
-    problems = []
-    if not os.path.isdir(os.path.join(ROOT, "specs")):
-        return problems
-    for path in files:
-        if skill_path(path) or not path.endswith(SCANNED_SUFFIXES):
-            continue
-        try:
-            text = readable(path)
-        except (UnicodeDecodeError, OSError):
-            continue
-        seen: dict[str, int] = {}
-        for match in retired_spec().finditer(text):
-            seen.setdefault(match.group(1), text[: match.start()].count("\n") + 1)
-        for slug, line in seen.items():
-            if not os.path.isdir(os.path.join(ROOT, "specs", slug)):
-                problems.append(f"{path}:{line} => specs/{slug}")
-    return problems
 
 
 ROOT_ENTRY_DOCS = ("README.md", "AGENTS.md", *agent_links.INSTRUCTIONS, "CONTRIBUTING.md", "llms.txt")
@@ -452,13 +420,6 @@ def check_size(files: list[str]) -> list[str]:
 
 def check_secrets(files: list[str]) -> list[str]:
     return [f for f in files if any(re.search(p, f, re.I) for p in SECRET_PATTERNS)]
-
-
-SPEC_SUFFIXES = (".md", ".txt", ".json")
-
-
-def check_spec_formats(files: list[str]) -> list[str]:
-    return [f for f in files if f.startswith("specs/") and not f.endswith(SPEC_SUFFIXES)]
 
 
 def check_instruction_limits(files: list[str]) -> list[str]:
@@ -737,18 +698,14 @@ def agents() -> int:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--area", choices=["docs"])
-    parser.add_argument("--retired-specs", action="store_true")
     parser.add_argument("--anchors", action="store_true")
     parser.add_argument("--kit-files", action="store_true")
     args = parser.parse_args()
-    if not args.area and not args.retired_specs and not args.anchors:
+    if not args.area and not args.anchors:
         parser.error(msg("docs_need_area"))
 
     every = tracked()
     found = []
-    if args.retired_specs:
-        found.append(report(msg("docs_title_retired"), check_retired_specs(every),
-                             msg("docs_hint_retired")))
     if args.anchors:
         documents = anchor_documents(every, args.kit_files)
         found.append(report(msg("docs_title_links"), check_links(documents), msg("docs_hint_links")))
@@ -769,8 +726,6 @@ def main() -> int:
                    msg("docs_hint_secrets")),
             report(msg("docs_title_limits"), check_instruction_limits(
                 [f for f in files if os.path.basename(f) not in CENTRAL_INSTRUCTION_NAMES]), msg("docs_hint_limits")),
-            report(msg("docs_title_spec_formats"), check_spec_formats(files),
-                   msg("docs_hint_spec_formats")),
             report(msg("docs_title_mermaid"), check_mermaid(mermaid_documents(every)),
                    msg("docs_hint_mermaid")),
         ]

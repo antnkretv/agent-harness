@@ -10,8 +10,8 @@
     "product": "docs/product"
   },
   "machineText": [".agents/", ".claude/", ".codex/", ".cursor/", ".harness/hooks/", ".harness/kit/"],
-  "extras": ["issue-agent", "alert-triage", "sdd", "release", "notifications", "stands", "prose", "secret-scan", "lsp"],
-  "order": ["tracker", "agents", "ci", "review", "issue-agent", "stands", "alert-triage", "sdd", "release", "notifications", "prose", "secret-scan", "lsp"],
+  "extras": ["ci/issue", "ci/alerts", "plan", "release", "notifications", "stands", "prose", "secret-scan", "lsp"],
+  "order": ["tracker", "ci", "agents", "stands", "plan", "release", "notifications", "prose", "secret-scan", "lsp"],
   "stacks": {
     "dotnet": {
       "roles": {"analyze": "build-diagnostics"},
@@ -43,20 +43,20 @@
             "shape": "object",
             "kind": "decision",
             "default": {
-              "check": ["ubuntu-latest"],
+              "gates": ["ubuntu-latest"],
               "review": ["ubuntu-latest"],
-              "agent": ["ubuntu-latest"],
-              "triage": ["ubuntu-latest"],
+              "issue": ["ubuntu-latest"],
+              "alerts": ["ubuntu-latest"],
               "release": ["ubuntu-latest"]
             },
             "each": {"shape": "texts"},
-            "keyRequires": {"check": ["ci"], "review": ["review"], "agent": ["issue-agent"], "triage": ["alert-triage"], "release": ["release"]}
+            "keyRequires": {"gates": ["ci/gates"], "review": ["ci/review"], "issue": ["ci/issue"], "alerts": ["ci/alerts"], "release": ["release"]}
           },
           "runnerVariables": {
             "shape": "object",
             "kind": "decision",
             "default": {},
-            "keyRequires": {"check": ["ci"], "review": ["review"], "agent": ["issue-agent"], "triage": ["alert-triage"], "release": ["release"]}
+            "keyRequires": {"gates": ["ci/gates"], "review": ["ci/review"], "issue": ["ci/issue"], "alerts": ["ci/alerts"], "release": ["release"]}
           }
         },
         "workflows": {
@@ -84,9 +84,9 @@
           "runners": {
             "shape": "object",
             "kind": "decision",
-            "default": {"check": [], "review": [], "agent": [], "release": []},
+            "default": {"gates": [], "review": [], "issue": [], "release": []},
             "each": {"shape": "texts"},
-            "keyRequires": {"check": ["ci"], "review": ["review"], "agent": ["issue-agent"], "release": ["release"]}
+            "keyRequires": {"gates": ["ci/gates"], "review": ["ci/review"], "issue": ["ci/issue"], "release": ["release"]}
           }
         },
         "workflows": {"check": ".gitlab/ci/harness.yml", "review": ".gitlab/ci/review-round.yml", "release": ".gitlab/ci/release.yml"}
@@ -121,7 +121,7 @@
       }
     },
     "agents": {
-      "question": "Какие агенты?",
+      "question": "Какие агенты подключаем?",
       "select": {"min": 1},
       "default": ["cursor"],
       "required": true,
@@ -131,21 +131,6 @@
           "values": ["same-pr", "separate-pr", "report", "ignore"],
           "kind": "decision",
           "default": "same-pr"
-        },
-        "review": {"shape": "choice", "values": ["ci", "local"], "kind": "decision", "default": "local"},
-        "developer": {
-          "shape": "choice",
-          "values": ["claude-code", "codex", "cursor"],
-          "kind": "decision",
-          "default": "cursor",
-          "question": "Агент разработки?"
-        },
-        "reviewer": {
-          "shape": "choice",
-          "values": ["claude-code", "codex", "cursor"],
-          "kind": "decision",
-          "default": "cursor",
-          "question": "Агент ревью?"
         },
         "pushback": {
           "shape": "choice",
@@ -161,7 +146,7 @@
           "adapter": "agent_claude_code.ClaudeCode",
           "settings": {
             "cli": {"shape": "text", "kind": "decision", "default": "2.1.280", "pattern": "[A-Za-z0-9_.-]+|latest",
-                    "requires": ["review|issue-agent|alert-triage"]}
+                    "requires": ["ci/review|ci/issue|ci/alerts"]}
           },
           "secrets": ["CLAUDE_CODE_OAUTH_TOKEN"],
           "credentials": ["ANTHROPIC_API_KEY"],
@@ -169,7 +154,7 @@
             "binary": "claude",
             "model": "claude-opus-5-5",
             "efforts": {"medium": "medium", "high": "high", "max": "max"},
-            "commonPrompt": ".harness/kit/prompts/agent/unattended.md",
+            "commonPrompts": [".harness/kit/prompts/agent/unattended.md", ".harness/kit/prompts/agent/unattended-tools.md"],
             "hook": "claude",
             "folder": ".claude",
             "instructions": "CLAUDE.md",
@@ -191,13 +176,14 @@
           "adapter": "agent_codex.Codex",
           "settings": {
             "cli": {"shape": "text", "kind": "decision", "default": "0.162.1", "pattern": "[A-Za-z0-9_.-]+|latest",
-                    "requires": ["review|issue-agent|alert-triage"]},
+                    "requires": ["ci/review|ci/issue|ci/alerts"]},
             "auth": {
               "shape": "choice",
               "kind": "decision",
               "values": ["api-key", "chatgpt"],
               "default": "api-key",
               "secrets": {"api-key": ["CODEX_API_KEY"]},
+              "requires": ["ci/review|ci/issue|ci/alerts"],
               "question": "Вход Codex в CI?",
               "labels": {"api-key": "API-ключ", "chatgpt": "ChatGPT"}
             }
@@ -206,7 +192,7 @@
             "binary": "codex",
             "model": "gpt-6.1-sol",
             "efforts": {"medium": "medium", "high": "high", "max": "xhigh"},
-            "commonPrompt": ".harness/kit/prompts/agent/unattended-codex.md",
+            "commonPrompts": [".harness/kit/prompts/agent/unattended.md", ".harness/kit/prompts/agent/unattended-codex.md"],
             "hook": "codex",
             "folder": ".codex",
             "skillPrefix": "$",
@@ -222,19 +208,19 @@
           "adapter": "agent_cursor.Cursor",
           "settings": {
             "cli": {"shape": "text", "kind": "decision", "default": "2026.10.22-27dcf5f", "pattern": "[A-Za-z0-9_.-]+|latest",
-                    "requires": ["review|issue-agent|alert-triage"]}
+                    "requires": ["ci/review|ci/issue|ci/alerts"]}
           },
           "secrets": ["CURSOR_API_KEY"],
           "provider": {
             "binary": "cursor-agent",
             "model": "grok-4.7",
             "efforts": {},
-            "commonPrompt": ".harness/kit/prompts/agent/unattended.md",
+            "commonPrompts": [".harness/kit/prompts/agent/unattended.md", ".harness/kit/prompts/agent/unattended-tools.md"],
             "hook": "cursor",
             "folder": ".cursor",
             "rules": ".mdc",
             "skillPrefix": "/",
-            "journaled": true,
+            "journaled": false,
             "transcripts": false,
             "secretOptional": false,
             "strayCredentials": [],
@@ -244,36 +230,84 @@
       }
     },
     "ci": {
-      "question": "Включить гейты в CI?",
-      "select": {"max": 0},
-      "off": {"reason": "гейты в CI не подключены"},
-      "gates": {"workflow-shell": {"gate": ".harness/kit/scripts/check/check-workflow-shell.py"}, "workflow-names": {"gate": ".harness/kit/scripts/check/check-workflow-names.py"}}
-    },
-    "review": {
-      "secretsUse": "проходы и публикация круга ревью в CI; нужны с первой метки круга ревью на запросе",
-      "question": "Включить ревью в CI?",
-      "agent": "reviewer",
-      "events": true,
-      "readsIssues": true,
-      "select": {"max": 0},
-      "off": {"reason": "круг ревью в CI не подключен"},
-      "gates": {"review-label": {"gate": ".harness/kit/scripts/check/check-review-label.py"}}
-    },
-    "issue-agent": {
-      "secretsUse": "агент задач в CI; нужны с первого обращения к нему в задаче или запросе",
-      "item": "Агент задач",
-      "requires": ["tracker"],
-      "agent": "developer",
-      "events": true,
-      "readsIssues": true,
-      "select": {"max": 0},
-      "off": {"reason": "агент задач в CI не подключен"},
-      "settings": {
-        "tools": {
-          "shape": "object",
-          "properties": {"allow": {"shape": "texts"}, "deny": {"shape": "texts"}},
-          "kind": "decision",
-          "default": {}
+      "select": {"min": 1},
+      "off": {"reason": "в CI комплект ничего не запускает"},
+      "extensions": {
+        "gates": {
+          "title": "Гейты в CI",
+          "question": "Включить гейты в CI?",
+          "off": {"reason": "гейты в CI не подключены"},
+          "gates": {"workflow-shell": {"gate": ".harness/kit/scripts/check/check-workflow-shell.py"}, "workflow-names": {"gate": ".harness/kit/scripts/check/check-workflow-names.py"}}
+        },
+        "review": {
+          "title": "Конвейер в CI",
+          "question": "Включить конвейер в CI?",
+          "off": {"reason": "круг ревью в CI не подключен"},
+          "secretsUse": "проходы и публикация круга ревью в CI; нужны с первой метки круга ревью на запросе",
+          "events": true,
+          "readsIssues": true,
+          "gates": {"review-label": {"gate": ".harness/kit/scripts/check/check-review-label.py"}},
+          "settings": {
+            "agent": {"shape": "choice", "values": ["claude-code", "codex", "cursor"], "kind": "decision", "default": "cursor", "question": "Агент ревью в CI?"}
+          }
+        },
+        "issue": {
+          "title": "Задачи в CI",
+          "off": {"reason": "агент задач в CI не подключен"},
+          "secretsUse": "агент задач в CI; нужны с первого обращения к нему в задаче или запросе",
+          "requires": ["tracker"],
+          "events": true,
+          "readsIssues": true,
+          "settings": {
+            "agent": {"shape": "choice", "values": ["claude-code", "codex", "cursor"], "kind": "decision", "default": "cursor", "question": "Агент разработки в CI?"},
+            "tools": {
+              "shape": "object",
+              "properties": {"allow": {"shape": "texts"}, "deny": {"shape": "texts"}},
+              "kind": "decision",
+              "default": {}
+            }
+          }
+        },
+        "alerts": {
+          "title": "Разбор алертов",
+          "off": {"reason": "разбор алертов агентом в CI не подключен"},
+          "secretsUse": "отбор и разбор алертов в CI; нужны с первого срабатывания алерта",
+          "requires": ["git/github", "tracker/github-issues"],
+          "settings": {
+            "agent": {"shape": "choice", "values": ["claude-code", "codex", "cursor"], "kind": "decision", "default": "cursor"},
+            "grafana": {
+              "shape": "text",
+              "kind": "decision",
+              "required": true,
+              "sources": ["literal"],
+              "pattern": "https?://\\S+",
+              "question": "Адрес Grafana?"
+            },
+            "auth": {
+              "shape": "text",
+              "kind": "decision",
+              "sources": ["secret"],
+              "fixed": true,
+              "default": {"secret": "GRAFANA_TRIAGE_AUTH"}
+            },
+            "alertmanager": {"shape": "text", "kind": "decision", "default": ""},
+            "header": {"shape": "text", "kind": "decision", "default": "", "pattern": "([A-Za-z0-9-]+)?"},
+            "pathsFile": {"shape": "text", "kind": "fact", "default": "", "pattern": "(\\S+\\.py)?"},
+            "environment": {"shape": "text", "kind": "decision", "default": ""},
+            "selectRunnerVar": {"shape": "text", "kind": "decision", "default": "", "pattern": "([A-Z][A-Z0-9_]*)?"},
+            "severities": {"shape": "texts", "kind": "decision", "default": ["critical", "warning"]},
+            "component": {"shape": "text", "kind": "decision", "default": "component", "pattern": "[A-Za-z_][A-Za-z0-9_]*"},
+            "group": {"shape": "text", "kind": "decision", "default": "", "pattern": "([A-Za-z_][A-Za-z0-9_]*)?"},
+            "label": {"shape": "text", "kind": "decision", "default": "alert", "pattern": "[\\w.:-]+"},
+            "cooldownHours": {"shape": "number", "minimum": 0, "kind": "decision", "default": 24},
+            "limit": {"shape": "number", "minimum": 1, "kind": "decision", "default": 3},
+            "tools": {
+              "shape": "object",
+              "properties": {"allow": {"shape": "texts"}, "deny": {"shape": "texts"}},
+              "kind": "decision",
+              "default": {}
+            }
+          }
         }
       }
     },
@@ -296,54 +330,44 @@
         }
       }
     },
-    "alert-triage": {
-      "secretsUse": "отбор и разбор алертов в CI; нужны с первого срабатывания алерта",
-      "item": "Разбор алертов",
-      "requires": ["git/github", "tracker/github-issues"],
-      "agent": "developer",
-      "select": {"max": 0},
-      "off": {"reason": "разбор алертов агентом в CI не подключен"},
-      "settings": {
-        "grafana": {
-          "shape": "text",
-          "kind": "decision",
-          "required": true,
-          "sources": ["literal"],
-          "pattern": "https?://\\S+",
-          "question": "Адрес Grafana?"
-        },
-        "auth": {
-          "shape": "text",
-          "kind": "decision",
-          "sources": ["secret"],
-          "fixed": true,
-          "default": {"secret": "GRAFANA_TRIAGE_AUTH"}
-        },
-        "alertmanager": {"shape": "text", "kind": "decision", "default": ""},
-        "header": {"shape": "text", "kind": "decision", "default": "", "pattern": "([A-Za-z0-9-]+)?"},
-        "pathsFile": {"shape": "text", "kind": "fact", "default": "", "pattern": "(\\S+\\.py)?"},
-        "environment": {"shape": "text", "kind": "decision", "default": ""},
-        "selectRunnerVar": {"shape": "text", "kind": "decision", "default": "", "pattern": "([A-Z][A-Z0-9_]*)?"},
-        "severities": {"shape": "texts", "kind": "decision", "default": ["critical", "warning"]},
-        "component": {"shape": "text", "kind": "decision", "default": "component", "pattern": "[A-Za-z_][A-Za-z0-9_]*"},
-        "group": {"shape": "text", "kind": "decision", "default": "", "pattern": "([A-Za-z_][A-Za-z0-9_]*)?"},
-        "label": {"shape": "text", "kind": "decision", "default": "alert", "pattern": "[\\w.:-]+"},
-        "cooldownHours": {"shape": "number", "minimum": 0, "kind": "decision", "default": 24},
-        "limit": {"shape": "number", "minimum": 1, "kind": "decision", "default": 3},
-        "tools": {
-          "shape": "object",
-          "properties": {"allow": {"shape": "texts"}, "deny": {"shape": "texts"}},
-          "kind": "decision",
-          "default": {}
+    "plan": {
+      "item": "Планирование",
+      "select": {"min": 1, "max": 1},
+      "default": "speckit",
+      "off": {"reason": "задачи ведутся без шага планирования"},
+      "extensions": {
+        "speckit": {
+          "title": "Spec Kit",
+          "machineText": [".specify/", "specs/"],
+          "plan": {
+            "prompt": ".harness/kit/prompts/steps/develop/plan/speckit.md",
+            "implement": ".harness/kit/prompts/steps/develop/implement/speckit.md",
+            "ready": ["python3", ".harness/kit/scripts/plan/speckit-ready.py"],
+            "done": ["python3", ".harness/kit/scripts/plan/speckit-done.py"]
+          },
+          "fragments": {
+            "document-roles": "| `specs/<track>/` | активное требование и план |\n| [`specs/README.md`](../../specs/README.md) | статусы треков |\n| `.specify/memory/constitution.md` | принципы проекта |\n| `.specify/templates/` | шаблоны артефактов Spec Kit |\n",
+            "document-conventions": " и артефакты Spec Kit в `specs/`",
+            "decision-registry": "; реестр спек - [specs/README.md](../../specs/README.md)",
+            "process-rules": ", план задачи - [`ah-specs.md`](../.agents/rules/ah-specs.md)",
+            "agents": "| План задачи | [`ah-specs.md`](../.agents/rules/ah-specs.md), треки - [`specs/README.md`](../specs/README.md) |\n",
+            "review-law": " и принципы конституции `${ReviewBase}/.specify/memory/constitution.md`, если она есть,"
+          },
+          "paths": {
+            "docs": ["specs/"],
+            "tooling": [".specify/"],
+            "vendored": [".specify/"],
+            "kit": {".specify/": "specify/"},
+            "links": {".specify/memory/": 1, ".specify/": 1},
+            "prose": {"also": [".specify/feature.json"], "machineTextExcept": ["specs/"]},
+            "release": ["specs/**", ".specify/**"]
+          },
+          "gates": {
+            "requirements-registry": {"gate": ".harness/kit/scripts/check/check-requirements-registry.py"},
+            "spec-tracks": {"gate": ".harness/kit/scripts/check/check-spec-tracks.py", "command": ["python3", ".harness/kit/scripts/check/check-spec-tracks.py"], "docs": true}
+          }
         }
       }
-    },
-    "sdd": {
-      "item": "Spec Kit",
-      "select": {"min": 1, "max": 1},
-      "off": {"reason": "фичи ведутся без спецификаций"},
-      "gates": {"requirements-registry": {"gate": ".harness/kit/scripts/check/check-requirements-registry.py"}},
-      "extensions": {"speckit": {"title": "Spec Kit", "machineText": [".specify/", "specs/"]}}
     },
     "release": {
       "secretsUse": "срез релиза и обратное слияние токеном площадки: у GitHub - Contents, Pull requests и Workflows на запись, у GitLab - api; нужен с первого релиза",
@@ -394,7 +418,7 @@
       "off": {"reason": "агенты читают код без языкового сервера"}
     },
     "notifications": {
-      "requires": ["release|alert-triage"],
+      "requires": ["release|ci/alerts"],
       "secretsUse": "рассылка уведомлений конвейера; нужен с первого уведомления",
       "question": "Канал уведомлений?",
       "item": "Уведомления",

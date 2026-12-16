@@ -157,7 +157,8 @@ def decided(entry: dict, marks: list, texts: dict[str, str], closed: list[str]) 
     for mark in marks:
         if not planner.mine(mark, marker):
             continue
-        body = mark.body[:chars] + " " + texts["decided-cut"] if chars < len(mark.body) else mark.body
+        said = review_inputs.without_quiet(mark.body)
+        body = said[:chars] + " " + texts["decided-cut"] if chars < len(said) else said
         kept.append(f"- {mark.state} ({mark.sha[:7]}) {mark.headline}: {body}")
     kept = kept[-depth:]
     text = "\n".join(kept) or texts["decided-empty"]
@@ -198,7 +199,7 @@ def compose(number: int, label: str, failed: str) -> dict:
     except forge.ForgeError as error:
         report("warning", msg("round_unlabel_failed", failed, error))
 
-    provider = pipeline.ci_kind("reviewer")
+    provider = pipeline.ci_kind("review")
     if provider not in pipeline.RUNNER_KINDS:
         raise RoundError(msg("round_provider_unknown", provider, ", ".join(pipeline.RUNNER_KINDS)))
     entries = planner.passes()
@@ -460,7 +461,7 @@ def run_pass(args: argparse.Namespace) -> int:
         if published is not None:
             return 0 if verdict.restate(target, name, published.state, planner.headline(published.body)) else 1
     try:
-        install_cli(pipeline.ci_kind("reviewer"))
+        install_cli(pipeline.ci_kind("review"))
     except (RoundError, OSError) as error:
         report("error", str(error))
         return 1

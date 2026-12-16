@@ -4,8 +4,8 @@
 			{
 				"hooks": [
 					{
-						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/python.cmd\" \"$CLAUDE_PROJECT_DIR/.harness/hooks/dispatch.py\" forge-text-lint claude",
-						"statusMessage": "Проверка текста перед отправкой в GitHub...",
+						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" forge-text-lint claude",
+						"statusMessage": "Проверка текста перед публикацией в GitHub",
 						"timeout": 60,
 						"type": "command"
 					}
@@ -15,7 +15,7 @@
 			{
 				"hooks": [
 					{
-						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/python.cmd\" \"$CLAUDE_PROJECT_DIR/.harness/hooks/dispatch.py\" agent-gate claude tool",
+						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" agent-gate claude tool",
 						"timeout": 60,
 						"type": "command"
 					}
@@ -25,7 +25,7 @@
 			{
 				"hooks": [
 					{
-						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/python.cmd\" \"$CLAUDE_PROJECT_DIR/.harness/hooks/dispatch.py\" agent-deny claude",
+						"command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" agent-deny claude",
 						"timeout": 60,
 						"type": "command"
 					}

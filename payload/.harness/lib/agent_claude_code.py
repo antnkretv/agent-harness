@@ -3,9 +3,26 @@ from __future__ import annotations
 import glob
 import json
 import os
+import re
+import time
+from contextlib import suppress
+from datetime import datetime
 
 from agent_hook import Agent, paired, reply_text, uses
 from executables import executable
+
+HANDBACK = "SubagentHandback"
+ASYNC = "async_launched"
+BACKGROUND = "backgroundTaskId"
+QUIET = 600
+NOTIFIED = re.compile(r"<task-id>([^<]+)</task-id>")
+
+
+def started(stamp) -> float:
+    try:
+        return datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
 
 
 class ClaudeCode(Agent):
@@ -57,7 +74,7 @@ class ClaudeCode(Agent):
     def subagents(self, items: list) -> list[tuple[str, str]]:
         from session_log import FANOUT_TOOLS
 
-        asked, results, handed, final = {}, {}, {}, {}
+        asked, results, handed, final, notified = {}, {}, {}, {}, set()
         for item in items:
             if not isinstance(item, dict):
                 continue
@@ -66,17 +83,47 @@ class ClaudeCode(Agent):
             for block in uses(item):
                 if block.get("name") in FANOUT_TOOLS and isinstance(block.get("input"), dict):
                     asked[block.get("id")] = block["input"]
+                if item.get("isSidechain") and block.get("name") == HANDBACK and isinstance(block.get("input"), dict):
+                    handed[item.get("agentId")] = block["input"].get("message")
             attachment = item.get("attachment") if isinstance(item.get("attachment"), dict) else {}
             origin = attachment.get("origin") if isinstance(attachment.get("origin"), dict) else {}
             if origin.get("handback"):
                 handed[origin.get("from")] = origin.get("handbackReportText")
+            spoken = reply_text(item.get("message", {}).get("content")) if item.get("type") == "user" and isinstance(item.get("message"), dict) else ""
+            notified.update(NOTIFIED.findall(f"{attachment.get('prompt') or ''}{spoken}"))
             result = item.get("toolUseResult") if isinstance(item.get("toolUseResult"), dict) else {}
             for block in uses(item, "tool_result"):
-                results[block.get("tool_use_id")] = (result, block.get("content"))
-        answered = {key: reply_text(result.get("handbackReport")) or reply_text(handed.get(result.get("agentId")))
-                    or (final.get(result["agentId"], "") if result.get("agentId") else reply_text(content))
-                    for key, (result, content) in results.items()}
-        return paired(asked, answered)
+                if result or block.get("tool_use_id") not in results:
+                    results[block.get("tool_use_id")] = (result, block.get("content"))
+        def answer(result: dict, content) -> str:
+            name = result.get("agentId")
+            said = reply_text(result.get("handbackReport")) or reply_text(handed.get(name))
+            if said or result.get("status") == ASYNC and name not in notified:
+                return said
+            return final.get(name, "") if name else reply_text(content)
+
+        return paired(asked, {key: answer(result, content) for key, (result, content) in results.items()})
+
+    def pending(self, path: str) -> bool:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            raw = handle.read()
+        if ASYNC not in raw and BACKGROUND not in raw:
+            return False
+        done, side, alive = set(NOTIFIED.findall(raw)), os.path.join(os.path.splitext(path)[0], "subagents"), []
+        for line in raw.splitlines():
+            if ASYNC not in line and BACKGROUND not in line:
+                continue
+            with suppress(ValueError, AttributeError, TypeError):
+                item = json.loads(line)
+                result = item.get("toolUseResult") or {}
+                name = result.get("agentId") if result.get("status") == ASYNC else result.get(BACKGROUND)
+                if name and name not in done:
+                    moments = [started(item.get("timestamp"))]
+                    for log in (os.path.join(side, f"agent-{name}.jsonl"), str(result.get("backgroundOutputPath") or "")):
+                        with suppress(OSError):
+                            moments.append(os.path.getmtime(log))
+                    alive.append(max(moments))
+        return any(time.time() - moment < QUIET for moment in alive)
 
     def spent(self, item: dict, facts: dict, early: bool) -> list[tuple[str, dict]]:
         from session_cost import stream_spent

@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 from session_results import session_result
 from collections import Counter
+import hashlib
 import json
 import ntpath
 import os
@@ -588,8 +589,12 @@ def transcript(state: dict) -> str:
     return max(living, key=os.path.getmtime) if living else next(iter(found[::-1]), "")
 
 
+def journaled(state: dict) -> bool:
+    return bool(runner(state).provider.get("journaled"))
+
+
 def session_journal(state: dict) -> str:
-    path = transcript(state) if runner(state).provider.get("journaled") else ""
+    path = transcript(state) if journaled(state) else ""
     if not path or not os.path.isfile(path):
         raise RuntimeError(msg("gate_no_journal"))
     return path
@@ -601,9 +606,16 @@ def journal_mark(state: dict) -> dict:
 
 
 def spoke(state: dict, mark: dict) -> bool:
+    if not journaled(state):
+        return state.get("stopped", "") > mark.get("at", "")
     path = session_journal(state)
     items = journal(path)
     return bool(runner(state).said(items[mark.get("items", 0):] if mark.get("journal") == path else items))
+
+
+def subagent_pending(state: dict) -> bool:
+    path = transcript(state) if journaled(state) else ""
+    return bool(path) and os.path.isfile(path) and runner(state).pending(path)
 
 
 def subagent_items(found, path: str) -> list:
@@ -611,11 +623,55 @@ def subagent_items(found, path: str) -> list:
 
 
 def subagent_reply(pairs: list, prompt: str) -> str:
-    wanted = Path(prompt).read_text(encoding="utf-8").strip() if os.path.isfile(prompt) else ""
-    return next((said for asked, said in reversed(pairs) if wanted and wanted in asked and said), "")
+    if not os.path.isfile(prompt):
+        return ""
+    wanted = Path(prompt).read_text(encoding="utf-8").strip()
+    found = next((said for asked, said in reversed(pairs) if wanted and wanted in asked and said), "")
+    by_path = [said for asked, said in pairs if naming(prompt).search(asked)]
+    seen = Path(prompt + ".named").read_text(encoding="utf-8").strip() if os.path.isfile(prompt + ".named") else "0"
+    return found or next((said for said in reversed(by_path[int(seen or 0):]) if said), "")
 
 
-def subagent_answered(found, path: str, prompt: str, response: str = "") -> tuple[list, str]:
+def naming(prompt: str) -> re.Pattern:
+    path = Path(prompt).resolve()
+    here = Path.cwd().resolve()
+    local = path.relative_to(here).as_posix() if path.is_relative_to(here) else ""
+    forms = {prompt, str(path), path.as_posix(), local, local and "./" + local} - {""}
+    edge = r"[\w/\\-]"
+    return re.compile(f"(?<![.]|{edge})(?:{'|'.join(map(re.escape, forms))})(?![.]?{edge})",
+                      re.IGNORECASE if os.name == "nt" else 0)
+
+
+def issue(prompt: Path, text: str, state: dict, kept: tuple[str, str] | None = None) -> None:
+    named = Path(f"{prompt}.named")
+    if kept is None and prompt.is_file() and named.is_file():
+        kept = prompt.read_text(encoding="utf-8"), named.read_text(encoding="utf-8")
+    prompt.write_text(text, encoding="utf-8")
+    if kept and kept[0] == text:
+        named.write_text(kept[1], encoding="utf-8")
+        return
+    seen = 0
+    if journaled(state) and os.path.isfile(path := transcript(state)):
+        found = runner(state)
+        seen = sum(bool(naming(str(prompt)).search(asked)) for asked, _ in found.subagents(subagent_items(found, path)))
+    named.write_text(f"{seen}\n", encoding="utf-8")
+
+
+def answer_digest(text: str) -> str:
+    return hashlib.sha256(text.strip().encode("utf-8")).hexdigest()
+
+
+def recorded_answer(answers: dict, response: str) -> str:
+    said = Path(response).read_text(encoding="utf-8").strip() if response and os.path.isfile(response) else ""
+    return said if said and answers.get(response) == answer_digest(said) else ""
+
+
+def subagent_answered(found, path: str, prompt: str, response: str = "", answers: dict | None = None) -> tuple[list, str]:
+    if not found.provider.get("journaled"):
+        said = recorded_answer(answers or {}, response)
+        if not said:
+            raise RuntimeError(msg("gate_no_journal"))
+        return [], said
     items = subagent_items(found, path)
     said = subagent_reply(found.subagents(items), prompt)
     if not said:

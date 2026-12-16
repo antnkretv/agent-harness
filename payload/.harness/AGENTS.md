@@ -12,8 +12,7 @@
 | Git, ветки, коммиты и PR | [`.harness/kit/process.md`](process.md) и корневой `CONTRIBUTING.md`, если есть |
 | Ревью | [общая планка проходов `.harness/kit/prompts/review/common.md`](prompts/review/common.md#вес) и корневой `REVIEW.md`, если есть |
 | Skills | `.agents/skills/ah-*` и скиллы проекта в `.agents/skills/`; `SKILL.md` задачи читай целиком |
-{{#if module:sdd/speckit}}| SDD | [`ah-specs.md`](../.agents/rules/ah-specs.md), треки - [`specs/README.md`](../specs/README.md) |
-{{/if}}
+{{harness.fragment.agents}}
 ## Области
 
 | Путь | Документация | Skill | Проверка |

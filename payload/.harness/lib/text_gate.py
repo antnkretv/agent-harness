@@ -9,7 +9,7 @@ from commit_text import foreign as commit_foreign
 from markdown_text import foreign
 from manifest import get, methodology, policy, rules_by_id, setting
 from platform_messages import msg
-from template_files import ISSUE_TITLE, title_match
+from template_files import ISSUE_TITLE, read, title_match
 from text_data import altered, marked, rendered
 
 TEXT_FIELDS = ("body", "title", "message", "commit_message", "description")
@@ -17,6 +17,7 @@ BODY_FIELDS = ("body", "description")
 COMMIT_FIELDS = ("message", "commit_message")
 
 WORD_CAPS = {"comment": 200, "commit": BODY_WORDS}
+REPORT_FORMS = ("forms/simplify", "forms/self-check")
 
 
 def words(field: str, text: str) -> int:
@@ -57,8 +58,19 @@ def defer_checked() -> bool:
     return setting("agents", "findings") == "same-pr" and "off" not in rules_by_id().get("findings-in-pr", {})
 
 
+def quoted(text: str) -> str:
+    heads = {read(name).splitlines()[0].strip() for name in REPORT_FORMS}
+    kept, skipped = [], False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            skipped = line.strip() in heads
+        if not skipped:
+            kept.append(line)
+    return "\n".join(kept)
+
+
 def deferral(field: str, text: str) -> str:
-    found = deferrals(text)
+    found = deferrals(quoted(text) if field in BODY_FIELDS else text)
     return msg("textlint_deferred", field, ', '.join(found)) if found else ""
 
 
