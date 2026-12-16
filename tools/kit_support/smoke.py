@@ -805,8 +805,8 @@ class Smoke:
         """Код и CI в GitLab, задачи в Jira: файлы GitHub не ставятся, verify проходит, повторный apply ничего не
         меняет, а самопроверки адаптеров GitLab и Jira проходят в установленном дереве."""
         self.bootstrap("git@gitlab.example.com:acme/platform/smoke.git")
-        own = ("stages: [build, test]\n\nworkflow:\n  rules:\n    - if: $CI_COMMIT_BRANCH\n\ninclude:\n  - local: ci/build.yml\n\n"
-               "unit:\n  stage: test\n  script: [make test]\n")
+        own = ("stages: [build, lint]\n\nworkflow:\n  rules:\n    - if: $CI_COMMIT_BRANCH\n\ninclude:\n  - local: ci/build.yml\n\n"
+               "unit:\n  stage: lint\n  script: [make test]\n")
         self.write(".gitlab-ci.yml", own)
         self.write("ci/build.yml", "build:\n  script: [make]\n")
         self.commit("chore: конвейер проекта")
@@ -819,7 +819,8 @@ class Smoke:
             return
         include = self.read(".gitlab-ci.yml")
         moved = self.read(".gitlab/ci/project.yml") if (self.repo / ".gitlab/ci/project.yml").is_file() else ""
-        self.check("gitlab_own_moved", moved.endswith(own[own.index("    - if: $CI_COMMIT_BRANCH"):]) and "deploy" in moved)
+        self.check("gitlab_own_moved", moved.endswith(own[own.index("    - if: $CI_COMMIT_BRANCH"):])
+                   and moved.startswith("stages: [build, lint, test, deploy]"))
         self.check("gitlab_files", (self.repo / GITLAB_CI).is_file()
                    and not (self.repo / ".github" / "workflows").exists()
                    and all(f"local: .gitlab/ci/{name}.yml" in include for name in GITLAB_PIPELINES))
