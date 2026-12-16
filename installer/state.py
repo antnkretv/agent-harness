@@ -14,6 +14,7 @@ from .resources import (
     GITIGNORE,
     PROJECT_BLOCK,
     Item,
+    payload_module,
     POSIX_MODES,
     Refusal,
     git,
@@ -45,10 +46,14 @@ class Installer:
         self.moded: set[str] = set()
         self.dropped: list[str] = []
         self.placed = placed
+        self.gitlab_moved = ""
 
     def shell(self, every: list[Item], lock: dict, kit: dict) -> None:
         self.run([item for item in every if item.place == "shell"], lock,
                  frozenset(item.path for item in every if item.place == "lock"), frozenset({*kit["files"], *kit.get("absent", [])}))
+        if self.gitlab_moved:
+            flow = payload_module("gitlab_workflow", ".harness/scripts/gitlab_workflow.py")
+            self.write(self.gitlab_moved, flow.aligned(str(self.root), self.gitlab_moved, flow.KIT_FILE).encode("utf-8"), False)
 
     def run(self, planned: list[Item], lock: dict, kept: frozenset[str], ships: frozenset[str]) -> None:
         handlers = {"managed": self.managed, "json": self.managed, "seed": self.seed, "block": self.block}
@@ -207,6 +212,7 @@ class Installer:
             number += 1
         self.write(own, current.encode("utf-8"), False)
         self.report.append((own, msg("state_created")))
+        self.gitlab_moved = own
         begin, end = markers(GITLAB_ROOT, PROJECT_BLOCK)
         return f"{begin}\n  - local: {own}\n    rules:\n      - if: $HARNESS_PIPELINE == null\n{end}\n"
 

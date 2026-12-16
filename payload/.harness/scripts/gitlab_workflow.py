@@ -135,3 +135,33 @@ def missing(root: str, kit_file: str) -> list[tuple[str, list[str]]]:
         if [plain(item) for item in own[:len(kit)]] != [plain(item) for item in kit]:
             found.append((path.lstrip("/"), [shown(item) for item in kit]))
     return found
+
+
+def aligned(root: str, path: str, kit_file: str) -> str:
+    text = read(root, path) or ""
+    lines = text.split("\n")
+    listed = stages(text)
+    needed = sorted({stage for file in kit_files(root) for stage in STAGE.findall(read(root, file) or "")})
+    lost = [stage for stage in needed if listed is not None and stage not in listed]
+    if lost:
+        start = next(index for index, line in enumerate(lines) if line.startswith("stages:"))
+        if uncommented(lines[start][len("stages:"):]).strip():
+            lines[start] = "stages: [" + ", ".join([*listed, *lost]) + "]"
+        else:
+            last = start
+            for index, line in enumerate(lines[start + 1:], start + 1):
+                body = uncommented(line)
+                if body.lstrip().startswith("-"):
+                    last = index
+                elif body.strip():
+                    break
+            indent = lines[last][:len(lines[last]) - len(lines[last].lstrip())]
+            lines[last + 1:last + 1] = [f"{indent}- {stage}" for stage in lost]
+    own = rules("\n".join(lines))
+    kit = [item for item in rules(read(root, kit_file) or "") if plain(item) != ALWAYS]
+    if own and kit and [plain(item) for item in own[:len(kit)]] != [plain(item) for item in kit]:
+        start = next(index for index, line in enumerate(lines) if line.rstrip() == "workflow:")
+        first = next(index for index, line in enumerate(lines[start:], start) if line == own[0][0])
+        shift = len(own[0][0]) - len(own[0][0].lstrip()) - (len(kit[0][0]) - len(kit[0][0].lstrip()))
+        lines[first:first] = [" " * shift + line if shift >= 0 else line[-shift:] for item in kit for line in item]
+    return "\n".join(lines)
