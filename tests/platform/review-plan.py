@@ -499,6 +499,21 @@ report("предел кругов считает запрошенные круг
        ("end", "act", "act", "act"), (limited(spent).kind, limited(spent[:2]).kind, limited(retried).kind, limited(carried).kind))
 
 
+def unfetched(base, name):
+    raise Blocked("нет базы")
+
+
+kept_project = facts_review.manifest.project
+facts_review.base_manifest, facts_review.manifest.project = unfetched, lambda: {"modules": {"agents": {"enabled": True, "settings": {"rounds": 4}}}}
+facts_review.task_default.cache_clear()
+try:
+    unread = facts_review.task_terms("origin/probe-unfetched", {})
+finally:
+    facts_review.manifest.project = kept_project
+    facts_review.task_default.cache_clear()
+report("условия без прочитанной базы берут умолчания из манифеста проекта, а не из пустого", ("4", "local"),
+       (unread["rounds"], unread["checks"]))
+
 modes = []
 for review in (False, True):
     facts_review.base_manifest = lambda base, name, review=review: {"modules": {"ci": {"enabled": True, "extensions": {

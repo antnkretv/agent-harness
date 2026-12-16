@@ -15,6 +15,7 @@ from facts_change import authorized, description_flags, draft_values, handed, ma
 from pipeline_facts import EXECUTOR, Action, Fact, Outcome, act, end, wait
 from pipeline_state import Blocked, Pending, base_manifest
 from process_config import fallback
+import manifest
 from manifest import enabled, methodology, module_setting
 import review_policy
 import text_templates
@@ -86,7 +87,7 @@ def task_default(base: str, key: str) -> str:
     try:
         project = base_manifest(base, "project/manifest.json")
     except Blocked:
-        project = {}
+        project = manifest.project()
     paths = enabled(project)
     if key == "merge":
         return "human"
