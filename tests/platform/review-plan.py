@@ -638,6 +638,20 @@ with tempfile.TemporaryDirectory() as folder:
     report("круг публикуется один раз по состоянию задачи, даже когда площадка еще не отдает новые комментарии",
            (1, 1), (len(posted), len(stored["rounds"][0].get("published", []))))
 
+with tempfile.TemporaryDirectory() as folder:
+    head_tree, clone = Path(folder, "head"), Path(folder, "clone")
+    for tree in (head_tree, clone):
+        tree.mkdir()
+        (tree / "app.ts").write_text("x\n", encoding="utf-8")
+    reader = SimpleNamespace(calls=lambda items: [("Read", {"file_path": str(clone / "app.ts")})], executions=lambda items: [])
+    found = []
+    for others in ([], [clone]):
+        try:
+            found.append(results.coverage(reader, [], head_tree, "", "journal", others=others)["read"])
+        except SessionError:
+            found.append(None)
+    report("чтение кода в клоне на голове ревью засчитывается разбору, без клона - нет", [None, ["app.ts"]], found)
+
 print()
 if failed:
     print(f"review-plan: провалено {failed} из {checked}", file=sys.stderr)

@@ -180,8 +180,9 @@ def answer(entry: dict, item: dict, plan: dict, mark: str, journal: str, work: s
         result, comments = agent_results.verdict(plan["provider"], Outcome(text=text, structured=data)) \
             if isinstance(data, dict) and "verdict" in data else (text, None)
         agent_results.check_classes(plan["provider"], result, agent_results.classes(load_prompt(item["prompt"])))
+        same = git("rev-parse", "HEAD") == plan.get("head_sha") and not git("status", "--porcelain", "--untracked-files=no")
         covered = agent_results.coverage(runner, items, Path(plan["head"]), os.path.join(work, INPUT_DIR), journal,
-                                         required=bool(journal))
+                                         required=bool(journal), others=[ROOT] if same else [])
     except (SessionError, RuntimeError, OSError) as error:
         return {"id": entry["id"], "state": "", "problem": str(error)}
     return format_result(entry, result, mark, plan["reason"], work, covered, stamp, session_cost.values({}, None), comments)
