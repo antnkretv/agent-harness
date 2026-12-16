@@ -463,8 +463,10 @@ class Smoke:
         for key, command in SELF_TESTS:
             self.expect(key, command)
         helped = run([sys.executable, ".harness/kit/scripts/pipeline/pipeline-run.py", "--help"], self.repo).stdout
+        late = run([sys.executable, ".harness/kit/scripts/pipeline/pipeline-run.py", "--task", "x", "next", "change"], self.repo)
         self.check("pipeline_help_next", "{next," in helped and run([sys.executable, ".harness/kit/scripts/pipeline/pipeline-run.py",
-                                                                       "next", "--help"], self.repo).returncode == 0)
+                                                                       "next", "--help"], self.repo).returncode == 0
+                   and late.returncode == 2)
         self.check("session_absent", not (self.repo / ".harness" / "session").exists())
         self.restore()
 

@@ -50,6 +50,8 @@ def main() -> int:
     parser.add_argument("--required-check", action="append", default=[])
     parser.add_argument("--timeout-minutes", type=float, default=25)
     args = parser.parse_args()
+    if args.command == "next":
+        parser.error(msg("pipeline_next_first"))
     from facts_review import task_default
 
     args.gated = task_default(args.base or "origin/" + BASE_BRANCH, "checks") == "ci"
