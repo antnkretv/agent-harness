@@ -462,6 +462,9 @@ class Smoke:
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
         for key, command in SELF_TESTS:
             self.expect(key, command)
+        helped = run([sys.executable, ".harness/kit/scripts/pipeline/pipeline-run.py", "--help"], self.repo).stdout
+        self.check("pipeline_help_next", "{next," in helped and run([sys.executable, ".harness/kit/scripts/pipeline/pipeline-run.py",
+                                                                       "next", "--help"], self.repo).returncode == 0)
         self.check("session_absent", not (self.repo / ".harness" / "session").exists())
         self.restore()
 

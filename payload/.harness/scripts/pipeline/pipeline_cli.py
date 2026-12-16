@@ -32,7 +32,7 @@ def main() -> int:
         import pipeline_next
         return pipeline_next.cli(sys.argv[2:])
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=("plan", "run", "verify", "audit", "check-ready", "ready"))
+    parser.add_argument("command", choices=("next", "plan", "run", "verify", "audit", "check-ready", "ready"))
     parser.add_argument("pipeline")
     parser.add_argument("--task", default="")
     parser.add_argument("--workdir", default="")
