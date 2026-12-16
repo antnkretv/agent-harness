@@ -34,6 +34,7 @@ REPEAT_LIMIT = 1000
 REPEAT_SKEW = 60
 IDLE_PIPELINES = ("canceled", "skipped")
 TRUSTED_VARIABLE_ROLES = ("maintainer", "owner")
+ROLES = {10: "guest", 20: "reporter", 30: "developer", 40: "maintainer", 50: "owner"}
 HOOK_TIME = "%Y-%m-%d %H:%M:%S UTC"
 
 VERDICT = re.compile(r"^<!-- harness-review: (approve|changes|comment) ([0-9a-f]{7,64}) -->[ \t]*$", re.MULTILINE)
@@ -299,7 +300,16 @@ class GitLabForge(forge.Forge):
         if not ci_on():
             return []
         role = str(self._project().get("ci_pipeline_variables_minimum_override_role") or "")
-        return [] if role in TRUSTED_VARIABLE_ROLES else [msg("gitlab_setup_variable_role", role or "-")]
+        try:
+            level = self._request("GET", f"members/all/{self._call('GET', 'user').get('id')}").get("access_level") or 0
+        except forge.ForgeError as error:
+            if error.status != 404:
+                raise
+            level = 0
+        token = ROLES.get(int(level), "-")
+        if role in TRUSTED_VARIABLE_ROLES and token in TRUSTED_VARIABLE_ROLES:
+            return []
+        return [msg("gitlab_setup_variable_role", role or "-", token)]
 
     def owner_steps(self) -> str:
         return msg("gitlab_owner_steps")

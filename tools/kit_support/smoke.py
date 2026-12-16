@@ -819,6 +819,7 @@ class Smoke:
         self.check("review_artifacts_clean", self.clean())
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
         self.expect("gitlab_change", [sys.executable, ".harness/tests/gitlab-change.py"])
+        self.expect("gitlab_setup", [sys.executable, ".harness/tests/gitlab-setup.py"])
 
     def linted(self, tool: str, title: str) -> str:
         payload = json.dumps({"tool_name": "mcp__gitlab__" + tool, "tool_input": {"title": title}}, ensure_ascii=False)
