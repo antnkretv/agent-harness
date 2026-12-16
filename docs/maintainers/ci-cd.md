@@ -60,7 +60,7 @@
   а одновременные доставки находят двойника по меньшему номеру.
 - `workflow` комплекта ставит `auto_cancel: on_new_commit: none` конвейерам `HARNESS_PIPELINE` и
   `HARNESS_RELEASE`: иначе новый коммит снимал бы ожидающий конвейер. Дочерние конвейеры несут свой
-  `workflow`. Нужен GitLab 16.10+.
+  `workflow`. Нужен GitLab 16.10+, модели доверия - Premium.
 - Токен один - `GITLAB_TOKEN` окружения `harness`; `harness-check` его не берет.
 
 ## Круг ревью
