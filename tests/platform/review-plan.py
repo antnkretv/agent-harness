@@ -652,6 +652,18 @@ with tempfile.TemporaryDirectory() as folder:
             found.append(None)
     report("чтение кода в клоне на голове ревью засчитывается разбору, без клона - нет", [None, ["app.ts"]], found)
 
+muted_state = {"entry": {}, "stall": {"key": "develop/plan/plan", "count": 2}, "muted": "develop/plan/plan"}
+prompted = {"spoken": lambda root, prompt: None, "closed": lambda root: {}, "live": lambda root: muted_state,
+            "update": lambda root, change: (change(muted_state), muted_state)[1], "pipeline_steps": lambda state: []}
+kept_prompted = {name: getattr(pipeline_next, name) for name in prompted}
+vars(pipeline_next).update(prompted)
+try:
+    pipeline_next.on_prompt(Path(ROOT), "", "продолжай")
+finally:
+    vars(pipeline_next).update(kept_prompted)
+report("сообщение человека снимает и счет повтора, и молчание хука остановки", (None, None),
+       (muted_state.get("stall"), muted_state.get("muted")))
+
 print()
 if failed:
     print(f"review-plan: провалено {failed} из {checked}", file=sys.stderr)
