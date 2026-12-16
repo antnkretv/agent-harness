@@ -478,31 +478,34 @@ class Smoke:
             self.expect(step("python_search", name), ["bash", "-c", probe], code, reason=said,
                         env={**env, "PATH": f"{path}{os.pathsep}{system}"})
 
+    def traced(self, name: str) -> tuple[str, Path]:
+        """PATH, в котором команда name пишет свои аргументы в журнал и зовет настоящую."""
+        folder, log = self.work / "traced", self.work / f"{name}.log"
+        folder.mkdir(exist_ok=True)
+        (folder / name).write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{log}"\nexec "{shutil.which(name)}" "$@"\n', encoding="utf-8")
+        (folder / name).chmod(0o755)
+        return f"{folder}{os.pathsep}{ENV['PATH']}", log
+
     def reinstalled(self) -> None:
         """Хуки checkout и merge ставят слой заново, только если lock.json или манифест изменились или нет записи
         установки, которую пишет установщик."""
-        traced = self.work / "traced-python"
-        traced.mkdir()
-        (traced / "python3").write_text(f'#!/bin/sh\necho "$*" >> "{traced}/calls"\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
-        (traced / "python3").chmod(0o755)
-        env = {"PATH": f"{traced}{os.pathsep}{ENV['PATH']}"}
+        path, log = self.traced("python3")
 
         def installs(*commands: list[str]) -> int:
-            (traced / "calls").unlink(missing_ok=True)
+            log.unlink(missing_ok=True)
             for command in commands:
-                run(command, self.repo, env)
-            calls = traced / "calls"
-            return calls.read_text(encoding="utf-8").count("ah.py install") if calls.is_file() else 0
+                run(command, self.repo, {"PATH": path})
+            return log.read_text(encoding="utf-8").count("ah.py install") if log.is_file() else 0
 
         run(["git", "switch", "-qc", "same"], self.repo)
         self.write("README.md", "# smoke same\n")
         self.commit("docs: правка вне комплекта")
-        self.check("hooks_unchanged_skip", installs(["git", "switch", "-q", "develop"], ["git", "switch", "-qc", "merged"],
-                                                    ["git", "merge", "-q", "--ff-only", "same"]) == 0)
+        self.check("githooks_unchanged_skip", installs(["git", "switch", "-q", "--detach", "develop"],
+                                                       ["git", "merge", "-q", "--ff-only", "same"]) == 0)
         record_path(self.repo).unlink()
-        self.check("hooks_unrecorded_install", installs(["git", "switch", "-q", "develop"]) == 1 and record_path(self.repo).is_file())
-        self.check("hooks_changed_install", installs(["git", "switch", "-q", "--detach", self.base], ["git", "switch", "-q", "develop"]) == 1)
-        run(["git", "branch", "-qD", "same", "merged"], self.repo)
+        self.check("githooks_unrecorded_install", installs(["git", "switch", "-q", "develop"]) == 1 and record_path(self.repo).is_file())
+        self.check("githooks_changed_install", installs(["git", "switch", "-q", "--detach", self.base], ["git", "switch", "-q", "develop"]) == 1)
+        run(["git", "branch", "-qD", "same"], self.repo)
 
     def refusals(self) -> None:
         """Каждый класс гейта отказывает на заведомом нарушении и называет его."""
@@ -1196,11 +1199,8 @@ class Smoke:
         self.write(".cursor/rules/bare.mdc", "---\ndescription: bare\nalwaysApply: false\n---\n\n# Bare\n")
         self.write(".harness/own.txt", "own\n")
         self.commit("chore: правило без матчеров и файл проекта в папке комплекта")
-        traced = self.work / "bin"
-        traced.mkdir()
-        (traced / "bash").write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{self.work / "bash.log"}"\nexec "{shutil.which("bash")}" "$@"\n')
-        (traced / "bash").chmod(0o755)
-        traced_env = {**env, "PATH": f"{traced}{os.pathsep}{ENV['PATH']}", "CI": "", "GITHUB_API_URL": "http://127.0.0.1:9",
+        traced_path, log = self.traced("bash")
+        traced_env = {**env, "PATH": traced_path, "CI": "", "GITHUB_API_URL": "http://127.0.0.1:9",
                       "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
         refused = self.terminal(script, env=traced_env)
         asked = [title for title in refused.asked if title.startswith("Введите GH_TOKEN")]
@@ -1215,7 +1215,7 @@ class Smoke:
                       keys={"Введите GH_TOKEN": (secret + "\r").encode()})
         if self.answered("script", done):
             self.check("script_state", self.linked() and (self.repo / PROJECT).is_file())
-            calls = (self.work / "bash.log").read_text(encoding="utf-8")
+            calls = log.read_text(encoding="utf-8")
             self.check("script_no_gates", "install.sh" in calls and "ensure-stack.sh" not in calls and "check-all.py" not in calls)
             self.check("script_rule_moved", (self.repo / ".agents/rules/bare.md").is_file())
             last = [line.strip() for line in done.output.splitlines() if line.strip()][-1]
