@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Отдельное дерево задания с доверенным комплектом остается чистым.
 
-Аудит круга, агент задач и выпуск работают в отдельном клоне головы и кладут туда комплект и ссылки агентов из
-установки. Аудит требует закоммиченное чистое дерево, поэтому положенное комплектом git не видит.
+Аудит круга и агент задач работают в отдельном клоне головы, выпуск - в рабочей копии, и кладут туда комплект и
+ссылки агентов из установки. Аудит требует закоммиченное чистое дерево, поэтому положенное комплектом git не видит.
 
     python3 .harness/tests/trusted-tree.py
 """
@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
 import script_paths  # noqa: E402,F401
-from ci_common import installed_record, place_trusted  # noqa: E402
+from ci_common import place_trusted  # noqa: E402
 
 failed = 0
 checked = 0
@@ -43,12 +43,14 @@ with tempfile.TemporaryDirectory() as folder:
     subprocess.run(["git", "clone", "-q", "--no-local", str(ROOT), tree], check=True)
     git(tree, "checkout", "-q", "--detach")
     report("клон головы чистый", "", git(tree, "status", "--porcelain"))
-    for _ in range(2):
-        place_trusted(tree)
-    report("комплект и ссылки положены", True, bool(installed_record().get("links")) and (Path(tree) / ".harness" / "kit").is_dir())
+    place_trusted(tree)
+    exclude = Path(tree, ".git", "info", "exclude")
+    first = exclude.read_text(encoding="utf-8")
+    report("комплект кладет то, что скрывают только исключения дерева", True,
+           bool(git(tree, "ls-files", "--others", "--exclude-per-directory=.gitignore")))
     report("после доверенного комплекта дерево чистое", "", git(tree, "status", "--porcelain"))
-    exclude = Path(tree, ".git", "info", "exclude").read_text(encoding="utf-8").splitlines()
-    report("повтор не дублирует исключения", len(exclude), len(set(exclude)))
+    place_trusted(tree)
+    report("повтор не меняет исключения", first, exclude.read_text(encoding="utf-8"))
 
 print()
 if failed:

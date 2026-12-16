@@ -291,12 +291,16 @@ def place_trusted(tree: str) -> None:
 
 def excluded(tree: str, paths: list[str]) -> None:
     target = Path(tree, git("rev-parse", "--git-path", "info/exclude", cwd=tree))
-    target.parent.mkdir(parents=True, exist_ok=True)
-    text = target.read_text(encoding="utf-8") if target.is_file() else ""
-    missing = [line for line in dict.fromkeys("/" + path for path in paths) if line not in text.splitlines()]
-    if missing:
-        with open(target, "a", encoding="utf-8", newline="\n") as handle:
-            handle.write("\n" * (bool(text) and not text.endswith("\n")) + "".join(line + "\n" for line in missing))
+    key = git("rev-parse", "--absolute-git-dir", cwd=tree)
+    begin, end = f"# harness:begin {key}", f"# harness:end {key}"
+    lines = target.read_text(encoding="utf-8").splitlines() if target.is_file() else []
+    start = lines.index(begin) if begin in lines else len(lines)
+    stop = lines.index(end, start) + 1 if end in lines[start:] else start
+    kept = lines[start + 1:stop - 1] if stop > start else []
+    section = [begin, *dict.fromkeys([*kept, *("/" + path for path in paths)]), end]
+    if lines[start:stop] != section:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("\n".join([*lines[:start], *section, *lines[stop:]]) + "\n", encoding="utf-8", newline="\n")
 
 
 def within(tree: str, path: str) -> bool:
