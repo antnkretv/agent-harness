@@ -723,11 +723,21 @@ class Smoke:
             "verify_global_json", "src", "src/global.json").split(" - ")[0])
         sdk = run(["bash", ".harness/kit/utils/provisioning/scripts/ensure-dotnet-sdk.sh", "--repo", "src", "--no-runtimes"], self.repo)
         stack = run(["bash", ".harness/kit/utils/provisioning/scripts/ensure-stack.sh"], self.repo)
+        bare = self.work / "no-dotnet"
+        for folder in reversed(ENV["PATH"].split(os.pathsep)):
+            for tool in Path(folder).iterdir() if Path(folder).is_dir() else ():
+                if tool.name != "dotnet" and not (bare / tool.name).is_symlink():
+                    bare.mkdir(exist_ok=True)
+                    (bare / tool.name).symlink_to(tool)
+        sdkless = run(["bash", ".harness/kit/utils/provisioning/scripts/ensure-stack.sh"], self.repo,
+                      {"PATH": str(bare), "CI": "true", "DOTNET_ROOT": "", "DOTNET_INSTALL_DIR": str(bare)})
+        system = any(Path(folder, "dotnet").exists() for folder in ("/usr/share/dotnet", "/usr/lib/dotnet"))
         (self.repo / "src/global.json").write_text("{", encoding="utf-8")
         broken = run(["bash", ".harness/kit/utils/provisioning/scripts/ensure-stack.sh"], self.repo)
         self.restore()
         self.check("dotnet_unpinned", "src/global.json" in shown.stdout and sdk.returncode == 3 and stack.returncode == 3
                    and broken.returncode == 1)
+        self.check("dotnet_unpinned_no_sdk", system or sdkless.returncode == 1 and "ensure-dotnet-sdk.sh" in sdkless.stderr)
         self.check("dotnet_architecture_off", bool(apps) and all(app["entries"].get("architecture") == {"enabled": False}
                                                                            for app in apps))
         self.check("dotnet_format_off", all(app["entries"].get("format") == {"enabled": False} for app in apps))
