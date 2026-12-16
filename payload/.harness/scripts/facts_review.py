@@ -106,7 +106,26 @@ def task_terms(base: str, given: dict) -> dict:
 
 def round_limit(context) -> int | None:
     rounds = context.state.get("entry", {}).get("rounds", "max")
-    return None if rounds == "max" else int(rounds)
+    return None if rounds == "max" else int(rounds) + context.state.get("facts", {}).get("rounds_added", 0)
+
+
+def limited(context, spent: int) -> str:
+    limit = round_limit(context)
+    if limit is None or spent < limit:
+        return ""
+    asked = context.remembered("limit_asked") == context.head
+    if asked and context.remembered("limit_heard"):
+        context.keep(rounds_added=context.remembered("rounds_added", 0) + 1, limit_asked=None, limit_heard=None)
+        return ""
+    if not asked:
+        context.keep(limit_asked=context.head, limit_heard=None)
+    return msg("gate_round_limit", spent, limit)
+
+
+def heard(state: dict) -> None:
+    facts = state.get("facts", {})
+    if facts.get("limit_asked"):
+        facts["limit_heard"] = True
 
 
 def unreviewed(context) -> bool:
@@ -211,9 +230,8 @@ def round_outcome(context) -> Outcome | None:
     answered = max((moment(found[entry["id"]]["at"]) for entry in waiting
                     if found.get(entry["id"], {}).get("sha") == head), default=0)
     rounds = [item for item in state["rounds"] if item["head"] == head and moment(item["at"]) > answered]
-    limit, spent = round_limit(context), max(len(returned), requested(state["rounds"]))
-    if limit is not None and spent >= limit and (fixes or not rounds):
-        return end("blocked", msg("gate_round_limit", spent, limit))
+    if (fixes or not rounds) and (refusal := limited(context, max(len(returned), requested(state["rounds"])))):
+        return end("blocked", refusal)
     if fixes:
         return act("fix", {"ReviewPasses": ", ".join(fixes), "ChangeLink": pull.url})
     values = {"ReviewPasses": ", ".join(entry["id"] for entry in waiting)}
@@ -324,6 +342,12 @@ def request_round(context, step, args, head: str = ""):
     last = next((item for item in reversed(context.state["rounds"]) if item["head"] == head), {})
     waiting = pending(context)
     left = uncollected(context, head) if waiting else {}
+    found = current(context)
+    answered = max((moment(found[entry["id"]]["at"]) for entry in waiting if found.get(entry["id"], {}).get("sha") == head), default=0)
+    opened = any(item["head"] == head and moment(item["at"]) > answered for item in context.state["rounds"])
+    if waiting and not opened and not left \
+            and (refusal := limited(context, max(len(history(context)[1]), requested(context.state["rounds"])))):
+        raise RuntimeError(refusal)
     if left and not ancestor(context, left["head"], head):
         raise RuntimeError(msg("gate_round_uncollected", left["head"][:9]))
     if work := left.get("work") or last.get("mode") == "local" and "passes" not in last and prepared(context, head, moment(last["at"])):

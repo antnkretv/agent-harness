@@ -488,10 +488,16 @@ report("предел кругов берется из манифеста баз�
        (facts_review.round_limit(SimpleNamespace(state=defaulted)), facts_review.round_limit(SimpleNamespace(state=flagged))))
 
 
+def bounded(state: dict) -> SimpleNamespace:
+    facts = state.setdefault("facts", {})
+    return SimpleNamespace(state=state, head=HEAD, now=lambda: "2026-01-01T00:00:00+00:00",
+                           remembered=lambda name, default=None: facts.get(name, default), keep=lambda **fields: facts.update(fields))
+
+
 def limited(rounds: list[dict]):
     found = {"review": ({}, set(), []), "pending": [{"id": "code"}]}
-    context = SimpleNamespace(state={"entry": {"rounds": "3"}, "rounds": rounds}, pull=SimpleNamespace(number=1, url=""),
-                              head=HEAD, memo=lambda key, factory: found[key])
+    context = bounded({"entry": {"rounds": "3"}, "rounds": rounds})
+    vars(context).update(pull=SimpleNamespace(number=1, url=""), head=HEAD, memo=lambda key, factory: found[key])
     return facts_review.round_outcome(context)
 
 
@@ -500,6 +506,28 @@ retried = [{**spent[0], "mode": "remote", "reason": ""}] * 2 + [{**spent[0], "re
 carried = [{**spent[0], "mode": "remote", "reason": "", "carry": True}, *spent[1:]]
 report("предел кругов считает запрошенные круги без опубликованных вердиктов, повторы внешнего круга и перенос - не круги",
        ("end", "act", "act", "act"), (limited(spent).kind, limited(spent[:2]).kind, limited(retried).kind, limited(carried).kind))
+
+extended = bounded({"entry": {"rounds": "2"}, "rounds": []})
+facts_review.heard(extended.state)
+early = bool(facts_review.limited(extended, 2))
+silent = bool(facts_review.limited(extended, 2))
+facts_review.heard(extended.state)
+answered = facts_review.limited(extended, 2)
+facts_review.limited(extended, 3)
+facts_review.heard(extended.state)
+extended.head = "1" * 40
+moved_on = bool(facts_review.limited(extended, 3))
+report("предел кругов поднимает на круг только реплика человека после вопроса на пределе этой головы",
+       (True, True, "", 3, True), (early, silent, answered, facts_review.round_limit(extended), moved_on))
+direct = bounded({"entry": {"rounds": "1"}, "rounds": [{**spent[1], "passes": ["code"]}], "agent": "claude-code"})
+vars(direct).update(pull=SimpleNamespace(number=1, url=""), steps=[], data={"path": ""},
+                    memo=lambda key, factory: {"review": ({}, set(), []), "pending": [{"id": "code"}]}[key])
+try:
+    facts_review.request_round(direct, None, SimpleNamespace(local=""), head=HEAD)
+    capped = ""
+except RuntimeError as error:
+    capped = str(error)
+report("прямой запрос круга сверх предела без ответа человека получает вопрос на пределе", True, "1" in capped and bool(capped))
 
 
 def moved(rounds: list[dict], descends: bool):

@@ -834,6 +834,7 @@ def on_prompt(root: Path, transcript: str = "", prompt: str = "") -> str:
             state.pop("muted", None)
             if pipeline_facts.produced(pipeline_steps(state), "clarified"):
                 facts_change.answered(state)
+            facts_review.heard(state)
         session_log.noted(state, transcript)
 
     if current:
