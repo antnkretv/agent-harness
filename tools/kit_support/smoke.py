@@ -894,6 +894,10 @@ class Smoke:
         self.check("title_issue_key", rendered.returncode == 0 and rendered.stdout.startswith("PROJ-1 feat(pms)"))
         printed = run(templates + ["commit/title", "--set", "Type=feat", "--set", "Summary=проверка"], self.repo).stdout.strip()
         self.check("title_printed", printed == "PROJ-1 feat: проверка")
+        keyed = {key: run(templates + ["commit/title", "--set", "Type=feat", "--set", f"IssueKey={key}", "--set", "Summary=ключ"],
+                          self.repo) for key in ("PROJ-1", "PROJ-2")}
+        self.check("title_issue_given", keyed["PROJ-1"].stdout.strip() == "PROJ-1 feat: ключ" and keyed["PROJ-2"].returncode != 0
+                   and "PROJ-2" in keyed["PROJ-2"].stdout + keyed["PROJ-2"].stderr)
         for subject, code in (("PROJ-1 feat(pms): проверка", 0), ("feat: проверка", -1)):
             render = templates + ["commit/message", "--set", f"CommitSubject={subject}", "--set", "CommitBody="]
             self.expect(step("title_message", subject), render, code)
