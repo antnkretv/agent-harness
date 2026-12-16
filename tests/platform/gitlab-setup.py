@@ -52,6 +52,12 @@ report("токен Developer не задает переменные конвей
 report("роль Owner, унаследованная от группы, засчитывается", 0, problems("owner", 50))
 report("токен вне участников проекта отклонен", 1, problems("maintainer", None))
 report("роль переменных developer отклонена", 1, problems("developer", 40))
+adapter = gitlab_adapter.GitLabForge({"project": "group/project", "url": "https://gitlab.example.com"})
+adapter.project = {}
+adapter._call = lambda method, resource, *rest, **options: {"id": 5}
+adapter._request = lambda method, path, *rest, **options: {"access_level": 30}
+report("непрочитанная роль переменных названа с нужной ролью", True,
+       gitlab_adapter.msg("gitlab_role_unread") in adapter.setup_problems()[0])
 
 adapter = gitlab_adapter.GitLabForge({"project": "group/project", "url": "https://gitlab.example.com"})
 adapter.trusted_branch = lambda event=None: "develop"

@@ -314,7 +314,7 @@ class GitLabForge(forge.Forge):
         token = ROLES.get(int(level), "-")
         if role in TRUSTED_VARIABLE_ROLES and token in TRUSTED_VARIABLE_ROLES:
             return []
-        return [msg("gitlab_setup_variable_role", role or "-", token)]
+        return [msg("gitlab_setup_variable_role", role or msg("gitlab_role_unread"), token)]
 
     def owner_steps(self) -> str:
         return msg("gitlab_owner_steps")
