@@ -698,7 +698,8 @@ class Smoke:
         self.commit("chore: файл комплекта стал файлом проекта")
 
     def node(self) -> None:
-        """Граница слоев ESLint отказывает на импорте из домена, а гейт адаптера - на конфиге без слоев."""
+        """Граница слоев ESLint отказывает на импорте из домена, и в слоях от корня приложения, и в плоском src, а гейт
+        адаптера - на конфиге без слоев."""
         config_path = "apps/web/eslint.config.js"
         self.plant("leak.ts", "apps/web/src/domain/leak.ts")
         self.expect("node_boundary", ["npm", "run", "check"], -1, self.repo / "apps/web", "no-restricted-imports")
@@ -707,6 +708,18 @@ class Smoke:
         self.expect("node_wiring", [sys.executable, ".harness/kit/scripts/check/check-node-adapter.py"], -1,
                     reason="layerBoundaries")
         self.restore()
+        layered = self.read(config_path)
+        rooted = layered.replace('source: "src"', 'source: "."').replace('name: "', 'name: "src/')
+        flat = layered.replace('{ name: "domain", patterns: [{ regex: "(^|[/@])(application|ui)(/|$)" }] },', "").replace(
+            '{ name: "application", patterns: [{ regex: "(^|[/@])ui(/|$)" }] },', '{ name: ".", patterns: [{ regex: "(^|[/@])ui(/|$)" }] },')
+        for shape, config, leak, ui in (("rooted", rooted, "src/domain/leak.ts", "../ui"), ("flat", flat, "src/leak.ts", "./ui")):
+            self.write(config_path, config)
+            self.plant("leak.ts", "apps/web/" + leak)
+            self.write("apps/web/" + leak, self.read("apps/web/" + leak).replace("../ui", ui))
+            self.expect(step("node_layer_source", shape), [sys.executable, ".harness/kit/scripts/check/check-node-adapter.py"])
+            self.expect(step("node_layer_boundary", shape), ["npm", "run", "check"], -1, self.repo / "apps/web",
+                        "no-restricted-imports")
+            self.restore()
         copy = self.work / "node-copy"
         run(["git", "worktree", "add", "-q", "--detach", str(copy)], self.repo)
         run([sys.executable, LOADER, "install"], copy)
