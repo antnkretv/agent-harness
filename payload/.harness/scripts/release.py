@@ -203,6 +203,7 @@ def command_report(args: argparse.Namespace, *, preamble: tuple[str, ...] = (), 
         forge.set_output("title", head)
         forge.set_output("status", ("rollback" if rollback else "release") + ("-failure" if failed else ""))
         forge.set_output("failed", failed)
+        forge.set_output("change", "" if rollback else str(forge.change_in_message(git("log", "-1", "--format=%B", args.ref)) or ""))
     print(head)
     print(body)
 

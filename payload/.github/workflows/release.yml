@@ -166,6 +166,7 @@ jobs:
           NOTIFY_KIND: release
           NOTIFY_TITLE: ${{ steps.report.outputs.title }}
           NOTIFY_STATUS: ${{ steps.report.outputs.status }}
+          NOTIFY_FORGE_CHANGE: ${{ steps.report.outputs.change }}
           SECRET_NAME_1: ${{ steps.channels.outputs.secret-1 }}
           SECRET_VALUE_1: ${{ secrets[steps.channels.outputs.secret-1] }}
         run: |
