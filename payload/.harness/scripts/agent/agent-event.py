@@ -387,6 +387,21 @@ def publish_reply(event, template: str, text: str, marker: str) -> None:
         forge.comment(event.number, body, marker)
 
 
+def report_failure(event, workdir: str, model: str = "") -> None:
+    text = text_templates.render("comment/note", {
+        "NoteType": text_templates.choice("NoteType", "progress"), "AgentReply": msg("event_pipeline_failed"),
+        "SessionModel": model or "-", "SessionLink": agent_provider.session_link() or "-",
+        "SHA": (git("rev-parse", "HEAD", cwd=workdir, check=False) if workdir else "") or "-"})
+    body = text_templates.published("comment/note", text)
+    try:
+        if event.target == "issue":
+            tracker.comment_issue(str(event.number), body)
+        else:
+            forge.comment(event.number, body)
+    except REPLY_ERRORS as error:
+        print(forge.annotation("error", str(error)))
+
+
 def command_session(args: argparse.Namespace) -> int:
     try:
         event = forge.event()
@@ -415,6 +430,7 @@ def command_session(args: argparse.Namespace) -> int:
                                                         "EventNumber": str(event.number), "EventRef": reference(event)})
     except (RuntimeError, OSError, ValueError) as error:
         print(forge.annotation("error", str(error)))
+        report_failure(event, "")
         return 1
     if reply:
         try:
@@ -436,6 +452,7 @@ def command_session(args: argparse.Namespace) -> int:
         for _ in range(2):
             code = subprocess.run(command, check=False).returncode
             if code:
+                report_failure(event, args.workdir, fields["model"])
                 return code
             try:
                 text = text_templates.render("comment/note", {
@@ -499,6 +516,8 @@ def command_session(args: argparse.Namespace) -> int:
     with open(args.log, "a", encoding="utf-8") as output:
         output.write("\n" + json.dumps(result) + "\n")
     print(result["result"], flush=True)
+    if code not in (0, UNCHECKED):
+        report_failure(event, args.workdir, result["model"])
     return 0 if waiting else code
 
 
