@@ -322,13 +322,13 @@ def request_round(context, step, args, head: str = ""):
         draft = next(((stage, item) for stage, item in context.steps if "change-open" in item.get("done", [])))
         raise RuntimeError(context.answer(*draft, act("draft", draft_values(context))).text)
     last = next((item for item in reversed(context.state["rounds"]) if item["head"] == head), {})
-    left = uncollected(context, head)
+    waiting = pending(context)
+    left = uncollected(context, head) if waiting else {}
     if left and not ancestor(context, left["head"], head):
         raise RuntimeError(msg("gate_round_uncollected", left["head"][:9]))
     if work := left.get("work") or last.get("mode") == "local" and "passes" not in last and prepared(context, head, moment(last["at"])):
         review = next(((stage, item) for stage, item in context.steps if "reviewed" in item.get("done", [])))
         raise RuntimeError(context.answer(*review, act("collect", {"ChangeNumber": pull.number, "LocalWork": work})).text)
-    waiting = pending(context)
     local = args.local or ("direct" if context.state.get("entry", {}).get("review") == "local" and waiting else "")
     if local:
         text_templates.choice("LocalReason", local)

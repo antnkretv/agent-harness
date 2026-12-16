@@ -522,10 +522,11 @@ with tempfile.TemporaryDirectory() as folder:
             moved(left, False).kind, moved([{**left[0], "passes": ["code"]}], True).variant,
             moved([{**left[0], "passes": []}], True).variant))
 
-    redone = [{**left[0], "head": HEAD}] * 3
+    redone, waited = [{**left[0], "head": HEAD}] * 3, [{"id": "code"}]
     (work / "round.json").write_text(json.dumps({"head_sha": HEAD, "passes": [{"id": "code"}]}), encoding="utf-8")
     rerun = SimpleNamespace(pull=SimpleNamespace(number=1, url=""), state={"agent": "claude-code", "rounds": redone},
                             data={"path": str(work)}, steps=[("review", {"id": "review", "done": ["reviewed"]})],
+                            memo=lambda key, factory: {"review": ({}, set(), []), "pending": waited}[key],
                             answer=lambda stage, step, outcome: SimpleNamespace(text=outcome.variant))
     kept_workspace = task_workspace.Workspace
     task_workspace.Workspace = lambda path: SimpleNamespace(review=lambda data, head: work)
@@ -539,21 +540,23 @@ with tempfile.TemporaryDirectory() as folder:
     report("повторный запрос круга при готовом плане требует сбор, пересдача без сбора кругом не считается",
            ("collect", 0), (refused, facts_review.requested(redone)))
 
-    def rerequested(descends: bool) -> str:
+    def rerequested(descends: bool, local: str = "") -> str:
         rerun.state["rounds"] = left
         kept = task_workspace.Workspace, facts_review.ancestor
         task_workspace.Workspace = lambda path: SimpleNamespace(review=lambda data, head: work)
         facts_review.ancestor = lambda context, commit, of: descends
         try:
-            facts_review.request_round(rerun, None, SimpleNamespace(local=""), head=HEAD)
+            facts_review.request_round(rerun, None, SimpleNamespace(local=local), head=HEAD)
             return ""
         except RuntimeError as error:
             return str(error)
         finally:
             task_workspace.Workspace, facts_review.ancestor = kept
 
-    report("прямой запрос круга на новой голове поверх несобранного круга требует его сбор",
-           ("collect", True), (rerequested(True), "1" * 9 in rerequested(False)))
+    blocked = rerequested(True), "1" * 9 in rerequested(False)
+    waited.clear()
+    report("прямой запрос круга на новой голове поверх несобранного круга требует его сбор, перенос статусов - нет",
+           ("collect", True, ""), (*blocked, rerequested(True, "direct")))
 
 
 def unfetched(base, name):
