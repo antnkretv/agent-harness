@@ -308,6 +308,12 @@ def check_findings_gate() -> None:
     # Тело задачи - место, где отложенное живет по праву.
     expect_silent(SHARED_LINT, payload(announced, tools.prefix + tools.documents[0]))
 
+    opened = tools.prefix + (tools.opens or ("open_change",))[0]
+    report = f"## Самопроверка\n\n- 11. Второй источник истины: находка: общий хелпер беру {phrase}.\n\n## Что сделано\n\nПравка."
+    expect_silent(SHARED_LINT, payload(report, opened, template="change/description"))
+    if expect_json(SHARED_LINT, payload(report + f"\n\n{announced}", opened, template="change/description")).get("deny") is not True:
+        fail("shared forge text hook passed a deferral of the agent outside the report sections")
+
     # Вердикт круга пишет ревьюер: отказ от совета его словами автору не переписать.
     mark = tokens["localRound"]
     marker = next(iter(tokens["passMarkers"].values()))
