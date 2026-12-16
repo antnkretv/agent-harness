@@ -851,6 +851,7 @@ class Smoke:
         self.expect("gitlab_change", [sys.executable, ".harness/tests/gitlab-change.py"])
         self.expect("gitlab_setup", [sys.executable, ".harness/tests/gitlab-setup.py"])
         self.expect("gitlab_release_flow", [sys.executable, ".harness/tests/release-flow.py"])
+        self.expect("gitlab_issues", [sys.executable, ".harness/tests/gitlab-issues.py"])
 
     def linted(self, tool: str, title: str) -> str:
         payload = json.dumps({"tool_name": "mcp__gitlab__" + tool, "tool_input": {"title": title}}, ensure_ascii=False)

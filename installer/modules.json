@@ -107,6 +107,11 @@
           "adapter": "github_adapter.GitHubIssues",
           "requires": ["git/github"]
         },
+        "gitlab-issues": {
+          "title": "GitLab Issues",
+          "adapter": "gitlab_adapter.GitLabIssues",
+          "requires": ["git/gitlab"]
+        },
         "jira": {
           "title": "Jira",
           "adapter": "jira_adapter.JiraTracker",

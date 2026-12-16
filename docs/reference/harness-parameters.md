@@ -20,7 +20,7 @@
 | Область | Встроенная поддержка и границы |
 | --- | --- |
 | Стеки | Адаптеры .NET и TypeScript/npm ([стеки](#стеки-приложений)), остальное ставит проект |
-| Код, задачи и CI | Поставщик кода GitHub или GitLab, трекер GitHub Issues или Jira |
+| Код, задачи и CI | Поставщик кода GitHub или GitLab, трекер GitHub Issues, GitLab Issues или Jira |
 | Агент | Claude Code, Codex и Cursor CLI ([`agents`](#agents)) |
 | Машина | Linux, macOS и native Windows x64 с Git Bash |
 
@@ -332,13 +332,14 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 
 ### `tracker`
 
-Трекер задач: GitHub Issues берет репозиторий площадки, Jira - свой адрес и проекты. Модуль ставит гейт связи PR с задачей
+Трекер задач: GitHub Issues и GitLab Issues берут репозиторий площадки, Jira - свой адрес и проекты. Модуль ставит гейт связи PR с задачей
 `check-pr-issue-link.py`; задачи после мержа комплект не закрывает. Выключен - ветки задач и связь PR с
 задачей не проверяются.
 
 | Расширение | Что ставит |
 | --- | --- |
 | `tracker/github-issues` | GitHub Issues репозитория площадки, требует `git/github`: форма задачи `.harness/kit/templates/issue/request.md` |
+| `tracker/gitlab-issues` | GitLab Issues проекта площадки тем же `GITLAB_TOKEN`, требует `git/gitlab`: та же форма задачи |
 | `tracker/jira` | Jira Cloud или Data Center: форма задачи, адаптер `jira_adapter.py` |
 
 | Настройка | Вид | Форма | Что задает |

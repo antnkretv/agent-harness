@@ -117,7 +117,7 @@
     ".harness/lib/github_adapter.py": {"module": ["git/github", "tracker/github-issues"]},
     ".harness/lib/github_evidence.py": {"module": ["git/github", "tracker/github-issues"]},
     ".harness/lib/github_transport.py": {"module": ["git/github", "tracker/github-issues"]},
-    ".harness/lib/gitlab_adapter.py": {"module": "git/gitlab"},
+    ".harness/lib/gitlab_adapter.py": {"module": ["git/gitlab", "tracker/gitlab-issues"]},
     ".harness/lib/jira_adapter.py": {"module": "tracker/jira"},
     ".harness/messages.env": {"extend": ".harness/project/messages.env"},
     ".harness/methodology.json": {"render": true},
