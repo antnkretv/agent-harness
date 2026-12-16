@@ -629,7 +629,7 @@ def subagent_reply(pairs: list, prompt: str) -> str:
     found = next((said for asked, said in reversed(pairs) if wanted and wanted in asked and said), "")
     by_path = [said for asked, said in pairs if naming(prompt).search(asked)]
     seen = Path(prompt + ".named").read_text(encoding="utf-8").strip() if os.path.isfile(prompt + ".named") else "0"
-    return found or (by_path[-1] if len(by_path) > int(seen or 0) else "")
+    return found or next((said for said in reversed(by_path[int(seen or 0):]) if said), "")
 
 
 def naming(prompt: str) -> re.Pattern:

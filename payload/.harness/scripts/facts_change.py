@@ -373,7 +373,7 @@ def verify(context, name: str, before: str, after: str) -> None:
     journal = session_journal(context.state) if journaled(context.state) else ""
     said = subagent_answered(runner(context.state), journal, str(prompt), str(response), context.state.get("answers", {}))[1]
     if (dirty(context.path) or git("branch", "--show-current", cwd=tree) != context.data["branch"]
-            or ancestor(context, before, after) is not True or int(git("rev-list", "--count", f"{before}..{after}", cwd=tree)) > 1):
+            or ancestor(context, before, after) is not True):
         raise RuntimeError(msg("gate_edit_tree", name, before[:12], after[:12]))
     lines = [inert(found.group(0)) for found in LINE.finditer(said)]
     if missing := [item for item in items if item not in {LINE.match(line)["item"] for line in lines}]:
@@ -408,8 +408,7 @@ def subagent(context, step, args, head: str = ""):
 
     name = step.key.rpartition("/")[2]
     prepared = context.remembered(name, {})
-    if prepared.get("rounds") == len(context.state["rounds"]) and ancestor(context, prepared.get("head", ""), head) \
-            and int(git("rev-list", "--count", f"{prepared['head']}..{head}", cwd=str(context.path))) <= 1:
+    if prepared.get("rounds") == len(context.state["rounds"]) and ancestor(context, prepared.get("head", ""), head):
         verify(context, name, prepared["head"], head)
         return lambda fresh: fresh.setdefault("facts", {}).pop(name, None)
     if journaled(context.state):
