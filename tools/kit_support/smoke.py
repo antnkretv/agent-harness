@@ -814,6 +814,9 @@ class Smoke:
                    and self.said(".harness/kit/messages.env", "tracker_issue_unreadable", said[0]))
         self.token_source()
         self.settled("gitlab+jira")
+        for name in ("plan.json", "pipeline-audit.json", "code.stage"):
+            self.write(".review-round/" + name, "{}")
+        self.check("review_artifacts_clean", self.clean())
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
         self.expect("gitlab_change", [sys.executable, ".harness/tests/gitlab-change.py"])
 
