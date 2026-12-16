@@ -788,6 +788,10 @@ class Smoke:
         """Код и CI в GitLab, задачи в Jira: файлы GitHub не ставятся, verify проходит, повторный apply ничего не
         меняет, а самопроверки адаптеров GitLab и Jira проходят в установленном дереве."""
         self.bootstrap("git@gitlab.example.com:acme/platform/smoke.git")
+        own = "include:\n  - local: ci/build.yml\n\nunit:\n  script: [make test]\n"
+        self.write(".gitlab-ci.yml", own)
+        self.write("ci/build.yml", "build:\n  script: [make]\n")
+        self.commit("chore: конвейер проекта")
         answers = (SMOKE_ANSWERS[0], "git=gitlab",
                    "git.extensions.gitlab.settings.project=acme/platform/smoke",
                    "git.extensions.gitlab.settings.url=https://gitlab.example.com", "modules.tracker=jira",
@@ -796,6 +800,7 @@ class Smoke:
         if not self.configure("gitlab_configure", *answers):
             return
         include = self.read(".gitlab-ci.yml")
+        self.check("gitlab_own_moved", (self.repo / ".gitlab/ci/project.yml").is_file() and self.read(".gitlab/ci/project.yml") == own)
         self.check("gitlab_files", (self.repo / GITLAB_CI).is_file()
                    and not (self.repo / ".github" / "workflows").exists()
                    and all(f"local: .gitlab/ci/{name}.yml" in include for name in GITLAB_PIPELINES))

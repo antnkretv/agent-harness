@@ -12,6 +12,7 @@ from .documents import (DROPPED, block_of, compose, converted, entry_markers, ho
 from .render import AGENT_SERVERS, server_clashes
 from .resources import (
     GITIGNORE,
+    PROJECT_BLOCK,
     Item,
     POSIX_MODES,
     Refusal,
@@ -24,6 +25,9 @@ from .resources import (
     tracks_modes,
 )
 
+
+
+GITLAB_ROOT, GITLAB_OWN = ".gitlab-ci.yml", ".gitlab/ci/project{}.yml"
 
 
 def version_tuple(text: str) -> tuple[int, ...]:
@@ -197,6 +201,15 @@ class Installer:
             self.write(item.path, content, item.executable)
             self.report.append((item.path, msg("state_created")))
 
+    def gitlab_own(self, current: str) -> str:
+        number = 1
+        while (self.root / (own := GITLAB_OWN.format(f"-{number}" if number > 1 else ""))).exists():
+            number += 1
+        self.write(own, current.encode("utf-8"), False)
+        self.report.append((own, msg("state_created")))
+        begin, end = markers(GITLAB_ROOT, PROJECT_BLOCK)
+        return f"{begin}\n  - local: {own}\n    rules:\n      - if: $HARNESS_PIPELINE == null\n{end}\n"
+
     def block(self, item: Item, previous: dict) -> None:
         target = self.root / item.path
         text = item.content.decode("utf-8")
@@ -211,6 +224,8 @@ class Installer:
             return
         current = target.read_text(encoding="utf-8")
         found = block_of(current, begin, end)
+        if item.path == GITLAB_ROOT and found is None and current.strip():
+            current = self.gitlab_own(current)
         clashes = server_clashes(current, new_block) if found is None and AGENT_SERVERS.get(item.path) == "codex" else []
         if clashes:
             named = ", ".join(msg("state_server_same", name) if not other else msg("state_server_second", name, other)
