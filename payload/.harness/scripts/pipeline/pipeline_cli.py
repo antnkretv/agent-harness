@@ -32,7 +32,8 @@ def main() -> int:
         import pipeline_next
         return pipeline_next.cli(sys.argv[2:])
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=("next", "plan", "run", "verify", "audit", "check-ready", "ready"))
+    commands = ("plan", "run", "verify", "audit", "check-ready", "ready")
+    parser.add_argument("command", choices=commands, metavar="{" + ",".join(("next", *commands)) + "}")
     parser.add_argument("pipeline")
     parser.add_argument("--task", default="")
     parser.add_argument("--workdir", default="")
@@ -50,8 +51,6 @@ def main() -> int:
     parser.add_argument("--required-check", action="append", default=[])
     parser.add_argument("--timeout-minutes", type=float, default=25)
     args = parser.parse_args()
-    if args.command == "next":
-        parser.error(msg("pipeline_next_first"))
     from facts_review import task_default
 
     args.gated = task_default(args.base or "origin/" + BASE_BRANCH, "checks") == "ci"
