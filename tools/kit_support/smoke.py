@@ -44,7 +44,8 @@ SELF_TESTS = (("self_manifest", ["bash", ".harness/tests/manifest.sh"]),
               ("self_hooks", [sys.executable, ".harness/tests/hooks.py"]),
               ("self_review_plan", [sys.executable, ".harness/tests/review-plan.py"]),
               ("self_agent_run", [sys.executable, ".harness/tests/agent-run.py"]),
-              ("self_text_forms", [sys.executable, ".harness/tests/text-forms.py"]))
+              ("self_text_forms", [sys.executable, ".harness/tests/text-forms.py"]),
+              ("self_agent_cli", [sys.executable, ".harness/tests/agent-cli.py"]))
 
 ENV = {**{key: value for key, value in os.environ.items() if key != "HARNESS_AGENT_RUN"
           and not key.startswith("HARNESS_TASK_") and not key.endswith("_TOKEN")
