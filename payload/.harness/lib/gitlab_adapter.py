@@ -600,7 +600,7 @@ class GitLabForge(forge.Forge):
                            member=calls and self._member(user.get("id")), bot=bot, body=body, labels=labels, sha=sha,
                            run="", id=key, at=at)
 
-    def ensure_event_hook(self) -> None:
+    def ensure_event_hook(self) -> str:
         branch = self.trusted_branch()
         target = f"{self._api()}/projects/{self._project()['id']}/ref/{quoted(branch)}/trigger/pipeline?token="
         marked = "&" + urllib.parse.urlencode({f"variables[{MARK}]": "1"})
@@ -625,6 +625,7 @@ class GitLabForge(forge.Forge):
         for hook in hooks:
             if hook.get("id") != kept.get("id"):
                 self._request("DELETE", f"hooks/{hook['id']}", ok=(200, 204))
+        return str((trigger.get("owner") or {}).get("username") or self.login())
 
     def _api(self) -> str:
         return (os.environ.get("CI_API_V4_URL") or f"{self.server()}/api/v4").rstrip("/")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Настройка GitLab: кто может поднять рабочий конвейер комплекта.
+"""Настройка GitLab: кто может поднять рабочий конвейер комплекта и от чьего имени идут конвейеры событий.
 
 Конвейеры событий и работ несут переменные HARNESS_*. Их задает только роль не ниже минимальной роли
 переменных проекта, поэтому и она, и роль учетной записи GITLAB_TOKEN должны быть maintainer или owner.
@@ -52,6 +52,17 @@ report("токен Developer не задает переменные конвей
 report("роль Owner, унаследованная от группы, засчитывается", 0, problems("owner", 50))
 report("токен вне участников проекта отклонен", 1, problems("maintainer", None))
 report("роль переменных developer отклонена", 1, problems("developer", 40))
+
+adapter = gitlab_adapter.GitLabForge({"project": "group/project", "url": "https://gitlab.example.com"})
+adapter.trusted_branch = lambda event=None: "develop"
+adapter.project = {"id": 1}
+adapter._pages = lambda path: {"triggers": [{"description": "harness-events", "token": "t" * 30, "owner": {"username": "owner"}}],
+                               "hooks": []}[path]
+adapter._request = lambda method, path, *rest, **options: {"id": 3}
+report("вебхук событий называет владельца токена триггера", "owner", adapter.ensure_event_hook())
+adapter._pages = lambda path: []
+adapter.user = "runner"
+report("новый токен триггера принадлежит учетной записи токена forge-setup", "runner", adapter.ensure_event_hook())
 
 print()
 if failed:

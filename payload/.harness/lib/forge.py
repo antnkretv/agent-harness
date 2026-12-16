@@ -343,8 +343,8 @@ class Forge:
     def earlier_run(self) -> str:
         return ""
 
-    def ensure_event_hook(self) -> None:
-        return None
+    def ensure_event_hook(self) -> str:
+        return ""
 
     def owner_steps(self) -> str:
         return ""
