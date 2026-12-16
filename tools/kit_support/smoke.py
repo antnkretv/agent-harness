@@ -478,6 +478,32 @@ class Smoke:
             self.expect(step("python_search", name), ["bash", "-c", probe], code, reason=said,
                         env={**env, "PATH": f"{path}{os.pathsep}{system}"})
 
+    def reinstalled(self) -> None:
+        """Хуки checkout и merge ставят слой заново, только если lock.json или манифест изменились или нет записи
+        установки, которую пишет установщик."""
+        traced = self.work / "traced-python"
+        traced.mkdir()
+        (traced / "python3").write_text(f'#!/bin/sh\necho "$*" >> "{traced}/calls"\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
+        (traced / "python3").chmod(0o755)
+        env = {"PATH": f"{traced}{os.pathsep}{ENV['PATH']}"}
+
+        def installs(*commands: list[str]) -> int:
+            (traced / "calls").unlink(missing_ok=True)
+            for command in commands:
+                run(command, self.repo, env)
+            calls = traced / "calls"
+            return calls.read_text(encoding="utf-8").count("ah.py install") if calls.is_file() else 0
+
+        run(["git", "switch", "-qc", "same"], self.repo)
+        self.write("README.md", "# smoke same\n")
+        self.commit("docs: правка вне комплекта")
+        self.check("hooks_unchanged_skip", installs(["git", "switch", "-q", "develop"], ["git", "switch", "-qc", "merged"],
+                                                    ["git", "merge", "-q", "--ff-only", "same"]) == 0)
+        record_path(self.repo).unlink()
+        self.check("hooks_unrecorded_install", installs(["git", "switch", "-q", "develop"]) == 1 and record_path(self.repo).is_file())
+        self.check("hooks_changed_install", installs(["git", "switch", "-q", "--detach", self.base], ["git", "switch", "-q", "develop"]) == 1)
+        run(["git", "branch", "-qD", "same", "merged"], self.repo)
+
     def refusals(self) -> None:
         """Каждый класс гейта отказывает на заведомом нарушении и называет его."""
         check = ".harness/kit/scripts/check/"
@@ -1308,6 +1334,7 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         ENV.update(isolated(Path(folder) / "home"))
         scenario = Smoke(kit_folder, adapters, Path(folder))
         if scenario.install():
+            scenario.reinstalled()
             scenario.gates()
             scenario.interpreter()
             scenario.refusals()
