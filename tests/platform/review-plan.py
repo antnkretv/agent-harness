@@ -484,6 +484,21 @@ flagged = {"entry": facts_review.task_terms("probe-base", {"rounds": "2"})}
 report("предел кругов берется из манифеста базы, флаг --rounds его перекрывает", (3, 2),
        (facts_review.round_limit(SimpleNamespace(state=defaulted)), facts_review.round_limit(SimpleNamespace(state=flagged))))
 
+
+def limited(rounds: list[dict]):
+    found = {"review": ({}, set(), []), "pending": [{"id": "code"}]}
+    context = SimpleNamespace(state={"entry": {"rounds": "3"}, "rounds": rounds}, pull=SimpleNamespace(number=1, url=""),
+                              head=HEAD, memo=lambda key, factory: found[key])
+    return facts_review.round_outcome(context)
+
+
+spent = [{"head": f"{n:040x}", "at": "2026-01-01T00:00:00+00:00", "mode": "local", "reason": "direct"} for n in range(3)]
+retried = [{**spent[0], "mode": "remote", "reason": ""}] * 2 + [{**spent[0], "reason": "unavailable"}, spent[1]]
+carried = [{**spent[0], "mode": "remote", "reason": "", "carry": True}, *spent[1:]]
+report("предел кругов считает запрошенные круги без опубликованных вердиктов, повторы внешнего круга и перенос - не круги",
+       ("end", "act", "act", "act"), (limited(spent).kind, limited(spent[:2]).kind, limited(retried).kind, limited(carried).kind))
+
+
 modes = []
 for review in (False, True):
     facts_review.base_manifest = lambda base, name, review=review: {"modules": {"ci": {"enabled": True, "extensions": {

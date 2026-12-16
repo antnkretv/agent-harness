@@ -369,7 +369,7 @@ Jira связывает с задачей сама по ключу. Без `trac
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `agents.rounds` | `decision` | `number` | предел кругов ревью с правками, флаг `--rounds` скилла перекрывает |
+| `agents.rounds` | `decision` | `number` | предел кругов ревью, флаг `--rounds` скилла перекрывает |
 | `agents/claude-code.cli` | `decision` | `text` | версия CLI Claude Code в CI или `latest`, пишется при `ci/review`, `ci/issue` или `ci/alerts` |
 | `agents/codex.cli` | `decision` | `text` | версия CLI Codex в CI или `latest`, пишется при `ci/review`, `ci/issue` или `ci/alerts` |
 | `agents/cursor.cli` | `decision` | `text` | версия CLI Cursor в CI или `latest`, пишется при `ci/review`, `ci/issue` или `ci/alerts` |

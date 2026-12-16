@@ -172,6 +172,12 @@ def prepared(context, head: str, since: float = 0.0, passes: tuple = ()) -> str:
     return str(plan.parent)
 
 
+def requested(rounds: list[dict]) -> int:
+    return sum(not item.get("carry") and not (before and before["head"] == item["head"] and before["mode"] == "remote"
+                                              and not before.get("carry"))
+               for before, item in zip([{}, *rounds], rounds))
+
+
 def round_outcome(context) -> Outcome | None:
     import review_evidence
     state, pull, head, found, waiting = context.state, context.pull, context.head, current(context), pending(context)
@@ -191,15 +197,15 @@ def round_outcome(context) -> Outcome | None:
         return carry(context)
     fixes = [entry["id"] for entry in waiting
              if found.get(entry["id"], {}).get("state") == "changes" and fresh(found[entry["id"]])]
-    limit = round_limit(context)
-    if limit is not None and len(returned) >= limit and (fixes or head not in returned):
-        return end("blocked", msg("gate_round_limit", len(returned), limit))
-    if fixes:
-        return act("fix", {"ReviewPasses": ", ".join(fixes), "ChangeLink": pull.url})
-    values = {"ReviewPasses": ", ".join(entry["id"] for entry in waiting)}
     answered = max((moment(found[entry["id"]]["at"]) for entry in waiting
                     if found.get(entry["id"], {}).get("sha") == head), default=0)
     rounds = [item for item in state["rounds"] if item["head"] == head and moment(item["at"]) > answered]
+    limit, spent = round_limit(context), max(len(returned), requested(state["rounds"]))
+    if limit is not None and spent >= limit and (fixes or not rounds):
+        return end("blocked", msg("gate_round_limit", spent, limit))
+    if fixes:
+        return act("fix", {"ReviewPasses": ", ".join(fixes), "ChangeLink": pull.url})
+    values = {"ReviewPasses": ", ".join(entry["id"] for entry in waiting)}
     if not rounds:
         return act("request", values)
     last = rounds[-1]
@@ -300,11 +306,11 @@ def request_round(context, step, args, head: str = ""):
     if pull is None:
         draft = next(((stage, item) for stage, item in context.steps if "change-open" in item.get("done", [])))
         raise RuntimeError(context.answer(*draft, act("draft", draft_values(context))).text)
-    ordered = context.state.get("entry", {}).get("review") == "local" and pending(context)
-    local = args.local or ("direct" if ordered else "")
+    waiting = pending(context)
+    local = args.local or ("direct" if context.state.get("entry", {}).get("review") == "local" and waiting else "")
     if local:
         text_templates.choice("LocalReason", local)
-    entry = {"head": head, "at": context.now(), "mode": "local", "reason": local}
+    entry = {"head": head, "at": context.now(), "mode": "local", "reason": local, **({} if waiting else {"carry": True})}
     if not local:
         try:
             forge.request_review(pull.number)
