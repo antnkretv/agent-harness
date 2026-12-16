@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from session_results import session_result
+from session_results import failure_reason, session_result
 
 import agent_provider
 import review_evidence
@@ -643,14 +643,14 @@ def head_results(head: str) -> dict[str, forge.Check] | None:
         return None
 
 
-def why_missing(entry: dict, results: dict[str, str], outputs: dict[str, str]) -> str:
+def why_missing(entry: dict, results: dict[str, str], outputs: dict[str, str], reason: str = "") -> str:
     job = entry.get("job", "")
     stage = outputs.get(f"failure_stage_{entry.get('id', '')}", "")
     result = results.get(job, "") if entry.get("run") else "skipped"
     if stage == "checkout":
         return msg("round_why_checkout", job)
     if stage == "action":
-        return msg("round_why_action", job)
+        return msg("round_why_action", job) + (f": {reason}" if reason else "")
     if result == "success":
         return msg("round_why_silent", job)
     if result == "cancelled":
@@ -715,7 +715,8 @@ def verify(args: argparse.Namespace, lines: list[str]) -> str:
                 report("error", msg("round_pass_unpublished", entry.get("id", ""), entry.get("result", "")))
                 lines.append(msg("round_report_pass", title, msg("round_why_unpublished")))
             continue
-        why = msg("round_why_foreign", result.url, entry.get("job", "")) if foreign else why_missing(entry, results, outputs)
+        why = msg("round_why_foreign", result.url, entry.get("job", "")) if foreign else why_missing(
+            entry, results, outputs, failure_reason(deferred_result(args.plan, entry.get("id", ""))))
         report("error", msg("round_pass_missing", entry.get("id", ""), entry.get("result", ""), why, entry.get("job", "")))
         lines.append(msg("round_report_pass", title, why))
     say(TOOL, msg("round_results_title", head[:7]))

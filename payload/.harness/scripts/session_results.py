@@ -8,6 +8,15 @@ def session_result(log_path: str) -> dict | None:
         return parse_session_result(handle.read())
 
 
+def failure_reason(log_path: str) -> str:
+    try:
+        found = session_result(log_path)
+    except OSError:
+        return ""
+    lines = str(found.get("result") or "").strip().splitlines() if found and found.get("is_error") else []
+    return lines[0] if lines else ""
+
+
 def parse_session_result(text: str) -> dict | None:
     for row in reversed(text.splitlines()):
         try:
