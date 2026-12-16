@@ -51,13 +51,13 @@ def release(*args: str) -> subprocess.CompletedProcess:
                           text=True, encoding="utf-8", check=False)
 
 
-def outputs(mode: str, ref: str) -> dict[str, str]:
+def outputs(mode: str, ref: str, tag: str = "v9.9.9") -> dict[str, str]:
     with tempfile.TemporaryDirectory() as folder:
         out = Path(folder) / "output"
         out.touch()
         env = {**os.environ, "GITLAB_CI": "true", "HARNESS_DOTENV": str(out)} if GITLAB else {
             **os.environ, "GITHUB_ACTIONS": "true", "GITHUB_OUTPUT": str(out), "GITHUB_STEP_SUMMARY": str(Path(folder) / "summary")}
-        done = subprocess.run([sys.executable, str(KIT / "scripts" / "release.py"), "report", "--mode", mode, "--tag", "v9.9.9",
+        done = subprocess.run([sys.executable, str(KIT / "scripts" / "release.py"), "report", "--mode", mode, "--tag", tag,
                                "--ref", ref, "--deploy", "failure", "--tagged", "skipped"], cwd=ROOT, env=env,
                               capture_output=True, text=True, encoding="utf-8", check=False)
         if done.returncode:
@@ -75,8 +75,12 @@ git("tag", "v0.0.1", git("commit-tree", empty, "-m", "chore: до установ
 git("tag", "v0.0.2", "HEAD")
 try:
     before = release("next", "--version", "0.0.1")
-    report("откат на тег до установки harness отклонен планом", (1, True),
-           (before.returncode, msg("release_rollback_unharnessed", "v0.0.1") in before.stdout + before.stderr))
+    report("откат на тег до установки harness отклонен планом, план назван", (1, True, True),
+           (before.returncode, msg("release_rollback_unharnessed", "v0.0.1") in before.stdout + before.stderr,
+            "RELEASE_MODE=rollback" in before.stdout))
+    refused = outputs("rollback", "v0.0.1", "v0.0.1")
+    report("отчет отклоненного отката - провал с причиной", ("rollback-failure", msg("release_rollback_unharnessed", "v0.0.1")),
+           (refused.get("status"), refused.get("failed")))
     report("откат на тег с harness спланирован", "RELEASE_MODE=rollback",
            next((line for line in release("next", "--version", "0.0.2").stdout.splitlines() if line.startswith("RELEASE_MODE=")), ""))
 finally:

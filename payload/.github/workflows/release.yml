@@ -131,7 +131,7 @@ jobs:
 
   report:
     needs: [plan, deploy, tag, back-merge]
-    if: always() && needs.plan.result == 'success' && needs.plan.outputs.mode != 'released'
+    if: always() && needs.plan.outputs.mode != '' && needs.plan.outputs.mode != 'released'
     runs-on: {{harness.runner.release}}
     timeout-minutes: 10
     permissions:

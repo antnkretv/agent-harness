@@ -36,9 +36,11 @@ def plan(ref: str, major: bool, version: str = "", *,
         tag = prefix + version.removeprefix("v")
         if tag not in {name for _, name in known}:
             fail("release_no_such_tag", tag)
-        if not git("cat-file", "-t", f"{tag}:{LOADER}", check=False):
+        found = {"mode": "rollback", "tag": tag, "previous": "", "sha": git("rev-parse", f"{tag}^{{commit}}")}
+        if not harnessed(tag):
+            output_plan(dict(found), prefix=prefix)
             fail("release_rollback_unharnessed", tag)
-        return {"mode": "rollback", "tag": tag, "previous": "", "sha": git("rev-parse", f"{tag}^{{commit}}")}
+        return found
 
     sha = git("rev-parse", f"{ref}^{{commit}}")
     own = versions(prefix, "--points-at", ref)
@@ -60,6 +62,10 @@ def plan(ref: str, major: bool, version: str = "", *,
     else:
         number = (base_major, base_minor, base_patch + 1)
     return {"mode": "release", "tag": prefix + ".".join(map(str, number)), "previous": previous, "sha": sha}
+
+
+def harnessed(tag: str) -> bool:
+    return bool(git("cat-file", "-t", f"{tag}:{LOADER}", check=False))
 
 
 def linked_issues(prs: set[int], *, closing: bool) -> set[str]:
@@ -194,7 +200,8 @@ def report_text(args: argparse.Namespace, rollback: bool, failed: str, *, back_m
 
 def command_report(args: argparse.Namespace, *, preamble: tuple[str, ...] = (), back_merge: bool = True) -> None:
     rollback = args.mode == "rollback"
-    failed = failed_stage(rollback, *results(args), build=args.build)
+    failed = msg("release_rollback_unharnessed", args.tag) if rollback and not harnessed(args.tag) else \
+        failed_stage(rollback, *results(args), build=args.build)
     head = title(rollback, not failed, args.tag)
     body = "\n".join([*preamble, report_text(args, rollback, failed, back_merge=back_merge)])
     if args.body_file:
