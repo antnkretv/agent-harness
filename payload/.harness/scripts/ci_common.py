@@ -261,6 +261,9 @@ def install_kit(tree: str) -> subprocess.CompletedProcess | None:
                           encoding="utf-8", errors="replace", check=False)
 
 
+EXCLUDE_TRIES, EXCLUDE_PAUSE = 300, 0.05
+
+
 def place_trusted(tree: str) -> None:
     record = installed_record()
     kit = os.path.join(ROOT, KIT_LINK)
@@ -293,14 +296,28 @@ def excluded(tree: str, paths: list[str]) -> None:
     target = Path(tree, git("rev-parse", "--git-path", "info/exclude", cwd=tree))
     key = git("rev-parse", "--absolute-git-dir", cwd=tree)
     begin, end = f"# harness:begin {key}", f"# harness:end {key}"
-    lines = target.read_text(encoding="utf-8").splitlines() if target.is_file() else []
-    start = lines.index(begin) if begin in lines else len(lines)
-    stop = lines.index(end, start) + 1 if end in lines[start:] else start
-    kept = lines[start + 1:stop - 1] if stop > start else []
-    section = [begin, *dict.fromkeys([*kept, *("/" + path for path in paths)]), end]
-    if lines[start:stop] != section:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text("\n".join([*lines[:start], *section, *lines[stop:]]) + "\n", encoding="utf-8", newline="\n")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    lock = target.with_name(target.name + ".lock")
+    for _ in range(EXCLUDE_TRIES):
+        try:
+            handle = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+            break
+        except FileExistsError:
+            time.sleep(EXCLUDE_PAUSE)
+    else:
+        raise FileExistsError(str(lock))
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as out:
+            lines = target.read_text(encoding="utf-8").splitlines() if target.is_file() else []
+            start = lines.index(begin) if begin in lines else len(lines)
+            stop = lines.index(end, start) + 1 if end in lines[start:] else len(lines)
+            kept = lines[start + 1:stop - (end in lines[start:])]
+            out.write("\n".join([*lines[:start], begin, *dict.fromkeys([*kept, *("/" + path for path in paths)]), end,
+                                 *lines[stop:]]) + "\n")
+        os.replace(lock, target)
+    except BaseException:
+        lock.unlink(missing_ok=True)
+        raise
 
 
 def within(tree: str, path: str) -> bool:

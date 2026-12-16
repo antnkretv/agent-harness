@@ -52,6 +52,15 @@ with tempfile.TemporaryDirectory() as folder:
     place_trusted(tree)
     report("повтор не меняет исключения", first, exclude.read_text(encoding="utf-8"))
 
+    copy = os.path.join(folder, "copy")
+    git(tree, "worktree", "add", "-q", "--detach", copy)
+    place_trusted(copy)
+    key = git(copy, "rev-parse", "--absolute-git-dir").strip()
+    shared = exclude.read_text(encoding="utf-8")
+    report("рабочая копия чистая, исключения - разделом ее каталога git", ("", True, True),
+           (git(copy, "status", "--porcelain"), shared.startswith(first),
+            f"# harness:begin {key}\n" in shared and shared.rstrip().endswith(f"# harness:end {key}")))
+
 print()
 if failed:
     print(f"trusted-tree: провалено {failed} из {checked}", file=sys.stderr)
