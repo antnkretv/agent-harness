@@ -93,7 +93,8 @@ class ClaudeCode(Agent):
             notified.update(NOTIFIED.findall(f"{attachment.get('prompt') or ''}{spoken}"))
             result = item.get("toolUseResult") if isinstance(item.get("toolUseResult"), dict) else {}
             for block in uses(item, "tool_result"):
-                results[block.get("tool_use_id")] = (result, block.get("content"))
+                if result or block.get("tool_use_id") not in results:
+                    results[block.get("tool_use_id")] = (result, block.get("content"))
         def answer(result: dict, content) -> str:
             name = result.get("agentId")
             said = reply_text(result.get("handbackReport")) or reply_text(handed.get(name))

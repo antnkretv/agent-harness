@@ -100,12 +100,16 @@ def git(*args: str, cwd: Path = ROOT) -> str:
 def journaled(journal: Path, prompt: Path, answer: str, form: str = "content") -> None:
     content = [{"type": "text", "text": answer}] if form == "content" else "The report was delivered (its SubagentHandback call)."
     results = {"content": {}, "string": {"handbackReport": answer}, "object": {"handbackReport": {"text": answer, "toolUseId": "h"}},
+               "replayed": {"handbackReport": {"text": answer, "toolUseId": "h"}},
                "background": {"status": "async_launched", "agentId": f"a{prompt.name}"}, **dict.fromkeys(("handback", "final", "stub"), {"agentId": f"a{prompt.name}"}),
                "subagent": {"isAsync": True, "status": "async_launched", "agentId": f"a{prompt.name}"}}
     calls = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": f"t{prompt.name}", "name": "Task" if form == "content" else "Agent",
                                                             "input": {"prompt": prompt.read_text(encoding="utf-8")}}]}},
              {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"t{prompt.name}", "content": content}]},
               "toolUseResult": results[form]}]
+    if form == "replayed":
+        calls.append({"type": "api-request-blob", "message": {"content": [{"type": "tool_result", "tool_use_id": f"t{prompt.name}",
+                                                                           "content": content}]}})
     if form in ("background", "handback"):
         calls.append({"type": "attachment", "attachment": {"type": "queued_command", "origin": {
             "kind": "peer", "from": f"a{prompt.name}", "handback": True, "handbackReportText": answer}}})
@@ -205,7 +209,7 @@ def edit_cases(work: Path) -> None:
         journal.write_text("", encoding="utf-8")
         journaled(journal, prompt, answer, "stub")
         report("заглушка доставки отчета без самого отчета самопроверку не закрывает", not run("self-check"))
-        for form in ("subagent", "string", "object", "background", "handback", "final"):
+        for form in ("subagent", "string", "object", "replayed", "background", "handback", "final"):
             if "self-check" not in facts:
                 prepare("self-check")
             journal.write_text("", encoding="utf-8")
