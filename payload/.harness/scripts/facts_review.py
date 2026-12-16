@@ -208,6 +208,16 @@ def uncollected(context, head: str) -> dict:
     return {**last, "work": str(plan.parent)} if plan.is_file() else {}
 
 
+def round_failure(context, head: str, since: float) -> str:
+    if forge.review_label("failed") not in context.pull.labels:
+        return ""
+    for note in reversed(forge.notes(context.pull.number)):
+        if text_data.marked(note.body, "comment/review-guard").get("SHA") == head and moment(note.created) >= since:
+            reasons = [line[2:].strip() for line in text_data.unmarked(note.body).splitlines() if line.startswith("- ")]
+            return "; ".join(reasons) or forge.review_label("failed")
+    return ""
+
+
 def round_outcome(context) -> Outcome | None:
     import review_evidence
     state, pull, head, found, waiting = context.state, context.pull, context.head, current(context), pending(context)
@@ -244,7 +254,10 @@ def round_outcome(context) -> Outcome | None:
     last = rounds[-1]
     wait_minutes = fallback("waitMinutes")
     values.update(WaitMinutes=wait_minutes, RoundReason=msg("gate_local_timeout", wait_minutes))
-    if last["mode"] == "remote" and context.clock() - moment(last["at"]) < wait_minutes * 60:
+    failure = round_failure(context, head, moment(last["at"])) if last["mode"] == "remote" else ""
+    if failure:
+        values["RoundReason"] = failure
+    elif last["mode"] == "remote" and context.clock() - moment(last["at"]) < wait_minutes * 60:
         return wait("wait", values)
     if last["mode"] == "remote" and sum(item["mode"] == "remote" for item in rounds) <= fallback("retries"):
         return act("retry", values)
