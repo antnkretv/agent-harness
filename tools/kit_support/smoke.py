@@ -601,6 +601,13 @@ class Smoke:
                                  capture_output=True, text=True, encoding="utf-8")
                   for tool, command in (("forge.py", ["comment", "1"]), ("tracker.py", ["update", "PROJ-1"]))]
         self.check("body_text_refused", all(done.returncode != 0 and spoken not in done.stderr for done in passed))
+        verdict = self.repo / "verdict.md"
+        verdict.write_text('Тип: **Ревью кода**\n\n<!-- harness-text: {"template": "review/verdict"} -->\n', encoding="utf-8")
+        posted = subprocess.run([sys.executable, ".harness/kit/lib/forge.py", "comment", "1", "--body", str(verdict)], cwd=self.repo,
+                                env=ENV, capture_output=True, text=True, encoding="utf-8")
+        verdict.unlink()
+        self.check("verdict_comment_refused", posted.returncode == 1
+                   and self.said(".harness/kit/messages.env", "forge_verdict_comment", posted.stderr))
         self.restore()
         self.write(folder + "comment/note.md", "${AgentReply}\n")
         self.expect("project_template_path", self.harness("verify", "--no-probes"), -1, reason=folder + "comment/note.md")

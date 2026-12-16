@@ -591,7 +591,11 @@ def run(adapter: Forge, args: argparse.Namespace, root: argparse.ArgumentParser)
         emit([asdict(item) for item in adapter.reviews(args.number)])
     elif command == "comment":
         from authorship import sign
+        from text_data import marks
         body = sign(args.body.read())
+        if any(data.get("template") == "review/verdict" for _, data in marks(body)):
+            print(msg("forge_verdict_comment"), file=sys.stderr)
+            return 1
         if rejected(body):
             return 1
         adapter.comment(args.number, body)
