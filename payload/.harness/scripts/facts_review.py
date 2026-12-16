@@ -174,8 +174,8 @@ def prepared(context, head: str, since: float = 0.0, passes: tuple = ()) -> str:
 
 
 def requested(rounds: list[dict]) -> int:
-    return sum(not item.get("carry") and not (before and before["head"] == item["head"] and before["mode"] == "remote"
-                                              and not before.get("carry"))
+    return sum(not item.get("carry") and (item["mode"] == "remote" or "passes" in item)
+               and not (before and before["head"] == item["head"] and before["mode"] == "remote" and not before.get("carry"))
                for before, item in zip([{}, *rounds], rounds))
 
 
@@ -321,6 +321,10 @@ def request_round(context, step, args, head: str = ""):
     if pull is None:
         draft = next(((stage, item) for stage, item in context.steps if "change-open" in item.get("done", [])))
         raise RuntimeError(context.answer(*draft, act("draft", draft_values(context))).text)
+    last = next((item for item in reversed(context.state["rounds"]) if item["head"] == head), {})
+    if last.get("mode") == "local" and "passes" not in last and (work := prepared(context, head, moment(last["at"]))):
+        review = next(((stage, item) for stage, item in context.steps if "reviewed" in item.get("done", [])))
+        raise RuntimeError(context.answer(*review, act("collect", {"ChangeNumber": pull.number, "LocalWork": work})).text)
     waiting = pending(context)
     local = args.local or ("direct" if context.state.get("entry", {}).get("review") == "local" and waiting else "")
     if local:

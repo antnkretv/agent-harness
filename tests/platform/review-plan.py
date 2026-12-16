@@ -522,6 +522,23 @@ with tempfile.TemporaryDirectory() as folder:
             moved(left, False).kind, moved([{**left[0], "passes": ["code"]}], True).variant,
             moved([{**left[0], "passes": []}], True).variant))
 
+    redone = [{**left[0], "head": HEAD}] * 3
+    (work / "round.json").write_text(json.dumps({"head_sha": HEAD, "passes": [{"id": "code"}]}), encoding="utf-8")
+    rerun = SimpleNamespace(pull=SimpleNamespace(number=1, url=""), state={"agent": "claude-code", "rounds": redone},
+                            data={"path": str(work)}, steps=[("review", {"id": "review", "done": ["reviewed"]})],
+                            answer=lambda stage, step, outcome: SimpleNamespace(text=outcome.variant))
+    kept_workspace = task_workspace.Workspace
+    task_workspace.Workspace = lambda path: SimpleNamespace(review=lambda data, head: work)
+    try:
+        facts_review.request_round(rerun, None, SimpleNamespace(local=""), head=HEAD)
+        refused = ""
+    except RuntimeError as error:
+        refused = str(error)
+    finally:
+        task_workspace.Workspace = kept_workspace
+    report("повторный запрос круга при готовом плане требует сбор, пересдача без сбора кругом не считается",
+           ("collect", 0), (refused, facts_review.requested(redone)))
+
 
 def unfetched(base, name):
     raise Blocked("нет базы")
