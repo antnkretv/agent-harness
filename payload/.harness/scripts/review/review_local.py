@@ -318,6 +318,21 @@ def run(args: argparse.Namespace) -> int:
         raise
 
 
+def published(head: str, keys: list[str]) -> set[str]:
+    from pipeline_next import update
+
+    found: set[str] = set()
+
+    def change(fresh: dict) -> None:
+        entry = next((item for item in reversed(fresh.get("rounds", [])) if item.get("head") == head), None)
+        if entry is not None:
+            found.update(entry.get("published", ()))
+            entry["published"] = sorted(found | set(keys))
+
+    update(Path(ROOT), change)
+    return found
+
+
 def verdicts(rounds: list[dict], head: str, names: list[str]) -> None:
     entry = next((item for item in reversed(rounds) if item.get("head") == head), None)
     if entry is not None:
@@ -392,8 +407,10 @@ def publish(number: int, results: list[dict], label: str) -> None:
     for item in results:
         path = Path(item.get("path") or "")
         text = path.read_text(encoding="utf-8") if item.get("state", True) and path.is_file() else ""
-        if text and key(text) not in seen:
+        head, mark = review_policy.head_of(text), "\n".join(key(text))
+        if text and key(text) not in seen and mark not in published(head, []):
             forge.comment(number, text)
+            published(head, [mark])
             posted += 1
     if posted and label:
         forge.add_label(number, label)

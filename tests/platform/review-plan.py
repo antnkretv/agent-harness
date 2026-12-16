@@ -625,6 +625,18 @@ with tempfile.TemporaryDirectory() as folder:
             del local.forge.notes, local.forge.comment, local.forge.add_label, local.forge.login
         counts.append(len(posted))
     report("круг публикуется один раз при заметке участника с другим логином, чужая копия разметки публикацию не гасит", [1, 2], counts)
+    posted, stored = [], {"rounds": [{"head": HEAD, "passes": ["code"]}]}
+    local.forge.notes, local.forge.login = (lambda number: []), (lambda: "me")
+    local.forge.comment, local.forge.add_label = (lambda number, text: posted.append(text)), (lambda number, label: None)
+    kept_update, pipeline_next.update = pipeline_next.update, lambda root, change: (change(stored), stored)[1]
+    try:
+        for _ in range(2):
+            local.publish(7, [{"id": "code", "state": "approved", "path": str(published)}], "")
+    finally:
+        pipeline_next.update = kept_update
+        del local.forge.notes, local.forge.comment, local.forge.add_label, local.forge.login
+    report("круг публикуется один раз по состоянию задачи, даже когда площадка еще не отдает новые комментарии",
+           (1, 1), (len(posted), len(stored["rounds"][0].get("published", []))))
 
 print()
 if failed:
