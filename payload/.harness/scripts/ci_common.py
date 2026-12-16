@@ -180,10 +180,10 @@ def threads_resolved(number: int) -> bool:
     notes = forge.notes(number)
     asked = max((note.created for note in notes if human_note(note) and note.member), default="")
     return asked <= max((note.created for note in notes if signed(note.body) and not head_of(note.body)
-                         and not {data.get("template") for _, data in marks(note.body)} & PIPELINE_NOTES), default="")
+                         and {data.get("template") for _, data in marks(note.body)} <= REPLIES), default="")
 
 
-PIPELINE_NOTES = {"comment/round-result", "comment/cost", "comment/review-stalled", "comment/review-guard"}
+REPLIES = {"comment/note", "comment/thread-reply"}
 
 
 def release_branches() -> tuple[str, str]:
