@@ -192,10 +192,9 @@ def collect(args: argparse.Namespace, journal: str, answers: dict) -> int:
     work = os.path.abspath(args.work)
     plan = json.loads(Path(work, "round.json").read_text(encoding="utf-8"))
     head, base = plan["head"], plan["base"]
-    if (str(plan["pr"]) != str(args.pr) or plan["head_sha"] != git("rev-parse", "HEAD")
+    if (str(plan["pr"]) != str(args.pr) or git_run("merge-base", "--is-ancestor", plan["head_sha"], "HEAD", check=False).returncode
             or git("rev-parse", "HEAD", cwd=head) != plan["head_sha"] or git("rev-parse", "HEAD", cwd=base) != plan["base_sha"]
-            or snapshot(head) != plan["snapshot"] or snapshot(base) != plan["base_snapshot"]
-            or review_evidence.task_hash(int(args.pr)) != plan["task_hash"]):
+            or snapshot(head) != plan["snapshot"] or snapshot(base) != plan["base_snapshot"]):
         raise RuntimeError(msg("runtime_review_plan_is_stale_or_its_base_policy_is_missing"))
     values = local_config(base_reader(base), base)
     entries = {entry["id"]: entry for entry in values["passes"]}

@@ -492,11 +492,35 @@ def limited(rounds: list[dict]):
     return facts_review.round_outcome(context)
 
 
-spent = [{"head": f"{n:040x}", "at": "2026-01-01T00:00:00+00:00", "mode": "local", "reason": "direct"} for n in range(3)]
+spent = [{"head": f"{n:040x}", "at": "2026-01-01T00:00:00+00:00", "mode": "local", "reason": "direct", "passes": []} for n in range(3)]
 retried = [{**spent[0], "mode": "remote", "reason": ""}] * 2 + [{**spent[0], "reason": "unavailable"}, spent[1]]
 carried = [{**spent[0], "mode": "remote", "reason": "", "carry": True}, *spent[1:]]
 report("предел кругов считает запрошенные круги без опубликованных вердиктов, повторы внешнего круга и перенос - не круги",
        ("end", "act", "act", "act"), (limited(spent).kind, limited(spent[:2]).kind, limited(retried).kind, limited(carried).kind))
+
+
+def moved(rounds: list[dict], descends: bool):
+    found = {"review": ({}, set(), []), "pending": [{"id": "code"}]}
+    context = SimpleNamespace(state={"entry": {"rounds": "max"}, "rounds": rounds}, pull=SimpleNamespace(number=1, url=""),
+                              head=HEAD, memo=lambda key, factory: found[key], data={"path": str(work)})
+    kept = task_workspace.Workspace, facts_review.ancestor
+    task_workspace.Workspace = lambda path: SimpleNamespace(review=lambda data, head: work)
+    facts_review.ancestor = lambda context, commit, of: descends
+    try:
+        return facts_review.round_outcome(context)
+    finally:
+        task_workspace.Workspace, facts_review.ancestor = kept
+
+
+with tempfile.TemporaryDirectory() as folder:
+    work = Path(folder)
+    (work / "round.json").write_text("{}", encoding="utf-8")
+    left = [{key: value for key, value in spent[0].items() if key != "passes"} | {"head": "1" * 40}]
+    report("после коммита поверх несобранного круга конвейер требует собрать его, сбор без вердиктов круг закрывает",
+           (("act", "collect", str(work)), "end", "request", "request"),
+           ((moved(left, True).kind, moved(left, True).variant, moved(left, True).values.get("LocalWork")),
+            moved(left, False).kind, moved([{**left[0], "passes": ["code"]}], True).variant,
+            moved([{**left[0], "passes": []}], True).variant))
 
 
 def unfetched(base, name):

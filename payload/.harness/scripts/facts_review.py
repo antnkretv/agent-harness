@@ -11,7 +11,7 @@ import change_cost
 import text_data
 from ci_common import (READY_STATUS, agent_context, check_context, checks_state, forge, git, head_checks, moment, msg,
                        protected_status, threads_resolved)
-from facts_change import authorized, description_flags, draft_values, handed, mark_ready as marked_ready, merge_label
+from facts_change import ancestor, authorized, description_flags, draft_values, handed, mark_ready as marked_ready, merge_label
 from pipeline_facts import EXECUTOR, Action, Fact, Outcome, act, end, wait
 from pipeline_state import Blocked, Pending, base_manifest
 from process_config import fallback
@@ -179,6 +179,16 @@ def requested(rounds: list[dict]) -> int:
                for before, item in zip([{}, *rounds], rounds))
 
 
+def uncollected(context, head: str) -> dict:
+    from task_workspace import Workspace
+
+    last = context.state["rounds"][-1] if context.state["rounds"] else {}
+    if last.get("mode") != "local" or last.get("carry") or "passes" in last or last["head"] == head:
+        return {}
+    plan = Workspace(context.data["path"]).review(context.data, last["head"]) / "round.json"
+    return {**last, "work": str(plan.parent)} if plan.is_file() else {}
+
+
 def round_outcome(context) -> Outcome | None:
     import review_evidence
     state, pull, head, found, waiting = context.state, context.pull, context.head, current(context), pending(context)
@@ -207,6 +217,10 @@ def round_outcome(context) -> Outcome | None:
     if fixes:
         return act("fix", {"ReviewPasses": ", ".join(fixes), "ChangeLink": pull.url})
     values = {"ReviewPasses": ", ".join(entry["id"] for entry in waiting)}
+    if not rounds and (last := uncollected(context, head)):
+        if not ancestor(context, last["head"], head):
+            return end("blocked", msg("gate_round_uncollected", last["head"][:9]))
+        return act("collect", {"ChangeNumber": pull.number, "LocalWork": last["work"]})
     if not rounds:
         return act("request", values)
     last = rounds[-1]
