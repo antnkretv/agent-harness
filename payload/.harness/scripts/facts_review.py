@@ -209,12 +209,14 @@ def uncollected(context, head: str) -> dict:
 
 
 def round_failure(context, head: str, since: float) -> str:
-    if forge.review_label("failed") not in context.pull.labels:
+    label = forge.review_label("failed")
+    if label not in context.pull.labels:
         return ""
     for note in reversed(forge.notes(context.pull.number)):
-        if text_data.marked(note.body, "comment/review-guard").get("SHA") == head and moment(note.created) >= since:
+        if ((note.bot or note.member) and moment(note.created) >= since
+                and text_data.marked(note.body, "comment/review-guard").get("SHA") == head):
             reasons = [line[2:].strip() for line in text_data.unmarked(note.body).splitlines() if line.startswith("- ")]
-            return "; ".join(reasons) or forge.review_label("failed")
+            return text_data.inert("; ".join(reasons)) or label
     return ""
 
 
@@ -266,7 +268,7 @@ def round_outcome(context) -> Outcome | None:
     path = context.session_file(f"{head[:9]}.context.md")
     path.write_text(task(), encoding="utf-8")
     key, why = local_reason(last)
-    return act("local", {**values, "RoundReason": why, "WorkTree": context.data["path"],
+    return act("local", {**values, "RoundReason": f"{why}: {failure}" if failure else why, "WorkTree": context.data["path"],
                          "ChangeNumber": pull.number, "LocalReasonKey": key, "LocalContext": path,
                          "PassFlags": " ".join("--pass " + entry["id"] for entry in waiting)})
 

@@ -41,8 +41,8 @@ guard = (text_templates.render("comment/review-guard", {"ReviewReasons": REASONS
          + "\n\n" + text_data.mark("comment/review-guard", {"Reasons": "1", "SHA": HEAD}))
 
 
-def failure(labels: tuple[str, ...], body: str, created: str, since: str = "2026-12-16T10:00:00Z") -> str:
-    forge.notes = lambda number: [forge.Note(id="1", author="bot", member=True, created=created, body=body)]
+def failure(labels: tuple[str, ...], body: str, created: str, since: str = "2026-12-16T10:00:00Z", member: bool = True) -> str:
+    forge.notes = lambda number: [forge.Note(id="1", author="bot", member=member, created=created, body=body)]
     context = SimpleNamespace(pull=SimpleNamespace(number=6, labels=labels))
     return facts_review.round_failure(context, HEAD, facts_review.moment(since))
 
@@ -54,6 +54,7 @@ report("метка провала и заметка стража - причин�
 report("без метки провала круг еще идет", "", failure((), guard, "2026-12-16T10:05:00Z"))
 report("заметка прежнего круга не в счет", "", failure((label,), guard, "2026-12-16T09:00:00Z"))
 report("заметка другой головы не в счет", "", failure((label,), guard.replace(HEAD, "b" * 40), "2026-12-16T10:05:00Z"))
+report("заметка постороннего не в счет", "", failure((label,), guard, "2026-12-16T10:05:00Z", member=False))
 
 print()
 if failed:
