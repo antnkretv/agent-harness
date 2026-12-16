@@ -1116,14 +1116,15 @@ def owned(step: Step, run: str) -> dict:
 def cli(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="pipeline-run.py next")
     parser.add_argument("pipeline", choices=engine.entry_pipelines())
-    parser.add_argument("--done", default="")
-    parser.add_argument("--run", default="", metavar="STEP")
+    acting = parser.add_mutually_exclusive_group()
+    acting.add_argument("--done", default="")
+    acting.add_argument("--run", default="", metavar="STEP")
+    acting.add_argument("--leave", action="store_true")
     for found in pipeline_facts.actions().values():
         for flag, options in found.flags:
             parser.add_argument("--" + flag, **options)
     parser.add_argument("--wait", action="store_true")
     parser.add_argument("--background", action="store_true")
-    parser.add_argument("--leave", action="store_true")
     parser.add_argument("--report", type=argparse.FileType("r", encoding="utf-8"), metavar="FILE")
     parser.add_argument("--delegate", default="", metavar="FILE")
     args = parser.parse_args(argv)

@@ -607,6 +607,25 @@ with tempfile.TemporaryDirectory() as folder:
     report("run и verify: упрощение один раз на задачу при любой голове, остальные шаги - по голове снимка",
            ["success", "blocked", True, False], outcomes + [runner.once("simplification/simplify"), runner.once("simplification/checkpoint")])
 
+with tempfile.TemporaryDirectory() as folder:
+    published = Path(folder, "code.md")
+    published.write_text("Проход code.\n\n" + text_data.mark("review/verdict", {"SHA": HEAD, "Task": "t", "ReviewType": "code",
+                                                                            "ReviewVerdict": "одобрено"}) + "\n", encoding="utf-8")
+    counts = []
+    for member in (True, False):
+        posted = []
+        local.forge.notes = lambda number, member=member: [
+            forge.Note(id=str(index), author="other", member=member, created="", body=text) for index, text in enumerate(posted)]
+        local.forge.comment, local.forge.add_label = (lambda number, text: posted.append(text)), (lambda number, label: None)
+        local.forge.login = lambda: "me"
+        try:
+            for _ in range(2):
+                local.publish(7, [{"id": "code", "state": "approved", "path": str(published)}], "")
+        finally:
+            del local.forge.notes, local.forge.comment, local.forge.add_label, local.forge.login
+        counts.append(len(posted))
+    report("круг публикуется один раз при заметке участника с другим логином, чужая копия разметки публикацию не гасит", [1, 2], counts)
+
 print()
 if failed:
     print(f"review-plan: провалено {failed} из {checked}", file=sys.stderr)

@@ -386,7 +386,8 @@ def publish(number: int, results: list[dict], label: str) -> None:
     def key(text: str) -> tuple[str, str, str]:
         return review_policy.headline(text), review_policy.head_of(text), review_policy.task_of(text)
 
-    seen = {key(note.body) for note in forge.notes(number) if note.author == login and review_policy.head_of(note.body)}
+    seen = {key(note.body) for note in forge.notes(number)
+            if (note.author == login or note.member or note.bot) and review_policy.head_of(note.body)}
     posted = 0
     for item in results:
         path = Path(item.get("path") or "")
