@@ -539,6 +539,22 @@ with tempfile.TemporaryDirectory() as folder:
     report("повторный запрос круга при готовом плане требует сбор, пересдача без сбора кругом не считается",
            ("collect", 0), (refused, facts_review.requested(redone)))
 
+    def rerequested(descends: bool) -> str:
+        rerun.state["rounds"] = left
+        kept = task_workspace.Workspace, facts_review.ancestor
+        task_workspace.Workspace = lambda path: SimpleNamespace(review=lambda data, head: work)
+        facts_review.ancestor = lambda context, commit, of: descends
+        try:
+            facts_review.request_round(rerun, None, SimpleNamespace(local=""), head=HEAD)
+            return ""
+        except RuntimeError as error:
+            return str(error)
+        finally:
+            task_workspace.Workspace, facts_review.ancestor = kept
+
+    report("прямой запрос круга на новой голове поверх несобранного круга требует его сбор",
+           ("collect", True), (rerequested(True), "1" * 9 in rerequested(False)))
+
 
 def unfetched(base, name):
     raise Blocked("нет базы")
