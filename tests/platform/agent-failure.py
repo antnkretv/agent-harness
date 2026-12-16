@@ -86,6 +86,7 @@ def session(target: str, kind: str) -> list[tuple[str, str]]:
     return [(where, agent_event.msg("event_pipeline_failed") in body) for where, body in posted]
 
 
+os.environ.pop("CI", None)
 print("agent-failure.py - заметка о сбое агента:")
 report("запрос недоступен - заметка о сбое в запросе", [("change 7", True)], session("change", "comment"))
 report("копия задачи не найдена - заметка о сбое в задаче", [("issue 7", True)], session("issue", "issue"))

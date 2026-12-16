@@ -46,17 +46,21 @@ def git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip()
 
 
+LOCAL = {name: value for name, value in os.environ.items()
+         if name not in ("CI", "GITHUB_ACTIONS", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "GITLAB_CI", "HARNESS_DOTENV")}
+
+
 def release(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, str(KIT / "scripts" / "release.py"), *args], cwd=ROOT, capture_output=True,
-                          text=True, encoding="utf-8", check=False)
+                          text=True, encoding="utf-8", env=LOCAL, check=False)
 
 
 def outputs(mode: str, ref: str, tag: str = "v9.9.9") -> dict[str, str]:
     with tempfile.TemporaryDirectory() as folder:
         out = Path(folder) / "output"
         out.touch()
-        env = {**os.environ, "GITLAB_CI": "true", "HARNESS_DOTENV": str(out)} if GITLAB else {
-            **os.environ, "GITHUB_ACTIONS": "true", "GITHUB_OUTPUT": str(out), "GITHUB_STEP_SUMMARY": str(Path(folder) / "summary")}
+        env = {**LOCAL, "GITLAB_CI": "true", "HARNESS_DOTENV": str(out)} if GITLAB else {
+            **LOCAL, "GITHUB_ACTIONS": "true", "GITHUB_OUTPUT": str(out), "GITHUB_STEP_SUMMARY": str(Path(folder) / "summary")}
         done = subprocess.run([sys.executable, str(KIT / "scripts" / "release.py"), "report", "--mode", mode, "--tag", tag,
                                "--ref", ref, "--deploy", "failure", "--tagged", "skipped"], cwd=ROOT, env=env,
                               capture_output=True, text=True, encoding="utf-8", check=False)
@@ -92,7 +96,7 @@ report("отчет выпуска называет слитый PR", "12", outpu
 report("откат PR не называет", "", outputs("rollback", merged).get("change"))
 
 if "notifications/forge" in module_paths():
-    env = {**os.environ, "NOTIFY_KIND": "release", "NOTIFY_TITLE": "v9.9.9", "NOTIFY_BODY": "выпуск"}
+    env = {**LOCAL, "NOTIFY_KIND": "release", "NOTIFY_TITLE": "v9.9.9", "NOTIFY_BODY": "выпуск"}
     env.pop("NOTIFY_FORGE_CHANGE", None)
     done = subprocess.run([sys.executable, str(KIT / "notify" / "notify.py"), "send"], cwd=ROOT, env=env,
                           capture_output=True, text=True, encoding="utf-8", check=False)
