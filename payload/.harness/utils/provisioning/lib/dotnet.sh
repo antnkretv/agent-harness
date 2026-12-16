@@ -31,3 +31,14 @@ dotnet_vstest_artifacts_base() {
   { mkdir -p "$dir" && chmod 700 "$dir"; } 2>/dev/null && printf '%s' "$dir"
   return 0
 }
+
+dotnet_tools_restore() {
+  local directory root
+  directory="$(cd "$1" && pwd)"
+  root="$(harness_project_root)"
+  while [ ! -f "$directory/.config/dotnet-tools.json" ] && [ ! -f "$directory/dotnet-tools.json" ]; do
+    [ "$directory" != "$root" ] && [ "$directory" != / ] || return 0
+    directory="$(dirname "$directory")"
+  done
+  (cd "$1" && PATH="$(resolve_dotnet_sdk_root "$1" "${DOTNET_INSTALL_DIR:-$HOME/.dotnet}"):$PATH" dotnet tool restore >&2)
+}

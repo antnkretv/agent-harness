@@ -32,6 +32,7 @@ while IFS= read -r solution; do
   [ "$code" -ne 3 ] || [ -z "${CI:-}" ] || [ -n "$(resolve_dotnet_sdk_root "$(dirname "$solution")" "${DOTNET_INSTALL_DIR:-$HOME/.dotnet}")" ] || code=1
   [ "$code" -ne 3 ] || [ "$status" -ne 0 ] || status=3
   [ "$code" -eq 0 ] || [ "$code" -eq 3 ] || { warn @stack_failed "$(msg stack_dotnet "$solution")" ensure-dotnet-sdk.sh; status=1; }
+  [ "$code" -ne 0 ] || dotnet_tools_restore "$(dirname "$solution")" || { warn @stack_failed "$(msg stack_dotnet_tools "$solution")" ensure-stack.sh; status=1; }
 done <<<"$(manifest_list '.apps[].solution' '')"
 
 roots="$(node_stack roots)" || { warn @stack_failed "$(msg stack_node)" node_stack.py; roots=""; status=1; }

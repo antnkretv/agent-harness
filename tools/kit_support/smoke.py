@@ -764,6 +764,9 @@ class Smoke:
         self.write_json(PROJECT, project)
         self.write(".config/dotnet-tools.json", json_text({"version": 1, "isRoot": True, "tools": {"csharpier": {
             "version": "1.4.2", "commands": ["csharpier"], "rollForward": False}}}))
+        packages = {"NUGET_PACKAGES": str(self.work / "nuget-tools")}
+        run(["bash", ".harness/kit/utils/provisioning/scripts/ensure-stack.sh"], self.repo, packages)
+        self.expect("dotnet_tools_restored", ["dotnet", "csharpier", "--version"], cwd=self.repo / "src", env=packages)
         if self.answered("dotnet_format_change", self.change()):
             found = [app for app in self.read_json(PROJECT)["apps"] if app["stack"] == "dotnet"]
             self.check("dotnet_format_found", bool(found) and all(app["entries"].get("format", {}).get("command")

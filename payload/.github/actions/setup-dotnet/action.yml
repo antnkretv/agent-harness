@@ -33,3 +33,10 @@ runs:
         done < "$RUNNER_TEMP/dotnet-pins"
         dotnet --info
         dotnet --list-runtimes
+
+    - shell: bash
+      run: |
+        . .harness/kit/utils/provisioning/lib/dotnet.sh
+        while read -r _ _ dir; do
+          dotnet_tools_restore "$dir"
+        done < "$RUNNER_TEMP/dotnet-pins"
