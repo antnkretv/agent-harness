@@ -216,7 +216,7 @@ def shape_problems(value, spec: dict, where: str) -> list[str]:
         return []
     if spec.get("off") and value.get("enabled") is False:
         kept = {key: inner for key, inner in spec["properties"].items() if key in ("enabled", *OFF_KEPT[spec["off"]])}
-        return shape_problems(value, {"shape": "object", "properties": kept}, where)
+        return shape_problems(value, {"shape": "object", "properties": {**kept, "reason": REASON}}, where)
     properties, each = spec.get("properties"), spec.get("each")
     if each is not None and isinstance(spec.get("default"), dict) and spec["default"]:
         properties, each = dict.fromkeys(spec["default"], each), None
@@ -245,16 +245,17 @@ def _holder(spec: dict, extensions: dict | None = None, flag: bool = True) -> di
 
 ID = "[a-z][a-z0-9-]*"
 ENABLED = {"shape": "flag", "required": True}
-OFF_KEPT = {"holder": (), "settings": ("settings",), "entry": ("command", "cwd", "gate")}
 TEXT = {"shape": "text"}
 TEXTS = {"shape": "texts"}
 COMMAND = {"shape": "text", "pattern": r"[^\n]*\S[^\n]*", "required": True}
+REASON = {**COMMAND, "required": False}
 BRANCH = {"shape": "text", "pattern": r"[\w./-]+", "required": True}
 DOC_PATH = {"shape": "text", "pattern": r"(?!(?:.*/)?\.{1,2}(?:/|$))[\w.-]+(?:/[\w.-]+)*"}
 DOC_INDEX = {"shape": "text", "pattern": r"(?!(?:.*/)?\.{1,2}/)[\w.-]+(?:/[\w.-]+)*/[\w.-]+\.md"}
 ROLES = "format|lint|analyze|architecture|test"
 RULE = {"doc": {"shape": "text", "pattern": r"[^\s#]+(#\S+)?", "required": True}, "gate": TEXT, "command": TEXTS,
         "inputs": TEXTS, "copies": TEXTS, "base": {"shape": "flag"}}
+OFF_KEPT = {"holder": (), "settings": ("settings",), "entry": ("command", "cwd", "gate"), "own": (*RULE, "settings")}
 COMMITS = ["feat", "fix", "docs", "refactor", "arch", "perf", "test", "build", "ci", "chore", "style", "revert"]
 STACKS = ["node", "dotnet", "python", "go", "jvm", "other"]
 APP = {
@@ -269,7 +270,7 @@ MANIFEST = {
         "name": {"shape": "text", "pattern": "[A-Za-z0-9][A-Za-z0-9 ._-]*", "required": True}}},
     "ignored": TEXTS,
     "apps": {"shape": "records", "key": "id", "properties": APP},
-    "rules": {"shape": "object", "names": ID, "each": {"shape": "object", "properties": {
+    "rules": {"shape": "object", "names": ID, "each": {"shape": "object", "off": "own", "properties": {
         **RULE, "enabled": ENABLED, "settings": {"shape": "object"}}}},
     "policies": {"shape": "object", "properties": {"findings": {"shape": "object", "properties": {"defer": TEXTS}}}},
     "setup": {"shape": "object", "properties": {"snapshot": {"shape": "texts", "pattern": COMMAND["pattern"]},

@@ -610,7 +610,7 @@ def module_entries(s: Session, apps: list[dict], forge: str) -> dict:
         picked = picked if isinstance(picked, list) else [picked]
         if OFF in picked:
             if own_off(s, f"modules.{name}"):
-                entries[name] = {"enabled": False}
+                entries[name] = {"enabled": False, **own_reason(s, f"modules.{name}")}
             continue
         s.answers.pop(f"modules.{name}.enabled", None)
         chosen[name] = [extension for extension in spec.get("extensions", {}) if extension in picked]
@@ -621,7 +621,8 @@ def module_entries(s: Session, apps: list[dict], forge: str) -> dict:
         entries[name] = {"enabled": True, **module_settings(s, name, spec, members, paths)}
         for extension in spec.get("extensions", {}):
             if extension not in members and own_off(s, f"modules.{name}.extensions.{extension}"):
-                entries[name].setdefault("extensions", {})[extension] = {"enabled": False}
+                entries[name].setdefault("extensions", {})[extension] = {
+                    "enabled": False, **own_reason(s, f"modules.{name}.extensions.{extension}")}
     return entries
 
 
@@ -633,6 +634,11 @@ def off_flag(raw) -> bool:
 
 def own_off(s: Session, holder: str) -> bool:
     return s.value(f"{holder}.enabled", off_flag, MISSING, decision=False) is False
+
+
+def own_reason(s: Session, holder: str) -> dict:
+    reason = s.value(f"{holder}.reason", str, MISSING, decision=False)
+    return {"reason": reason} if isinstance(reason, str) and reason.strip() else {}
 
 
 def holder_settings(s: Session, prefix: str, specs: dict, paths: frozenset[str]) -> dict:
@@ -675,6 +681,8 @@ def holder_answers(prefix: str, holder: dict) -> dict:
     found = {f"{prefix}.settings.{key}": value for key, value in (holder.get("settings") or {}).items()}
     if holder.get("enabled") is False:
         found[f"{prefix}.enabled"] = False
+        if isinstance(holder.get("reason"), str):
+            found[f"{prefix}.reason"] = holder["reason"]
     return found
 
 

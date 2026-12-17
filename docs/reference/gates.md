@@ -265,7 +265,7 @@ export default defineConfig(
 ## Поэтапное включение гейтов
 
 Гейты и роли приложений, красные на коде проекта при первой установке, выключены записью
-`"enabled": false` у `rules.<id>` и `apps[].entries.<роль>`, без причины
+`"enabled": false` у `rules.<id>` и `apps[].entries.<роль>` с причиной `reason` - гейтом и его первой ошибкой
 ([как снять правило](harness-parameters.md#как-снять-правило),
 [точки входа приложения](harness-parameters.md#точки-входа-приложения)). Записи ставит только
 `python3 .harness/ah.py apply --stage-gates`, его вывод называет их: это план PR; `init` и `apply` без флага гейты

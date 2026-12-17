@@ -50,12 +50,17 @@ class Outcome:
     role: str = ""
     reason: str = ""
     tail: str = ""
+    problem: str = ""
 
 
 CHANGE_GATES = ("pipeline", "pr-issue-link", "pr-size")
 BUILD_GATES = ("build-diagnostics",)
 NOT_RUN = (UNCHECKED, 126, 127)
 TAIL = 2000
+PROBLEM = 200
+LOCATED = re.compile(r"(?:[A-Za-z]:)?[^\s:]*[/\\.][^\s:]*:\d+:")
+MARKED = re.compile(r"(?i)\b(?:error|failed|fail)\b|ошибк|\(\d+,\d+\): (?:error|warning)")
+BANNER = re.compile(r"^(?:>|=+.*=+$|-+$)")
 
 
 def kit_env() -> dict[str, str]:
@@ -137,15 +142,15 @@ def plan(base: str, changed: list[str], docs: bool = False,
         for role, entry in app_entries(app).items():
             if "gate" not in entry:
                 continue
-            gates.append(Gate("", [python, scripts + f"check-{entry['gate']}.py", "--app", app["id"]], code=True, keep=stage, role=f"{app['id']}/{role}", off=entry.get("off"),
+            gates.append(Gate("", [python, scripts + f"check-{entry['gate']}.py", "--app", app["id"]], code=True, role=f"{app['id']}/{role}", off=entry.get("off"),
                               title=msg("all_role_gate_title", app["id"], role, entry["gate"]), build=entry["gate"] in BUILD_GATES))
-        gates += [Gate("", [bash(), "-c", entry["command"]], code=True, keep=stage, cwd=entry["cwd"], role=f"{app['id']}/{role}",
+        gates += [Gate("", [bash(), "-c", entry["command"]], code=True, cwd=entry["cwd"], role=f"{app['id']}/{role}",
                        off=entry.get("off"), title=msg("all_role_title", app["id"], role, entry["command"]),
                        covered=entry.get("gate") in BUILD_GATES)
                   for role, entry in own_entries(app).items()]
         if unset := unset_roles(app):
-            gates.append(Gate("", [], code=True, keep=stage, title=msg("all_roles_title", app["id"]), unset=unset))
-    return gates, apps
+            gates.append(Gate("", [], code=True, title=msg("all_roles_title", app["id"]), unset=unset))
+    return [replace(gate, keep=True) for gate in gates] if stage else gates, apps
 
 
 def label(command: list[str]) -> str:
@@ -163,10 +168,21 @@ def close_group() -> None:
         print(end, flush=True)
 
 
+def first_problem(text: str) -> str:
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    for index, line in enumerate(lines):
+        if line.startswith("FAIL "):
+            return ": ".join([line[5:], *lines[index + 1:index + 2]])[:PROBLEM]
+        if line.startswith("x ") or LOCATED.match(line):
+            return line.removeprefix("x ")[:PROBLEM]
+    plain = [line for line in lines if not BANNER.match(line) and not line.endswith(":")]
+    return next((line for line in plain if MARKED.search(line)), next(iter(plain), ""))[:PROBLEM]
+
+
 def timed(title: str, command: list[str], cwd: str, env: dict[str, str] | None = None, keep: bool = False) -> Outcome:
     open_group(title)
     started = time.monotonic()
-    reason, tail = "", ""
+    reason, tail, problem = "", "", ""
     try:
         done = subprocess.run([executable(command[0]), *command[1:]], cwd=cwd, env=env, check=False, stderr=subprocess.PIPE,
                               stdout=subprocess.PIPE if keep else None, text=True, encoding="utf-8", errors="replace")
@@ -174,6 +190,7 @@ def timed(title: str, command: list[str], cwd: str, env: dict[str, str] | None =
             sys.stdout.write(done.stdout)
             sys.stdout.flush()
             tail = (done.stdout + done.stderr).strip()[-TAIL:]
+            problem = first_problem(done.stdout + "\n" + done.stderr) if done.returncode else ""
         sys.stderr.write(done.stderr)
         sys.stderr.flush()
         code = done.returncode
@@ -182,7 +199,7 @@ def timed(title: str, command: list[str], cwd: str, env: dict[str, str] | None =
     except OSError as error:
         code, status, note = 127, "error", msg("all_not_started", command[0], error.strerror)
     close_group()
-    return Outcome(title, status, time.monotonic() - started, note, code=code, reason=reason, tail=tail if code else "")
+    return Outcome(title, status, time.monotonic() - started, note, code=code, reason=reason, tail=tail if code else "", problem=problem)
 
 
 def disabled(title: str, off: dict) -> Outcome:
@@ -211,7 +228,7 @@ def gate_outcome(gate: Gate, registry: dict[str, dict]) -> Outcome:
         gate.command = [found, *gate.command]
     if gate.prepare:
         gate.prepare()
-    outcome = timed(title, gate.command, ROOT, gate.env)
+    outcome = timed(title, gate.command, ROOT, gate.env, keep=gate.keep)
     outcome.rule = gate.rule
     return outcome
 
@@ -253,7 +270,9 @@ def staged(outcomes: list[Outcome], path: str) -> None:
     left = [f"{o.title} - {o.note}" for o in rest if o.code not in NOT_RUN]
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         json.dump({"failed": failed, "roles": roles, "unchecked": unchecked, "left": left,
-                   "tails": {o.role or o.title: o.tail for o in outcomes if o.tail and (o.role in roles or o in rest)}},
+                   "tails": {o.role or o.title: o.tail for o in outcomes if o.tail and (o.role in roles or o in rest)},
+                   "reasons": {o.rule or o.role: f"{o.title}: {o.problem or o.note}" for o in outcomes
+                               if o.rule in failed or o.role and o.role in roles}},
                   handle, ensure_ascii=False, indent=2)
 
 

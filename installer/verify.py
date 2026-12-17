@@ -316,13 +316,14 @@ def app_pin(root: Path, folder: str) -> list[Finding]:
     return []
 
 
-def disabled_gates(rules: list[dict]) -> dict[str, str]:
-    return {rule["gate"]: rule["id"] for rule in rules if rule.get("gate") and "off" in rule}
+def disabled_gates(rules: list[dict]) -> dict[str, dict]:
+    return {rule["gate"]: rule for rule in rules if rule.get("gate") and "off" in rule}
 
 
-def gate_off(title: str, script: str, off: dict[str, str], found: list[Finding]) -> bool:
+def gate_off(title: str, script: str, off: dict[str, dict], found: list[Finding]) -> bool:
     if script in off:
-        found.append(Finding("warning", msg("verify_gate_off", title, off[script])))
+        text, note = msg("verify_gate_off", title, off[script]["id"]), off[script]["off"].get("note", "")
+        found.append(Finding("info", f"{text} - {note}") if note else Finding("warning", text))
     return script in off
 
 
@@ -345,7 +346,7 @@ def run_gate(root: Path, command: list[str], **extra) -> subprocess.CompletedPro
     return subprocess.run(command, cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace", **extra)
 
 
-def gates(root: Path, off: dict[str, str], absent: frozenset[str]) -> list[Finding]:
+def gates(root: Path, off: dict[str, dict], absent: frozenset[str]) -> list[Finding]:
     found = []
     python = sys.executable
     scripts = ".harness/kit/scripts/check/"
@@ -376,7 +377,7 @@ def gates(root: Path, off: dict[str, str], absent: frozenset[str]) -> list[Findi
 PROBE_WORDS = 1000
 
 
-def probes(root: Path, project: dict, off: dict[str, str], absent: frozenset[str]) -> list[Finding]:
+def probes(root: Path, project: dict, off: dict[str, dict], absent: frozenset[str]) -> list[Finding]:
     found = []
     python = sys.executable
     scripts = root / ".harness/kit/scripts"
@@ -525,7 +526,7 @@ def verify(args: argparse.Namespace) -> int:
 
 def reported(lock: dict, findings: list) -> int:
     errors = [f for f in findings if f.level == "error"]
-    marks = {"error": "ERROR ", "warning": "WARN  "}
+    marks = {"error": "ERROR ", "warning": "WARN  ", "info": "INFO  "}
     for finding in findings:
         print(marks[finding.level] + finding.text)
     say("verify_summary", lock["kit"].get("version"), len(errors),

@@ -102,12 +102,14 @@ def stage_gates(root: Path, project: dict) -> dict[str, list[str]]:
         result = json.loads(out.read_text(encoding="utf-8"))
     result["unchecked"] = missing + result["unchecked"]
     def edit(data: dict) -> dict | None:
-        holders = [data.setdefault("rules", {}).setdefault(name, {}) for name in result["failed"]]
+        holders = [(data.setdefault("rules", {}).setdefault(name, {}), name) for name in result["failed"]]
         apps = {app.get("id"): app for app in data.get("apps", []) if isinstance(app, dict)}
-        holders += [apps[app]["entries"][role] for app, role in (item.split("/") for item in result["roles"])]
-        added = [holder for holder in holders if holder.get("enabled") is not False]
-        for holder in added:
+        holders += [(apps[app]["entries"][role], f"{app}/{role}") for app, role in (item.split("/") for item in result["roles"])]
+        added = [(holder, key) for holder, key in holders if holder.get("enabled") is not False]
+        for holder, key in added:
             holder["enabled"] = False
+            if reason := result.get("reasons", {}).get(key):
+                holder["reason"] = reason
         return added or None
 
     manifest_rewritten(root, edit)

@@ -187,7 +187,7 @@ def app_entries(app: dict) -> dict[str, dict]:
     folder = str(app.get("path") or ".")
     return {role: {"command": str(entry.get("command") or "").strip(), "cwd": str(entry.get("cwd") or folder),
                    **({"gate": entry["gate"]} if isinstance(entry.get("gate"), str) and entry["gate"] else {}),
-                   **({"off": manifest_off()} if switched_off(entry) else {})}
+                   **({"off": manifest_off(entry=entry)} if switched_off(entry) else {})}
             for role in APP_ROLES if isinstance(entry := entries.get(role), dict)
             and (str(entry.get("command") or "").strip() or entry.get("gate"))}
 
@@ -205,10 +205,11 @@ def role_off(app: dict, role: str) -> bool:
     return switched_off(entries.get(role))
 
 
-def manifest_off(path: str = "") -> dict:
+def manifest_off(path: str = "", entry: object = None) -> dict:
     from platform_messages import msg
 
-    return {"reason": msg("off_manifest"), "module": path}
+    note = entry.get("reason") if isinstance(entry, dict) and isinstance(entry.get("reason"), str) else ""
+    return {"reason": msg("off_manifest") + (f": {note}" if note else ""), "module": path, **({"note": note} if note else {})}
 
 
 def unset_roles(app: dict) -> list[str]:
@@ -274,7 +275,7 @@ def off_texts(catalog: dict, project: dict, path: str) -> dict:
     entry = (project.get("modules") or {}).get(name)
     holder = ((entry.get("extensions") or {}).get(extension) if extension else entry) if isinstance(entry, dict) else None
     if switched_off(holder):
-        return manifest_off(path)
+        return manifest_off(path, holder)
     if name == STACK:
         return {"reason": msg("off_stack", extension), "module": path}
     if own := (manifest_defaults.catalog_specs(catalog).get(path) or {}).get("off"):
@@ -292,13 +293,13 @@ def rule_records(methodology: dict, project: dict, catalog: dict) -> list[dict]:
     for record in methodology.get("rules", []):
         record = dict(record)
         if switched_off(given.get(record.get("id"))):
-            record["off"] = manifest_off()
+            record["off"] = manifest_off(entry=given[record["id"]])
         records.append(record)
     for record in module_gates(catalog):
         if record["module"] not in paths:
             record["off"] = off_texts(catalog, project, record["module"])
         records.append(record)
-    return records + [{"id": name, **record, **({"off": manifest_off()} if switched_off(record) else {})}
+    return records + [{"id": name, **record, **({"off": manifest_off(entry=record)} if switched_off(record) else {})}
                       for name, record in given.items() if name not in known and isinstance(record, dict)]
 
 

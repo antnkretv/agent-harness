@@ -613,6 +613,9 @@ class Smoke:
         manifest["rules"] = {"adr-reference": {"enabled": "false"}}
         self.write_json(PROJECT, manifest)
         self.expect("silent_disable", self.harness("verify", "--no-gates"), -1, reason="adr-reference")
+        manifest["rules"] = {"adr-reference": {"enabled": True, "reason": "smoke"}}
+        self.write_json(PROJECT, manifest)
+        self.expect("reason_on_enabled", self.harness("verify", "--no-gates"), -1, reason="rules.adr-reference.reason")
         self.restore()
         self.write("smoke.cs", "class Smoke \n{\n}\n")
         self.commit("chore: пробел в конце строки")
@@ -754,6 +757,7 @@ class Smoke:
         project["modules"]["prose"]["settings"]["localeDictionaries"] = ["dictionaries/" + "x" * 80 + ".json"]
         del project["git"]["extensions"]["github"]["settings"]["token"]
         project["modules"]["agents"]["settings"]["pushback"] = "full"
+        project["modules"]["stands"] = {"enabled": False, "reason": "smoke-module-reason"}
         project["apps"] = [*project.get("apps", []), {"id": "tools", "path": ".", "stack": "other", "entries": {
             role: {"enabled": True, "command": "true"} for role in ("format", "lint", "analyze", "architecture", "test")}}]
         for app in project["apps"]:
@@ -774,6 +778,7 @@ class Smoke:
                    and any("rules.pr-size.settings.files" in line for line in listed)
                    and ["page-11" not in line and "… +" in line for line in listed if "glossaryValueExceptions" in line] == [True]
                    and ["x" * 60 not in line and "…" in line for line in listed if "localeDictionaries" in line] == [True])
+        self.check("module_reason_kept", self.read_json(PROJECT)["modules"].get("stands") == {"enabled": False, "reason": "smoke-module-reason"})
         self.check("upgrade_secrets_named", installer_msg("remediation_secrets", "GH_TOKEN") in output)
         self.check("upgrade_entries_order", json.dumps(self.read_json(PROJECT)["apps"]) == json.dumps(project["apps"]))
         releases = self.read_json(PROJECT)["modules"]["release"]["extensions"]
@@ -1256,7 +1261,8 @@ class Smoke:
         self.write("docs/broken.md", "# Ссылка\n\n[Битая](gone.md).\n")
         manifest = self.read_json(PROJECT)
         manifest["apps"] = [{"id": "svc", "path": ".", "stack": "other",
-                             "entries": {"architecture": {"enabled": True, "command": "echo SMOKE_TAIL_MARK; exit 1"}}}]
+                             "entries": {"architecture": {"enabled": True,
+                                                          "command": "echo '> svc@1.0.0 lint'; echo 'Lint failed: SMOKE_TAIL_MARK'; exit 1"}}}]
         self.write_json(PROJECT, manifest)
         self.commit("chore: установка комплекта")
         self.write("tsconfig.tsbuildinfo", "{}\n")
@@ -1271,7 +1277,7 @@ class Smoke:
         self.check("stage_verify_tail", all(line in verified for line in tail))
         if stage.returncode or not reported:
             print(stage.stdout + stage.stderr, flush=True)
-        self.check("stage_role_off", any(entry.get("enabled") is False
+        self.check("stage_role_off", any(entry.get("enabled") is False and "Lint failed: SMOKE_TAIL_MARK" in entry.get("reason", "")
                                                     for app in self.read_json(PROJECT).get("apps", [])
                                                     for entry in app.get("entries", {}).values()))
         staged = run(["git", "diff", "--cached", "--name-only"], self.repo).stdout.split()
@@ -1297,6 +1303,9 @@ class Smoke:
         staged = run(self.apply() + ["--stage-gates"], self.repo)
         self.check("report_reasons", self.said(".harness/kit/scripts/check/messages.env", "docs_rules_unmatched", staged.stdout)
                    and "doc-symbols" not in staged.stdout)
+        off = {rule: entry.get("reason", "") for rule, entry in self.read_json(PROJECT).get("rules", {}).items() if entry.get("enabled") is False}
+        self.check("stage_reason", all(reason.startswith(rule + ":") for rule, reason in off.items())
+                   and "scripts/smoke/messages.env:1:" in off.get("text-registry", "") and "smoke_dash" in off["text-registry"])
 
     def relinked(self) -> None:
         self.bootstrap()
@@ -1374,7 +1383,7 @@ class Smoke:
         project = self.read_json(PROJECT)
         gate, ran = ".harness/project/checks/own.sh", self.work / "own-gate-ran"
         self.write(gate, f'touch "{ran}"\n')
-        project["rules"] = {**{rule: {"enabled": False} for rule in RULES_OFF},
+        project["rules"] = {**{rule: {"enabled": False, "reason": "smoke-reason"} for rule in RULES_OFF},
                             "own-off": {"enabled": False, "doc": "README.md", "gate": gate, "command": ["bash", gate]}}
         self.write_json(PROJECT, project)
         if not self.expect("rules_off", self.apply()):
@@ -1382,7 +1391,12 @@ class Smoke:
         prompt = self.read(".harness/kit/prompts/steps/simplification/simplify.md")
         self.check("rules_kept", all((self.repo / path).is_file() for path in CORE_FILES) and "ah-code-simplifier" in prompt)
         self.commit("chore: правила выключены")
-        self.expect("rules_verify", self.harness("verify"))
+        verified = run(self.harness("verify"), self.repo)
+        self.check("rules_verify", verified.returncode == 0)
+        if verified.returncode:
+            print(verified.stdout + verified.stderr, flush=True)
+        self.check("off_reason_shown", any("smoke-reason" in line and line.startswith("INFO") for line in verified.stdout.splitlines())
+                   and not any("smoke-reason" in line or RULES_OFF[0] in line for line in verified.stdout.splitlines() if line.startswith("WARN")))
         checked = run([sys.executable, ".harness/kit/scripts/check/check-all.py"], self.repo)
         self.check("own_rule_off", checked.returncode == 0 and not ran.exists() and "own-off" in self.read_json(PROJECT)["rules"])
         self.owner_answers.update({f"modules.{name}": "on" for name in EXTRA_MODULES})
