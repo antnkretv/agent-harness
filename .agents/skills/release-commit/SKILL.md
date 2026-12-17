@@ -1,5 +1,5 @@
 ---
-name: ah-squash-merge
+name: release-commit
 description: Текст squash-коммита выпуска agent-harness в develop - заголовок с версией и пункты по областям с типом Conventional Commits. Использовать при squash merge PR выпуска и при правке сообщений выпусков в истории.
 ---
 
