@@ -1322,13 +1322,18 @@ class Smoke:
         self.write(".cursor/rules/backend/style.mdc", "---\ndescription: style\nglobs: \"**/coding*.mdc\"\nalwaysApply: false\n---\n\n"
                                                       "# Style\n\nПравила лежат в .cursor/rules/ рядом.\n\n[Нет](../shared/gone.md)\n")
         self.write(".claude/skills/own/SKILL.md", "---\nname: own\ndescription: own skill\n---\n\n# Own\n")
+        untouched = {"tools/rules.py": "RULE = '.cursor/rules/backend/coding.mdc'\n",
+                     "vendor/notes.md": "См. .cursor/rules/backend/coding.mdc\n"}
+        for path, text in untouched.items():
+            self.write(path, text)
         self.commit("chore: правило Cursor и скилл Claude")
         self.write("notes.txt", "own\n")
         self.write("README.md", "# smoke own\n")
-        self.owner_answers.update({"modules.plan": "off", "modules.agents": "claude-code,cursor"})
+        self.owner_answers.update({"modules.plan": "off", "modules.agents": "claude-code,cursor", "ignored": "vendor/**"})
         done = self.init()
         if not self.answered("rule_init", done):
             return
+        self.check("mentions_outside_docs_kept", all(self.read(path) == text and path not in done.output for path, text in untouched.items()))
         style = self.read(".agents/rules/backend/style.md")
         head = style.split("\n---\n", 1)[0]
         self.check("rule_unresolved", any(line.startswith(".agents/rules/backend/style.md:") and "/shared/gone.md)" in line
