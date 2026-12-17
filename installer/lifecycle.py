@@ -156,6 +156,7 @@ def delegated(root: Path, archive: Path, answers: list[str]) -> int | None:
 def upgraded(root: Path, installed: dict, archive: Path, answers: list[str]) -> int:
     _, shipped, tree = archive_build(archive)
     if tree == installed.get("tree"):
+        say("upgrade_current", shipped.get("version", ""))
         return 0
     if not read_lock(root)["files"]:
         run("ah.py install", [sys.executable, str(root / LOADER), "install"], root)

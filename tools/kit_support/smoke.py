@@ -784,6 +784,8 @@ class Smoke:
         self.check("update_kit_version", self.read(EDITED) == (newer / "payload" / EDITED).read_text(encoding="utf-8"))
         self.check("defaults_upgrade", after.get("files") == written["files"] and after.get("extra") == 7 and "lines" not in after)
         self.commit(f"chore: установка комплекта {version}")
+        again = run(self.upgrade(newer), self.repo)
+        self.check("upgrade_current", again.returncode == 0 and installer_msg("upgrade_current", version) in again.stdout)
         self.released(newer)
         self.settled("update")
 
