@@ -214,7 +214,10 @@ class Readiness:
             target = review_verdict.Target(change.number, change.head_sha, forge.run_url(), change.base_sha, review_evidence.policy_hash(change.base_sha), review_evidence.task_hash(change.number))
             if not review_verdict.trusted_publisher(target):
                 raise Blocked(msg('runtime_readiness_publication_requires_the_protected_ci_publisher_job'))
-            report = json.loads(Path(self.pipeline.args.report).read_text(encoding='utf-8'))
+            try:
+                report = json.loads(Path(self.pipeline.args.report).read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                raise Blocked(msg('runtime_a_mandatory_process_audit_is_missing') + ': ' + self.pipeline.args.report) from None
             snapshot = report.get('snapshot', {})
             if report.get('v') != 1 or report.get('kind') != 'pipeline-audit' or report.get('pipeline') != self.pipeline.args.pipeline or (report.get('change') != change.number) or (report.get('run') != forge.run_url()) or (snapshot.get('head') != change.head_sha) or (snapshot.get('base') != change.base_sha) or (snapshot.get('policy') != target.policy) or (snapshot.get('composition') != digest(self.pipeline.composition)) or (snapshot.get('task') != self.pipeline.context) or (report.get('taskContext') != digest(self.pipeline.task_context())) or (report.get('requiredChecks') != sorted(set(self.pipeline.args.required_check))):
                 raise Blocked(msg('runtime_process_audit_artifact_is_stale_incomplete_or_from_another_ci_run'))
