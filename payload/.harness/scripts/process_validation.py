@@ -8,7 +8,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, ROOT, forge, git, heading_anchor, load_prompt, methodology, msg, platform_messages, processes, reported, rules_by_id, step_docs, title_key, workflow, workflow_files
+from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, RELEASES, ROOT, forge, git, heading_anchor, load_prompt, methodology, msg, platform_messages, processes, reported, rules_by_id, step_docs, title_key, workflow, workflow_files
 from kit_paths import visible_path
 from manifest import AGENTS, METHODOLOGY, extensions, catalog as manifest_catalog, event_readers, methodology as manifest_methodology, harness_file, kit_gates, module_paths, problems as manifest_problems, project as manifest_project, rule_records
 from message_format import load as load_messages
@@ -602,7 +602,8 @@ def check_processes(methodology: dict, problems: list[str]) -> set[str]:
                     referenced.update(spec["prompts"])
                     check_variant(spec, set(kind.VALUES) | supplied | set(values), f"{where}.prompts.{label}", actions,
                                   problems)
-    problems += [msg("pipeline_fact_unproduced", fact) for fact in sorted(set(facts) - produced)]
+    idle = set() if RELEASES in module_paths() else set(facts_release.FACTS)
+    problems += [msg("pipeline_fact_unproduced", fact) for fact in sorted(set(facts) - produced - idle)]
     check_actions(facts, actions, problems)
     for name, values in (("report", ("GateCommand", "PipelineState")),
                          ("delegate", ("GateCommand", "DelegateDoc")), ("wrong-copy", ("WorkTree",))):

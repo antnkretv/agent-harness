@@ -1131,6 +1131,11 @@ class Smoke:
         done = self.terminal(self.installer() + ["change", "--target", str(self.repo)], keys={ci_question("review"): [b"\x1b[A", ENTER]})
         ci = self.read_json(PROJECT)["modules"].get("ci", {}).get("extensions", {})
         self.check("change_review", done.code == 0 and set(ci) == {"review"})
+        pipelines = lambda: set(self.read_json(".harness/kit/methodology.json")["pipelines"])
+        idle = "release" not in pipelines()
+        self.owner_answers["modules.release"] = "gitflow"
+        self.check("release_processes_module", idle and self.change().code == 0 and "release" in pipelines())
+        self.expect("release_on_verify", self.harness("verify"))
 
     def piped(self) -> None:
         self.bootstrap()

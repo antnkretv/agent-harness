@@ -105,6 +105,7 @@ def task_base() -> str:
 
 
 CUT_PREFIX, BACK_PREFIX = "release/", "back-merge/"
+RELEASES = "release/gitflow"
 
 
 GIT_LOW_SPEED = (("http.lowSpeedLimit", "1024"), ("http.lowSpeedTime", "60"))
