@@ -118,7 +118,7 @@ def plan(ref: str, major: bool, version: str = "", *,
         tag = prefix + version.removeprefix("v")
         if tag not in tagged(prefix):
             fail("release_no_such_tag", tag)
-        found = {"mode": "rollback", "tag": tag, "previous": "", "sha": git("rev-parse", f"{tag}^{{commit}}")}
+        found = {"mode": "rollback", "tag": tag, "previous": known[-1][1], "sha": git("rev-parse", f"{tag}^{{commit}}")}
         if not harnessed(tag):
             output_plan(dict(found), prefix=prefix)
             fail("release_rollback_unharnessed", tag)

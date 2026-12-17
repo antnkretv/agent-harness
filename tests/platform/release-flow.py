@@ -108,6 +108,7 @@ empty = subprocess.run(["git", "hash-object", "-t", "tree", "-w", "--stdin"], cw
                        text=True, check=True).stdout.strip()
 git("tag", "v0.0.1", git("commit-tree", empty, "-m", "chore: до установки"))
 git("tag", "v0.0.2", "HEAD")
+git("tag", "v0.0.3", git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "chore: выпуск"))
 try:
     before = release("next", "--version", "0.0.1")
     report("откат на тег до установки harness отклонен планом, план назван", (1, True, True),
@@ -116,10 +117,11 @@ try:
     refused = outputs("rollback", "v0.0.1", "v0.0.1")
     report("отчет отклоненного отката - провал с причиной", ("rollback-failure", msg("release_rollback_unharnessed", "v0.0.1")),
            (refused.get("status"), refused.get("failed")))
-    report("откат на тег с harness спланирован", "RELEASE_MODE=rollback",
-           next((line for line in release("next", "--version", "0.0.2").stdout.splitlines() if line.startswith("RELEASE_MODE=")), ""))
+    rollback = release("next", "--version", "0.0.2")
+    report("откат на тег с harness спланирован с текущего выпуска", ("rollback", "v0.0.3"),
+           (line(rollback, "RELEASE_MODE"), line(rollback, "RELEASE_PREVIOUS")))
 finally:
-    git("tag", "-d", "v0.0.1", "v0.0.2")
+    git("tag", "-d", "v0.0.1", "v0.0.2", "v0.0.3")
 
 MANIFEST = ROOT / ".harness" / "project" / "manifest.json"
 kept_manifest = MANIFEST.read_bytes()
