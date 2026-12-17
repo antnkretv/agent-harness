@@ -352,6 +352,9 @@ class Forge:
     def protect_releases(self) -> list[str]:
         return []
 
+    def dispatch_branch(self) -> str:
+        return ""
+
     def ensure_alerts_schedule(self) -> str:
         return ""
 

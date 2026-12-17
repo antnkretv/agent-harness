@@ -12,6 +12,9 @@
 
 from __future__ import annotations
 
+import contextlib
+import importlib.util
+import io
 import json
 import os
 import re
@@ -199,7 +202,25 @@ report("отчет выпуска называет слитый PR", "12", outpu
 failed_deploy = ci_outputs("report", "--mode", "release", "--tag", "v9.9.9", "--ref", merged, "--deploy", "failed")
 report("отказ выкладки по статусу задания GitLab называет этап выкладки", msg("release_stage_deploy"), failed_deploy.get("failed"))
 
-print()
+if (KIT / "lib" / "github_adapter.py").is_file():
+    import github_adapter
+
+    spec = importlib.util.spec_from_file_location("forge_setup", KIT / "scripts" / "release" / "forge-setup.py")
+    setup = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(setup)
+    verdicts, kept_forge = [], setup.forge
+    try:
+        for found in ("master", release_branches()[1]):
+            adapter = github_adapter.GitHubForge({"repo": "example/smoke"})
+            adapter._call = lambda method, *parts, payload=None, found=found: {"default_branch": found}
+            setup.forge = adapter
+            said = io.StringIO()
+            with contextlib.redirect_stderr(said):
+                verdicts.append((setup.dispatch_branch(), msg("setup_dispatch_branch", found, release_branches()[1]) in said.getvalue()))
+    finally:
+        setup.forge = kept_forge
+    report("ветка по умолчанию GitHub не базовая: владельцу названа, базовая - тишина", [(1, True), (0, False)], verdicts)
+    print()
 if failed:
     print(f"release-flow: провалено {failed} из {checked}", file=sys.stderr)
     sys.exit(1)

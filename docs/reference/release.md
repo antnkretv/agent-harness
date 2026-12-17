@@ -84,6 +84,7 @@ PAT с правами записи Contents, Pull requests и Workflows. Workflo
 создание ref: без него токен не создаст ветку, коммиты которой меняют `.github/workflows`. Автор PR -
 учетная запись владельца токена. Пустой секрет роняет задание с именем секрета, недостающее право - с
 веткой и ответом площадки; оба отказа называют нужные права.
+У GitHub кнопки `release-cut.yml` и `release.yml` берутся из ветки по умолчанию: ею должна быть `git.settings.baseBranch`, иначе `forge-setup.py` называет это владельцу, а срез идет командой `release.py cut --push`.
 У GitLab `release/*` и `hotfix/*` защищены: Protected-переменная токена есть только на защищенных ветках, защиту ставит `forge-setup.py`, а без прав называет ее владельцу.
 
 **Ручной запуск и откат.** У GitHub ручной запуск `release.yml` на `git.settings.releaseBranch` с `major` повышает
