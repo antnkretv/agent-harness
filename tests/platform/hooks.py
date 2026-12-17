@@ -307,6 +307,11 @@ def check_findings_gate() -> None:
         fail("shared forge text hook did not refuse a deferred finding")
 
     expect_silent(SHARED_LINT, payload(f"{announced}\n{waiver} #12"))
+    expect_silent(SHARED_LINT, payload("- Исправление в ветку релиза отдельным PR"))
+    for deferred in ("Опечатку починю отдельным PR позже.", "Опечатку починю отдельным PR в ветку develop.",
+                     "Опечатку починю отдельным PR в release/1.2.0 потом."):
+        if expect_json(SHARED_LINT, payload(deferred)).get("deny") is not True:
+            fail(f"shared forge text hook passed a deferral to a separate PR: {deferred}")
     expect_silent(SHARED_LINT, payload(f"> беру {phrase}\n\nНет, чиню здесь же."))
     # Тело задачи - место, где отложенное живет по праву.
     expect_silent(SHARED_LINT, payload(announced, tools.prefix + tools.documents[0]))
