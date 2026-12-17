@@ -9,7 +9,7 @@ import sys
 import change_cost
 from ci_common import BASE_BRANCH, forge, git, git_run, load_prompt, methodology, msg, processes, tracker
 from executables import executable
-from manifest import catalog_spec, extensions, module_setting, project
+from manifest import catalog_spec, extensions
 from pipeline_facts import Action, Fact, act, end, pause
 from pipeline_state import Blocked
 import review_evidence
@@ -42,49 +42,68 @@ def observe_start(pipeline) -> dict:
     return pipeline.claim(git('branch', '--show-current', cwd=pipeline.runtime.path), change, actor=True)
 
 
-def clarified(context, stage: dict, step: dict):
-    clarify = context.state.get("clarify", {})
-    if clarify.get("done"):
-        return None
-    values = {"ClarifyQuestions": "\n".join("- " + item for item in clarify.get("questions", []))}
-    if clarify.get("questions") and not clarify.get("answered"):
-        return pause("wait", values)
-    if clarify.get("questions"):
-        return act("answered", values)
-    if not context.remembered("clarify_asked"):
-        from session_log import journal_mark
-
-        context.keep(clarify_asked=journal_mark(context.state) or {"at": context.now()})
-    return act("ask", values)
-
-
 OPTION = re.compile(r"^[ \t]*(?:-|\d+\.)[ \t]+\S", re.M)
 
 
-def note_clarify(context, step, args, head: str = ""):
-    from session_log import spoke
+def angle_lines(angles: list[str]) -> list[re.Pattern]:
+    return [re.compile(rf"^[ \t]*-[ \t]*{re.escape(angle)}[ \t]*:[ \t]*(\S.*)$", re.M | re.I) for angle in angles]
 
-    if any(len(OPTION.findall(question)) < 2 for question in args.question or []):
+
+def scoped(text: str, angles: list[str]) -> bool:
+    return all(line.search(text) for line in angle_lines(angles))
+
+
+def options(text: str, angles: list[str]) -> int:
+    for line in angle_lines(angles):
+        text = line.sub("", text)
+    return len(OPTION.findall(text))
+
+
+def scope_values(step: dict, plan: dict) -> dict:
+    return {"PlanQuestions": "\n".join("- " + item for item in plan.get("questions", [])),
+            "ScopeAngles": "\n".join(f"- {angle}:" for angle in step["angles"])}
+
+
+def planned(context, stage: dict, step: dict):
+    plan = context.state.get("plan", {})
+    found = planner(context.state)
+    if found is None and plan.get("done") or found is not None and context.remembered("plan_commits") is not None:
+        return None
+    values = scope_values(step, plan)
+    if plan.get("questions") and not plan.get("answered"):
+        return pause("wait", values)
+    if found is None:
+        return act("answered" if plan.get("questions") else "ask", values)
+    if plan.get("scope") and plan_holds(context, found["ready"]):
+        context.keep(plan_commits=task_commits(context))
+        return None
+    return act("plan", {**values, "PlanPrompt": load_prompt(context.path / found["prompt"]).strip()})
+
+
+def note_plan(context, step, args, head: str = ""):
+    angles = context.step_of("planned")["angles"]
+    plan = context.state.get("plan", {})
+    if any(options(question, angles) < 2 for question in args.question):
         raise RuntimeError(msg("gate_question_form"))
-    if (args.assume or args.clarified) and module_setting(project(), "agents", "pushback") == "full" \
-            and not spoke(context.state, context.remembered("clarify_asked", {})):
-        raise RuntimeError(msg("gate_clarify_silent"))
+    found = any(scoped(text, angles) for text in [*args.question, args.planned])
+    if args.planned and not (found or plan.get("scope")):
+        raise RuntimeError(msg("gate_plan_scope", ", ".join(angles)))
 
     def change(fresh: dict) -> None:
-        clarify = fresh.setdefault("clarify", {})
+        current = fresh.setdefault("plan", {})
         if args.question:
-            clarify.update(questions=([] if clarify.get("done") else clarify.get("questions", [])) + args.question,
-                           answered=False, done=False)
-        waiting = clarify.get("questions") and not clarify.get("answered")
-        if args.clarified or args.assume and not waiting:
-            clarify["done"] = True
+            current.update(questions=([] if current.get("answered") else current.get("questions", [])) + args.question, answered=False)
+        if found:
+            current["scope"] = True
+        if args.planned and not (current.get("questions") and not current.get("answered")):
+            current["done"] = True
 
     return change
 
 
 def answered(state: dict) -> None:
-    if state.get("clarify", {}).get("questions"):
-        state["clarify"]["answered"] = True
+    if state.get("plan", {}).get("questions"):
+        state["plan"]["answered"] = True
 
 
 def ancestor(context, commit: str, of: str) -> bool | None:
@@ -128,16 +147,6 @@ def task_commits(context) -> int:
 def plan_holds(context, command: list[str]) -> bool:
     return subprocess.run([executable(command[0]), *command[1:], "--base", context.data["base"]], cwd=context.path,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode == 0
-
-
-def planned(context, stage: dict, step: dict):
-    found = planner(context.state)
-    if found is None or context.remembered("plan_commits") is not None:
-        return None
-    if plan_holds(context, found["ready"]):
-        context.keep(plan_commits=task_commits(context))
-        return None
-    return act("plan", {"PlanPrompt": load_prompt(context.path / found["prompt"]).strip()})
 
 
 def commits(context, stage: dict, step: dict):
@@ -452,10 +461,10 @@ def answer(context, step, args, head: str = ""):
 EDIT_VARIANTS = {"launch": ("PromptPath",), "answer": ("ReportPath", "ReportLines")}
 FACTS = {
     "task-branch": Fact(branch, {"start": ()}, observe=observe_start, evidence=evidence_start, history=True, first=True),
-    "clarified": Fact(clarified, dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)), action="clarify"),
     "base-merged": Fact(merged_base, {"merge": ("BaseRef",), "rebase": ("BaseRef", "OldBase")}, observe=observe_base, evidence=observe_base, history=True,
                         first=True),
-    "planned": Fact(planned, {"plan": ("PlanPrompt",)}),
+    "planned": Fact(planned, {"ask": ("ScopeAngles",), "wait": ("PlanQuestions",), "answered": ("ScopeAngles",),
+                              "plan": ("ScopeAngles", "PlanPrompt")}, action="plan"),
     "committed": Fact(commits, {"commit": (), "implement": (), "by-plan": ("ImplementPlan",)}, observe=observe_commits, evidence=observe_commits,
                       history=True),
     "clean": Fact(clean, {"commit": ()}, observe=observe_clean, history=True, first=True),
@@ -468,9 +477,8 @@ FACTS = {
     "self-checked": Fact(edited("self-check"), EDIT_VARIANTS, action="answer", once=True),
 }
 ACTIONS = {
-    "clarify": Action(note_clarify, flags=(("question", {"action": "append", "default": []}),
-                                           ("assume", {"action": "store_true"}),
-                                           ("clarified", {"action": "store_true"}))),
+    "plan": Action(note_plan, flags=(("question", {"action": "append", "default": []}),
+                                     ("planned", {"default": "", "metavar": "SCOPE"}))),
     "retire-workspace": Action(apply=retire),
     "subagent": Action(subagent),
     "answer": Action(answer, flags=(("answer", {"action": "append", "default": [], "metavar": "N"}),)),

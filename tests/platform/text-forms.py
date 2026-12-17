@@ -157,10 +157,30 @@ def edit_cases(work: Path) -> None:
                                   head=git("rev-parse", "HEAD", cwd=tree), session_file=lambda name: sessions / name,
                                   remembered=lambda name, default=None: facts.get(name, default),
                                   keep=lambda **fields: facts.update(fields))
-        asked = [accepted(lambda question=question: facts_change.note_clarify(
-            context, None, SimpleNamespace(question=[question], assume=False, clarified=False)))
-                 for question in ("Подтверждаете спеку?", "Подтверждаете спеку?\n- да, по спеке к плану\n- нет, правки: ...")]
-        report("вопрос без вариантов отклоняется, с вариантами строками принимается", asked == [False, True], str(asked))
+        step = next(step for step in facts_change.processes()["develop"]["steps"] if "planned" in step["done"])
+        context.step_of = lambda fact: step
+        sweep = "\n".join(f"- {angle}: нет" for angle in step["angles"])
+        objection = sweep.replace(": нет", ": пробел: лучше общий хелпер", 1)
+        question = "Подтверждаете спеку?\n- да, по спеке к плану\n- нет, правки: ..."
+
+        def plan(*asked: str, planned: str = "") -> bool:
+            changes = []
+            done = accepted(lambda: changes.append(facts_change.note_plan(context, None, SimpleNamespace(question=list(asked), planned=planned))))
+            for change in filter(None, changes):
+                change(state)
+            return done
+
+        marks = [plan("Подтверждаете спеку?"), plan("Подтверждаете спеку?\n" + sweep), plan(planned="возражений нет"), plan(question)]
+        report("вопрос без вариантов, сверка вместо вариантов и закрытие без сверки отклоняются",
+               marks == [False, False, False, True], str(marks))
+        facts_change.answered(state)
+        marks = [plan(planned=sweep), state["plan"].get("done")]
+        report("сверка после ответа закрывает шаг", marks == [True, True], str(marks))
+        state["plan"] = {}
+        marks = [plan(question.replace("спеку", "план") + "\n" + objection), plan(planned="готово"), bool(state["plan"].get("done"))]
+        facts_change.answered(state)
+        marks += [plan(planned="готово"), state["plan"].get("done")]
+        report("сверка в вопросе засчитывается, шаг закрывается только после ответа", marks == [True, True, False, True, True], str(marks))
 
         def run(name: str) -> bool:
             changes = []

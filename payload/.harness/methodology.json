@@ -163,15 +163,15 @@
       "steps": [
         {"id": "start", "executor": "agent", "done": ["task-branch"], "guard": true},
         {
-          "id": "clarify",
+          "id": "plan",
           "executor": "agent",
           "needs": ["task-branch"],
-          "done": ["clarified"],
+          "done": ["planned"],
           "interactive": true,
           "guard": true,
-          "prompts": {"wait": {"id": "clarify-wait"}, "answered": {"id": "clarify-answered"}}
+          "angles": ["Требования", "Архитектура", "Производительность", "Сложность"],
+          "prompts": {"wait": {"id": "plan-wait"}, "answered": {"id": "plan-answered"}, "plan": {"edits": true}}
         },
-        {"id": "plan", "executor": "agent", "needs": ["clarified"], "done": ["planned"]},
         {"id": "sync-base", "executor": "agent", "needs": ["planned"], "done": ["base-merged"]},
         {"id": "implement", "executor": "agent", "needs": ["base-merged"], "done": ["committed"], "gates": ["commit-format"]}
       ]

@@ -137,12 +137,6 @@
           "kind": "decision",
           "default": "same-pr"
         },
-        "pushback": {
-          "shape": "choice",
-          "values": ["full", "critical", "none"],
-          "kind": "decision",
-          "default": "full"
-        },
         "rounds": {"shape": "number", "kind": "decision", "default": 5, "minimum": 1}
       },
       "extensions": {

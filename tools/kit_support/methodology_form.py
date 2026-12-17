@@ -37,11 +37,11 @@ def listed(item: dict, key: str) -> dict:
 
 DETOUR = record({"pipeline": ID, "into": choice("base", "production", "cut"), "resume": choice("restart", "none"), "command": TEXTS},
                 {"abandon": FLAG})
-VARIANT = record({}, {"prompt": PATH, "id": ID, "run": ID, "action": ID, "ack": ID, "detour": DETOUR, "shared": FLAG})
+VARIANT = record({}, {"prompt": PATH, "id": ID, "run": ID, "action": ID, "ack": ID, "detour": DETOUR, "shared": FLAG, "edits": FLAG})
 SESSION = record({}, {"id": ID, "run": ID, "action": ID})
 ROLES = {"shape": "choices", "values": ["base", "production", "cut", "hotfix", "back"], "required": True}
 STEP = record({"id": ID, "executor": choice("agent", "script", "human")}, {
-    "needs": IDS, "done": IDS, "gates": IDS, "command": TEXTS, "base": FLAG, "since": FLAG,
+    "needs": IDS, "done": IDS, "gates": IDS, "command": TEXTS, "angles": TEXTS, "base": FLAG, "since": FLAG,
     "workflow": choice("check", "review", "release"),
     "readiness": listed(record({"id": ID, "reader": choice("reviews", "threads", "checks")}, {"doc": PATH}), "id"),
     "handoff": record({"label": TEXT, "actor": choice("agent", "human")}),
