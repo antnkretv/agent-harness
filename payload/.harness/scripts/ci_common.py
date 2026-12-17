@@ -395,6 +395,10 @@ def base_paths(base: str) -> list[str]:
                    if path and os.path.isfile(os.path.join(tree, path)) and not linked(os.path.join(tree, path))})
 
 
+def unharnessed(base: str) -> bool:
+    return bool(base) and not os.environ.get("CI") and base_read(base, LOCK) is None
+
+
 def base_read(base: str, path: str) -> bytes | None:
     found = git_run("show", f"{base}:{path}", check=False, binary=True)
     if found.returncode == 0:

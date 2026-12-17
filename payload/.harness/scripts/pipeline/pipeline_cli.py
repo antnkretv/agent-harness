@@ -53,7 +53,7 @@ def main() -> int:
     args = parser.parse_args()
     from facts_review import task_default
 
-    args.gated = task_default(args.base or "origin/" + BASE_BRANCH, "checks") == "ci"
+    args.gated = task_default(args.base or BASE_BRANCH, "checks") == "ci"
     args.required_check = required_checks(args.required_check, args.gated)
     worktree = ROOT
     temporary = ""

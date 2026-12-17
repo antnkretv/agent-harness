@@ -12,6 +12,9 @@
 
 from __future__ import annotations
 
+import contextlib
+import importlib.util
+import io
 import json
 import os
 import re
@@ -105,6 +108,7 @@ empty = subprocess.run(["git", "hash-object", "-t", "tree", "-w", "--stdin"], cw
                        text=True, check=True).stdout.strip()
 git("tag", "v0.0.1", git("commit-tree", empty, "-m", "chore: до установки"))
 git("tag", "v0.0.2", "HEAD")
+git("tag", "v0.0.3", git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "chore: выпуск"))
 try:
     before = release("next", "--version", "0.0.1")
     report("откат на тег до установки harness отклонен планом, план назван", (1, True, True),
@@ -113,10 +117,11 @@ try:
     refused = outputs("rollback", "v0.0.1", "v0.0.1")
     report("отчет отклоненного отката - провал с причиной", ("rollback-failure", msg("release_rollback_unharnessed", "v0.0.1")),
            (refused.get("status"), refused.get("failed")))
-    report("откат на тег с harness спланирован", "RELEASE_MODE=rollback",
-           next((line for line in release("next", "--version", "0.0.2").stdout.splitlines() if line.startswith("RELEASE_MODE=")), ""))
+    rollback = release("next", "--version", "0.0.2")
+    report("откат на тег с harness спланирован с текущего выпуска", ("rollback", "v0.0.3"),
+           (line(rollback, "RELEASE_MODE"), line(rollback, "RELEASE_PREVIOUS")))
 finally:
-    git("tag", "-d", "v0.0.1", "v0.0.2")
+    git("tag", "-d", "v0.0.1", "v0.0.2", "v0.0.3")
 
 MANIFEST = ROOT / ".harness" / "project" / "manifest.json"
 kept_manifest = MANIFEST.read_bytes()
@@ -196,8 +201,28 @@ finally:
 message = f"Merge branch 'feature/login' into 'develop'\n\nSee merge request {forge.repo()}!12" if GITLAB else "feat: вход (#12)"
 merged = git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", message)
 report("отчет выпуска называет слитый PR", "12", outputs("release", merged).get("change"))
+failed_deploy = ci_outputs("report", "--mode", "release", "--tag", "v9.9.9", "--ref", merged, "--deploy", "failed")
+report("отказ выкладки по статусу задания GitLab называет этап выкладки", msg("release_stage_deploy"), failed_deploy.get("failed"))
 
-print()
+if (KIT / "lib" / "github_adapter.py").is_file():
+    import github_adapter
+
+    spec = importlib.util.spec_from_file_location("forge_setup", KIT / "scripts" / "release" / "forge-setup.py")
+    setup = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(setup)
+    verdicts, kept_forge = [], setup.forge
+    try:
+        for found in ("master", release_branches()[1]):
+            adapter = github_adapter.GitHubForge({"repo": "example/smoke"})
+            adapter._call = lambda method, *parts, payload=None, found=found: {"default_branch": found}
+            setup.forge = adapter
+            said = io.StringIO()
+            with contextlib.redirect_stderr(said):
+                verdicts.append((setup.dispatch_branch(), "code-review.yml" in said.getvalue() and release_branches()[1] in said.getvalue()))
+    finally:
+        setup.forge = kept_forge
+    report("ветка по умолчанию GitHub не базовая: владельцу названы она и workflow модулей ci, базовая - тишина", [(1, True), (0, False)], verdicts)
+    print()
 if failed:
     print(f"release-flow: провалено {failed} из {checked}", file=sys.stderr)
     sys.exit(1)

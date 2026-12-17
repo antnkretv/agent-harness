@@ -170,6 +170,9 @@ def edit_cases(work: Path) -> None:
                 change(state)
             return done
 
+        shown = facts_change.scope_values(step, {"questions": [question + "\n" + sweep]})
+        report("ожидание ответа выводит варианты вопроса отдельно от сверки", (question, sweep),
+               (shown["PlanQuestions"], shown["PlanScope"]))
         marks = [plan("Подтверждаете спеку?"), plan("Подтверждаете спеку?\n" + sweep), plan(planned="возражений нет"), plan(question)]
         report("вопрос без вариантов, сверка вместо вариантов и закрытие без сверки отклоняются",
                marks == [False, False, False, True], str(marks))
@@ -179,6 +182,17 @@ def edit_cases(work: Path) -> None:
                                       ensure_ascii=False) + "\n", encoding="utf-8")
         marks += [plan(planned=sweep), state["plan"].get("done")]
         report("закрытие без сообщения человеку отклоняется, после него сверка закрывает шаг", marks == [False, True, True], str(marks))
+        explained = "\n".join(f"- {angle}: нет - угол не задет" for angle in step["angles"])
+        caveat = explained.replace("нет - угол не задет", "нет, но надо уточнить API", 1)
+        state["plan"] = {}
+        journal.write_text(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": caveat}]}},
+                                      ensure_ascii=False) + "\n", encoding="utf-8")
+        refused = plan(planned=caveat)
+        state["plan"] = {}
+        journal.write_text(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": explained}]}},
+                                      ensure_ascii=False) + "\n", encoding="utf-8")
+        report("нет с пояснением - это нет, а нет с оговоркой - возражение", (False, True, True),
+               (refused, plan(planned=explained), state["plan"].get("done")))
         state["plan"] = {}
         marks = [plan(question), facts_change.answered(state), plan(planned=objection),
                  plan(question.replace("спеку", "план") + "\n" + objection), plan(planned="готово"), bool(state["plan"].get("done"))]
