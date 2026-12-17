@@ -161,7 +161,7 @@
       "doc": ".agents/skills/ah-issue-dev/SKILL.md",
       "audit": true,
       "steps": [
-        {"id": "claim", "executor": "agent", "done": ["task-branch"], "guard": true},
+        {"id": "start", "executor": "agent", "done": ["task-branch"], "guard": true},
         {
           "id": "clarify",
           "executor": "agent",

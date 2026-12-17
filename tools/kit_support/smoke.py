@@ -599,11 +599,11 @@ class Smoke:
         rule.write_bytes(text + b"\n# smoke-lock-edit\n")
         self.expect("lock_extend", [sys.executable, check + "check-harness-files.py"], -1, reason=".agents/rules/text.md")
         rule.write_bytes(text)
-        variant = ".harness/kit/prompts/steps/develop/claim/claim.md"
-        claim = self.read(variant)
+        variant = ".harness/kit/prompts/steps/develop/start/start.md"
+        prompt = self.read(variant)
         (self.repo / variant).unlink()
         self.expect("variant_missing", [sys.executable, check + "check-pipeline.py"], -1, reason=variant)
-        self.write(variant, claim)
+        self.write(variant, prompt)
         self.write(".agents/rules/legacy.mdc", "# smoke\n")
         self.expect("cursor_agents_rule", [sys.executable, check + "check-agent-files.py"], -1,
                     reason=".agents/rules/legacy.mdc")

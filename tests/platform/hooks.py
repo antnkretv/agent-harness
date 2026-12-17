@@ -667,7 +667,7 @@ class SessionProbe:
     def started(self, **extra: str) -> tuple[dict, str]:
         return self.hook("tool", {"tool_name": "Bash", "tool_input": {"command": NEXT_STEP}, **extra})
 
-    def claim(self, key: str, *flags: str, cwd: Path | None = None) -> dict:
+    def start(self, key: str, *flags: str, cwd: Path | None = None) -> dict:
         return json.loads(self.tool("task-worktree.py", "start", "--type", "chore", "--key", key, *flags, "--json", cwd=cwd))
 
     def conditions(self) -> str:
@@ -683,7 +683,7 @@ class SessionProbe:
         self.hook("prompt", {"prompt": self.call + " task"})
         self.said()
         self.started(transcript_path=str(self.spoken))
-        folder = self.tasks / self.claim("probe")["branch"]
+        folder = self.tasks / self.start("probe")["branch"]
         self.started(transcript_path=str(self.spoken))
         self.said()
         self.tool("pipeline-run.py", "next", "change", "--assume")
@@ -723,13 +723,13 @@ def check_session_clarify(probe: SessionProbe) -> None:
     probe.hook("prompt", {"prompt": probe.call + " task"})
     probe.said()
     allowed(probe.started(transcript_path=str(probe.spoken)), "first pipeline call")
-    claimed = probe.claim("probe")
-    folder = tasks / claimed["branch"]
+    task = probe.start("probe")
+    folder = tasks / task["branch"]
     record = read_json(folder / "task.json")
-    if (Path(claimed["path"]) != repo or (folder / "tree").exists() or not (folder / "session" / "state.json").is_file()
+    if (Path(task["path"]) != repo or (folder / "tree").exists() or not (folder / "session" / "state.json").is_file()
             or "pipeline" in record or probe.heard.exists()
-            or run(["git", "branch", "--show-current"], cwd=repo, env=probe_env()).stdout.strip() != claimed["branch"]):
-        fail(f"start without --worktree must switch the main clone and lay out the task folder without tree/: {claimed!r}")
+            or run(["git", "branch", "--show-current"], cwd=repo, env=probe_env()).stdout.strip() != task["branch"]):
+        fail(f"start without --worktree must switch the main clone and lay out the task folder without tree/: {task!r}")
     probe.started(transcript_path=str(probe.spoken))
     refused(probe.edit(repo / "file.txt"), instruction("steps/develop/clarify/ask"), "edit before clarify in the main clone")
     done = run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/pipeline-run.py"), "next", "change", "--assume"],
@@ -777,7 +777,7 @@ def check_session_worktree(probe: SessionProbe) -> None:
     repo, tasks = probe.repo, probe.tasks
     probe.clarified()
     probe.heard.write_text(json.dumps({"worktree": "true"}), encoding="utf-8")
-    second = probe.claim("probe-tree")
+    second = probe.start("probe-tree")
     copy = Path(second["path"])
     if copy != tasks / second["branch"] / "tree" or not (copy / ".git").is_file():
         fail(f"start with --worktree must lay out the task tree: {second!r}")
@@ -879,8 +879,8 @@ def check_session_fault(probe: SessionProbe) -> None:
         fail("session gate must report a broken engine on a Cursor stop once")
 
 
-def check_session_reclaim(probe: SessionProbe) -> None:
-    """Новый claim ветки после --leave начинает сессию задачи заново."""
+def check_session_restart(probe: SessionProbe) -> None:
+    """Новый start ветки после --leave начинает сессию задачи заново."""
     folder = probe.clarified()
     state = folder / "session" / "state.json"
     leftover = folder / "session" / "report-simplify-probe.md"
@@ -888,10 +888,20 @@ def check_session_reclaim(probe: SessionProbe) -> None:
     state.write_text(json.dumps({**read_json(state), "facts": {"simplified": "probe"}, "journals": {"probe": {}}}), encoding="utf-8")
     probe.tool("pipeline-run.py", "next", "change", "--leave")
     probe.heard.write_text(json.dumps({"merge": "agent"}), encoding="utf-8")
-    probe.claim("probe")
+    probe.start("probe")
     fresh = read_json(state)
     if leftover.exists() or fresh.get("heard") != {"merge": "agent"} or "facts" in fresh or "journals" in fresh:
-        fail(f"a new claim of a left branch must start from a clean task session: {fresh!r}")
+        fail(f"a new start of a left branch must start from a clean task session: {fresh!r}")
+
+
+def check_session_legacy(probe: SessionProbe) -> None:
+    """Задача, начатая до переименования шага claim в start, продолжается со следующего шага."""
+    probe.hook("prompt", {"prompt": probe.call + " task"})
+    probe.started()
+    state = probe.tasks / probe.start("probe")["branch"] / "session" / "state.json"
+    legacy = {"develop/claim": {"head": "probe"}}
+    state.write_text(json.dumps({**read_json(state), "acks": legacy, "journals": {"probe": {"records": legacy}}}), encoding="utf-8")
+    refused(probe.edit(probe.repo / "file.txt"), instruction("steps/develop/clarify/ask"), "edit in a task started at the claim step")
 
 
 def check_session_gate() -> None:
@@ -899,7 +909,8 @@ def check_session_gate() -> None:
         print("SKIP session gate: git is unavailable")
         return
     failed = []
-    for scenario in (check_session_entry, check_session_clarify, check_session_worktree, check_session_delegate, check_session_fault, check_session_reclaim):
+    for scenario in (check_session_entry, check_session_clarify, check_session_worktree, check_session_delegate, check_session_fault, check_session_restart,
+                     check_session_legacy):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
             try:
                 scenario(SessionProbe(work))

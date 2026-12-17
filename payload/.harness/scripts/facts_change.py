@@ -29,15 +29,15 @@ def terms(context) -> str:
 
 
 def branch(context, stage: dict, step: dict):
-    return None if context.data else act("claim", tail=terms(context))
+    return None if context.data else act("start", tail=terms(context))
 
 
-def evidence_claim(pipeline) -> dict:
+def evidence_start(pipeline) -> dict:
     change = pipeline.change()
     return pipeline.claim(change.head, change)
 
 
-def observe_claim(pipeline) -> dict:
+def observe_start(pipeline) -> dict:
     change = pipeline.change() if pipeline.args.change or pipeline.state.get('change') else None
     return pipeline.claim(git('branch', '--show-current', cwd=pipeline.runtime.path), change, actor=True)
 
@@ -451,7 +451,7 @@ def answer(context, step, args, head: str = ""):
 
 EDIT_VARIANTS = {"launch": ("PromptPath",), "answer": ("ReportPath", "ReportLines")}
 FACTS = {
-    "task-branch": Fact(branch, {"claim": ()}, observe=observe_claim, evidence=evidence_claim, history=True, first=True),
+    "task-branch": Fact(branch, {"start": ()}, observe=observe_start, evidence=evidence_start, history=True, first=True),
     "clarified": Fact(clarified, dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)), action="clarify"),
     "base-merged": Fact(merged_base, {"merge": ("BaseRef",), "rebase": ("BaseRef", "OldBase")}, observe=observe_base, evidence=observe_base, history=True,
                         first=True),
