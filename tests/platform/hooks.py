@@ -670,6 +670,11 @@ class SessionProbe:
     def start(self, key: str, *flags: str, cwd: Path | None = None) -> dict:
         return json.loads(self.tool("task-worktree.py", "start", "--type", "chore", "--key", key, *flags, "--json", cwd=cwd))
 
+    def said(self) -> None:
+        with self.spoken.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": self.sweep()}]}},
+                                    ensure_ascii=False) + "\n")
+
     def conditions(self) -> str:
         return self.tool("pipeline-run.py", "next", "change").splitlines()[-1]
 
@@ -680,9 +685,11 @@ class SessionProbe:
     def planned(self) -> Path:
         """Задача probe в основном клоне после шага plan; возвращает каталог задачи."""
         self.hook("prompt", {"prompt": self.call + " task"})
+        self.said()
         self.started(transcript_path=str(self.spoken))
         folder = self.tasks / self.start("probe")["branch"]
         self.started(transcript_path=str(self.spoken))
+        self.said()
         self.tool("pipeline-run.py", "next", "change", "--planned", self.sweep())
         return folder
 
@@ -718,6 +725,7 @@ def check_session_plan(probe: SessionProbe) -> None:
     """Задача в основном клоне: правка ждет шага plan, закрытие требует сверки постановки, остановка ведет к шагу."""
     repo, tasks = probe.repo, probe.tasks
     probe.hook("prompt", {"prompt": probe.call + " task"})
+    probe.said()
     allowed(probe.started(transcript_path=str(probe.spoken)), "first pipeline call")
     task = probe.start("probe")
     folder = tasks / task["branch"]
@@ -728,10 +736,12 @@ def check_session_plan(probe: SessionProbe) -> None:
         fail(f"start without --worktree must switch the main clone and lay out the task folder without tree/: {task!r}")
     probe.started(transcript_path=str(probe.spoken))
     refused(probe.edit(repo / "file.txt"), instruction("steps/develop/plan/ask"), "edit before plan in the main clone")
-    done = run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/pipeline-run.py"), "next", "change", "--planned", "возражений нет"],
-               cwd=repo, env=probe_env(OFFLINE, PYTHONIOENCODING="utf-8"))
-    if done.returncode == 0 or not registry(".harness/kit/scripts/messages.env", "gate_plan_scope").search(done.stderr):
-        fail(f"plan must refuse a close without the scope sweep: {done.stderr!r}")
+    for mark, refusal in (("возражений нет", "gate_plan_scope"), (probe.sweep(), "gate_plan_silent")):
+        done = run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/pipeline-run.py"), "next", "change", "--planned", mark],
+                   cwd=repo, env=probe_env(OFFLINE, PYTHONIOENCODING="utf-8"))
+        if done.returncode == 0 or not registry(".harness/kit/scripts/messages.env", refusal).search(done.stderr):
+            fail(f"plan must refuse a close with {refusal}: {done.stderr!r}")
+    probe.said()
     probe.tool("pipeline-run.py", "next", "change", "--question", "Берем?\n- да\n- нет\n" + probe.sweep())
     probe.hook("prompt", {"prompt": "да"})
     if not instruction("steps/develop/plan/answered").fullmatch(probe.hook("stop", {})[0].get("reason", "")):

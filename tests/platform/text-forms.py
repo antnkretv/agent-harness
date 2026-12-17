@@ -174,13 +174,18 @@ def edit_cases(work: Path) -> None:
         report("вопрос без вариантов, сверка вместо вариантов и закрытие без сверки отклоняются",
                marks == [False, False, False, True], str(marks))
         facts_change.answered(state)
-        marks = [plan(planned=sweep), state["plan"].get("done")]
-        report("сверка после ответа закрывает шаг", marks == [True, True], str(marks))
+        marks = [plan(planned=sweep)]
+        journal.write_text(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": sweep}]}},
+                                      ensure_ascii=False) + "\n", encoding="utf-8")
+        marks += [plan(planned=sweep), state["plan"].get("done")]
+        report("закрытие без сообщения человеку отклоняется, после него сверка закрывает шаг", marks == [False, True, True], str(marks))
         state["plan"] = {}
-        marks = [plan(question.replace("спеку", "план") + "\n" + objection), plan(planned="готово"), bool(state["plan"].get("done"))]
+        marks = [plan(question), facts_change.answered(state), plan(planned=objection),
+                 plan(question.replace("спеку", "план") + "\n" + objection), plan(planned="готово"), bool(state["plan"].get("done"))]
         facts_change.answered(state)
         marks += [plan(planned="готово"), state["plan"].get("done")]
-        report("сверка в вопросе засчитывается, шаг закрывается только после ответа", marks == [True, True, False, True, True], str(marks))
+        report("возражение без своего вопроса не закрывает шаг, вопрос со сверкой закрывает его после ответа",
+               marks == [True, None, False, True, False, False, True, True], str(marks))
 
         def run(name: str) -> bool:
             changes = []

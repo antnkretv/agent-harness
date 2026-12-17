@@ -49,8 +49,9 @@ def angle_lines(angles: list[str]) -> list[re.Pattern]:
     return [re.compile(rf"^[ \t]*-[ \t]*{re.escape(angle)}[ \t]*:[ \t]*(\S.*)$", re.M | re.I) for angle in angles]
 
 
-def scoped(text: str, angles: list[str]) -> bool:
-    return all(line.search(text) for line in angle_lines(angles))
+def scope(text: str, angles: list[str]) -> set[str] | None:
+    found = [line.search(text) for line in angle_lines(angles)]
+    return {item[1].strip().rstrip(".").casefold() for item in found} if all(found) else None
 
 
 def options(text: str, angles: list[str]) -> int:
@@ -72,6 +73,10 @@ def planned(context, stage: dict, step: dict):
     values = scope_values(step, plan)
     if plan.get("questions") and not plan.get("answered"):
         return pause("wait", values)
+    if not context.remembered("plan_asked"):
+        from session_log import journal_mark
+
+        context.keep(plan_asked=journal_mark(context.state) or {"at": context.now()})
     if found is None:
         return act("answered" if plan.get("questions") else "ask", values)
     if plan.get("scope") and plan_holds(context, found["ready"]):
@@ -81,20 +86,26 @@ def planned(context, stage: dict, step: dict):
 
 
 def note_plan(context, step, args, head: str = ""):
-    angles = context.step_of("planned")["angles"]
-    plan = context.state.get("plan", {})
+    from session_log import spoke
+
+    declared = context.step_of("planned")
+    angles, plan = declared["angles"], context.state.get("plan", {})
     if any(options(question, angles) < 2 for question in args.question):
         raise RuntimeError(msg("gate_question_form"))
-    found = any(scoped(text, angles) for text in [*args.question, args.planned])
-    if args.planned and not (found or plan.get("scope")):
-        raise RuntimeError(msg("gate_plan_scope", ", ".join(angles)))
+    found = [items for items in (scope(text, angles) for text in [*args.question, args.planned]) if items]
+    objection = plan.get("objection") or any(items != {declared["clear"].casefold()} for items in found)
+    unasked = objection and not (plan.get("objection") and plan.get("answered"))
+    if args.planned and (not (found or plan.get("scope")) or unasked):
+        raise RuntimeError(msg("gate_plan_scope", ", ".join(angles), declared["clear"]))
+    if args.planned and not spoke(context.state, context.remembered("plan_asked", {})):
+        raise RuntimeError(msg("gate_plan_silent"))
 
     def change(fresh: dict) -> None:
         current = fresh.setdefault("plan", {})
         if args.question:
             current.update(questions=([] if current.get("answered") else current.get("questions", [])) + args.question, answered=False)
         if found:
-            current["scope"] = True
+            current.update(scope=True, objection=objection)
         if args.planned and not (current.get("questions") and not current.get("answered")):
             current["done"] = True
 

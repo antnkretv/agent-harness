@@ -170,6 +170,7 @@
           "interactive": true,
           "guard": true,
           "angles": ["Требования", "Архитектура", "Производительность", "Сложность"],
+          "clear": "нет",
           "prompts": {"wait": {"id": "plan-wait"}, "answered": {"id": "plan-answered"}, "plan": {"edits": true}}
         },
         {"id": "sync-base", "executor": "agent", "needs": ["planned"], "done": ["base-merged"]},

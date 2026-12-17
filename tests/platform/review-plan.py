@@ -629,6 +629,9 @@ if "plan/speckit" in module_paths():
         def keep(self, **fields):
             self.facts.update(fields)
 
+        def now(self):
+            return "probe"
+
     def commit(work: Path, title: str) -> None:
         git("-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "commit", "-q", "--allow-empty", "-m", title,
             cwd=work)
