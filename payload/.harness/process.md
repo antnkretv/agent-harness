@@ -52,7 +52,7 @@ arch(storage): отделить контракт хранилища от EF Core
 ## 2. Ветки
 
 - База PR - `{{git.settings.baseBranch}}`; напрямую в `{{git.settings.baseBranch}}` и `{{git.settings.releaseBranch}}` не коммитят.
-  В `{{git.settings.releaseBranch}}` идут только `release/vX.Y.Z` от {{git.settings.baseBranch}} и хотфикс от
+  В `{{git.settings.releaseBranch}}` идут только `release/X.Y.Z` от {{git.settings.baseBranch}} и `hotfix/X.Y.Z` от
   {{git.settings.releaseBranch}}: push в `{{git.settings.releaseBranch}}` запускает релиз (§11).
 - Серию связанных PR человек ведет в своей интеграционной ветке: создает ее сам, задает базой задач
   флагом `--base` при входе в конвейер и сам вливает в `{{git.settings.baseBranch}}`. Задачу с закрывающей
@@ -72,7 +72,7 @@ arch(storage): отделить контракт хранилища от EF Core
   читалось бы как ветка задачи, и `task-worktree.py` его отклоняет.
   Примеры шаблона комплекта: {{#if module:tracker/jira}}`feat/PROJ-42-form-field-drag`{{else}}`feat/42-form-field-drag`{{/if}}, `chore/update-node-toolchain`;
   gitflow: {{#if module:tracker/jira}}`feature/PROJ-42-form-field-drag`{{else}}`feature/42-form-field-drag`{{/if}}, `hotfix/123-payment-timeout`.
-- Ветки `release/vX.Y.Z` и `back-merge/...` задает процесс релиза (§11), `chore/harness-install-v<версия>` и
+- Ветки `release/X.Y.Z`, `hotfix/X.Y.Z` и `back-merge/...` задает процесс релиза (§11), `chore/harness-install-v<версия>` и
   `chore/harness-update-v<версия>` - скиллы установки и обновления комплекта; шаблон их не меняет.
 - Ветку агента выделяет до запуска и убирает после мержа только `task-worktree.py`:
   [авторская рабочая копия](../.agents/skills/ah-issue-dev/pipeline.md#авторская-рабочая-копия). Событие задачи в CI выделяет ветку до
@@ -80,7 +80,7 @@ arch(storage): отделить контракт хранилища от EF Core
   такой метки - `fix`; слаг - по заголовку задачи. Даты и запасные суффиксы не добавляются.
 - В конвейере агент коммитит в ветку конвенции только из выделенной копии; чужую ветку открытого PR
   продолжает копией `task-worktree.py start --change <номер> --json`. Вне конвейера агент коммитит в
-  текущую ветку, если она не общая: базовая, релизная, `release/` или `back-merge/`.
+  текущую ветку, если она не общая: базовая, релизная, `release/`, `hotfix/` или `back-merge/`.
 - Промежуточный PR, после которого приемка задачи продолжается, идет из ветки задачи и несет {{#if module:tracker/jira}}`Refs PROJ-N`{{else}}`Refs #N`{{/if}}:
   стадия `claim` подтверждает ветку ключом задачи в имени. Закрывающая связь остается завершающему PR:
   мерж промежуточного задачу не закрывает. Если PR уже открыт из ветки задачи, имя ветки сохраняется, а
@@ -146,13 +146,8 @@ arch(storage): отделить контракт хранилища от EF Core
 - Стадии публикации и готовности выполняй по выводу `pipeline-run.py plan change`, инструкции - в полях
   `doc` выбранного плана. Исполнитель и способ передачи мержа - в `processes.merge.steps`; параметры выбранной
   композиции печатает `pipeline-run.py plan <имя>`.
-- Способ мержа задает направление:
-
-  | Направление | Способ |
-  | --- | --- |
-  | задача в `{{git.settings.baseBranch}}`, хотфикс в `{{git.settings.releaseBranch}}` | шаг `merge` процесса `processes.merge` |
-  | `{{git.settings.baseBranch}}` или `release/*` в `{{git.settings.releaseBranch}}` | `processes.release-merge` |
-  | обратное слияние `back-merge/*` в `{{git.settings.baseBranch}}` | `processes.release-back-merge` |
+- Способ мержа задает направление - таблица `mergeMethods` в `.harness/kit/methodology.json` по ролям веток:
+  базовая, выпускная{{#if module:release/gitflow}}, `release/*`, `hotfix/*` и `back-merge/*`{{/if}}.
 
   PR вливается одной простой командой - инструментом мержа площадки или `gh pr merge` с флагом способа;
   `git merge` с пушем в базовую ветку или ветку релиза, обертки и вложенные оболочки для мержа не
@@ -237,28 +232,25 @@ Git-хуки комплект ставит всегда. Вне конвейер
 
 ## 11. Релиз и хотфикс
 
-{{#if module:release/tag-flow}}
-- Релиз запускает push в `{{git.settings.releaseBranch}}`, код попадает туда только через PR. Срез, обратное
-  слияние, версию, major и откат ведет `release.py`; состав и условия Ready печатает
+{{#if module:release/gitflow}}
+- Релиз - gitflow. Срез `release.py cut` с `{{git.settings.baseBranch}}` ведет ветку `release/X.Y.Z` с коммитом версии
+  и черновой PR в `{{git.settings.releaseBranch}}`; состав и условия Ready печатает
   `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py plan release`.
-- Обратное слияние в `{{git.settings.baseBranch}}` всегда идет PR из отдельной ветки `back-merge/vX.Y.Z` на SHA
-  выпуска, никогда с head `{{git.settings.releaseBranch}}`: площадка с автоудалением веток после мержа удалила бы
-  `{{git.settings.releaseBranch}}`. Ветку и PR создает `release.py back-merge --tag vX.Y.Z --ref <SHA коммита тега>`
-  через API поставщика кода. После отката и без коммитов выпуска вне `{{git.settings.baseBranch}}` обратного
-  слияния нет.
-- Баг, найденный в release PR, чинится задачей в {{git.settings.baseBranch}} с обычным ревью. После мержа фикса
-  release PR закрывается, ветка удаляется, релиз срезается заново.
-- Хотфикс - ветка `fix` по конвенции (§2) от `origin/{{git.settings.releaseBranch}}` и PR в `{{git.settings.releaseBranch}}`
-  с обычным ревью; его мерж запускает релиз хотфикса. Задачу хотфикса закрывают после обратного
-  слияния в `{{git.settings.baseBranch}}`, а не после мержа PR в `{{git.settings.releaseBranch}}`.
+- Стабилизация: баг release PR чинится PR в `release/X.Y.Z` с обычным ревью. Предвыпуск `vX.Y.Z-rc.N`
+  ставит ручной запуск релиза на ветке `release/X.Y.Z`.
+- Выпуск - мерж release PR: push в `{{git.settings.releaseBranch}}` ставит тег и запускает выкатку. Обратное слияние в
+  `{{git.settings.baseBranch}}` идет PR из `back-merge/vX.Y.Z` на SHA выпуска, без сжатия истории - так у
+  следующего среза остается общий предок; площадка с автоудалением веток удаляет `release/X.Y.Z` после мержа. Ветку и PR создает
+  `release.py back-merge --tag vX.Y.Z --ref <SHA коммита тега>`. Откат - выкатка прошлого тега.
+- Хотфикс - `release.py cut` с `{{git.settings.releaseBranch}}`: ветка `hotfix/X.Y.Z` от него, правка - PR в нее, затем
+  мерж в `{{git.settings.releaseBranch}}` и обратное слияние. Задачу хотфикса закрывают после обратного слияния.
 - Кто вливает release PR и PR правок, задает флаг `--merge` скилла
-  [`ah-release`](../.agents/skills/ah-release/SKILL.md). Мерж release PR запускает выкатку.
-- Сессия релиза (`/ah-release`) ведет обе правки сама, без задачи, из ветки без задачи по конвенции (§2):
-  фикс в {{git.settings.baseBranch}} проходит обычный круг ревью, хотфикс упавшего релиза в `{{git.settings.releaseBranch}}` -
+  [`ah-release`](../.agents/skills/ah-release/SKILL.md). Сессия релиза (`/ah-release`) ведет правки сама, из
+  ветки без задачи по конвенции (§2): правка в `release/X.Y.Z` проходит круг ревью, хотфикс упавшего релиза -
   без кругов ревью. Гейты PR, в том числе размер, держат обе.
 {{else}}
 Публикацию выполняет конвейер проекта; точки входа и ручные подтверждения задают конфигурация CI и
-проектная инструкция релиза. Модуль `release/tag-flow` harness не подключен.
+проектная инструкция релиза. Модуль `release/gitflow` harness не подключен.
 {{/if}}
 
 ## 12. Задачи

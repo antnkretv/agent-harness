@@ -35,7 +35,9 @@ jobs:
       - name: Deploy
         env:
           VERSION: ${{ inputs.version }}
+          MODE: ${{ inputs.mode }}
         run: |
+          [ "$MODE" != prerelease ] || exit 0
           . .harness/kit/scripts/ci-common.sh
           annotate error @deploy_wf_not_connected "$VERSION"
           exit 1

@@ -1,0 +1,265 @@
+{
+  "mergeMethods": [
+    {
+      "into": [
+        "cut",
+        "hotfix"
+      ],
+      "method": "squash"
+    },
+    {
+      "from": [
+        "cut",
+        "hotfix"
+      ],
+      "into": [
+        "production"
+      ],
+      "method": "merge"
+    },
+    {
+      "from": [
+        "cut",
+        "hotfix",
+        "back",
+        "production"
+      ],
+      "into": [
+        "base"
+      ],
+      "method": "merge"
+    }
+  ],
+  "entries": {
+    "ah-release": {
+      "kind": "skill",
+      "pipeline": "release",
+      "workspace": "main",
+      "module": "release/gitflow",
+      "flags": {
+        "merge": "human|agent"
+      }
+    }
+  },
+  "session": {
+    "release-wait": {
+      "id": "release-wait"
+    }
+  },
+  "pipelines": {
+    "release": [
+      "release-cut",
+      "release-merge",
+      "release-deliver",
+      "release-back-merge"
+    ],
+    "release-fix": [
+      "release-fix"
+    ],
+    "release-hotfix": [
+      "release-fix"
+    ]
+  },
+  "processes": {
+    "release-cut": {
+      "doc": ".harness/kit/process.md#11-релиз-и-хотфикс",
+      "steps": [
+        {
+          "id": "cut",
+          "executor": "script",
+          "done": [
+            "release-pr"
+          ],
+          "prompts": {
+            "cut": {
+              "id": "release-cut",
+              "ack": "release-cut"
+            }
+          }
+        }
+      ]
+    },
+    "release-merge": {
+      "doc": ".harness/kit/process.md#11-релиз-и-хотфикс",
+      "steps": [
+        {
+          "id": "ready",
+          "executor": "agent",
+          "needs": [
+            "release-pr"
+          ],
+          "done": [
+            "release-ready"
+          ],
+          "workflow": "check",
+          "readiness": [
+            {
+              "id": "checks",
+              "reader": "checks"
+            }
+          ],
+          "prompts": {
+            "fix": {
+              "id": "release-fix",
+              "action": "detour",
+              "detour": {
+                "pipeline": "release-fix",
+                "into": "cut",
+                "resume": "none",
+                "command": [
+                  "python3",
+                  ".harness/kit/scripts/check/check-all.py",
+                  "--tree"
+                ]
+              }
+            },
+            "ready": {
+              "id": "release-ready",
+              "run": "ready",
+              "action": "release-ready"
+            }
+          }
+        },
+        {
+          "id": "merge",
+          "executor": "human",
+          "needs": [
+            "release-ready"
+          ],
+          "done": [
+            "merged"
+          ],
+          "merges": {
+            "into": [
+              "production"
+            ],
+            "from": [
+              "base",
+              "cut"
+            ]
+          },
+          "prompts": {
+            "merge": {
+              "id": "release-merge"
+            }
+          }
+        }
+      ]
+    },
+    "release-deliver": {
+      "doc": ".agents/skills/ah-release/SKILL.md",
+      "steps": [
+        {
+          "id": "deliver",
+          "executor": "script",
+          "needs": [
+            "merged"
+          ],
+          "done": [
+            "release-delivered"
+          ],
+          "workflow": "release",
+          "prompts": {
+            "accept": {
+              "id": "release-accept",
+              "ack": "release-accept"
+            },
+            "hotfix": {
+              "id": "release-hotfix",
+              "ack": "release-accept",
+              "action": "detour",
+              "detour": {
+                "pipeline": "release-hotfix",
+                "into": "production",
+                "resume": "none",
+                "command": [
+                  "python3",
+                  ".harness/kit/scripts/check/check-all.py",
+                  "--tree"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "release-back-merge": {
+      "doc": ".harness/kit/process.md#11-релиз-и-хотфикс",
+      "steps": [
+        {
+          "id": "back-merge",
+          "executor": "script",
+          "needs": [
+            "release-delivered"
+          ],
+          "workflow": "release"
+        },
+        {
+          "id": "merge",
+          "executor": "human",
+          "done": [
+            "merged"
+          ],
+          "merges": {
+            "into": [
+              "base"
+            ],
+            "from": [
+              "production",
+              "back"
+            ]
+          }
+        }
+      ]
+    },
+    "release-fix": {
+      "doc": ".harness/kit/process.md#11-релиз-и-хотфикс",
+      "steps": [
+        {
+          "id": "checks",
+          "executor": "agent",
+          "done": [
+            "fix-green"
+          ],
+          "prompts": {
+            "fix": {
+              "id": "release-fix-checks"
+            }
+          }
+        },
+        {
+          "id": "review",
+          "executor": "agent",
+          "needs": [
+            "fix-green"
+          ],
+          "done": [
+            "fix-ready-status"
+          ],
+          "prompts": {
+            "review": {
+              "id": "release-fix-review",
+              "run": "review",
+              "action": "fix-review"
+            }
+          }
+        },
+        {
+          "id": "merge",
+          "executor": "human",
+          "needs": [
+            "fix-ready-status"
+          ],
+          "done": [
+            "merged"
+          ],
+          "prompts": {
+            "merge": {
+              "id": "release-merge-fix"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

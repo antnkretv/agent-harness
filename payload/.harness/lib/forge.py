@@ -447,6 +447,9 @@ class Forge:
     def create_branch(self, branch: str, sha: str) -> None:
         self._refuse()
 
+    def commit_file(self, branch: str, path: str, text: str, message: str) -> None:
+        self._refuse()
+
     def delete_branch(self, branch: str) -> None:
         self._refuse()
 

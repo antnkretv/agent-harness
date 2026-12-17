@@ -104,7 +104,9 @@ def task_base() -> str:
     return f"origin/{base.removeprefix('origin/')}" if base else "origin/" + required("git.settings.baseBranch")
 
 
-CUT_PREFIX, BACK_PREFIX = "release/", "back-merge/"
+CUT_PREFIX, HOTFIX_PREFIX, BACK_PREFIX = "release/", "hotfix/", "back-merge/"
+RELEASE_BRANCH = re.compile(rf"({re.escape(CUT_PREFIX)}|{re.escape(HOTFIX_PREFIX)})(\d+\.\d+\.\d+)")
+RELEASES = "release/gitflow"
 
 
 GIT_LOW_SPEED = (("http.lowSpeedLimit", "1024"), ("http.lowSpeedTime", "60"))
@@ -156,10 +158,15 @@ def runs_finished(checks: dict) -> bool:
     return all(forge.run_finished(run) for run in runs)
 
 
-def opened_into(base: str, prefix: str) -> list:
+def release_role(branch: str) -> str:
+    found = RELEASE_BRANCH.fullmatch(branch or "")
+    return ("hotfix" if found[1] == HOTFIX_PREFIX else "cut") if found else ""
+
+
+def opened_releases(base: str) -> list:
     forge = importlib.import_module("forge")
     return [change for change in map(forge.change, forge.open_changes(base))
-            if change is not None and change.head.startswith(prefix)]
+            if change is not None and release_role(change.head)]
 
 
 def opened_from(branch: str):
@@ -191,7 +198,7 @@ def release_branches() -> tuple[str, str]:
 
 
 def release_flow(branch: str) -> bool:
-    return branch in release_branches() or branch.startswith((CUT_PREFIX, BACK_PREFIX))
+    return branch in release_branches() or bool(release_role(branch)) or branch.startswith(BACK_PREFIX)
 
 
 LOCK = ".harness/project/lock.json"
@@ -450,7 +457,7 @@ def block_lines(text: str) -> set[int]:
 def release_change(branch: str, base: str) -> bool:
     main = required("git.settings.releaseBranch")
     target = base.removeprefix("origin/")
-    return bool(branch and (branch == main or (target == main and branch.startswith(CUT_PREFIX))))
+    return bool(branch and (branch == main or (target == main and release_role(branch))))
 
 
 def change_body() -> str:

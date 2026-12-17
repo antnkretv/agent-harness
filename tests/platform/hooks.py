@@ -203,15 +203,18 @@ def check_merge_gate() -> None:
     sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
     import script_paths  # noqa: F401
     import merge_policy
+    from ci_common import CUT_PREFIX, HOTFIX_PREFIX, RELEASES, module_paths
 
     release, base = merge_policy.release_branches()
-    pulls = {"1": ("feature/probe", base), "2": ("fix/probe", release), "3": (base, release),
-             "4": (merge_policy.CUT_PREFIX + "v9.9.9", release), "5": (release, base),
-             "6": (merge_policy.BACK_PREFIX + "v9.9.9", base)}
-    declared = read_json(ROOT / ".harness" / "kit" / "methodology.json")["processes"]
-    task, cut, back = (next(step["method"] for step in declared[name]["steps"] if step["id"] == "merge")
-                       for name in ("merge", "release-merge", "release-back-merge"))
-    wanted = {"1": task, "2": task, "3": cut, "4": cut, "5": back, "6": back}
+    task, cut = "squash", "merge"
+    pulls = {"1": ("feature/probe", base), "2": ("fix/probe", release), "3": (base, release)}
+    wanted = {"1": task, "2": task, "3": task}
+    if RELEASES in module_paths():
+        branch, hotfix = CUT_PREFIX + "9.9.9", HOTFIX_PREFIX + "9.9.10"
+        pulls.update({"3": (branch, release), "4": (hotfix, release), "5": (merge_policy.BACK_PREFIX + "v9.9.9", base),
+                      "6": (branch, base), "7": (hotfix, base), "8": ("fix/probe", branch), "9": ("fix/probe", hotfix),
+                      "10": (HOTFIX_PREFIX + "123-payment-timeout", release)})
+        wanted.update({"3": cut, "4": cut, "5": cut, "6": cut, "7": cut, "8": task, "9": task, "10": task})
     method = registry(".harness/kit/messages.env", "perms_merge_method")
     tools = merge_policy.forge.tools
     for number, right in wanted.items():

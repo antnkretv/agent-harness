@@ -35,16 +35,16 @@ def listed(item: dict, key: str) -> dict:
     return {"shape": "records", "properties": item["properties"], "key": key, "required": True}
 
 
-DETOUR = record({"pipeline": ID, "into": choice("base", "production"), "resume": choice("restart", "none"), "command": TEXTS},
+DETOUR = record({"pipeline": ID, "into": choice("base", "production", "cut"), "resume": choice("restart", "none"), "command": TEXTS},
                 {"abandon": FLAG})
 VARIANT = record({}, {"prompt": PATH, "id": ID, "run": ID, "action": ID, "ack": ID, "detour": DETOUR, "shared": FLAG})
 SESSION = record({}, {"id": ID, "run": ID, "action": ID})
-ROLES = {"shape": "choices", "values": ["base", "production", "cut", "back"], "required": True}
+ROLES = {"shape": "choices", "values": ["base", "production", "cut", "hotfix", "back"], "required": True}
 STEP = record({"id": ID, "executor": choice("agent", "script", "human")}, {
     "needs": IDS, "done": IDS, "gates": IDS, "command": TEXTS, "base": FLAG, "since": FLAG,
     "workflow": choice("check", "review", "release"),
     "readiness": listed(record({"id": ID, "reader": choice("reviews", "threads", "checks")}, {"doc": PATH}), "id"),
-    "handoff": record({"label": TEXT, "actor": choice("agent", "human")}), "method": choice("squash", "merge", "rebase"),
+    "handoff": record({"label": TEXT, "actor": choice("agent", "human")}),
     "transitions": record({}, {"changes": record({"target": ID})}),
     "prompts": table(VARIANT), "interactive": FLAG, "guard": FLAG, "merges": record({"into": ROLES}, {"from": ROLES})})
 PASS = record({"id": ID, "budget": COUNT, "job": ID, "runner": ID},
@@ -65,6 +65,8 @@ METHODOLOGY = record({
         "until": {**TEXTS, "pattern": r"[a-z][a-z0-9-]*(\.[0-9]+)?(/[a-z][a-z0-9-]*)?"}})),
     "session": record({name: SESSION for name in ("ack", "command", "handoff", "watch", "report", "delegate", "wrong-copy", "commit", "release-wait")}),
     "tasks": record({"root": PATH, "paths": record({name: PATH for name in ("tree", "session", "review")})}),
+    "mergeMethods": {"shape": "records", "properties": {"into": ROLES, "from": {**ROLES, "required": False},
+                                                        "method": choice("squash", "merge", "rebase")}, "required": True},
     "pipelines": table(IDS),
     "processes": table(record({"doc": PATH, "steps": listed(STEP, "id")}, {"audit": FLAG, "angles": TEXTS})),
     "review": record({

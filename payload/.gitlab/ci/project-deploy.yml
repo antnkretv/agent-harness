@@ -2,4 +2,5 @@ harness-release-deploy:
   extends: .harness-release-deploy
   script:
     - >-
+      [ "$RELEASE_MODE" = prerelease ] ||
       ./.harness/hooks/python.cmd .harness/kit/scripts/release.py no-deploy --version "$RELEASE_VERSION"

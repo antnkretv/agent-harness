@@ -25,7 +25,7 @@ from process_config import ci_kind  # noqa: E402
 import rest  # noqa: E402
 import session_cost  # noqa: E402
 import text_templates  # noqa: E402
-from ci_common import ROOT, GitError, forge, git, module_paths, msg, release_branches, setting, tracker  # noqa: E402
+from ci_common import RELEASES, ROOT, GitError, forge, git, module_paths, msg, release_branches, setting, tracker  # noqa: E402
 from kit_paths import kit_path  # noqa: E402
 
 MODULE = "ci/alerts"
@@ -40,7 +40,6 @@ NAMES = 300
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 TRACE_ID = re.compile(r"[0-9a-fA-F]{1,32}")
 SPANS = 200
-RELEASES = "release/tag-flow"
 RELEASE_LINES = 40
 ROLLOUT = 3600
 

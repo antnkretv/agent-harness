@@ -4,6 +4,7 @@ import contextlib
 import http.server
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -200,6 +201,27 @@ def agent_question(extension: str) -> str:
 
 def asked(done, *extensions: str) -> bool:
     return any(title.startswith(agent_question(extension)) for extension in extensions for title in done.asked)
+
+
+def rule_holds(expression: str, env: dict[str, str]) -> bool:
+    """Условие rules GitLab на значениях переменных: сравнения ==, !=, =~, !~, наличие переменной, &&, || и скобки."""
+    text = re.sub(r'\$(\w+)\s*(==|!=)\s*"([^"]*)"', lambda found: str((env.get(found[1], "") == found[3]) == (found[2] == "==")),
+                  expression)
+    text = re.sub(r"\$(\w+)\s*(=~|!~)\s*/((?:[^/\\]|\\.)*)/",
+                  lambda found: str(bool(re.search(found[3], env.get(found[1], ""))) == (found[2] == "=~")), text)
+    text = re.sub(r"\$(\w+)", lambda found: str(bool(env.get(found[1]))), text)
+    return eval(text.replace("&&", " and ").replace("||", " or "), {"__builtins__": {}})
+
+
+def started_jobs(text: str, env: dict[str, str]) -> list[str]:
+    """Задания файла GitLab, которые правила rules запускают при этих переменных."""
+    jobs, current = {}, ""
+    for line in text.splitlines():
+        if re.fullmatch(r"[\w.-]+:", line):
+            current = line[:-1]
+        elif found := re.fullmatch(r"\s+- if: (.+)", line):
+            jobs.setdefault(current, []).append(found[1])
+    return sorted(job for job, rules in jobs.items() if any(rule_holds(rule, env) for rule in rules))
 
 
 def step(name: str, *args) -> str:
@@ -704,9 +726,13 @@ class Smoke:
         for path in kept:
             self.write(path, "on: workflow_call\n")
         self.write(".github/workflows/own.yml", "env:\n  HARNESS_PYTHON: .venv/bin/python\n")
+        clean = run(self.apply(), self.repo).stdout
+        self.write(".github/workflows/project-deploy.yml", "on: workflow_call\n")
         retired = run(self.apply(), self.repo).stdout
         self.check("retired_project_check_named", installer_msg("remediation_project_check", ", ".join(kept)) in retired)
         self.check("retired_harness_python_named", installer_msg("remediation_harness_python") in retired)
+        prerelease = installer_msg("remediation_prerelease", ".github/workflows/project-deploy.yml")
+        self.check("prerelease_deploy_named", prerelease in retired and prerelease not in clean)
         self.restore()
 
         def edited(text: str) -> str:
@@ -730,8 +756,10 @@ class Smoke:
             role: {"enabled": True, "command": "true"} for role in ("format", "lint", "analyze", "architecture", "test")}}]
         for app in project["apps"]:
             app["entries"] = {role: dict(reversed(entry.items())) for role, entry in app["entries"].items()}
+        releases = project["modules"]["release"]["extensions"]
+        releases["tag-flow"] = {**releases.pop("gitflow"), "settings": {"versionFile": "VERSION"}}
         self.write_json(PROJECT, project)
-        self.commit("chore: исключения глоссария, манифест без ссылки на секрет")
+        self.commit("chore: манифест прежней версии: исключения глоссария, без ссылки на секрет, с tag-flow")
         done = run(self.upgrade(newer), self.repo)
         output = done.stdout + done.stderr
         self.check("update", done.returncode == 0)
@@ -745,6 +773,9 @@ class Smoke:
                    and ["x" * 60 not in line and "…" in line for line in listed if "localeDictionaries" in line] == [True])
         self.check("upgrade_secrets_named", installer_msg("remediation_secrets", "GH_TOKEN") in output)
         self.check("upgrade_entries_order", json.dumps(self.read_json(PROJECT)["apps"]) == json.dumps(project["apps"]))
+        releases = self.read_json(PROJECT)["modules"]["release"]["extensions"]
+        self.check("upgrade_renamed", list(releases) == ["gitflow"] and releases["gitflow"]["settings"]["versionFile"] == "VERSION"
+                   and installer_msg("upgrade_renamed", "modules.release.extensions.tag-flow", "modules.release.extensions.gitflow") in output)
         self.installed = newer
         after = self.read_json(PROJECT)["rules"]["pr-size"].get("settings", {})
         self.check("update_kit_version", self.read(EDITED) == (newer / "payload" / EDITED).read_text(encoding="utf-8"))
@@ -939,6 +970,21 @@ class Smoke:
         self.expect("gitlab_change", [sys.executable, ".harness/tests/gitlab-change.py"])
         self.expect("gitlab_setup", [sys.executable, ".harness/tests/gitlab-setup.py"])
         self.expect("gitlab_release_flow", [sys.executable, ".harness/tests/release-flow.py"])
+        settings = self.read_json(PROJECT)["git"]["settings"]
+        production, base = settings.get("releaseBranch", "master"), settings.get("baseBranch", "develop")
+        rules = self.read(".gitlab/ci/release.yml")
+        cases = {("push", production, ""): ["harness-release"], ("web", production, "head"): ["harness-release"],
+                 ("web", production, "v1.2.3"): ["harness-release"], ("web", production, "cut"): ["harness-release-cut"],
+                 ("web", production, "cut 1.2.4"): ["harness-release-cut"], ("web", base, "cut major"): ["harness-release-cut"],
+                 ("web", base, "head"): [], ("web", "release/1.3.0", "rc"): ["harness-release"],
+                 ("web", "hotfix/1.2.4", "rc"): ["harness-release"], ("web", "release/1.3.0", "cut"): [],
+                 ("push", "release/1.3.0", ""): [], ("web", "feature/login", "rc"): [],
+                 ("web", production, "rc"): []}
+        chosen = {case: started_jobs(rules, {"CI_PIPELINE_SOURCE": case[0], "CI_COMMIT_BRANCH": case[1], "HARNESS_RELEASE": case[2]})
+                  for case in cases}
+        self.check("gitlab_release_rules", chosen == cases)
+        if chosen != cases:
+            print({case: jobs for case, jobs in chosen.items() if jobs != cases[case]}, flush=True)
         self.expect("gitlab_issues", [sys.executable, ".harness/tests/gitlab-issues.py"])
 
     def gitlab_issues(self) -> None:
@@ -1126,6 +1172,11 @@ class Smoke:
         done = self.terminal(self.installer() + ["change", "--target", str(self.repo)], keys={ci_question("review"): [b"\x1b[A", ENTER]})
         ci = self.read_json(PROJECT)["modules"].get("ci", {}).get("extensions", {})
         self.check("change_review", done.code == 0 and set(ci) == {"review"})
+        pipelines = lambda: set(self.read_json(".harness/kit/methodology.json")["pipelines"])
+        idle = "release" not in pipelines()
+        self.owner_answers["modules.release"] = "gitflow"
+        self.check("release_processes_module", idle and self.change().code == 0 and "release" in pipelines())
+        self.expect("release_on_verify", self.harness("verify"))
 
     def piped(self) -> None:
         self.bootstrap()

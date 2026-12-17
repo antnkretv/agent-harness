@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Выложить уже выпущенную версию (откат), например v1.2.3; пусто - релиз головы ветки
+        description: Откат на выпущенную версию vX.Y.Z с {{git.settings.releaseBranch}}; пусто - релиз головы ветки, на release/X.Y.Z и hotfix/X.Y.Z - предвыпуск vX.Y.Z-rc.N
         required: false
         type: string
         default: ''
@@ -58,17 +58,12 @@ jobs:
       - name: Plan release
         id: plan
         env:
-          REF: ${{ github.ref }}
+          BRANCH: ${{ github.ref_name }}
           VERSION: ${{ inputs.version }}
           MAJOR: ${{ inputs.major }}
         run: |
           set -euo pipefail
-          . .harness/kit/scripts/ci-common.sh
-          if [ "$REF" != "refs/heads/{{git.settings.releaseBranch}}" ]; then
-            annotate error @release_production_ref "{{git.settings.releaseBranch}}" "$REF"
-            exit 1
-          fi
-          args=()
+          args=(--branch "$BRANCH")
           [ -z "$VERSION" ] || args+=(--version "$VERSION")
           [ "$MAJOR" != true ] || args+=(--major)
           "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/release.py next "${args[@]}"
@@ -88,7 +83,7 @@ jobs:
 
   tag:
     needs: [plan, deploy]
-    if: needs.plan.outputs.mode == 'release'
+    if: needs.plan.outputs.mode == 'release' || needs.plan.outputs.mode == 'prerelease'
     runs-on: {{harness.runner.release}}
     timeout-minutes: 10
     permissions:
