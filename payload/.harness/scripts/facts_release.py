@@ -6,7 +6,7 @@ import re
 import subprocess
 import tempfile
 
-from ci_common import (CUT_PREFIX, READY_STATUS, agent_context, change_env, check_context, checks_state, failing,
+from ci_common import (CUT_PREFIX, HOTFIX_PREFIX, READY_STATUS, agent_context, change_env, check_context, checks_state, failing,
                        forge, git, git_run, head_checks, moment, msg, opened_into, place_trusted, protected_status, release_branches,
                        runs_finished)
 import ci_common
@@ -17,16 +17,28 @@ from facts_review import observe_merged, observe_ready, task_default
 from pipeline_facts import Action, Fact, act, end, wait
 from pipeline_state import Blocked
 from process_config import fallback
-import text_templates
 
 RELEASE_START_MINUTES = 180
 
 
-def cut_of(head: str, source: str) -> bool:
+def cut_of(head: str, source: str, branch: str) -> bool:
     if not re.fullmatch(r"[0-9a-f]{40}", head or ""):
         return False
     git_run("fetch", "--quiet", "origin", source, check=False, auth=True, timeout=60)
-    return git_run("merge-base", "--is-ancestor", head, f"origin/{source}", check=False, timeout=30).returncode == 0
+    version = msg("release_version_commit", "v" + branch.partition("/")[2])
+    for record in git("log", "--first-parent", "--format=%s%x1f%B%x00", f"origin/{source}..{head}").split("\0"):
+        subject, _, body = record.strip("\n").partition("\x1f")
+        if not subject or subject == version:
+            continue
+        number = forge.change_in_message(body)
+        change = forge.change(number) if number else None
+        if change is None or change.state != "merged" or change.base != branch:
+            return False
+    return True
+
+
+def source_of(head: str, production: str, base: str) -> str:
+    return production if head.startswith(HOTFIX_PREFIX) else base
 
 
 def branches(context) -> tuple[str, str]:
@@ -35,7 +47,7 @@ def branches(context) -> tuple[str, str]:
 
 def target(context, into: str) -> str:
     production, base = branches(context)
-    return production if into == "production" else base
+    return {"production": production, "cut": context.pull.head if context.pull else base}.get(into, base)
 
 
 def detour(context) -> dict:
@@ -84,7 +96,7 @@ def cut_unreviewed(readiness, change) -> bool:
     git_config = found[0].get("git", {})
     release, source = git_config.get("releaseBranch"), git_config.get("baseBranch")
     return (bool(release and source) and change.base == release and ci_common.release_change(change.head, change.base)
-            and cut_of(change.head_sha, source))
+            and cut_of(change.head_sha, source_of(change.head, release, source), change.head))
 
 
 RELEASE_VALUES = ("ProductionBranch", "BaseBranch", "ChangeNumber", "ChangeLink", "FixRef", "PollMinutes")
@@ -137,8 +149,8 @@ def release_ready(context, stage: dict, step: dict):
         return waiting(sha, msg("gate_release_red", failed(checks_found)))
     checked = not state and (local or getattr(check, "state", "") == "success" and green(checks_found))
     if checked and pull.draft:
-        if not cut_of(sha, base):
-            return end("blocked", msg("gate_release_not_cut", forge.change_ref(pull.number), base))
+        if not ci_common.release_change(pull.head, pull.base):
+            return end("blocked", msg("gate_release_not_cut", forge.change_ref(pull.number), pull.head))
         return act("ready", {"ReadyBasis": msg("gate_release_local") if local else msg("gate_release_checked")}, head=sha)
     return None if checked else waiting(sha, msg("gate_release_checks"))
 
@@ -226,7 +238,7 @@ def fix_green(context, stage: dict, step: dict):
 def fix_ready(context, stage: dict, step: dict):
     found_fix = fix(context)
     found = checks_of(context, found_fix.head_sha, False) if found_fix.state == "open" else {}
-    if found_fix.state != "open" or found_fix.base != branches(context)[1] \
+    if found_fix.state != "open" or found_fix.base != target(context, detour(context).get("into", "base")) \
             or getattr(found.get(READY_STATUS), "state", "") == "success":
         return None
     mark = context.remembered("fix_round") or {}
@@ -253,27 +265,6 @@ def request_fix_review(context, step, args, head: str = "") -> None:
     context.keep(fix_round={"head": found_fix.head_sha,
                             "tries": mark.get("tries", 0) if mark.get("head") == found_fix.head_sha else 0,
                             "since": context.now()})
-
-
-def release_closed(context, stage: dict, step: dict):
-    if context.pull.state == "open" or git("ls-remote", "--heads", "origin", "refs/heads/" + context.pull.head, cwd=context.root, auth=True):
-        return act("close", head=fix(context).merge_sha)
-    return None
-
-
-def close_release(context, step, args, head: str = "") -> None:
-    pull = context.pull
-    if pull.state == "open":
-        reason = failed(checks_of(context, pull.head_sha, False))
-        ref = forge.change_ref(fix(context).number)
-        forge.close_noted(pull.number, text_templates.published(forge.CLOSE_NOTE, text_templates.render("comment/close-note", {
-            "CloseReason": msg("gate_release_close_reason", reason), "CloseSuccessor": msg("gate_release_close_next", ref),
-            "CloseKept": msg("gate_release_close_kept", ref), "CloseRemaining": msg("gate_release_close_left")})))
-    try:
-        forge.delete_branch(pull.head)
-    except forge.ForgeError as error:
-        if error.status != 404:
-            raise
 
 
 def start_detour(context, step, args, head: str = "") -> None:
@@ -327,11 +318,9 @@ FACTS = {
                                           "hotfix": ("FailedChecks", "SHA")}, observe=observe_delivery),
     "fix-green": Fact(fix_green, {"fix": ("FailedChecks",)}),
     "fix-ready-status": Fact(fix_ready, {"review": (), "release-wait": ("ReleaseState",)}),
-    "release-closed": Fact(release_closed, {"close": ()}),
 }
 ACTIONS = {
     "release-ready": Action(mark_release_ready),
     "fix-review": Action(request_fix_review),
-    "release-close": Action(close_release),
     "detour": Action(start_detour, flags=(("fix", {"type": int, "default": 0, "metavar": "PR"}),)),
 }

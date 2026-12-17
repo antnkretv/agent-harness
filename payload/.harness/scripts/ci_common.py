@@ -451,7 +451,7 @@ def block_lines(text: str) -> set[int]:
 def release_change(branch: str, base: str) -> bool:
     main = required("git.settings.releaseBranch")
     target = base.removeprefix("origin/")
-    return bool(branch and (branch == main or (target == main and branch.startswith(CUT_PREFIX))))
+    return bool(branch and (branch == main or (target == main and branch.startswith((CUT_PREFIX, HOTFIX_PREFIX)))))
 
 
 def change_body() -> str:

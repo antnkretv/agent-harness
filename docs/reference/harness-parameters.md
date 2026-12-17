@@ -621,6 +621,11 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 | --- | --- |
 | `release/gitflow` | `release.py`, [конвейер](release.md#конвейер-релиза) и [сессия релиза](release.md#сессия-релиза) |
 
+| Настройка | Вид | Форма | Что задает |
+| --- | --- | --- | --- |
+| `release/gitflow.versionFile` | `decision` | `text` | файл версии проекта от корня; пусто - версия только в тегах |
+| `release/gitflow.versionField` | `decision` | `text` | поле версии: путь через точки в `.json`, иначе regex с одной группой |
+
 ### `notifications`
 
 Уведомления конвейера: каналы - расширения модуля, рассылку ставит `.harness/kit/notify/`

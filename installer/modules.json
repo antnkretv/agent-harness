@@ -381,7 +381,11 @@
       "extensions": {
         "gitflow": {
           "title": "Процесс релизов gitflow",
-          "formerly": "tag-flow"
+          "formerly": "tag-flow",
+          "settings": {
+            "versionFile": {"shape": "text", "kind": "decision", "default": ""},
+            "versionField": {"shape": "text", "kind": "decision", "default": ""}
+          }
         }
       }
     },

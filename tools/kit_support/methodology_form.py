@@ -35,7 +35,7 @@ def listed(item: dict, key: str) -> dict:
     return {"shape": "records", "properties": item["properties"], "key": key, "required": True}
 
 
-DETOUR = record({"pipeline": ID, "into": choice("base", "production"), "resume": choice("restart", "none"), "command": TEXTS},
+DETOUR = record({"pipeline": ID, "into": choice("base", "production", "cut"), "resume": choice("restart", "none"), "command": TEXTS},
                 {"abandon": FLAG})
 VARIANT = record({}, {"prompt": PATH, "id": ID, "run": ID, "action": ID, "ack": ID, "detour": DETOUR, "shared": FLAG})
 SESSION = record({}, {"id": ID, "run": ID, "action": ID})

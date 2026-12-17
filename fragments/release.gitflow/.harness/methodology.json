@@ -53,8 +53,7 @@
       "release-back-merge"
     ],
     "release-fix": [
-      "release-fix",
-      "release-close"
+      "release-fix"
     ],
     "release-hotfix": [
       "release-fix"
@@ -104,9 +103,8 @@
               "action": "detour",
               "detour": {
                 "pipeline": "release-fix",
-                "into": "base",
-                "abandon": true,
-                "resume": "restart",
+                "into": "cut",
+                "resume": "none",
                 "command": [
                   "python3",
                   ".harness/kit/scripts/check/check-all.py",
@@ -257,28 +255,6 @@
           "prompts": {
             "merge": {
               "id": "release-merge-fix"
-            }
-          }
-        }
-      ]
-    },
-    "release-close": {
-      "doc": ".harness/kit/process.md#11-релиз-и-хотфикс",
-      "steps": [
-        {
-          "id": "close",
-          "executor": "agent",
-          "needs": [
-            "merged"
-          ],
-          "done": [
-            "release-closed"
-          ],
-          "prompts": {
-            "close": {
-              "id": "release-close",
-              "run": "close",
-              "action": "release-close"
             }
           }
         }

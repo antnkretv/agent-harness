@@ -1103,6 +1103,11 @@ class GitLabForge(forge.Forge):
     def create_branch(self, branch: str, sha: str) -> None:
         self._request("POST", "repository/branches", {"branch": branch, "ref": sha}, ok=(200, 201))
 
+    def commit_file(self, branch: str, path: str, text: str, message: str) -> None:
+        self._request("POST", "repository/commits", {"branch": branch, "commit_message": message,
+                                                     "actions": [{"action": "update", "file_path": path, "content": text}]},
+                      ok=(200, 201))
+
     def delete_branch(self, branch: str) -> None:
         self._request("DELETE", f"repository/branches/{quoted(branch)}", ok=(200, 204))
 

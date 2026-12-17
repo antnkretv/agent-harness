@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Выпуск глазами конвейера: план отката и отчет.
+"""Выпуск глазами конвейера: gitflow, план отката и отчет.
+
+Срез ведет ветку release/X.Y.Z от базовой, хотфикс - hotfix/X.Y.Z от выпускной; версию берет файл версии проекта.
+Предвыпуск с ветки релиза ставит следующий vX.Y.Z-rc.N и пропускает уже помеченную голову.
 
 Откат идет только на тег с установленным harness: выкат старого дерева ставит комплект из него.
 Отчет выпуска называет PR, слитием которого вышел выпуск.
@@ -9,6 +12,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -23,7 +27,9 @@ if not (KIT / "scripts" / "release.py").is_file():
     sys.exit(0)
 sys.path.insert(0, str(KIT / "scripts"))
 import script_paths  # noqa: E402,F401
-from ci_common import forge, msg  # noqa: E402
+from ci_common import forge, msg, release_branches  # noqa: E402
+from manifest import set_root  # noqa: E402
+import release as releases  # noqa: E402
 
 GITLAB = forge.name == "gitlab"
 
@@ -48,19 +54,42 @@ LOCAL = {name: value for name, value in os.environ.items()
          if name not in ("CI", "GITHUB_ACTIONS", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "GITLAB_CI", "HARNESS_DOTENV")}
 
 
+def run(*args: str, env: dict | None = None, stdin: str | None = None) -> str:
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True,
+                          env=env, input=stdin).stdout.strip()
+
+
+def committed(files: dict[str, str], message: str = "chore: версия") -> str:
+    with tempfile.TemporaryDirectory() as folder:
+        env = {**LOCAL, "GIT_INDEX_FILE": str(Path(folder) / "index")}
+        run("read-tree", "HEAD", env=env)
+        for path, text in files.items():
+            blob = run("hash-object", "-w", "--stdin", stdin=text)
+            run("update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
+        tree = run("write-tree", env=env)
+    return git("commit-tree", tree, "-p", "HEAD", "-m", message)
+
+
+def line(done: subprocess.CompletedProcess, name: str) -> str:
+    return next((item.partition("=")[2] for item in done.stdout.splitlines() if item.startswith(name + "=")), "")
+
+
 def release(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, str(KIT / "scripts" / "release.py"), *args], cwd=ROOT, capture_output=True,
                           text=True, encoding="utf-8", env=LOCAL, check=False)
 
 
 def outputs(mode: str, ref: str, tag: str = "v9.9.9") -> dict[str, str]:
+    return ci_outputs("report", "--mode", mode, "--tag", tag, "--ref", ref, "--deploy", "failure", "--tagged", "skipped")
+
+
+def ci_outputs(*args: str) -> dict[str, str]:
     with tempfile.TemporaryDirectory() as folder:
         out = Path(folder) / "output"
         out.touch()
         env = {**LOCAL, "GITLAB_CI": "true", "HARNESS_DOTENV": str(out)} if GITLAB else {
             **LOCAL, "GITHUB_ACTIONS": "true", "GITHUB_OUTPUT": str(out), "GITHUB_STEP_SUMMARY": str(Path(folder) / "summary")}
-        done = subprocess.run([sys.executable, str(KIT / "scripts" / "release.py"), "report", "--mode", mode, "--tag", tag,
-                               "--ref", ref, "--deploy", "failure", "--tagged", "skipped"], cwd=ROOT, env=env,
+        done = subprocess.run([sys.executable, str(KIT / "scripts" / "release.py"), *args], cwd=ROOT, env=env,
                               capture_output=True, text=True, encoding="utf-8", check=False)
         if done.returncode:
             print(done.stdout + done.stderr, file=sys.stderr)
@@ -87,6 +116,59 @@ try:
            next((line for line in release("next", "--version", "0.0.2").stdout.splitlines() if line.startswith("RELEASE_MODE=")), ""))
 finally:
     git("tag", "-d", "v0.0.1", "v0.0.2")
+
+MANIFEST = ROOT / ".harness" / "project" / "manifest.json"
+kept_manifest = MANIFEST.read_bytes()
+production, base = release_branches()
+remote = git("remote", "get-url", "origin")
+try:
+    rc = release("next", "--branch", "release/9.8.7")
+    report("предвыпуск с ветки релиза - первый rc", ("prerelease", "v9.8.7-rc.1"), (line(rc, "RELEASE_MODE"), line(rc, "RELEASE_TAG")))
+    report("план предвыпуска уходит в выход задания CI", ("prerelease", "v9.8.7-rc.1"),
+           tuple(ci_outputs("next", "--branch", "release/9.8.7").get(name) for name in ("RELEASE_MODE", "RELEASE_TAG")))
+    git("tag", "v9.8.7-rc.1", "HEAD")
+    again = release("next", "--branch", "release/9.8.7")
+    report("помеченная голова ветки релиза повторно не выпускается", ("released", "v9.8.7-rc.1"),
+           (line(again, "RELEASE_MODE"), line(again, "RELEASE_TAG")))
+    git("tag", "-f", "v9.8.7-rc.1", committed({"rc.txt": "1\n"}))
+    report("следующий предвыпуск получает rc.2", "v9.8.7-rc.2", line(release("next", "--branch", "release/9.8.7"), "RELEASE_TAG"))
+    for args in (("--branch", "feature/login"), ("--branch", "release/9.8.7", "--major"), ("--branch", "release/next")):
+        refused = release("next", *args)
+        report(f"план с {' '.join(args)} отклонен", 1, refused.returncode)
+    data = json.loads(kept_manifest)
+    holder = data["modules"]["release"]["extensions"]["gitflow"]
+    for path, text, field in (("app/version.json", '{\n  "app": {"name": "demo", "version": "9.8.7"}\n}\n', "app.version"),
+                              ("Directory.Build.props", "<Project>\n  <Version>9.8.7</Version>\n</Project>\n", "<Version>(.+)</Version>")):
+        holder["settings"] = {"versionFile": path, "versionField": field}
+        MANIFEST.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        sha = committed({path: text})
+        pinned = release("next", "--ref", sha)
+        report(f"выпуск берет версию из {path}", ("release", "v9.8.7"), (line(pinned, "RELEASE_MODE"), line(pinned, "RELEASE_TAG")))
+        set_root(str(ROOT))
+        report(f"срез пишет версию в {path}, не трогая остальное", text.replace("9.8.7", "9.9.0"), releases.written(sha, "9.9.0")[1])
+    git("tag", "v9.8.7", "HEAD")
+    taken = release("next", "--ref", sha)
+    report("версия файла с уже занятым тегом отклонена", (1, True), (taken.returncode, msg("release_version_taken", "v9.8.7") in taken.stdout + taken.stderr))
+    git("tag", "-d", "v9.8.7")
+    with tempfile.TemporaryDirectory() as folder:
+        run("init", "-q", "--bare", folder)
+        git("tag", "v9.8.6", "HEAD")
+        feature = committed({"feature.txt": "1\n", path: text}, "feat: вход")
+        run("push", "-q", folder, f"{feature}:refs/heads/{base}", f"{sha}:refs/heads/{production}", "v9.8.6")
+        git("remote", "set-url", "origin", folder)
+        cut = release("cut", "--branch", base)
+        report("срез ведет release/9.9.0 от базовой ветки и планирует файл версии", (0, True, True),
+               (cut.returncode, msg("release_cut_branch", "release/9.9.0", feature) in cut.stdout,
+                msg("release_version_planned", holder["settings"]["versionFile"], "chore(release): версия v9.9.0") in cut.stdout))
+        hotfix = release("cut", "--branch", production)
+        report("хотфикс ведет hotfix/9.8.7 от выпускной ветки", (0, True),
+               (hotfix.returncode, msg("release_cut_branch", "hotfix/9.8.7", sha) in hotfix.stdout))
+        report("срез с чужой ветки отклонен", 1, release("cut", "--branch", "feature/login").returncode)
+finally:
+    MANIFEST.write_bytes(kept_manifest)
+    git("remote", "set-url", "origin", remote)
+    for tag in ("v9.8.7-rc.1", "v9.8.7", "v9.8.6"):
+        subprocess.run(["git", "tag", "-d", tag], cwd=ROOT, capture_output=True, check=False)
 
 message = f"Merge branch 'feature/login' into 'develop'\n\nSee merge request {forge.repo()}!12" if GITLAB else "feat: вход (#12)"
 merged = git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", message)
