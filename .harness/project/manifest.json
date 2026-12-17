@@ -92,22 +92,22 @@
       "enabled": true
     },
     "comment-layer": {
-      "enabled": true
+      "enabled": false
     },
     "text-registry": {
-      "enabled": true
+      "enabled": false
     },
     "adr-reference": {
       "enabled": true
     },
     "tool-pins": {
-      "enabled": true
+      "enabled": false
     },
     "docs-structure": {
-      "enabled": true
+      "enabled": false
     },
     "agent-files": {
-      "enabled": true
+      "enabled": false
     },
     "doc-symbols": {
       "enabled": true
