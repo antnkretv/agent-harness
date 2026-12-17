@@ -711,10 +711,12 @@ class Smoke:
         reserved = run(self.apply(), self.repo)
         self.check("secret_name_reserved", reserved.returncode != 0 and "(?!GITHUB_)" in reserved.stdout + reserved.stderr)
         self.restore()
-        self.write(".github/workflows/project-check.yml", "on: workflow_call\n")
+        kept = (".github/workflows/project-check.yml", ".harness/project/ci/check/integration.sh")
+        for path in kept:
+            self.write(path, "on: workflow_call\n")
         self.write(".github/workflows/own.yml", "env:\n  HARNESS_PYTHON: .venv/bin/python\n")
         retired = run(self.apply(), self.repo).stdout
-        self.check("retired_checks_named", installer_msg("remediation_project_check", ".github/workflows/project-check.yml")[:60] in retired
+        self.check("retired_checks_named", installer_msg("remediation_project_check", ", ".join(kept)) in retired
                    and installer_msg("remediation_harness_python") in retired)
         self.restore()
 
@@ -730,12 +732,30 @@ class Smoke:
         newer = variant(self.kit, self.work, version, lambda text: text + "\nsmoke-kit-line\n")
         methodology = newer / "payload" / ".harness" / "methodology.json"
         methodology.write_text(edited(methodology.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
+        project = self.read_json(PROJECT)
+        project["modules"]["prose"].setdefault("settings", {})["glossaryValueExceptions"] = [
+            {"path": f"docs/page-{index}.md", "key": "title", "value": "Слово", "reason": "имя продукта"} for index in range(12)]
+        project["modules"]["prose"]["settings"]["localeDictionaries"] = ["dictionaries/" + "x" * 80 + ".json"]
+        del project["git"]["extensions"]["github"]["settings"]["token"]
+        project["apps"] = [*project.get("apps", []), {"id": "tools", "path": ".", "stack": "other", "entries": {
+            role: {"enabled": True, "command": "true"} for role in ("format", "lint", "analyze", "architecture", "test")}}]
+        for app in project["apps"]:
+            app["entries"] = {role: dict(reversed(entry.items())) for role, entry in app["entries"].items()}
+        self.write_json(PROJECT, project)
+        self.commit("chore: исключения глоссария, манифест без ссылки на секрет")
         done = run(self.upgrade(newer), self.repo)
         output = done.stdout + done.stderr
         self.check("update", done.returncode == 0)
         if done.returncode:
             print(output[-3000:], flush=True)
             return
+        listed = [line for line in output.splitlines() if line.startswith("  - ") and ".settings." in line]
+        self.check("upgrade_settings_lines", installer_msg("upgrade_settings", "rules.pr-size.settings.lines") in output
+                   and any("rules.pr-size.settings.files" in line for line in listed)
+                   and ["page-11" not in line and "… +" in line for line in listed if "glossaryValueExceptions" in line] == [True]
+                   and ["x" * 60 not in line and "…" in line for line in listed if "localeDictionaries" in line] == [True])
+        self.check("upgrade_secrets_named", installer_msg("remediation_secrets", "GH_TOKEN") in output)
+        self.check("upgrade_entries_order", json.dumps(self.read_json(PROJECT)["apps"]) == json.dumps(project["apps"]))
         self.installed = newer
         after = self.read_json(PROJECT)["rules"]["pr-size"].get("settings", {})
         self.check("update_kit_version", self.read(EDITED) == (newer / "payload" / EDITED).read_text(encoding="utf-8"))

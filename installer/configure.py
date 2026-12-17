@@ -405,7 +405,8 @@ def proposed_entries(root: Path | None, app: dict) -> dict:
     gates = (load_catalog()["stacks"].get(app["stack"]) or {}).get("roles", {})
     for role, gate in gates.items():
         found[role] = {**found.get(role, {}), "gate": gate}
-    entries = {role: {"enabled": True, **({"gate": gates[role]} if role in gates else {}), **entry}
+    defaults = lambda role: {"enabled": True, **({"gate": gates[role]} if role in gates else {})}
+    entries = {role: entry | {key: value for key, value in defaults(role).items() if key not in entry}
                for role, entry in app.get("entries", {}).items()}
     added = {role: {"enabled": True, **entry} for role, entry in found.items() if role not in entries}
     if "architecture" in added and app["stack"] == "node" and root is not None and not node_wiring(root, app["path"])[0]:
