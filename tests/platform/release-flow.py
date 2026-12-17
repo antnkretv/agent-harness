@@ -196,6 +196,8 @@ finally:
 message = f"Merge branch 'feature/login' into 'develop'\n\nSee merge request {forge.repo()}!12" if GITLAB else "feat: вход (#12)"
 merged = git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", message)
 report("отчет выпуска называет слитый PR", "12", outputs("release", merged).get("change"))
+failed_deploy = ci_outputs("report", "--mode", "release", "--tag", "v9.9.9", "--ref", merged, "--deploy", "failed")
+report("отказ выкладки по статусу задания GitLab называет этап выкладки", msg("release_stage_deploy"), failed_deploy.get("failed"))
 
 print()
 if failed:
