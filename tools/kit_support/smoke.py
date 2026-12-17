@@ -752,6 +752,7 @@ class Smoke:
             {"path": f"docs/page-{index}.md", "key": "title", "value": "Слово", "reason": "имя продукта"} for index in range(12)]
         project["modules"]["prose"]["settings"]["localeDictionaries"] = ["dictionaries/" + "x" * 80 + ".json"]
         del project["git"]["extensions"]["github"]["settings"]["token"]
+        project["modules"]["agents"]["settings"]["pushback"] = "full"
         project["apps"] = [*project.get("apps", []), {"id": "tools", "path": ".", "stack": "other", "entries": {
             role: {"enabled": True, "command": "true"} for role in ("format", "lint", "analyze", "architecture", "test")}}]
         for app in project["apps"]:
@@ -767,7 +768,8 @@ class Smoke:
             print(output[-3000:], flush=True)
             return
         listed = [line for line in output.splitlines() if line.startswith("  - ") and ".settings." in line]
-        self.check("upgrade_settings_lines", installer_msg("upgrade_settings", "rules.pr-size.settings.lines") in output
+        self.check("upgrade_settings_lines", installer_msg("upgrade_settings", "modules.agents.settings.pushback, rules.pr-size.settings.lines") in output
+                   and "pushback" not in self.read_json(PROJECT)["modules"]["agents"]["settings"]
                    and any("rules.pr-size.settings.files" in line for line in listed)
                    and ["page-11" not in line and "… +" in line for line in listed if "glossaryValueExceptions" in line] == [True]
                    and ["x" * 60 not in line and "…" in line for line in listed if "localeDictionaries" in line] == [True])

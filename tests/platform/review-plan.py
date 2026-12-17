@@ -629,6 +629,9 @@ if "plan/speckit" in module_paths():
         def keep(self, **fields):
             self.facts.update(fields)
 
+        def now(self):
+            return "probe"
+
     def commit(work: Path, title: str) -> None:
         git("-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "commit", "-q", "--allow-empty", "-m", title,
             cwd=work)
@@ -645,25 +648,31 @@ if "plan/speckit" in module_paths():
         planning = Probe(state={"entry": {"plan": "true"}}, path=work, data={"base": base}, dirty=False, facts={})
         plain = Probe(state={"entry": {}}, path=work, data={"base": base}, dirty=False, committed=False, facts={})
         plan_text = (work / contract["prompt"]).read_text(encoding="utf-8").strip()
+        step = next(step for step in methodology("processes")["develop"]["steps"] if "planned" in step["done"])
         try:
-            report("без --plan шага plan нет, implement без промпта расширения", (None, "implement"),
-                   (facts_change.planned(plain, {}, {}), facts_change.commits(plain, {}, {}).variant))
+            asking = facts_change.planned(plain, {}, step).variant
+            plain.state["plan"] = {"done": True}
+            report("без --plan шаг plan идет встроенным уточнением, implement без промпта расширения", ("ask", None, "implement"),
+                   (asking, facts_change.planned(plain, {}, step), facts_change.commits(plain, {}, {}).variant))
             track = work / "specs" / "001-probe"
             track.mkdir(parents=True)
             (track / "tasks.md").write_text("# Задачи\n\n- [ ] T001 проба плана\n", encoding="utf-8")
             (work / ".specify").mkdir()
             (work / ".specify" / "feature.json").write_text(json.dumps({"feature_directory": "specs/001-probe"}), encoding="utf-8")
-            waiting = facts_change.planned(planning, {}, {})
+            waiting = facts_change.planned(planning, {}, step)
             report("с --plan шаг plan выдает промпт расширения, пока план не закоммичен",
                    ("plan", plan_text), (getattr(waiting, "variant", ""), getattr(waiting, "values", {}).get("PlanPrompt")))
             (track / "spec.md").write_text("# Спека\n\n## Требования\n\n- проба\n", encoding="utf-8")
             git("add", "-A", cwd=work)
             commit(work, "plan")
-            report("план без сессии в Clarifications спеки не готов", "plan", getattr(facts_change.planned(planning, {}, {}), "variant", ""))
+            report("план без сессии в Clarifications спеки не готов", "plan", getattr(facts_change.planned(planning, {}, step), "variant", ""))
             (track / "spec.md").write_text("# Спека\n\n## Clarifications\n\n### Session 2026-12-15\n\n- Q: проба -> A: да\n", encoding="utf-8")
             git("add", "-A", cwd=work)
             commit(work, "clarify")
-            implement = facts_change.commits(planning, {}, {}) if facts_change.planned(planning, {}, {}) is None else None
+            report("готовый план без сверки постановки шаг plan не закрывает", "plan",
+                   getattr(facts_change.planned(planning, {}, step), "variant", ""))
+            planning.state["plan"] = {"scope": True}
+            implement = facts_change.commits(planning, {}, {}) if facts_change.planned(planning, {}, step) is None else None
             report("закоммиченный план закрывает шаг plan, implement без своих коммитов идет по промпту расширения",
                    (work / contract["implement"]).read_text(encoding="utf-8").strip(),
                    getattr(implement, "values", {}).get("ImplementPlan", "").strip())
