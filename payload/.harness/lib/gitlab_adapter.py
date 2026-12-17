@@ -13,7 +13,8 @@ from collections.abc import Callable, Sequence
 
 import forge
 import rest
-from manifest import required
+import tracker
+from manifest import methodology, module_paths, required
 from platform_messages import msg
 
 SERVER = "https://gitlab.com"
@@ -22,6 +23,7 @@ LABEL_COLOR = "#428BCA"
 MAX_DESCRIPTION = 255
 DEVELOPER = 30
 HOOK = "harness-events"
+ALERTS_SCHEDULE, ALERTS_CRON = "harness-alerts", "*/10 * * * *"
 TOKEN_MIN = 20
 DOTENV = "harness.env"
 CARRIED = ("api", "web", "pipeline")
@@ -33,7 +35,10 @@ EVENT_PIPELINE_AT = "HARNESS_EVENT_PIPELINE_AT"
 REPEAT_LIMIT = 1000
 REPEAT_SKEW = 60
 IDLE_PIPELINES = ("canceled", "skipped")
+FINISHED_PIPELINES = ("success", "failed", "canceled", "skipped")
+PARENT_RUN = "HARNESS_PARENT_PIPELINE"
 TRUSTED_VARIABLE_ROLES = ("maintainer", "owner")
+ROLES = {10: "guest", 20: "reporter", 30: "developer", 40: "maintainer", 50: "owner"}
 HOOK_TIME = "%Y-%m-%d %H:%M:%S UTC"
 
 VERDICT = re.compile(r"^<!-- harness-review: (approve|changes|comment) ([0-9a-f]{7,64}) -->[ \t]*$", re.MULTILINE)
@@ -55,6 +60,8 @@ NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 BOT = re.compile(r"_bot(?:_[0-9a-f]+)?$")
 MARKUP = re.compile(r"section_(?:start|end):\d+:[\w.-]+(?:\[[^\]]*\])?\r?|\x1b\[[0-9;]*[A-Za-z]")
 CHANGE_IN_SUBJECT = re.compile(r"\((?P<project>[\w.-]+(?:/[\w.-]+)+)?!(?P<number>\d+)\)\s*$")
+ISSUE_REFERENCE = re.compile(r"\b(clos(?:e|es|ed|ing)|fix(?:|es|ed|ing)|resolv(?:e|es|ed|ing)|implement(?:|s|ed|ing)|refs):?\s+"
+                             r"(?P<project>[\w.-]+(?:/[\w.-]+)+)?#(?P<number>\d+)\b", re.IGNORECASE)
 CHANGE_IN_BODY = re.compile(r"^See merge request (?P<project>[\w.-]+(?:/[\w.-]+)+)?!(?P<number>\d+)\s*$", re.MULTILINE)
 
 TOOLS = forge.AgentTools(
@@ -218,7 +225,7 @@ class GitLabForge(forge.Forge):
         return self._url("blob", ref, path)
 
     def run_url(self) -> str:
-        if os.environ.get("CI_PIPELINE_URL"):
+        if os.environ.get("CI_PIPELINE_URL") and not os.environ.get(PARENT_RUN):
             return os.environ["CI_PIPELINE_URL"]
         return self._url("pipelines", self.run_id()) if self.run_id() else ""
 
@@ -299,7 +306,16 @@ class GitLabForge(forge.Forge):
         if not ci_on():
             return []
         role = str(self._project().get("ci_pipeline_variables_minimum_override_role") or "")
-        return [] if role in TRUSTED_VARIABLE_ROLES else [msg("gitlab_setup_variable_role", role or "-")]
+        try:
+            level = self._request("GET", f"members/all/{self._call('GET', 'user').get('id')}").get("access_level") or 0
+        except forge.ForgeError as error:
+            if error.status != 404:
+                raise
+            level = 0
+        token = ROLES.get(int(level), "-")
+        if role in TRUSTED_VARIABLE_ROLES and token in TRUSTED_VARIABLE_ROLES:
+            return []
+        return [msg("gitlab_setup_variable_role", role or msg("gitlab_role_unread"), token)]
 
     def owner_steps(self) -> str:
         return msg("gitlab_owner_steps")
@@ -314,7 +330,26 @@ class GitLabForge(forge.Forge):
         return os.environ.get("GITLAB_CI") == "true"
 
     def run_id(self) -> str:
-        return os.environ.get("CI_PIPELINE_ID", "")
+        return os.environ.get(PARENT_RUN) or os.environ.get("CI_PIPELINE_ID", "")
+
+    def run_finished(self, run: str) -> bool:
+        try:
+            return self._request("GET", f"pipelines/{quoted(run)}").get("status") in FINISHED_PIPELINES
+        except forge.ForgeError as error:
+            if error.status == 404:
+                return True
+            raise
+
+    def review_requested(self, number: int, head: str) -> bool:
+        current = self.change(number)
+        if current is None or current.head_sha != head:
+            return False
+        if forge.review_label() in current.labels:
+            return True
+        prefix = methodology("tokens.statusPrefix") + "/"
+        runs = self._url("pipelines") + "/"
+        return any(name.startswith(prefix) and check.author == self.login() and check.url.startswith(runs)
+                   for name, check in self.commit_results(head).items())
 
     def run_attempt(self) -> str:
         return os.environ.get("CI_JOB_ID", "")
@@ -547,6 +582,8 @@ class GitLabForge(forge.Forge):
         body = soft_breaks(note.get("note") or "")
         key = f"note:{note['id']}" if note.get("id") else ""
         at = str(note.get("created_at") or "")
+        if note.get("noteable_type") == "Issue" and "tracker/gitlab-issues" in module_paths():
+            return self._hook_made(hook, "note", "issue", (hook.get("issue") or {}).get("iid"), body=body, key=key, at=at)
         if note.get("noteable_type") == "MergeRequest":
             change = hook.get("merge_request") or {}
             kind = "review" if note.get("type") == "DiffNote" or VERDICT.search(body) else "note"
@@ -564,7 +601,7 @@ class GitLabForge(forge.Forge):
                            member=calls and self._member(user.get("id")), bot=bot, body=body, labels=labels, sha=sha,
                            run="", id=key, at=at)
 
-    def ensure_event_hook(self) -> None:
+    def ensure_event_hook(self) -> str:
         branch = self.trusted_branch()
         target = f"{self._api()}/projects/{self._project()['id']}/ref/{quoted(branch)}/trigger/pipeline?token="
         marked = "&" + urllib.parse.urlencode({f"variables[{MARK}]": "1"})
@@ -589,6 +626,22 @@ class GitLabForge(forge.Forge):
         for hook in hooks:
             if hook.get("id") != kept.get("id"):
                 self._request("DELETE", f"hooks/{hook['id']}", ok=(200, 204))
+        return str((trigger.get("owner") or {}).get("username") or self.login())
+
+    def ensure_alerts_schedule(self) -> str:
+        wanted = {"ref": self.trusted_branch(), "cron": ALERTS_CRON, "active": True}
+        found = next((item for item in self._pages("pipeline_schedules") if item.get("description") == ALERTS_SCHEDULE), None)
+        if found is None:
+            found = self._request("POST", "pipeline_schedules", {"description": ALERTS_SCHEDULE, **wanted}, ok=(200, 201))
+        else:
+            found = self._request("GET", f"pipeline_schedules/{found['id']}")
+            if any(found.get(key) != value for key, value in wanted.items()):
+                self._request("PUT", f"pipeline_schedules/{found['id']}", wanted)
+        present = {item.get("key") for item in found.get("variables") or []}
+        for key in (MARK, "HARNESS_ALERTS"):
+            if key not in present:
+                self._request("POST", f"pipeline_schedules/{found['id']}/variables", {"key": key, "value": "1"}, ok=(200, 201))
+        return str((found.get("owner") or {}).get("username") or self.login())
 
     def _api(self) -> str:
         return (os.environ.get("CI_API_V4_URL") or f"{self.server()}/api/v4").rstrip("/")
@@ -988,7 +1041,8 @@ class GitLabForge(forge.Forge):
     def commit_results(self, sha: str) -> dict[str, forge.Check]:
         pipeline = self._status_pipeline(sha)
         found = {name: forge.Check(name, COMMIT_STATES.get(row.get("status"), "pending"), str(row.get("target_url") or ""),
-                                 (row.get("author") or {}).get("username") or "", "status", row.get("description") or "")
+                                 (row.get("author") or {}).get("username") or "", "status", row.get("description") or "",
+                                 at=row.get("finished_at") or row.get("created_at") or "")
                  for name, row in latest(self._external_statuses(sha, pipeline, all="true")).items()}
         self._same_status_pipeline(sha, pipeline)
         return found
@@ -1065,3 +1119,129 @@ class GitLabForge(forge.Forge):
     def secret_names(self, environment: str = "") -> set[str]:
         return {item["key"] for item in self._pages("variables")
                 if item.get("key") and (not environment or item.get("environment_scope") in ("*", environment))}
+
+
+def as_issue(item: dict) -> tracker.Issue:
+    return tracker.Issue(key=str(item["iid"]), title=item.get("title") or "", body=soft_breaks(item.get("description") or ""),
+                         url=item.get("web_url") or "", labels=label_names(item.get("labels")),
+                         created=rest.utc(item.get("created_at") or ""), open=item.get("state") == "opened",
+                         assignees=tuple(person.get("username") or "" for person in item.get("assignees") or []),
+                         author=(item.get("author") or {}).get("username") or "")
+
+
+class GitLabIssues(tracker.Tracker):
+    name = "gitlab-issues"
+    key = r"\d+"
+
+    def __init__(self, settings: dict):
+        self.settings = settings
+
+    def _code(self) -> GitLabForge:
+        return forge.active()
+
+    def _forge(self, call: Callable, *args):
+        try:
+            return call(*args)
+        except forge.ForgeUnavailable as error:
+            raise tracker.TrackerUnavailable(str(error), error.status) from None
+        except forge.ForgeError as error:
+            raise tracker.TrackerError(str(error), error.status) from None
+
+    def _call(self, method: str, path: str, payload=None, ok: tuple[int, ...] = (200,)):
+        return self._forge(self._code()._request, method, path, payload, ok)
+
+    def _list(self, path: str, limit: int | None = None) -> list:
+        return [item for page in rest.each_page(lambda url: self._call("GET", url), path, tracker.TrackerError, limit)
+                for item in page]
+
+    def _issue(self, key: str, *parts: str) -> str:
+        if not re.fullmatch(self.key, key):
+            raise tracker.TrackerError(msg("github_issue_key", key))
+        return "/".join(("issues", key, *parts))
+
+    def missing(self) -> str:
+        return self._code().missing()
+
+    def repo(self) -> str:
+        return self._code().repo()
+
+    def issue_url(self, number: int | str) -> str:
+        return self._code()._url("issues", number)
+
+    def issue_ref(self, number: int | str) -> str:
+        return f"#{number}"
+
+    def references(self, text: str) -> list[tracker.Reference]:
+        own = self.repo().lower()
+        return [tracker.Reference(found.group("number"), found.group(1).lower() != "refs", found.group(0))
+                for found in ISSUE_REFERENCE.finditer(text) if (found.group("project") or own).lower() == own]
+
+    def sample_key(self) -> str:
+        return "1"
+
+    def closing_issues(self, changes: set[int]) -> set[str]:
+        found = super().closing_issues(changes)
+        project = self._forge(self._code()._project).get("id")
+        for change in sorted(changes):
+            try:
+                items = self._list(f"merge_requests/{int(change)}/closes_issues")
+            except tracker.TrackerError as error:
+                if error.status != 404:
+                    raise
+                continue
+            found |= {str(item["iid"]) for item in items if item.get("project_id") == project}
+        return found
+
+    def issue_branches(self, number: str) -> tracker.IssueBranches | None:
+        return tracker.IssueBranches(number)
+
+    def issue(self, key: str) -> tracker.Issue | None:
+        try:
+            return as_issue(self._call("GET", self._issue(key)))
+        except tracker.TrackerError as error:
+            if error.status == 404:
+                return None
+            raise
+
+    def find_issues(self, label: str, open_only: bool = True, closed_pages: int | None = None) -> list[tracker.Issue]:
+        listed = functools.partial(query, "issues", labels=label, order_by="created_at", sort="desc")
+        items = self._list(listed(state="opened"))
+        if not open_only:
+            items += self._list(listed(state="closed"), closed_pages)
+        return [as_issue(item) for item in items]
+
+    def search_issues(self, label: str, text: str) -> tuple[list[tracker.Issue], bool]:
+        items = self._call("GET", query("issues", labels=label, search=text, per_page=rest.PAGE, **{"in": "description"}))
+        return [as_issue(item) for item in items], len(items) < rest.PAGE
+
+    def create_issue(self, title: str, body: str, labels: Sequence[str]) -> tracker.Issue:
+        payload = {"title": title, "description": hard_breaks(body), "labels": ",".join(labels)}
+        return as_issue(self._call("POST", "issues", payload, ok=(200, 201)))
+
+    def update_issue(self, key: str, body: str, reopen: bool = False) -> None:
+        self._call("PUT", self._issue(key), {"description": hard_breaks(body), **({"state_event": "reopen"} if reopen else {})})
+
+    def comment_issue(self, key: str, body: str) -> None:
+        self._call("POST", self._issue(key, "notes"), {"body": hard_breaks(body)}, ok=(200, 201))
+
+    def assign(self, key: str) -> None:
+        user = self._forge(self._code()._call, "GET", "user").get("id")
+        given = [person.get("id") for person in self._call("GET", self._issue(key)).get("assignees") or []]
+        if user not in given:
+            self._call("PUT", self._issue(key), {"assignee_ids": [*given, user]})
+
+    def issue_notes(self, key: str, since: str = "") -> list[tracker.IssueNote]:
+        notes = []
+        for item in self._list(query(self._issue(key, "notes"), sort="asc", order_by="created_at")):
+            created, user = rest.utc(item.get("created_at") or ""), item.get("author") or {}
+            if not item.get("system") and (not since or created >= since):
+                notes.append(tracker.IssueNote(id=str(item.get("id") or ""), author=user.get("username") or "", created=created,
+                                               body=soft_breaks(item.get("body") or ""), bot=bool(user.get("bot")),
+                                               updated=rest.utc(item.get("updated_at") or "")))
+        return notes
+
+    def login(self) -> str:
+        return self._forge(self._code().login)
+
+    def rights(self) -> str:
+        return self._code().rights()

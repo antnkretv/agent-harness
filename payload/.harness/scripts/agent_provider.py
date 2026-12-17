@@ -127,7 +127,13 @@ def deny_hook(session: Session, kind: str) -> str:
     return shlex.join([sys.executable, str(hook), kind, session.args.disallowed_tools])
 
 
+def auth_problem(env, kind: str) -> str:
+    if in_ci() and not signed_in(env, kind):
+        return msg("agent_run_no_auth", agent(kind).title, ", ".join(required(kind)))
+    return ""
+
+
 def command(session: Session, runner: Agent) -> list[str]:
-    if in_ci() and not signed_in(session.env, runner.kind):
-        raise SessionError(msg("agent_run_no_auth", runner.title, ", ".join(required(runner.kind))))
+    if problem := auth_problem(session.env, runner.kind):
+        raise SessionError(problem)
     return runner.command(session)

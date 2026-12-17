@@ -16,7 +16,7 @@ def wanted_labels() -> dict[str, str]:
     labels = dict.fromkeys(forge.declared_labels(), msg("setup_label_description"))
     if "ci/alerts" in module_paths():
         labels[str(setting("ci/alerts", "label"))] = msg("setup_label_description")
-    if "tracker/github-issues" in module_paths():
+    if {"tracker/github-issues", "tracker/gitlab-issues"} & set(module_paths()):
         labels.update({name: title("issue_type", name) for name in COMMIT_TYPES})
     return labels
 
@@ -99,11 +99,26 @@ def ensure_event_hook() -> int:
     if not set(event_readers()) & set(module_paths()):
         return 0
     try:
-        forge.ensure_event_hook()
+        owner = forge.ensure_event_hook()
     except forge.ForgeError as error:
         print(msg("setup_hook_failed", error), file=sys.stderr)
         print(msg("setup_hook_manual"), file=sys.stderr)
         return 1
+    if owner:
+        print(msg("setup_hook_owner", owner))
+    return 0
+
+
+def ensure_alerts_schedule() -> int:
+    if "ci/alerts" not in module_paths():
+        return 0
+    try:
+        owner = forge.ensure_alerts_schedule()
+    except forge.ForgeError as error:
+        print(msg("setup_alerts_schedule_manual", error), file=sys.stderr)
+        return 1
+    if owner:
+        print(msg("setup_alerts_schedule", owner))
     return 0
 
 
@@ -120,6 +135,7 @@ def main() -> int:
         return UNCHECKED if isinstance(error, forge.ForgeUnavailable) else 1
     secrets_missing = check_secrets()
     failed += ensure_event_hook()
+    failed += ensure_alerts_schedule()
     try:
         problems = forge.setup_problems()
     except forge.ForgeError as error:

@@ -110,12 +110,12 @@ def kit_files(root: str) -> list[str]:
 
 
 def missing_stages(root: str, kit_file: str) -> tuple[str, list[str]] | None:
-    needed = {stage for path in kit_files(root) for stage in STAGE.findall(read(root, path) or "")}
+    needed = dict.fromkeys(stage for path in kit_files(root) for stage in STAGE.findall(read(root, path) or ""))
     for path in [ENTRY, *reversed([path.lstrip("/") for path in project_files(root, kit_file)])]:
         text = read(root, path) or ""
         listed = stages(BLOCK.sub("", text) if path == ENTRY else text)
         if listed is not None:
-            lost = sorted(needed - set(listed))
+            lost = [stage for stage in needed if stage not in listed]
             return (path, lost) if lost else None
     return None
 
@@ -135,3 +135,40 @@ def missing(root: str, kit_file: str) -> list[tuple[str, list[str]]]:
         if [plain(item) for item in own[:len(kit)]] != [plain(item) for item in kit]:
             found.append((path.lstrip("/"), [shown(item) for item in kit]))
     return found
+
+
+def aligned(root: str, path: str, kit_file: str) -> str:
+    text = read(root, path) or ""
+    lines = text.split("\n")
+    listed = stages(text)
+    needed = dict.fromkeys(stage for file in kit_files(root) for stage in STAGE.findall(read(root, file) or ""))
+    lost = [stage for stage in needed if listed is not None and stage not in listed]
+    if lost:
+        start = next(index for index, line in enumerate(lines) if line.startswith("stages:"))
+        if uncommented(lines[start][len("stages:"):]).strip():
+            cut = len(uncommented(lines[start])) - 1
+            lines[start] = lines[start][:cut].rstrip() + ", " + ", ".join(lost) + lines[start][cut:]
+        else:
+            last = start
+            for index, line in enumerate(lines[start + 1:], start + 1):
+                body = uncommented(line)
+                if body.lstrip().startswith("-"):
+                    last = index
+                elif body.strip():
+                    break
+            indent = lines[last][:len(lines[last]) - len(lines[last].lstrip())]
+            lines[last + 1:last + 1] = [f"{indent}- {stage}" for stage in lost]
+    own = rules("\n".join(lines))
+    kit = [item for item in rules(read(root, kit_file) or "") if plain(item) != ALWAYS]
+    has_flow = bool(section("\n".join(lines), "workflow"))
+    if has_flow and kit and [plain(item) for item in own[:len(kit)]] != [plain(item) for item in kit]:
+        start = next(index for index, line in enumerate(lines) if line.rstrip() == "workflow:")
+        if own:
+            first = next(index for index, line in enumerate(lines[start:], start) if line == own[0][0])
+            shift = len(own[0][0]) - len(own[0][0].lstrip()) - (len(kit[0][0]) - len(kit[0][0].lstrip()))
+        else:
+            first, shift = start + 1, 4 - (len(kit[0][0]) - len(kit[0][0].lstrip()))
+            lines[first:first] = ["  rules:"]
+            first += 1
+        lines[first:first] = [" " * shift + line if shift >= 0 else line[-shift:] for item in kit for line in item]
+    return "\n".join(lines)

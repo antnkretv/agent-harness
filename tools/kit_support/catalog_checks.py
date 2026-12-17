@@ -30,7 +30,7 @@ MODULE_FIELDS = frozenset({"question", "item", "requires", "secretsUse",
 EXTENSION_FIELDS = frozenset({"title", "requires", "settings", "secretsUse", "secrets", "credentials", "provider", "adapter",
                               "origin", "workflows", "policies", "machineText", "events", "readsIssues", "gates", "question", "off", "plan", "paths", "fragments"})
 SETTING_FIELDS = frozenset({"shape", "fields", "values", "properties", "each", "kind", "sources", "required", "default",
-                            "pattern", "minimum", "question", "labels", "requires", "keyRequires", "secrets", "origin", "fixed"})
+                            "pattern", "minimum", "question", "labels", "requires", "keyRequires", "secrets", "origin", "names"})
 SETTING_NAME_MARKS = (":", ";", "(", ")", " - ")
 NAME_MARKS = (*SETTING_NAME_MARKS, ",")
 NAME_START = re.compile(r"[a-z.\d]")

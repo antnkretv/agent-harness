@@ -163,6 +163,7 @@ class Check:
     kind: str = ""
     description: str = ""
     queued: bool = False
+    at: str = ""
 
 
 @dataclass(frozen=True)
@@ -343,8 +344,11 @@ class Forge:
     def earlier_run(self) -> str:
         return ""
 
-    def ensure_event_hook(self) -> None:
-        return None
+    def ensure_event_hook(self) -> str:
+        return ""
+
+    def ensure_alerts_schedule(self) -> str:
+        return ""
 
     def owner_steps(self) -> str:
         return ""

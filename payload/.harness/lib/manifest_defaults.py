@@ -172,6 +172,7 @@ def effective(project: dict, catalog: dict) -> dict:
 
 
 ENV_NAME = "[A-Z][A-Z0-9_]*"
+SECRET_NAME = "(?!GITHUB_)" + ENV_NAME
 KINDS = {"text": str, "texts": list, "number": (int, float), "records": list, "choice": str, "choices": list,
          "flag": bool, "object": dict}
 
@@ -193,9 +194,10 @@ def shape_problems(value, spec: dict, where: str) -> list[str]:
     sources = spec.get("sources", ["literal"])
     if isinstance(value, dict) and value.keys() & {"secret", "env"} and set(sources) - {"literal"}:
         kind = "secret" if "secret" in value else "env"
+        name = SECRET_NAME if kind == "secret" else ENV_NAME
         if kind not in sources or set(value) - {kind, "default" if kind == "env" else kind} \
-                or not isinstance(value[kind], str) or not re.fullmatch(ENV_NAME, value[kind]):
-            return [msg("shape_value", where, json.dumps(value, ensure_ascii=False), f"{{{kind}: {ENV_NAME}}}")]
+                or not isinstance(value[kind], str) or not re.fullmatch(name, value[kind]):
+            return [msg("shape_value", where, json.dumps(value, ensure_ascii=False), f"{{{kind}: {name}}}")]
         return shape_problems(value["default"], {**spec, "sources": ["literal"]}, where) if "default" in value else []
     shape = spec["shape"] if "literal" in sources else "/".join(sources)
     if not isinstance(value, KINDS.get(shape, ())) or isinstance(value, bool) != (shape == "flag"):
@@ -231,7 +233,7 @@ def shape_problems(value, spec: dict, where: str) -> list[str]:
 
 
 def _holder(spec: dict, extensions: dict | None = None, flag: bool = True) -> dict:
-    settings = {key: meta for key, meta in (spec.get("settings") or {}).items() if not meta.get("fixed")}
+    settings = {key: meta for key, meta in (spec.get("settings") or {}).items()}
     properties = {"settings": {"shape": "object", "properties": settings,
                                "required": any(meta.get("required") and "default" not in meta for meta in settings.values())}}
     if flag:
@@ -271,7 +273,8 @@ MANIFEST = {
         **RULE, "enabled": ENABLED, "settings": {"shape": "object"}}}},
     "policies": {"shape": "object", "properties": {"findings": {"shape": "object", "properties": {"defer": TEXTS}}}},
     "setup": {"shape": "object", "properties": {"snapshot": {"shape": "texts", "pattern": COMMAND["pattern"]},
-                                                "session": {"shape": "texts", "pattern": COMMAND["pattern"]}}},
+                                                "session": {"shape": "texts", "pattern": COMMAND["pattern"]},
+                                                "kitCopy": {"shape": "flag"}}},
 }
 
 

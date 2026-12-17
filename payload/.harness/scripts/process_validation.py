@@ -237,7 +237,7 @@ def check_gitlab_root(problems: list[str]) -> None:
     except OSError:
         return
     import gitlab_workflow
-    events = bool(set(event_readers()) & set(paths))
+    events = bool({*event_readers(), "ci/alerts"} & set(paths))
     kit_file = gitlab_workflow.KIT_FILE
     flow = bool(gitlab_workflow.rules(gitlab_workflow.read(ROOT, kit_file) or ""))
     block = HARNESS_BLOCK.search(text)

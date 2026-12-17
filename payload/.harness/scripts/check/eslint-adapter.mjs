@@ -5,23 +5,23 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const [root, app, config] = process.argv.slice(2);
 const load = (file) => import(pathToFileURL(file).href);
-const { LAYER_CONFIG_PREFIX, layerFolder, layerProbes, layerSource } = await load(
+const { LAYER_CONFIG_PREFIX, layerFolder, layerProbes, layerSource, within } = await load(
   path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "lib", "eslint-boundaries.js"),
 );
 const configs = [await (await load(path.join(app, config))).default].flat(Infinity);
 const layered = configs.filter((entry) => entry?.name?.startsWith(LAYER_CONFIG_PREFIX));
-const roots = [...new Set(layered.map((entry) => `${layerSource(entry)}/`))];
+const roots = [...new Set(layered.map(layerSource))];
 const { sources: given } = JSON.parse(readFileSync(0, "utf8"));
 const { ESLint } = createRequire(path.join(app, "package.json"))("eslint");
 const eslint = new ESLint({ cwd: app });
-const candidates = layered.length ? given.filter((file) => roots.some((dir) => file.startsWith(dir))) : given;
+const candidates = layered.length ? given.filter((file) => roots.some((dir) => within(file, dir))) : given;
 const sources = (await Promise.all(candidates.map(async (file) =>
   await eslint.isPathIgnored(path.join(app, file)) ? null : file,
 ))).filter(Boolean);
-const folders = layered.map((entry) => `${layerFolder(entry)}/`);
+const folders = layered.map(layerFolder);
 const layerOf = (file) =>
   layered
-    .filter((entry) => file.startsWith(`${layerFolder(entry)}/`))
+    .filter((entry) => within(file, layerFolder(entry)))
     .sort((a, b) => layerFolder(b).length - layerFolder(a).length)[0];
 const enforced = (value) => [2, "error"].includes(Array.isArray(value) ? value[0] : value);
 const boundary = (entry, rules) =>
@@ -46,7 +46,7 @@ sources.forEach((file, index) => {
 });
 
 console.log(JSON.stringify({
-  empty: folders.filter((dir) => !sources.some((file) => file.startsWith(dir))),
+  empty: folders.filter((dir) => !sources.some((file) => within(file, dir))),
   sources: Object.values(groups),
   layers: Object.fromEntries(layers),
 }));

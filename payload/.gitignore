@@ -1,5 +1,6 @@
 # harness:begin core
 /.harness/kit
+/.harness/kit.*
 /.harness/settings.env
 /{{harness.tasksRoot}}/
 /.harness/project/installed.json

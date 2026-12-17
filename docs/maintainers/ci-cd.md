@@ -16,7 +16,7 @@
 | GitLab `events.yml` | `ci/review`, `ci/issue` | вебхук | маршрут события в рабочий конвейер |
 | `issue.yml` у GitHub и GitLab | `ci/issue` | обращение к агенту, конец круга | сессия агента задач |
 | `release.yml`, `release-cut.yml`, `project-deploy.yml` | `release/tag-flow` | push в `git.settings.releaseBranch`, ручной | [релиз](../reference/release.md#конвейер-релиза) |
-| `alerts.yml` | `ci/alerts` | расписание, ручной | [разбор алертов](../reference/harness-parameters.md#как-идет-разбор) |
+| `alerts.yml` у GitHub и GitLab, GitLab `alerts-triage.yml` | `ci/alerts` | расписание, ручной | [разбор алертов](../reference/harness-parameters.md#как-идет-разбор) |
 
 Файлы CI ставит расширение поставщика кода, модули добавляют свои поверх. Пул раннеров вида задания
 - настройка `runners` поставщика кода.
@@ -53,14 +53,15 @@
 
 ## GitLab
 
-- Статусы ревью и готовности пишутся в `head_pipeline` MR с явными `pipeline_id` и `ref`. Пока MR
-  pipeline нет, круг отказывает; merged-results и fork подтверждения не дают.
+- Статусы ревью и готовности пишутся в `head_pipeline` MR с явными `pipeline_id` и `ref`, поэтому их провал делает
+  конвейер MR failed при зеленых заданиях; мерж держит одобрение круга, а с "Pipelines must succeed" - и конвейер. Пока
+  MR pipeline нет, круг отказывает; merged-results и fork подтверждения не дают.
 - `harness-event` маршрутизирует событие и запускает рабочий конвейер через API с `HARNESS_EVENT_ID`.
   Перед созданием адаптер ищет конвейер с тем же id: повторная доставка вебхука двойника не поднимает,
   а одновременные доставки находят двойника по меньшему номеру.
 - `workflow` комплекта ставит `auto_cancel: on_new_commit: none` конвейерам `HARNESS_PIPELINE` и
   `HARNESS_RELEASE`: иначе новый коммит снимал бы ожидающий конвейер. Дочерние конвейеры несут свой
-  `workflow`. Нужен GitLab 16.10+.
+  `workflow`. Нужен GitLab 16.10+, модели доверия - Premium.
 - Токен один - `GITLAB_TOKEN` окружения `harness`; `harness-check` его не берет.
 
 ## Круг ревью

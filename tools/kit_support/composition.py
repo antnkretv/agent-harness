@@ -352,7 +352,7 @@ def catalog_items(modules: dict) -> dict[str, tuple[str, str] | None]:
     items: dict[str, tuple[str, str] | None] = {}
     for path, settings in setting_holders(modules):
         items[path] = None
-        items |= {f"{path}.{key}": (setting["kind"], setting["shape"]) for key, setting in settings.items() if not setting.get("fixed")}
+        items |= {f"{path}.{key}": (setting["kind"], setting["shape"]) for key, setting in settings.items()}
     return items
 
 

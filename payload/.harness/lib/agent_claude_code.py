@@ -8,8 +8,9 @@ import time
 from contextlib import suppress
 from datetime import datetime
 
-from agent_hook import Agent, paired, reply_text, uses
+from agent_hook import Agent, paired, reply_text, tool_entries, uses
 from executables import executable
+from manifest import project_root
 
 HANDBACK = "SubagentHandback"
 ASYNC = "async_launched"
@@ -47,9 +48,13 @@ class ClaudeCode(Agent):
                    "--permission-mode", "dontAsk", "--no-session-persistence", "--strict-mcp-config"]
         if args.effort:
             command += ["--effort", args.effort]
-        if args.allowed_tools:
-            command += ["--allowedTools", args.allowed_tools]
-        disallowed = ",".join(filter(None, [args.disallowed_tools, "Bash" if args.mode == "reply" else ""]))
+        trusted = {} if session.readonly else project_permissions(project_root())
+        own = {} if session.readonly else project_permissions(session.workdir)
+        allowed = ",".join(dict.fromkeys([*tool_entries(args.allowed_tools), *trusted.get("allow", [])]))
+        if allowed:
+            command += ["--allowedTools", allowed]
+        disallowed = ",".join(dict.fromkeys(filter(None, [*tool_entries(args.disallowed_tools), *trusted.get("deny", []),
+                                                         *own.get("deny", []), "Bash" if args.mode == "reply" else ""])))
         if disallowed:
             command += ["--disallowedTools", disallowed]
         for folder in args.add_dir:
@@ -145,3 +150,13 @@ class ClaudeCode(Agent):
         out["fanout"] = walk(self.calls(items), out["turns"], notes)
         out["documents"] = reads(self, items, session_tree(), skills=True)
         return out if isinstance(native.get("permission_denials"), list) else vendor_unread(out)
+
+
+def project_permissions(workdir) -> dict[str, list[str]]:
+    try:
+        with open(os.path.join(workdir, ".claude", "settings.json"), encoding="utf-8") as handle:
+            found = json.load(handle).get("permissions") or {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return {key: [entry for entry in found[key] if isinstance(entry, str)] for key in ("allow", "deny")
+            if isinstance(found, dict) and isinstance(found.get(key), list)}

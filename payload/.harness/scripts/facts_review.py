@@ -171,7 +171,8 @@ def carry(context) -> Outcome:
     wait_minutes = fallback("waitMinutes")
     last = rounds[-1] if rounds else {}
     values = {"WaitMinutes": wait_minutes}
-    if last.get("mode") == "remote" and context.clock() - moment(last["at"]) < wait_minutes * 60:
+    if last.get("mode") == "remote" and context.clock() - moment(last["at"]) < wait_minutes * 60 \
+            and not round_failure(context, head, moment(last["at"])):
         return wait("wait", values)
     if not rounds or last["mode"] == "remote" and len(rounds) <= fallback("retries"):
         return act("carry", values)
@@ -206,6 +207,27 @@ def uncollected(context, head: str) -> dict:
         return {}
     plan = Workspace(context.data["path"]).review(context.data, last["head"]) / "round.json"
     return {**last, "work": str(plan.parent)} if plan.is_file() else {}
+
+
+FAILURE_GRACE = 300
+
+
+def round_failure(context, head: str, since: float) -> str:
+    label = forge.review_label("failed")
+    if label not in context.pull.labels:
+        return ""
+    notes = [note for note in reversed(forge.notes(context.pull.number)) if (note.bot or note.member)
+             and text_data.marked(note.body, "comment/review-guard").get("SHA") == head]
+    fresh = [note for note in notes if moment(note.created) >= since]
+    prefix = methodology("tokens.statusPrefix") + "/"
+    failing = {} if fresh else {name: check for name, check in forge.commit_results(head).items()
+                                if name.startswith(prefix) and check.state in ("failure", "error")}
+    if not fresh and all(moment(check.at) < since for check in failing.values()) and context.clock() - since < FAILURE_GRACE:
+        return ""
+    reasons = [line[2:].strip() for line in text_data.unmarked((fresh or notes)[0].body).splitlines()
+               if line.startswith("- ")] if notes else []
+    reasons = reasons or [f"{name}: {check.description}" for name, check in failing.items()]
+    return text_data.inert("; ".join(reason.removesuffix(".") for reason in reasons)) or label
 
 
 def round_outcome(context) -> Outcome | None:
@@ -244,7 +266,10 @@ def round_outcome(context) -> Outcome | None:
     last = rounds[-1]
     wait_minutes = fallback("waitMinutes")
     values.update(WaitMinutes=wait_minutes, RoundReason=msg("gate_local_timeout", wait_minutes))
-    if last["mode"] == "remote" and context.clock() - moment(last["at"]) < wait_minutes * 60:
+    failure = round_failure(context, head, moment(last["at"])) if last["mode"] == "remote" else ""
+    if failure:
+        values["RoundReason"] = failure
+    elif last["mode"] == "remote" and context.clock() - moment(last["at"]) < wait_minutes * 60:
         return wait("wait", values)
     if last["mode"] == "remote" and sum(item["mode"] == "remote" for item in rounds) <= fallback("retries"):
         return act("retry", values)
@@ -253,7 +278,7 @@ def round_outcome(context) -> Outcome | None:
     path = context.session_file(f"{head[:9]}.context.md")
     path.write_text(task(), encoding="utf-8")
     key, why = local_reason(last)
-    return act("local", {**values, "RoundReason": why, "WorkTree": context.data["path"],
+    return act("local", {**values, "RoundReason": f"{why}: {failure}" if failure else why, "WorkTree": context.data["path"],
                          "ChangeNumber": pull.number, "LocalReasonKey": key, "LocalContext": path,
                          "PassFlags": " ".join("--pass " + entry["id"] for entry in waiting)})
 

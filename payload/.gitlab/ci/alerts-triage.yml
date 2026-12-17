@@ -1,0 +1,47 @@
+.harness-alerts-idle:
+  stage: test
+  image: $HARNESS_CI_IMAGE
+  tags: {{harness.runner.alerts}}
+  variables:
+    GIT_STRATEGY: none
+  script:
+    - 'true'
+
+.harness-alert-triage:
+  extends: [.harness-toolchain, .harness-pipeline-account]
+  stage: test
+  image: $HARNESS_CI_IMAGE
+  tags: {{harness.runner.alerts}}
+  timeout: 120m
+  resource_group: harness-alert-$ISSUE
+  variables:
+    AGENT_PROVIDER: '{{modules.ci.extensions.alerts.settings.agent}}'
+    GIT_DEPTH: "0"
+  script:
+    - |
+      set -euo pipefail
+      . .harness/kit/scripts/ci-common.sh
+      trusted="$(mktemp -d)/.harness"
+      mkdir -p "$trusted"
+      cp -RL .harness/. "$trusted/"
+      if ! session="$(./.harness/hooks/python.cmd .harness/kit/scripts/check/check-pipeline.py --emit-agent alerts)"; then
+        annotate error @triage_wf_no_session
+        exit 1
+      fi
+      field() { printf '%s\n' "$session" | sed -n "s/^$1=//p" | head -n 1; }
+      if [ "$(field kind)" != "$AGENT_PROVIDER" ]; then
+        annotate error @triage_wf_provider_unavailable
+        exit 1
+      fi
+      log="$(dirname "$trusted")/agent-execution-output.json"
+      printf '%s\n' "$session" | sed -n '/^prompt<<PIPELINE_PROMPT_EOF$/,/^PIPELINE_PROMPT_EOF$/p' | sed '1d;$d' > "$(dirname "$trusted")/prompt.md"
+      since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      agent="$("$trusted/hooks/python.cmd" "$trusted/kit/lib/tracker.py" login)"
+      outcome=success
+      "$trusted/hooks/python.cmd" "$trusted/kit/scripts/agent/agent-run.py" --provider "$(field kind)" --mode agent --issue "$ISSUE" \
+        --read-only-fallback --model "$(field model)" --effort "$(field effort)" --prompt-file "$(dirname "$trusted")/prompt.md" --timeout-minutes 110 \
+        --allowed-tools "$(field allowed_tools)" --disallowed-tools "$(field disallowed_tools)" --log "$log" --workdir "$CI_PROJECT_DIR" \
+        || outcome=failure
+      PASS=alerts "$trusted/hooks/python.cmd" "$trusted/kit/scripts/agent/session-log-digest.py" "$log" "$(field kind)" || true
+      SINCE="$since" AGENT_LOGIN="$agent" AGENT_OUTCOME="$outcome" \
+        "$trusted/hooks/python.cmd" "$trusted/kit/scripts/agent/alerts.py" published

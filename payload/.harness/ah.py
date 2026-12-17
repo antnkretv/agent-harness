@@ -15,6 +15,7 @@ CACHE = Path.home() / ".cache"
 FAULTS = (OSError, ValueError, LookupError, TypeError, AttributeError, subprocess.SubprocessError)
 LOCK = ".harness/project/lock.json"
 ENTRY = "installer/ah.py"
+COPY_MARK = ".copy"
 MSG_unpinned='ah: в .harness/project/lock.json нет kit.tree: комплект ставится командой apply --archive'
 MSG_no_archive='ah: после --archive нужен путь к архиву'
 MSG_shape='ah: архив %s - не комплект agent-harness: в нем нет одного каталога с installer/ah.py'
@@ -165,14 +166,54 @@ def prepared(archive: "Path | None", network: bool = True) -> Path:
     return home
 
 
-def linked(link: Path, target: Path) -> None:
-    if os.path.realpath(link) != os.path.realpath(target):
+def linked(link: Path, target: Path, copy: bool = False) -> None:
+    if copy:
+        copied(link, target)
+    elif os.path.realpath(link) != os.path.realpath(target):
         guard = claimed(target.parent / ".link.lock")
         try:
             if os.path.realpath(link) != os.path.realpath(target):
                 relinked(link, target)
         finally:
             guard.unlink(missing_ok=True)
+
+
+def copied(link: Path, build: Path) -> None:
+    mark = link / COPY_MARK
+    if mark.is_file() and mark.read_text(encoding="utf-8") == build.name:
+        return
+    work, stale = link.with_name("kit.copy"), link.with_name("kit.stale")
+    for path in (work, stale):
+        cleared(path)
+    try:
+        shutil.copytree(build, work, ignore=shutil.ignore_patterns("__pycache__"))
+        work.chmod(0o755)
+        (work / COPY_MARK).write_text(build.name, encoding="utf-8")
+        if link.is_dir() and not mark.is_file() and os.path.realpath(link) == os.path.join(os.path.realpath(link.parent), link.name):
+            os.rmdir(link)
+        if os.path.lexists(link):
+            os.replace(link, stale)
+        try:
+            os.replace(work, link)
+        except OSError:
+            if os.path.lexists(stale):
+                os.replace(stale, link)
+            raise
+    finally:
+        for path in (work, stale):
+            cleared(path)
+
+
+def cleared(link: Path) -> None:
+    if link.is_symlink() or link.is_file():
+        link.unlink()
+    elif os.path.lexists(link):
+        try:
+            os.rmdir(link)
+        except OSError:
+            if link.name == "kit" and not (link / COPY_MARK).is_file():
+                raise
+            shutil.rmtree(link)
 
 
 def claimed(guard: Path) -> Path:
@@ -195,10 +236,7 @@ def claimed(guard: Path) -> Path:
 
 
 def relinked(link: Path, home: Path) -> None:
-    if link.is_symlink() or link.is_file():
-        link.unlink()
-    elif os.path.lexists(link):
-        os.rmdir(link)
+    cleared(link)
     if os.name == "nt":
         done = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(home)], capture_output=True, text=True, errors="replace")
         if done.returncode:

@@ -547,7 +547,10 @@ def command_title(args: argparse.Namespace) -> int:
             and tracker.active().branch_parts(title) is not None
     else:
         if args.template == template_files.COMMIT_TITLE:
-            given["IssueKey"] = template_files.branch_issue() or ""
+            import tracker
+
+            key = given.get("IssueKey", "").removeprefix(tracker.active().issue_ref(""))
+            given["IssueKey"] = template_files.issue_prefix() + key if key else template_files.branch_issue() or ""
         title = template_files.render_title(args.template, given)
         fits = template_files.title_match(args.template, title, stored=False) is not None
     if not fits:

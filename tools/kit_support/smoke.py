@@ -44,7 +44,15 @@ SELF_TESTS = (("self_manifest", ["bash", ".harness/tests/manifest.sh"]),
               ("self_hooks", [sys.executable, ".harness/tests/hooks.py"]),
               ("self_review_plan", [sys.executable, ".harness/tests/review-plan.py"]),
               ("self_agent_run", [sys.executable, ".harness/tests/agent-run.py"]),
-              ("self_text_forms", [sys.executable, ".harness/tests/text-forms.py"]))
+              ("self_text_forms", [sys.executable, ".harness/tests/text-forms.py"]),
+              ("self_agent_cli", [sys.executable, ".harness/tests/agent-cli.py"]),
+              ("self_release_flow", [sys.executable, ".harness/tests/release-flow.py"]),
+              ("self_agent_failure", [sys.executable, ".harness/tests/agent-failure.py"]),
+              ("self_trusted_tree", [sys.executable, ".harness/tests/trusted-tree.py"]),
+              ("self_review_wait", [sys.executable, ".harness/tests/review-wait.py"]),
+              ("self_agent_permissions", [sys.executable, ".harness/tests/agent-permissions.py"]),
+              ("self_notify_slack", [sys.executable, ".harness/tests/notify-slack.py"]),
+              ("self_readiness_report", [sys.executable, ".harness/tests/readiness-report.py"]))
 
 ENV = {**{key: value for key, value in os.environ.items() if key != "HARNESS_AGENT_RUN"
           and not key.startswith("HARNESS_TASK_") and not key.endswith("_TOKEN")
@@ -457,6 +465,11 @@ class Smoke:
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
         for key, command in SELF_TESTS:
             self.expect(key, command)
+        helped = run([sys.executable, ".harness/kit/scripts/pipeline/pipeline-run.py", "--help"], self.repo).stdout
+        late = run([sys.executable, ".harness/kit/scripts/pipeline/pipeline-run.py", "--task", "x", "next", "change"], self.repo)
+        self.check("pipeline_help_next", "{next," in helped and run([sys.executable, ".harness/kit/scripts/pipeline/pipeline-run.py",
+                                                                       "next", "--help"], self.repo).returncode == 0
+                   and late.returncode == 2)
         self.check("session_absent", not (self.repo / ".harness" / "session").exists())
         self.restore()
 
@@ -508,6 +521,39 @@ class Smoke:
         self.check("githooks_unrecorded_merge", installs(detach) == 0 and installs(merge, unrecorded=True) == 1)
         self.check("githooks_changed_install", installs(["git", "switch", "-q", "--detach", self.base], ["git", "switch", "-q", "develop"]) == 1)
         run(["git", "branch", "-qD", "same"], self.repo)
+
+    def kit_copy(self) -> None:
+        """setup.kitCopy ставит в .harness/kit копию сборки: повторная установка ее не трогает, другая сборка ее
+        переписывает, свежий клон в CI получает копию той же командой, false возвращает ссылку."""
+        kit, install = self.repo / ".harness/kit", [sys.executable, LOADER, "install"]
+        run(["git", "switch", "-qc", "kit-copy"], self.repo)
+        project = self.read_json(PROJECT)
+        project["setup"] = {**project.get("setup", {}), "kitCopy": True}
+        self.write_json(PROJECT, project)
+        self.commit("build: копия комплекта")
+        copied = run(install, self.repo).returncode == 0 and kit.is_dir() and not kit.is_symlink()
+        stamp = (kit / ".copy").stat().st_mtime_ns if copied else 0
+        self.check("kit_copy_dir", copied and (kit / "lib/manifest.py").is_file()
+                   and all(os.access(hook, os.X_OK) for hook in (kit / "githooks").iterdir()))
+        run(install, self.repo)
+        self.check("kit_copy_kept", copied and (kit / ".copy").stat().st_mtime_ns == stamp)
+        if copied:
+            (kit / ".copy").write_text("stale", encoding="utf-8")
+            (kit / "leftover").write_text("", encoding="utf-8")
+        run(install, self.repo)
+        self.check("kit_copy_rebuilt", copied and kit.is_dir() and not kit.is_symlink() and not (kit / "leftover").exists()
+                   and not any(kit.with_name(name).exists() for name in ("kit.copy", "kit.stale"))
+                   and (kit / ".copy").read_text(encoding="utf-8") != "stale")
+        clone = self.work / "kit-copy-clone"
+        run(["git", "clone", "-q", str(self.repo), str(clone)], self.work)
+        fresh = run(install, clone, {"CI": "true", "GITHUB_ACTIONS": "true"})
+        self.check("kit_copy_ci_clone", fresh.returncode == 0 and (clone / ".harness/kit").is_dir()
+                   and not (clone / ".harness/kit").is_symlink() and (clone / ".harness/kit/lib/manifest.py").is_file())
+        shutil.rmtree(clone, ignore_errors=True)
+        run(["git", "switch", "-q", "develop"], self.repo)
+        run(["git", "branch", "-qD", "kit-copy"], self.repo)
+        self.restore()
+        self.check("kit_copy_off", self.linked())
 
     def refusals(self) -> None:
         """Каждый класс гейта отказывает на заведомом нарушении и называет его."""
@@ -652,6 +698,25 @@ class Smoke:
         """Обновление до следующей версии ставит ее файлы, а повторный apply ничего не меняет."""
         written = self.read_json(PROJECT)["rules"]["pr-size"].get("settings", {})
         self.check("defaults_written", {"files", "lines"} <= set(written))
+        project = self.read_json(PROJECT)
+        project["git"]["extensions"]["github"].setdefault("settings", {})["token"] = {"secret": "KIT_WRITE_TOKEN"}
+        self.write_json(PROJECT, project)
+        renamed = run(self.apply(), self.repo).returncode == 0 and "secrets.KIT_WRITE_TOKEN" in self.read(".github/workflows/issue.yml") \
+            and not any("secrets.GH_TOKEN" in path.read_text(encoding="utf-8") for path in (self.repo / ".github/workflows").glob("*.yml"))
+        listed = run([sys.executable, "-c", "import sys; sys.path.insert(0, '.harness/kit/lib'); import manifest; "
+                                            "print(manifest.secrets('git/github'))"], self.repo).stdout
+        self.check("secret_name_set", renamed and "KIT_WRITE_TOKEN" in listed and "GH_TOKEN" not in listed)
+        project["git"]["extensions"]["github"]["settings"]["token"] = {"secret": "GITHUB_PAT"}
+        self.write_json(PROJECT, project)
+        reserved = run(self.apply(), self.repo)
+        self.check("secret_name_reserved", reserved.returncode != 0 and "(?!GITHUB_)" in reserved.stdout + reserved.stderr)
+        self.restore()
+        self.write(".github/workflows/project-check.yml", "on: workflow_call\n")
+        self.write(".github/workflows/own.yml", "env:\n  HARNESS_PYTHON: .venv/bin/python\n")
+        retired = run(self.apply(), self.repo).stdout
+        self.check("retired_checks_named", installer_msg("remediation_project_check", ".github/workflows/project-check.yml")[:60] in retired
+                   and installer_msg("remediation_harness_python") in retired)
+        self.restore()
 
         def edited(text: str) -> str:
             data = json.loads(text)
@@ -695,7 +760,8 @@ class Smoke:
         self.commit("chore: файл комплекта стал файлом проекта")
 
     def node(self) -> None:
-        """Граница слоев ESLint отказывает на импорте из домена, а гейт адаптера - на конфиге без слоев."""
+        """Граница слоев ESLint отказывает на импорте из домена, и в слоях от корня приложения, и в плоском src, а гейт
+        адаптера - на конфиге без слоев."""
         config_path = "apps/web/eslint.config.js"
         self.plant("leak.ts", "apps/web/src/domain/leak.ts")
         self.expect("node_boundary", ["npm", "run", "check"], -1, self.repo / "apps/web", "no-restricted-imports")
@@ -704,6 +770,18 @@ class Smoke:
         self.expect("node_wiring", [sys.executable, ".harness/kit/scripts/check/check-node-adapter.py"], -1,
                     reason="layerBoundaries")
         self.restore()
+        layered = self.read(config_path)
+        rooted = layered.replace('source: "src"', 'source: "."').replace('name: "', 'name: "src/')
+        flat = layered.replace('{ name: "domain", patterns: [{ regex: "(^|[/@])(application|ui)(/|$)" }] },', "").replace(
+            '{ name: "application", patterns: [{ regex: "(^|[/@])ui(/|$)" }] },', '{ name: ".", patterns: [{ regex: "(^|[/@])ui(/|$)" }] },')
+        for shape, config, leak, ui in (("rooted", rooted, "src/domain/leak.ts", "../ui"), ("flat", flat, "src/leak.ts", "./ui")):
+            self.write(config_path, config)
+            self.plant("leak.ts", "apps/web/" + leak)
+            self.write("apps/web/" + leak, self.read("apps/web/" + leak).replace("../ui", ui))
+            self.expect(step("node_layer_source", shape), [sys.executable, ".harness/kit/scripts/check/check-node-adapter.py"])
+            self.expect(step("node_layer_boundary", shape), ["npm", "run", "check"], -1, self.repo / "apps/web",
+                        "no-restricted-imports")
+            self.restore()
         copy = self.work / "node-copy"
         run(["git", "worktree", "add", "-q", "--detach", str(copy)], self.repo)
         run([sys.executable, LOADER, "install"], copy)
@@ -716,17 +794,36 @@ class Smoke:
         """Журнал SARIF сборки гейта ловит заглушенное предупреждение компилятора, а гейт целостности диагностики - ослабление
         severity в .editorconfig."""
         apps = [app for app in self.read_json(PROJECT)["apps"] if app["stack"] == "dotnet"]
+        project = self.read_json(PROJECT)
+        for app in project["apps"]:
+            if app["stack"] == "dotnet":
+                app["path"] = "."
+        self.write_json(PROJECT, project)
+        rooted = run(self.harness("verify", "--no-gates"), self.repo)
+        self.check("dotnet_pin_beside_solution", installer_msg("verify_global_json", ".", "global.json").split(" - ")[0]
+                   not in rooted.stdout + rooted.stderr)
+        self.restore()
         (self.repo / "src/global.json").unlink()
         shown = run(self.harness("apply"), self.repo)
         self.expect("dotnet_unpinned_verify", self.harness("verify", "--no-gates"), reason="WARN  " + installer_msg(
             "verify_global_json", "src", "src/global.json").split(" - ")[0])
         sdk = run(["bash", ".harness/kit/utils/provisioning/scripts/ensure-dotnet-sdk.sh", "--repo", "src", "--no-runtimes"], self.repo)
         stack = run(["bash", ".harness/kit/utils/provisioning/scripts/ensure-stack.sh"], self.repo)
+        bare = self.work / "no-dotnet"
+        for folder in reversed(ENV["PATH"].split(os.pathsep)):
+            for tool in Path(folder).iterdir() if Path(folder).is_dir() else ():
+                if tool.name != "dotnet" and not (bare / tool.name).is_symlink():
+                    bare.mkdir(exist_ok=True)
+                    (bare / tool.name).symlink_to(tool)
+        sdkless = run(["bash", ".harness/kit/utils/provisioning/scripts/ensure-stack.sh"], self.repo,
+                      {"PATH": str(bare), "CI": "true", "DOTNET_ROOT": "", "DOTNET_INSTALL_DIR": str(bare)})
+        system = any(Path(folder, "dotnet").exists() for folder in ("/usr/share/dotnet", "/usr/lib/dotnet"))
         (self.repo / "src/global.json").write_text("{", encoding="utf-8")
         broken = run(["bash", ".harness/kit/utils/provisioning/scripts/ensure-stack.sh"], self.repo)
         self.restore()
         self.check("dotnet_unpinned", "src/global.json" in shown.stdout and sdk.returncode == 3 and stack.returncode == 3
                    and broken.returncode == 1)
+        self.check("dotnet_unpinned_no_sdk", system or sdkless.returncode == 1 and "ensure-dotnet-sdk.sh" in sdkless.stderr)
         self.check("dotnet_architecture_off", bool(apps) and all(app["entries"].get("architecture") == {"enabled": False}
                                                                            for app in apps))
         self.check("dotnet_format_off", all(app["entries"].get("format") == {"enabled": False} for app in apps))
@@ -737,10 +834,34 @@ class Smoke:
         self.write_json(PROJECT, project)
         self.write(".config/dotnet-tools.json", json_text({"version": 1, "isRoot": True, "tools": {"csharpier": {
             "version": "1.4.2", "commands": ["csharpier"], "rollForward": False}}}))
+        packages = {"NUGET_PACKAGES": str(self.work / "nuget-tools")}
+        run(["bash", ".harness/kit/utils/provisioning/scripts/ensure-stack.sh"], self.repo, packages)
+        self.expect("dotnet_tools_restored", ["dotnet", "csharpier", "--version"], cwd=self.repo / "src", env=packages)
         if self.answered("dotnet_format_change", self.change()):
             found = [app for app in self.read_json(PROJECT)["apps"] if app["stack"] == "dotnet"]
             self.check("dotnet_format_found", bool(found) and all(app["entries"].get("format", {}).get("command")
                                                                     == "dotnet csharpier check ." for app in found))
+        self.restore()
+        project = self.read_json(PROJECT)
+        for app in project["apps"]:
+            if app["stack"] == "dotnet":
+                app["entries"].pop("lint", None)
+        self.write_json(PROJECT, project)
+        self.write("src/Modules/Sample/Sample.Domain/Shared/Quiet.cs",
+                   "namespace Sample.Domain.Shared;\n\npublic abstract class Quiet : DiagnosticSuppressor;\n")
+        run(["git", "add", "--", "src/Modules/Sample/Sample.Domain/Shared/Quiet.cs"], self.repo)
+        if self.answered("dotnet_lint_change", self.change()):
+            found = [app for app in self.read_json(PROJECT)["apps"] if app["stack"] == "dotnet"]
+            advice = installer_msg("remediation_dotnet_lint", found[0]["id"], "DiagnosticSuppressor") if found else "-"
+            quiet = run(self.apply(), self.repo).stdout
+            project = self.read_json(PROJECT)
+            for app in project["apps"]:
+                if app["stack"] == "dotnet":
+                    app["entries"].pop("lint", None)
+            self.write_json(PROJECT, project)
+            shown = run(self.apply(), self.repo).stdout
+            self.check("dotnet_lint_off", bool(found) and all(app["entries"].get("lint") == {"enabled": False} for app in found)
+                       and advice not in quiet and advice in shown)
         self.restore()
         self.check("dotnet_no_wiring", not any(path.endswith("Directory.Build.targets")
                                                for path in run(["git", "ls-files", "--cached", "--others"], self.repo).stdout.splitlines()))
@@ -748,6 +869,10 @@ class Smoke:
         self.expect("dotnet_diagnostics", [sys.executable, ".harness/kit/scripts/check/check-build-diagnostics.py",
                                            "--app", apps[0]["id"]], -1, reason="CS0168")
         self.check("dotnet_sarif", bool(list((self.repo / "src").glob("**/obj/Release/**/diagnostics.sarif"))))
+        self.write("src/Modules/Sample/Sample.Domain/Shared/Services/Unused.cs", self.read(
+            "src/Modules/Sample/Sample.Domain/Shared/Services/Unused.cs").replace("#pragma warning disable CS0168\n", ""))
+        self.expect("dotnet_diagnostics_ci", [sys.executable, ".harness/kit/scripts/check/check-all.py", "--gates-only", "--base",
+                                              self.base], -1, reason="CS0168", env={"CI": "true"})
         self.restore()
         self.write("src/Directory.Build.props", "<Project><PropertyGroup><CustomAfterMicrosoftCommonTargets>own.targets"
                    "</CustomAfterMicrosoftCommonTargets></PropertyGroup></Project>\n")
@@ -775,6 +900,11 @@ class Smoke:
         """Код и CI в GitLab, задачи в Jira: файлы GitHub не ставятся, verify проходит, повторный apply ничего не
         меняет, а самопроверки адаптеров GitLab и Jira проходят в установленном дереве."""
         self.bootstrap("git@gitlab.example.com:acme/platform/smoke.git")
+        own = ("stages: [build, lint]\n\nworkflow:\n  rules:\n    - if: $CI_COMMIT_BRANCH\n\ninclude:\n  - local: ci/build.yml\n\n"
+               "unit:\n  stage: lint\n  script: [make test]\n")
+        self.write(".gitlab-ci.yml", own)
+        self.write("ci/build.yml", "build:\n  script: [make]\n")
+        self.commit("chore: конвейер проекта")
         answers = (SMOKE_ANSWERS[0], "git=gitlab",
                    "git.extensions.gitlab.settings.project=acme/platform/smoke",
                    "git.extensions.gitlab.settings.url=https://gitlab.example.com", "modules.tracker=jira",
@@ -783,6 +913,9 @@ class Smoke:
         if not self.configure("gitlab_configure", *answers):
             return
         include = self.read(".gitlab-ci.yml")
+        moved = self.read(".gitlab/ci/project.yml") if (self.repo / ".gitlab/ci/project.yml").is_file() else ""
+        self.check("gitlab_own_moved", moved.endswith(own[own.index("    - if: $CI_COMMIT_BRANCH"):])
+                   and moved.startswith("stages: [build, lint, test, deploy]"))
         self.check("gitlab_files", (self.repo / GITLAB_CI).is_file()
                    and not (self.repo / ".github" / "workflows").exists()
                    and all(f"local: .gitlab/ci/{name}.yml" in include for name in GITLAB_PIPELINES))
@@ -815,6 +948,27 @@ class Smoke:
         self.settled("gitlab+jira")
         shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
         self.expect("gitlab_change", [sys.executable, ".harness/tests/gitlab-change.py"])
+        self.expect("gitlab_setup", [sys.executable, ".harness/tests/gitlab-setup.py"])
+        self.expect("gitlab_release_flow", [sys.executable, ".harness/tests/release-flow.py"])
+        self.expect("gitlab_issues", [sys.executable, ".harness/tests/gitlab-issues.py"])
+
+    def gitlab_issues(self) -> None:
+        """GitLab с трекером GitLab Issues и разбором алертов: задания алертов ставятся и подключаются, verify
+        проходит, а самопроверка адаптера GitLab в этом дереве проходит."""
+        self.bootstrap("git@gitlab.example.com:acme/platform/smoke.git")
+        answers = (SMOKE_ANSWERS[0], "git=gitlab", "git.extensions.gitlab.settings.project=acme/platform/smoke",
+                   "git.extensions.gitlab.settings.url=https://gitlab.example.com", "modules.tracker=gitlab-issues",
+                   *GITLAB_ANSWERS, "modules.ci.extensions.alerts=on",
+                   "modules.ci.extensions.alerts.settings.grafana=https://telemetry.example.com")
+        if not self.configure("gitlab_issues_configure", *answers):
+            return
+        self.check("gitlab_alerts_files", all((self.repo / ".gitlab/ci" / name).is_file() for name in ("alerts.yml", "alerts-triage.yml"))
+                   and "local: .gitlab/ci/alerts.yml" in self.read(".gitlab-ci.yml"))
+        self.commit("chore: установка комплекта")
+        self.expect("gitlab_issues_verify", self.harness("verify"))
+        self.settled("gitlab+gitlab-issues")
+        shutil.copytree(KIT / "tests" / "platform", self.repo / ".harness" / "tests", dirs_exist_ok=True)
+        self.expect("gitlab_alerts_adapter", [sys.executable, ".harness/tests/gitlab-alerts.py"])
 
     def linted(self, tool: str, title: str) -> str:
         payload = json.dumps({"tool_name": "mcp__gitlab__" + tool, "tool_input": {"title": title}}, ensure_ascii=False)
@@ -839,6 +993,10 @@ class Smoke:
         self.check("title_issue_key", rendered.returncode == 0 and rendered.stdout.startswith("PROJ-1 feat(pms)"))
         printed = run(templates + ["commit/title", "--set", "Type=feat", "--set", "Summary=проверка"], self.repo).stdout.strip()
         self.check("title_printed", printed == "PROJ-1 feat: проверка")
+        keyed = {key: run(templates + ["commit/title", "--set", "Type=feat", "--set", f"IssueKey={key}", "--set", "Summary=ключ"],
+                          self.repo) for key in ("PROJ-1", "PROJ-2")}
+        self.check("title_issue_given", keyed["PROJ-1"].stdout.strip() == "PROJ-1 feat: ключ" and keyed["PROJ-2"].returncode != 0
+                   and "PROJ-2" in keyed["PROJ-2"].stdout + keyed["PROJ-2"].stderr)
         for subject, code in (("PROJ-1 feat(pms): проверка", 0), ("feat: проверка", -1)):
             render = templates + ["commit/message", "--set", f"CommitSubject={subject}", "--set", "CommitBody="]
             self.expect(step("title_message", subject), render, code)
@@ -1337,6 +1495,7 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         scenario = Smoke(kit_folder, adapters, Path(folder))
         if scenario.install():
             scenario.reinstalled()
+            scenario.kit_copy()
             scenario.gates()
             scenario.interpreter()
             scenario.refusals()
@@ -1377,10 +1536,12 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         matrix.matrix(full)
         hosted = Smoke(kit_folder, [], root / "gitlab")
         hosted.gitlab_jira()
+        issues = Smoke(kit_folder, [], root / "gitlab-issues")
+        issues.gitlab_issues()
         sides = []
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        runs = (scenario, bare, *ciless, report, fresh, piped, developed, relocated, ruled, foreign, relinked, script, signed, tokenless, matrix, hosted, *sides)
+        runs = (scenario, bare, *ciless, report, fresh, piped, developed, relocated, ruled, foreign, relinked, script, signed, tokenless, matrix, hosted, issues, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]

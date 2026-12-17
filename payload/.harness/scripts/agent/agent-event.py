@@ -9,7 +9,7 @@ import pipeline_engine  # noqa: E402
 from pipeline_state import journals  # noqa: E402
 from task_workspace import Workspace  # noqa: E402
 from text_data import inert  # noqa: E402
-from session_results import session_result  # noqa: E402
+from session_results import failure_reason, session_result  # noqa: E402
 import agent_provider  # noqa: E402
 import review_evidence  # noqa: E402
 import review_policy  # noqa: E402
@@ -387,6 +387,22 @@ def publish_reply(event, template: str, text: str, marker: str) -> None:
         forge.comment(event.number, body, marker)
 
 
+def report_failure(event, workdir: str, model: str = "", reason: str = "") -> None:
+    said = msg("event_pipeline_failed") + (f"\n\n{inert(reason)}" if reason else "")
+    text = text_templates.render("comment/note", {
+        "NoteType": text_templates.choice("NoteType", "progress"), "AgentReply": said,
+        "SessionModel": model or "-", "SessionLink": agent_provider.session_link() or "-",
+        "SHA": (git("rev-parse", "HEAD", cwd=workdir, check=False) if workdir else "") or "-"})
+    body = text_templates.published("comment/note", text)
+    try:
+        if event.target == "issue":
+            tracker.comment_issue(str(event.number), body)
+        else:
+            forge.comment(event.number, body)
+    except REPLY_ERRORS as error:
+        print(forge.annotation("error", str(error)))
+
+
 def command_session(args: argparse.Namespace) -> int:
     try:
         event = forge.event()
@@ -415,6 +431,7 @@ def command_session(args: argparse.Namespace) -> int:
                                                         "EventNumber": str(event.number), "EventRef": reference(event)})
     except (RuntimeError, OSError, ValueError) as error:
         print(forge.annotation("error", str(error)))
+        report_failure(event, "", reason=str(error))
         return 1
     if reply:
         try:
@@ -436,6 +453,7 @@ def command_session(args: argparse.Namespace) -> int:
         for _ in range(2):
             code = subprocess.run(command, check=False).returncode
             if code:
+                report_failure(event, args.workdir, fields["model"], failure_reason(args.log))
                 return code
             try:
                 text = text_templates.render("comment/note", {
@@ -456,6 +474,10 @@ def command_session(args: argparse.Namespace) -> int:
             publish_reply(event, "comment/reply-rejected", text_templates.render("comment/reply-rejected", {}), marker)
         except REPLY_ERRORS as error:
             print(forge.annotation("error", str(error)))
+        return 1
+    if problem := agent_provider.auth_problem(os.environ, fields["kind"]):
+        print(forge.annotation("error", problem))
+        report_failure(event, args.workdir, fields["model"], problem)
         return 1
     if event.target == "change" and MANAGED:
         try:
@@ -499,6 +521,8 @@ def command_session(args: argparse.Namespace) -> int:
     with open(args.log, "a", encoding="utf-8") as output:
         output.write("\n" + json.dumps(result) + "\n")
     print(result["result"], flush=True)
+    if code not in (0, UNCHECKED):
+        report_failure(event, args.workdir, result["model"])
     return 0 if waiting else code
 
 

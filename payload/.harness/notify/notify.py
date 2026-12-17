@@ -74,7 +74,9 @@ def send() -> int:
         except (Exception, SystemExit) as error:
             print(error, file=sys.stderr)
             code = 1
-        if code and code != SKIPPED:
+        if code == SKIPPED:
+            print(msg("notify_skipped", kind, name))
+        elif code:
             print(forge.annotation("error" if policy == "fatal" else "warning", msg("notify_failed", kind, name)),
                   file=sys.stderr)
             failed |= policy == "fatal"

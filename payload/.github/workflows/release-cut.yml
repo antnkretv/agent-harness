@@ -30,7 +30,7 @@ jobs:
       - name: Cut release
         env:
           REF: ${{ github.ref }}
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GH_TOKEN: ${{ secrets.{{git.extensions.github.settings.token.secret}} }}
         run: |
           set -euo pipefail
           . .harness/kit/scripts/ci-common.sh

@@ -44,7 +44,7 @@ from .questions import (
     present,
     setting_parser,
 )
-from .render import node_wiring
+from .render import node_wiring, style_blind
 from .resources import (
     APP_FIELDS,
     BRANCH,
@@ -398,6 +398,8 @@ def proposed_entries(root: Path | None, app: dict) -> dict:
                  for role, template in DOTNET_ROLES.items()}
         if root and local_formatter(root, folder):
             found["format"] = {"command": DOTNET_FORMAT, **own}
+        if root and style_blind(root, folder):
+            del found["lint"]
     else:
         found = {}
     gates = (load_catalog()["stacks"].get(app["stack"]) or {}).get("roles", {})
@@ -634,8 +636,6 @@ def own_off(s: Session, holder: str) -> bool:
 def holder_settings(s: Session, prefix: str, specs: dict, paths: frozenset[str]) -> dict:
     values = {}
     for key, meta in manifest_defaults().settings_in_force(specs, paths).items():
-        if meta.get("fixed"):
-            continue
         found = s.value(f"{prefix}.{key}", setting_parser(prefix, key, meta), meta.get("default", MISSING),
                         decision=meta["kind"] == "decision")
         if found is not MISSING and not (found == "" and meta["kind"] == "fact" and "default" not in meta):

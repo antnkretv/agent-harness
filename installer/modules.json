@@ -34,9 +34,9 @@
         "title": "GitHub",
         "adapter": "github_adapter.GitHubForge",
         "origin": "github",
-        "secrets": ["GH_TOKEN"],
         "secretsUse": "агент задач, разбор алертов и выпуск в GitHub Actions; нужен с первого из них",
         "settings": {
+          "token": {"shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "GH_TOKEN"}},
           "repo": {"shape": "text", "kind": "fact", "required": true, "pattern": "[\\w.-]+/[\\w.-]+", "origin": "path"},
           "url": {"shape": "text", "kind": "decision", "default": "https://github.com", "pattern": "https?://\\S+"},
           "runners": {
@@ -84,9 +84,9 @@
           "runners": {
             "shape": "object",
             "kind": "decision",
-            "default": {"gates": [], "review": [], "issue": [], "release": []},
+            "default": {"gates": [], "review": [], "issue": [], "alerts": [], "release": []},
             "each": {"shape": "texts"},
-            "keyRequires": {"gates": ["ci/gates"], "review": ["ci/review"], "issue": ["ci/issue"], "release": ["release"]}
+            "keyRequires": {"gates": ["ci/gates"], "review": ["ci/review"], "issue": ["ci/issue"], "alerts": ["ci/alerts"], "release": ["release"]}
           }
         },
         "workflows": {"check": ".gitlab/ci/harness.yml", "review": ".gitlab/ci/review-round.yml", "release": ".gitlab/ci/release.yml"}
@@ -107,6 +107,11 @@
           "adapter": "github_adapter.GitHubIssues",
           "requires": ["git/github"]
         },
+        "gitlab-issues": {
+          "title": "GitLab Issues",
+          "adapter": "gitlab_adapter.GitLabIssues",
+          "requires": ["git/gitlab"]
+        },
         "jira": {
           "title": "Jira",
           "adapter": "jira_adapter.JiraTracker",
@@ -114,7 +119,7 @@
             "url": {"shape": "text", "kind": "decision", "required": true, "pattern": "https?://\\S+", "question": "Адрес Jira?"},
             "projects": {"shape": "texts", "kind": "decision", "required": true, "question": "Ключ проекта Jira?"},
             "user": {"shape": "text", "kind": "decision", "sources": ["literal", "env"], "default": ""},
-            "token": {"shape": "text", "kind": "decision", "sources": ["secret"], "fixed": true, "default": {"secret": "JIRA_TOKEN"}},
+            "token": {"shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "JIRA_TOKEN"}},
             "issueType": {"shape": "text", "kind": "decision", "default": "Task"}
           }
         }
@@ -272,7 +277,7 @@
           "title": "Разбор алертов",
           "off": {"reason": "разбор алертов агентом в CI не подключен"},
           "secretsUse": "отбор и разбор алертов в CI; нужны с первого срабатывания алерта",
-          "requires": ["git/github", "tracker/github-issues"],
+          "requires": ["tracker/github-issues|tracker/gitlab-issues"],
           "settings": {
             "agent": {"shape": "choice", "values": ["claude-code", "codex", "cursor"], "kind": "decision", "default": "cursor"},
             "grafana": {
@@ -287,7 +292,6 @@
               "shape": "text",
               "kind": "decision",
               "sources": ["secret"],
-              "fixed": true,
               "default": {"secret": "GRAFANA_TRIAGE_AUTH"}
             },
             "alertmanager": {"shape": "text", "kind": "decision", "default": ""},
@@ -444,7 +448,8 @@
               "default": "releases",
               "question": "Канал Slack?"
             },
-            "token": {"shape": "text", "kind": "decision", "sources": ["secret"], "fixed": true, "default": {"secret": "SLACK_BOT_TOKEN"}},
+            "token": {"shape": "text", "kind": "decision", "sources": ["secret"], "default": {"secret": "SLACK_BOT_TOKEN"}},
+            "channels": {"shape": "object", "kind": "decision", "default": {}, "names": "release|alerts", "each": {"shape": "text"}},
             "thread": {"shape": "text", "kind": "decision", "default": ""},
             "onFailure": {"shape": "choice", "values": ["fatal", "warn"], "kind": "decision", "default": "warn"}
           }

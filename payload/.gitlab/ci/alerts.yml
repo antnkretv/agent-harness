@@ -1,0 +1,41 @@
+harness-alerts-select:
+  extends: [.harness-install, .harness-pipeline-account]
+  stage: test
+  image: $HARNESS_CI_IMAGE
+  tags: {{harness.runner.alerts}}
+  timeout: 10m
+  resource_group: harness-alerts-select
+  rules:
+    - if: $HARNESS_ALERTS && $CI_COMMIT_BRANCH == "{{git.settings.baseBranch}}" && $CI_COMMIT_REF_PROTECTED == "true"
+  script:
+    - |
+      set -euo pipefail
+      status=0
+      : > harness.env
+      ISSUE="${HARNESS_ALERTS_ISSUE:-}" ./.harness/hooks/python.cmd .harness/kit/scripts/agent/alerts.py select || status=$?
+{{#if module:notifications}}      ./.harness/hooks/python.cmd .harness/kit/scripts/agent/alerts.py link || status=1
+{{/if}}      issues="$(sed -n 's/^issues=//p' harness.env | tail -n 1 | tr -d '[] ' | tr ',' ' ' | tr -cd '0-9 ')"
+      {
+        printf 'include:\n  - local: .gitlab/ci/common.yml\n  - local: .gitlab/ci/alerts-triage.yml\n'
+        for issue in $issues; do
+          printf '\nharness-alert-%s:\n  extends: .harness-alert-triage\n  variables:\n    ISSUE: "%s"\n    HARNESS_PARENT_PIPELINE: "%s"\n' \
+            "$issue" "$issue" "$CI_PIPELINE_ID"
+        done
+        [ -n "$issues" ] || printf '\nharness-alerts-idle:\n  extends: .harness-alerts-idle\n'
+      } > alerts-triage.yml
+      exit "$status"
+  artifacts:
+    when: always
+    paths: [alerts-triage.yml]
+
+harness-alerts-triage:
+  stage: test
+  needs: [harness-alerts-select]
+  rules:
+    - if: $HARNESS_ALERTS && $CI_COMMIT_BRANCH == "{{git.settings.baseBranch}}" && $CI_COMMIT_REF_PROTECTED == "true"
+      when: always
+  trigger:
+    include:
+      - artifact: alerts-triage.yml
+        job: harness-alerts-select
+    strategy: depend

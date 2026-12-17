@@ -261,6 +261,9 @@ def install_kit(tree: str) -> subprocess.CompletedProcess | None:
                           encoding="utf-8", errors="replace", check=False)
 
 
+EXCLUDE_TRIES, EXCLUDE_PAUSE, EXCLUDE_STALE = 300, 0.05, 10
+
+
 def place_trusted(tree: str) -> None:
     record = installed_record()
     kit = os.path.join(ROOT, KIT_LINK)
@@ -273,6 +276,7 @@ def place_trusted(tree: str) -> None:
     shutil.copytree(os.path.realpath(kit), target)
     links = record.get("links", {}) if isinstance(record.get("links"), dict) else {}
     tracked = set(git("ls-files", "-z", "--", *links, cwd=tree).split("\0")) if links else set()
+    placed = [KIT_LINK]
     for link, place in links.items():
         path = os.path.join(tree, link)
         if link in tracked or any(name.startswith(link + "/") for name in tracked) or not within(tree, path):
@@ -280,10 +284,54 @@ def place_trusted(tree: str) -> None:
         cleared(path)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         ensure_link(Path(path), Path(tree, place))
+        placed.append(link)
     kept = installed_file(Path(tree))
     kept.parent.mkdir(parents=True, exist_ok=True)
     with open(kept, "w", encoding="utf-8") as handle:
         json.dump(record, handle, ensure_ascii=False, indent=2)
+    excluded(tree, [*placed, kept.relative_to(tree).as_posix()])
+
+
+def excluded(tree: str, paths: list[str]) -> None:
+    target = Path(tree, git("rev-parse", "--git-path", "info/exclude", cwd=tree))
+    key = git("rev-parse", "--absolute-git-dir", cwd=tree)
+    begin, end = f"# harness:begin {key}", f"# harness:end {key}"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    lock = target.with_name(target.name + ".lock")
+    handle = exclude_lock(lock)
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as out:
+            text = target.read_text(encoding="utf-8") if target.is_file() else ""
+            lines = text.splitlines()
+            start = lines.index(begin) if begin in lines else len(lines)
+            stop = lines.index(end, start) + 1 if end in lines[start:] else len(lines)
+            kept = lines[start + 1:stop - (end in lines[start:])]
+            fresh = "\n".join([*lines[:start], begin, *dict.fromkeys([*kept, *("/" + path for path in paths)]), end,
+                               *lines[stop:]]) + "\n"
+            out.write(fresh)
+    except BaseException:
+        lock.unlink(missing_ok=True)
+        raise
+    if fresh == text:
+        lock.unlink(missing_ok=True)
+    else:
+        os.replace(lock, target)
+
+
+def exclude_lock(lock: Path) -> int:
+    for _ in range(EXCLUDE_TRIES):
+        try:
+            return os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o644)
+        except FileExistsError:
+            try:
+                seen = lock.stat()
+                if time.time() - seen.st_mtime > EXCLUDE_STALE:
+                    lock.unlink()
+                    continue
+            except FileNotFoundError:
+                continue
+            time.sleep(EXCLUDE_PAUSE)
+    raise FileExistsError(str(lock))
 
 
 def within(tree: str, path: str) -> bool:

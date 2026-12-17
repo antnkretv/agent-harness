@@ -235,7 +235,7 @@ def setting_parser(holder: str, key: str, meta: dict):
                 value = {"true": True, "false": False}.get(text.lower(), text)
             else:
                 value = text
-        if value == "" and meta["shape"] == "text" and not meta.get("required"):
+        if value == "" and meta["shape"] == "text" and not meta.get("required") and "literal" in meta.get("sources", ["literal"]):
             return value
         problems = shape_problems(value, meta, f"{holder}.{key}")
         if problems:
