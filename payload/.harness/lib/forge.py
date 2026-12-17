@@ -163,6 +163,7 @@ class Check:
     kind: str = ""
     description: str = ""
     queued: bool = False
+    at: str = ""
 
 
 @dataclass(frozen=True)

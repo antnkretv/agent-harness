@@ -58,9 +58,15 @@ report("без метки провала круг еще идет", "", failure(
 report("заметка прежнего круга сразу после запроса не в счет", "", failure((label,), guard, "2026-12-16T09:00:00Z"))
 report("метка держится после запроса, а страж повторную заметку не пишет - провал с причиной прежней заметки",
        REASONS[2:], failure((label,), guard, "2026-12-16T09:00:00Z", later=600))
-canceled = {"review/requirements": forge.Check("review/requirements", "error", "", "bot", "status", "вердикта нет")}
+canceled = {"review/requirements": forge.Check("review/requirements", "error", "", "bot", "status", "вердикта нет",
+                                              at="2026-12-16T09:00:00Z")}
+recent = {"review/requirements": forge.Check("review/requirements", "failure", "", "bot", "status", "вердикта нет",
+                                            at="2026-12-16T10:00:30Z")}
 report("без заметки стража провал по снятому статусу прохода", "review/requirements: вердикта нет",
        failure((label,), "", "", later=600, statuses=canceled))
+report("статус прохода, поставленный после запроса, - провал на первом опросе", "review/requirements: вердикта нет",
+       failure((label,), "", "", statuses=recent))
+report("статус прохода прежнего круга сразу после запроса не в счет", "", failure((label,), "", "", statuses=canceled))
 report("заметка другой головы не в счет", "", failure((label,), guard.replace(HEAD, "b" * 40), "2026-12-16T10:05:00Z"))
 report("заметка постороннего не в счет", "", failure((label,), guard, "2026-12-16T10:05:00Z", member=False))
 

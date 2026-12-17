@@ -1041,7 +1041,8 @@ class GitLabForge(forge.Forge):
     def commit_results(self, sha: str) -> dict[str, forge.Check]:
         pipeline = self._status_pipeline(sha)
         found = {name: forge.Check(name, COMMIT_STATES.get(row.get("status"), "pending"), str(row.get("target_url") or ""),
-                                 (row.get("author") or {}).get("username") or "", "status", row.get("description") or "")
+                                 (row.get("author") or {}).get("username") or "", "status", row.get("description") or "",
+                                 at=row.get("finished_at") or row.get("created_at") or "")
                  for name, row in latest(self._external_statuses(sha, pipeline, all="true")).items()}
         self._same_status_pipeline(sha, pipeline)
         return found

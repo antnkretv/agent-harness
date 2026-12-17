@@ -675,7 +675,7 @@ class GitHubForge(forge.Forge):
             if name not in found:
                 found[name] = forge.Check(name, status.get("state") or "", status.get("target_url") or "",
                                           (status.get("creator") or {}).get("login") or "", "status",
-                                          status.get("description") or "")
+                                          status.get("description") or "", at=status.get("updated_at") or "")
         return found
 
     def set_commit_state(self, sha: str, context: str, state: str, description: str, url: str = "") -> None:

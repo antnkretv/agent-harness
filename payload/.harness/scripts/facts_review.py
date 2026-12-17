@@ -219,13 +219,14 @@ def round_failure(context, head: str, since: float) -> str:
     notes = [note for note in reversed(forge.notes(context.pull.number)) if (note.bot or note.member)
              and text_data.marked(note.body, "comment/review-guard").get("SHA") == head]
     fresh = [note for note in notes if moment(note.created) >= since]
-    if not fresh and context.clock() - since < FAILURE_GRACE:
-        return ""
     prefix = methodology("tokens.statusPrefix") + "/"
+    failing = {} if fresh else {name: check for name, check in forge.commit_results(head).items()
+                                if name.startswith(prefix) and check.state in ("failure", "error")}
+    if not fresh and all(moment(check.at) < since for check in failing.values()) and context.clock() - since < FAILURE_GRACE:
+        return ""
     reasons = [line[2:].strip() for line in text_data.unmarked((fresh or notes)[0].body).splitlines()
                if line.startswith("- ")] if notes else []
-    reasons = reasons or [f"{name}: {check.description}" for name, check in forge.commit_results(head).items()
-                          if name.startswith(prefix) and check.state in ("failure", "error")]
+    reasons = reasons or [f"{name}: {check.description}" for name, check in failing.items()]
     return text_data.inert("; ".join(reasons)) or label
 
 
