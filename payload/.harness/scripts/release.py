@@ -11,15 +11,17 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import script_paths  # noqa: E402,F401
 import text_templates  # noqa: E402
 from areas import deploy_areas, load_map, resolve  # noqa: E402
-from ci_common import (BACK_PREFIX, BASE_BRANCH, CUT_PREFIX, HOTFIX_PREFIX, LOADER, RELEASES, GitError,  # noqa: E402
-                       annotation, fail, forge, git, git_run, msg, opened_from, opened_into, release_branches, release_flow,
-                       setting, tracker, unchecked)
+from ci_common import (BACK_PREFIX, BASE_BRANCH, CUT_PREFIX, HOTFIX_PREFIX, LOADER, RELEASE_BRANCH, RELEASES,  # noqa: E402
+                       GitError, annotation, fail, forge, git, git_run, msg, opened_from, opened_releases, release_branches,
+                       release_flow, release_role, setting, tracker, unchecked)
 
 PREFIX = "v"
 FEAT = re.compile(r"^feat(\([^)]*\))?!?:\s")
 LISTED_ISSUES = 20
 DEPLOY_JOB, TAG_JOB = "harness-release-deploy", "harness-release-tag"
 NUMBER = re.compile(r"\d+\.\d+\.\d+")
+PROBE = "harness-version-probe"
+MERGED = re.compile(r"Merge (?:pull request #\d+ from [^/\s]+/|branch ')([^'\s]+)")
 
 
 def versions(prefix: str, *extra: str) -> list[tuple[tuple[int, int, int], str]]:
@@ -32,64 +34,80 @@ def versions(prefix: str, *extra: str) -> list[tuple[tuple[int, int, int], str]]
     return sorted(found)
 
 
+def tagged(prefix: str = PREFIX) -> set[str]:
+    return {name for _, name in versions(prefix)}
+
+
 def version_file() -> tuple[str, str]:
     return str(setting(RELEASES, "versionFile", "") or ""), str(setting(RELEASES, "versionField", "") or "")
 
 
+def field_of(node, field: str):
+    for key in field.split("."):
+        node = node[key]
+    return node
+
+
 def version_span(text: str, path: str, field: str) -> tuple[int, int]:
     try:
-        if path.endswith(".json"):
-            node = json.loads(text)
-            for key in field.split("."):
-                node = node[key]
-            found = re.search(rf'"{re.escape(field.rsplit(".", 1)[-1])}"\s*:\s*"({re.escape(str(node))})"', text)
-        else:
+        if not path.endswith(".json"):
             found = re.search(field, text, re.MULTILINE)
+            if found and found.lastindex and found.group(1) is not None:
+                return found.span(1)
+        else:
+            value = field_of(json.loads(text), field)
+            pattern = rf'"{re.escape(field.rsplit(".", 1)[-1])}"\s*:\s*"({re.escape(str(value))})"'
+            for found in re.finditer(pattern, text):
+                if field_of(json.loads(text[:found.start(1)] + PROBE + text[found.end(1):]), field) == PROBE:
+                    return found.span(1)
     except (ValueError, KeyError, TypeError, IndexError, re.error):
-        found = None
-    if found is None or not found.lastindex:
-        fail("release_version_field", field, path)
-    return found.span(1)
+        pass
+    fail("release_version_unread", path, field)
 
 
-def file_text(sha: str, path: str) -> str:
-    done = git_run("show", f"{sha}:{path}", check=False)
-    if done.returncode:
-        fail("release_version_file", path, sha[:12])
-    return done.stdout
-
-
-def file_version(sha: str) -> str:
-    path, field = version_file()
-    if not path:
-        return ""
-    text = file_text(sha, path)
-    start, end = version_span(text, path, field)
-    return text[start:end]
-
-
-def written(sha: str, number: str) -> tuple[str, str, str] | None:
+def version_slot(sha: str) -> tuple[str, str, int, int] | None:
     path, field = version_file()
     if not path:
         return None
-    text = file_text(sha, path)
-    start, end = version_span(text, path, field)
+    done = git_run("show", f"{sha}:{path}", check=False)
+    if done.returncode:
+        fail("release_version_unread", path, field)
+    return path, done.stdout, *version_span(done.stdout, path, field)
+
+
+def file_version(sha: str) -> str:
+    slot = version_slot(sha)
+    return slot[1][slot[2]:slot[3]] if slot else ""
+
+
+def merged_version(sha: str) -> str:
+    if len(git("rev-list", "--parents", "-n", "1", sha).split()) < 3:
+        return ""
+    head = MERGED.match(git("log", "-1", "--format=%s", sha))
+    found = RELEASE_BRANCH.fullmatch(head[1]) if head else None
+    return found[2] if found else ""
+
+
+def written(sha: str, number: str) -> tuple[str, str, str] | None:
+    slot = version_slot(sha)
+    if not slot:
+        return None
+    path, text, start, end = slot
     return path, text[:start] + number + text[end:], msg("release_version_commit", PREFIX + number)
 
 
 def prerelease(branch: str, sha: str, prefix: str) -> dict[str, str]:
-    number = branch.partition("/")[2]
-    if not NUMBER.fullmatch(number):
-        fail("release_branch_version", branch)
-    pattern = re.compile(rf"^{re.escape(prefix + number)}-rc\.(\d+)$")
-    rounds = sorted(int(found[1]) for tag in git("tag", "--list", f"{prefix}{number}-rc.*").splitlines()
-                    if (found := pattern.match(tag.strip())))
-    own = [tag.strip() for tag in git("tag", "--points-at", sha).splitlines() if pattern.match(tag.strip())]
+    number = RELEASE_BRANCH.fullmatch(branch)[2]
+    if prefix + number in tagged(prefix):
+        fail("release_version_taken", prefix + number)
+    pattern = re.compile(rf"{re.escape(prefix + number)}-rc\.(\d+)")
+    rounds = max((int(found[1]) for tag in git("tag", "--list", f"{prefix}{number}-rc.*").split()
+                  if (found := pattern.fullmatch(tag))), default=0)
+    own = [tag for tag in git("tag", "--points-at", sha).split() if pattern.fullmatch(tag)]
     if own:
         return {"mode": "released", "tag": own[-1], "previous": "", "sha": sha}
     known = versions(prefix)
-    return {"mode": "prerelease", "tag": f"{prefix}{number}-rc.{(rounds or [0])[-1] + 1}",
-            "previous": known[-1][1] if known else "", "sha": sha}
+    return {"mode": "prerelease", "tag": f"{prefix}{number}-rc.{rounds + 1}", "previous": known[-1][1] if known else "", "sha": sha}
 
 
 def plan(ref: str, major: bool, version: str = "", *,
@@ -97,7 +115,7 @@ def plan(ref: str, major: bool, version: str = "", *,
     known = versions(prefix)
     if version:
         tag = prefix + version.removeprefix("v")
-        if tag not in {name for _, name in known}:
+        if tag not in tagged(prefix):
             fail("release_no_such_tag", tag)
         found = {"mode": "rollback", "tag": tag, "previous": "", "sha": git("rev-parse", f"{tag}^{{commit}}")}
         if not harnessed(tag):
@@ -106,15 +124,15 @@ def plan(ref: str, major: bool, version: str = "", *,
         return found
 
     sha = git("rev-parse", f"{ref}^{{commit}}")
-    if branch.startswith((CUT_PREFIX, HOTFIX_PREFIX)):
+    if release_role(branch):
         return prerelease(branch, sha, prefix)
     own = versions(prefix, "--points-at", ref)
     if own and not major:
         return {"mode": "released", "tag": own[-1][1], "previous": "", "sha": sha}
-    if pinned and (pinned := file_version(sha)):
-        if prefix + pinned in {name for _, name in known}:
-            fail("release_version_taken", prefix + pinned)
-        return {"mode": "release", "tag": prefix + pinned, "previous": known[-1][1] if known else "", "sha": sha}
+    if pinned and (number := file_version(sha) or merged_version(sha)):
+        if prefix + number in tagged(prefix):
+            fail("release_version_taken", prefix + number)
+        return {"mode": "release", "tag": prefix + number, "previous": known[-1][1] if known else "", "sha": sha}
     if not known:
         if initial:
             return {"mode": "release", "tag": prefix + initial, "previous": "", "sha": sha}
@@ -221,7 +239,7 @@ def output_plan(result: dict[str, str], *, prefix: str = PREFIX, artifact_suffix
 def command_next(args: argparse.Namespace) -> None:
     release = release_branches()[0]
     branch = args.branch or release
-    if branch != release and (args.version or args.major or not branch.startswith((CUT_PREFIX, HOTFIX_PREFIX))):
+    if branch != release and (args.version or args.major or not release_role(branch)):
         fail("release_production_ref", release, branch)
     output_plan(plan(args.ref, args.major, args.version, branch=branch, pinned=True))
 
@@ -311,11 +329,18 @@ def back_merge_change(tag: str) -> forge.Change | None:
         return None
 
 
+def versioned(branch: str, current: str, sha: str, message: str) -> bool:
+    git_run("fetch", "--quiet", "origin", branch, check=False, auth=True)
+    return git("rev-parse", f"{current}^", check=False) == sha and git("log", "-1", "--format=%s", current, check=False) == message
+
+
 def publish(branch: str, sha: str, base: str, title: str, body: str, *, draft: bool,
-            single: str = "", version: tuple[str, str, str] | None = None) -> forge.Change:
+            version: tuple[str, str, str] | None = None) -> forge.Change:
     try:
-        for change in opened_into(base, single) if single else ():
-            if (change.head, change.head_sha) != (branch, sha):
+        for change in opened_releases(base) if release_role(branch) else ():
+            clash = change.head.partition("/")[0] == branch.partition("/")[0] \
+                or RELEASE_BRANCH.fullmatch(change.head)[2] == RELEASE_BRANCH.fullmatch(branch)[2]
+            if change.head != branch and clash:
                 fail("release_cut_open", forge.change_ref(change.number), change.head)
         opened = opened_from(branch)
         if opened is not None:
@@ -329,9 +354,9 @@ def publish(branch: str, sha: str, base: str, title: str, body: str, *, draft: b
         if not current:
             forge.create_branch(branch, sha)
             current = forge.branch_head(branch)
-        if current != sha:
+        if current != sha and not (version and versioned(branch, current, sha, version[2])):
             fail("release_branch_taken", branch, current[:12], sha[:12])
-        if version:
+        if version and current == sha:
             forge.commit_file(branch, *version)
         return forge.open_change(branch, base, title, body, draft)
     except forge.ForgeError as error:
@@ -345,24 +370,22 @@ def command_cut(args: argparse.Namespace) -> None:
         fail("release_cut_ref", f"{base}, {release}", source)
     git("fetch", "--quiet", "--tags", "origin", source)
     ref = git("rev-parse", f"origin/{source}^{{commit}}")
-    if source == release:
-        known = versions(PREFIX)
+    known, wanted = versions(PREFIX), args.version.removeprefix(PREFIX)
+    if wanted:
+        if not NUMBER.fullmatch(wanted) or PREFIX + wanted in tagged():
+            fail("release_version_taken", PREFIX + wanted)
+        result = {"mode": "release", "tag": PREFIX + wanted, "previous": known[-1][1] if known else ""}
+    elif source == release:
         if not known:
             fail("release_no_tag", PREFIX, PREFIX)
         (major, minor, patch), previous = known[-1]
         result = {"mode": "release", "tag": f"{PREFIX}{major}.{minor}.{patch + 1}", "previous": previous}
     else:
         result = plan(ref, major=args.major)
-    if args.version:
-        if not NUMBER.fullmatch(args.version.removeprefix(PREFIX)) or PREFIX + args.version.removeprefix(PREFIX) in \
-                {name for _, name in versions(PREFIX)}:
-            fail("release_version_taken", PREFIX + args.version.removeprefix(PREFIX))
-        result = {**result, "mode": "release", "tag": PREFIX + args.version.removeprefix(PREFIX)}
     if result["mode"] != "release":
-        print(annotation("notice", "release_nothing_to_cut", base, result["tag"]), file=sys.stderr)
+        print(annotation("notice", "release_nothing_to_cut", source, result["tag"]), file=sys.stderr)
         return
-    prefix = HOTFIX_PREFIX if source == release else CUT_PREFIX
-    branch = prefix + result["tag"].removeprefix(PREFIX)
+    branch = (HOTFIX_PREFIX if source == release else CUT_PREFIX) + result["tag"].removeprefix(PREFIX)
     version = written(ref, result["tag"].removeprefix(PREFIX))
     prs, issues, pending = contents(result["previous"], ref) if result["previous"] else ([], [], [])
     title = msg("release_cut_title", result["tag"])
@@ -380,7 +403,7 @@ def command_cut(args: argparse.Namespace) -> None:
     print()
     print(body)
     if args.push:
-        opened = publish(branch, ref, release, title, body, draft=True, single=prefix, version=version)
+        opened = publish(branch, ref, release, title, body, draft=True, version=version)
         print(msg("release_opened", forge.change_ref(opened.number), opened.url))
 
 

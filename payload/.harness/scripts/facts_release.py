@@ -6,8 +6,8 @@ import re
 import subprocess
 import tempfile
 
-from ci_common import (CUT_PREFIX, HOTFIX_PREFIX, READY_STATUS, agent_context, change_env, check_context, checks_state, failing,
-                       forge, git, git_run, head_checks, moment, msg, opened_into, place_trusted, protected_status, release_branches,
+from ci_common import (HOTFIX_PREFIX, READY_STATUS, agent_context, change_env, check_context, checks_state, failing,
+                       forge, git, git_run, head_checks, moment, msg, opened_releases, place_trusted, protected_status, release_branches,
                        runs_finished)
 import ci_common
 from executables import executable
@@ -22,23 +22,25 @@ RELEASE_START_MINUTES = 180
 
 
 def cut_of(head: str, source: str, branch: str) -> bool:
+    from release import PREFIX
+
     if not re.fullmatch(r"[0-9a-f]{40}", head or ""):
         return False
     git_run("fetch", "--quiet", "origin", source, check=False, auth=True, timeout=60)
-    version = msg("release_version_commit", "v" + branch.partition("/")[2])
-    for record in git("log", "--first-parent", "--format=%s%x1f%B%x00", f"origin/{source}..{head}").split("\0"):
-        subject, _, body = record.strip("\n").partition("\x1f")
-        if not subject or subject == version:
+    version = msg("release_version_commit", PREFIX + branch.partition("/")[2])
+    listed = git_run("log", "--first-parent", "--format=%H%x1f%s%x1f%B%x00", f"origin/{source}..{head}", check=False)
+    if listed.returncode:
+        return False
+    for record in listed.stdout.split("\0"):
+        sha, _, rest = record.strip("\n").partition("\x1f")
+        subject, _, body = rest.partition("\x1f")
+        if not sha or subject == version:
             continue
         number = forge.change_in_message(body)
         change = forge.change(number) if number else None
-        if change is None or change.state != "merged" or change.base != branch:
+        if change is None or change.state != "merged" or change.base != branch or change.merge_sha != sha:
             return False
     return True
-
-
-def source_of(head: str, production: str, base: str) -> str:
-    return production if head.startswith(HOTFIX_PREFIX) else base
 
 
 def branches(context) -> tuple[str, str]:
@@ -83,7 +85,7 @@ def release_change(context):
     number = context.remembered("release", 0)
     if number:
         return forge.change(number)
-    found = opened_into(branches(context)[0], CUT_PREFIX)
+    found = opened_releases(branches(context)[0])
     if found:
         context.keep(release=found[0].number)
     return found[0] if found else None
@@ -96,7 +98,7 @@ def cut_unreviewed(readiness, change) -> bool:
     git_config = found[0].get("git", {})
     release, source = git_config.get("releaseBranch"), git_config.get("baseBranch")
     return (bool(release and source) and change.base == release and ci_common.release_change(change.head, change.base)
-            and cut_of(change.head_sha, source_of(change.head, release, source), change.head))
+            and cut_of(change.head_sha, release if change.head.startswith(HOTFIX_PREFIX) else source, change.head))
 
 
 RELEASE_VALUES = ("ProductionBranch", "BaseBranch", "CutBranch", "ChangeNumber", "ChangeLink", "FixRef", "PollMinutes")
@@ -150,8 +152,6 @@ def release_ready(context, stage: dict, step: dict):
         return waiting(sha, msg("gate_release_red", failed(checks_found)))
     checked = not state and (local or getattr(check, "state", "") == "success" and green(checks_found))
     if checked and pull.draft:
-        if not ci_common.release_change(pull.head, pull.base):
-            return end("blocked", msg("gate_release_not_cut", forge.change_ref(pull.number), pull.head))
         return act("ready", {"ReadyBasis": msg("gate_release_local") if local else msg("gate_release_checked")}, head=sha)
     return None if checked else waiting(sha, msg("gate_release_checks"))
 

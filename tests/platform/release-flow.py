@@ -18,6 +18,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -135,18 +136,27 @@ try:
     for args in (("--branch", "feature/login"), ("--branch", "release/9.8.7", "--major"), ("--branch", "release/next")):
         refused = release("next", *args)
         report(f"план с {' '.join(args)} отклонен", 1, refused.returncode)
+    side = committed({"side.txt": "1\n"})
+    merge = git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-p", side, "-m", "Merge branch 'release/9.9.1' into 'main'")
+    report("без файла версии выпуск берет номер слитой ветки релиза", "v9.9.1", line(release("next", "--ref", merge), "RELEASE_TAG"))
+    task = git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-p", side, "-m", "Merge branch 'hotfix/9.9.2-login' into 'main'")
+    report("ветка задачи с номером в имени версию выпуска не задает", False, line(release("next", "--ref", task), "RELEASE_TAG") == "v9.9.2")
     data = json.loads(kept_manifest)
     holder = data["modules"]["release"]["extensions"]["gitflow"]
-    for path, text, field in (("app/version.json", '{\n  "app": {"name": "demo", "version": "9.8.7"}\n}\n', "app.version"),
-                              ("Directory.Build.props", "<Project>\n  <Version>9.8.7</Version>\n</Project>\n", "<Version>(.+)</Version>")):
+    engines = '{\n  "engines": {"version": "9.8.7"},\n  "app": {"name": "demo", "version": "%s"}\n}\n'
+    for path, text, field, expected in (
+            ("app/version.json", engines % "9.8.7", "app.version", engines % "9.9.0"),
+            ("Directory.Build.props", "<Project>\n  <Version>9.8.7</Version>\n</Project>\n", "<Version>(.+)</Version>",
+             "<Project>\n  <Version>9.9.0</Version>\n</Project>\n")):
         holder["settings"] = {"versionFile": path, "versionField": field}
         MANIFEST.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         sha = committed({path: text})
         pinned = release("next", "--ref", sha)
         report(f"выпуск берет версию из {path}", ("release", "v9.8.7"), (line(pinned, "RELEASE_MODE"), line(pinned, "RELEASE_TAG")))
         set_root(str(ROOT))
-        report(f"срез пишет версию в {path}, не трогая остальное", text.replace("9.8.7", "9.9.0"), releases.written(sha, "9.9.0")[1])
+        report(f"срез пишет версию в {path}, не трогая остальное", expected, releases.written(sha, "9.9.0")[1])
     git("tag", "v9.8.7", "HEAD")
+    report("предвыпуск выпущенной версии отклонен", 1, release("next", "--branch", "release/9.8.7").returncode)
     taken = release("next", "--ref", sha)
     report("версия файла с уже занятым тегом отклонена", (1, True), (taken.returncode, msg("release_version_taken", "v9.8.7") in taken.stdout + taken.stderr))
     git("tag", "-d", "v9.8.7")
@@ -164,6 +174,19 @@ try:
         report("хотфикс ведет hotfix/9.8.7 от выпускной ветки", (0, True),
                (hotfix.returncode, msg("release_cut_branch", "hotfix/9.8.7", sha) in hotfix.stdout))
         report("срез с чужой ветки отклонен", 1, release("cut", "--branch", "feature/login").returncode)
+        cut_branch = "release/9.9.0"
+        reference = f"Merge branch 'fix' into '{cut_branch}'\n\nSee merge request {forge.repo()}!12" if GITLAB else "fix: правка (#12)"
+        version = git("commit-tree", f"{feature}^{{tree}}", "-p", feature, "-m", msg("release_version_commit", "v9.9.0"))
+        fixed = git("commit-tree", f"{feature}^{{tree}}", "-p", version, "-m", reference)
+        foreign = git("commit-tree", f"{feature}^{{tree}}", "-p", fixed, "-m", "fix: прямой push")
+        import facts_release
+        verdicts = []
+        for merged_sha, head in ((fixed, fixed), ("0" * 40, fixed), (fixed, foreign)):
+            facts_release.forge.change = lambda number, sha=merged_sha: SimpleNamespace(state="merged", base=cut_branch, merge_sha=sha)
+            verdicts.append(facts_release.cut_of(head, base, cut_branch))
+        del facts_release.forge.change
+        report("ветка релиза без ревью: только коммит версии и слитые в нее PR, ссылка сверена с merge-коммитом",
+               [True, False, False], verdicts)
 finally:
     MANIFEST.write_bytes(kept_manifest)
     git("remote", "set-url", "origin", remote)

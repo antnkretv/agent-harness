@@ -6,7 +6,7 @@ import re
 import threading
 import time
 
-from ci_common import BACK_PREFIX, CUT_PREFIX, HOTFIX_PREFIX, forge, git, methodology, opened_from, release_branches
+from ci_common import BACK_PREFIX, forge, git, methodology, opened_from, release_branches, release_role
 from platform_messages import msg
 from session_log import shell_command, shell_segments
 
@@ -27,8 +27,7 @@ Lookup = Callable[[str], "tuple[str, str] | None"]
 def roles(branch: str) -> set[str]:
     release, base = release_branches()
     found = {"production"} if branch == release else {"base"} if branch == base else set()
-    prefixes = {CUT_PREFIX: "cut", HOTFIX_PREFIX: "hotfix", BACK_PREFIX: "back"}
-    return found | {role for prefix, role in prefixes.items() if branch.startswith(prefix)}
+    return found | {release_role(branch) or ("back" if branch.startswith(BACK_PREFIX) else "")} - {""}
 
 
 def required(head: str, target: str) -> str:

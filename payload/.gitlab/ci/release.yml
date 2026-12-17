@@ -7,7 +7,7 @@ harness-release:
   stage: deploy
   rules:
     - if: $CI_COMMIT_BRANCH == "{{git.settings.releaseBranch}}" && $CI_PIPELINE_SOURCE == "push"
-    - if: $CI_COMMIT_BRANCH == "{{git.settings.releaseBranch}}" && $CI_PIPELINE_SOURCE == "web" && $HARNESS_RELEASE && $HARNESS_RELEASE !~ /^cut( |$)/
+    - if: $CI_COMMIT_BRANCH == "{{git.settings.releaseBranch}}" && $CI_PIPELINE_SOURCE == "web" && $HARNESS_RELEASE && $HARNESS_RELEASE !~ /^(cut( |$)|rc$)/
     - if: $CI_COMMIT_BRANCH =~ /^(release|hotfix)\// && $CI_PIPELINE_SOURCE == "web" && $HARNESS_RELEASE == "rc"
   resource_group: harness-release
   variables:

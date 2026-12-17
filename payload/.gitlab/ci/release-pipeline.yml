@@ -52,9 +52,10 @@ harness-release-tag:
   script:
     - |
       set -euo pipefail
-      if [ "$RELEASE_MODE" != release ] && [ "$RELEASE_MODE" != prerelease ]; then
-        exit 0
-      fi
+      case "$RELEASE_MODE" in
+        release | prerelease) ;;
+        *) exit 0 ;;
+      esac
       ./.harness/hooks/python.cmd .harness/kit/lib/forge.py tag "$RELEASE_TAG" "$RELEASE_SHA"
 
 harness-release-back-merge:

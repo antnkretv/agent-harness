@@ -412,6 +412,7 @@ def node_wiring(root: Path, path: str) -> tuple[bool, list[str]]:
 
 
 RETIRED_CHECKS = (".github/workflows/project-check.yml", ".gitlab/ci/project-check.yml")
+DEPLOYS = (".github/workflows/project-deploy.yml", ".gitlab/ci/project-deploy.yml")
 STYLE_BLIND = (("DiagnosticSuppressor", re.compile(r":\s*DiagnosticSuppressor\b"), ".cs"),
                ("генератор исходников", re.compile(r"\[Generator\b|:\s*I(?:Incremental|Source)Generator\b"), ".cs"),
                ("генератор исходников", re.compile(r'OutputItemType="Analyzer"|<PackageReference\s+Include="[^"]*(?:Generator|Mapperly)[^"]*"'),
@@ -456,6 +457,10 @@ def remediation(root: Path, project: dict) -> list[str]:
     retired += sorted(path.relative_to(root).as_posix() for path in (root / ".harness/project/ci/check").glob("*.sh"))
     if retired:
         lines.append(msg("remediation_project_check", ", ".join(retired)))
+    blind = [path for path in DEPLOYS if "release/gitflow" in enabled(project) and (root / path).is_file()
+             and "prerelease" not in (root / path).read_text(encoding="utf-8", errors="replace")]
+    if blind:
+        lines.append(msg("remediation_prerelease", ", ".join(blind)))
     ci = [*root.glob(".github/workflows/*.y*ml"), *root.glob(".gitlab/ci/*.y*ml"), root / ".gitlab-ci.yml", root / SETTINGS]
     if os.environ.get("HARNESS_PYTHON") or any(path.is_file() and "HARNESS_PYTHON" in path.read_text(encoding="utf-8", errors="replace")
                                                 for path in ci):

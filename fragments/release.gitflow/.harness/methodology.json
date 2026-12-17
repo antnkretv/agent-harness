@@ -21,7 +21,8 @@
       "from": [
         "cut",
         "hotfix",
-        "back"
+        "back",
+        "production"
       ],
       "into": [
         "base"

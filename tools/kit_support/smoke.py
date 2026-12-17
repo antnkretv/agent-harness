@@ -726,9 +726,13 @@ class Smoke:
         for path in kept:
             self.write(path, "on: workflow_call\n")
         self.write(".github/workflows/own.yml", "env:\n  HARNESS_PYTHON: .venv/bin/python\n")
+        clean = run(self.apply(), self.repo).stdout
+        self.write(".github/workflows/project-deploy.yml", "on: workflow_call\n")
         retired = run(self.apply(), self.repo).stdout
         self.check("retired_project_check_named", installer_msg("remediation_project_check", ", ".join(kept)) in retired)
         self.check("retired_harness_python_named", installer_msg("remediation_harness_python") in retired)
+        prerelease = installer_msg("remediation_prerelease", ".github/workflows/project-deploy.yml")
+        self.check("prerelease_deploy_named", prerelease in retired and prerelease not in clean)
         self.restore()
 
         def edited(text: str) -> str:
@@ -974,7 +978,8 @@ class Smoke:
                  ("web", production, "cut 1.2.4"): ["harness-release-cut"], ("web", base, "cut major"): ["harness-release-cut"],
                  ("web", base, "head"): [], ("web", "release/1.3.0", "rc"): ["harness-release"],
                  ("web", "hotfix/1.2.4", "rc"): ["harness-release"], ("web", "release/1.3.0", "cut"): [],
-                 ("push", "release/1.3.0", ""): [], ("web", "feature/login", "rc"): []}
+                 ("push", "release/1.3.0", ""): [], ("web", "feature/login", "rc"): [],
+                 ("web", production, "rc"): []}
         chosen = {case: started_jobs(rules, {"CI_PIPELINE_SOURCE": case[0], "CI_COMMIT_BRANCH": case[1], "HARNESS_RELEASE": case[2]})
                   for case in cases}
         self.check("gitlab_release_rules", chosen == cases)

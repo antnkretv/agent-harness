@@ -13,6 +13,7 @@ from .catalog import (
     shape_problems,
     branch_problems,
     enabled,
+    formerly,
     found_files,
     ignored_found,
     is_on,
@@ -709,8 +710,7 @@ def answers_from(project: dict, catalog: dict, installed: frozenset[str] = froze
                 found[f"modules.{name}"] = OFF
             continue
         found.update(holder_answers(f"modules.{name}", entry))
-        formerly = {meta["formerly"]: extension for extension, meta in spec.get("extensions", {}).items() if meta.get("formerly")}
-        extensions = {formerly.get(extension, extension): holder
+        extensions = {formerly(spec).get(extension, extension): holder
                       for extension, holder in (entry.get("extensions") if isinstance(entry.get("extensions"), dict) else {}).items()}
         for extension, holder in extensions.items():
             if isinstance(holder, dict):

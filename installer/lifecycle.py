@@ -11,7 +11,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from .catalog import GIT, effective, modules_of, load_catalog, load_kit, load_methodology, manifest_defaults
+from .catalog import GIT, effective, formerly, modules_of, load_catalog, load_kit, load_methodology, manifest_defaults
 from .configure import origin_url
 from .prompt import answered, rollback
 from .install import apply, released_entry, tokens_asked
@@ -86,10 +86,9 @@ def settings_of(project: dict) -> dict[str, tuple[object, dict]]:
 
 
 def renamed(project: dict) -> list[tuple[str, str]]:
-    return [(f"modules.{name}.extensions.{meta['formerly']}", f"modules.{name}.extensions.{extension}")
-            for name, spec in load_catalog()["modules"].items() for extension, meta in spec.get("extensions", {}).items()
-            if meta.get("formerly") and isinstance(entry := modules_of(project).get(name), dict)
-            and meta["formerly"] in (entry.get("extensions") or {})]
+    return [(f"modules.{name}.extensions.{former}", f"modules.{name}.extensions.{current}")
+            for name, spec in load_catalog()["modules"].items() for former, current in formerly(spec).items()
+            if isinstance(entry := modules_of(project).get(name), dict) and former in (entry.get("extensions") or {})]
 
 
 def secrets_added(old: dict, now: dict) -> list[str]:

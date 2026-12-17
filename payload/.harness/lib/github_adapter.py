@@ -759,10 +759,11 @@ class GitHubForge(forge.Forge):
         self.api.rest("POST", self.api.path("git", "refs"), {"ref": f"refs/heads/{branch}", "sha": sha}, ok=(200, 201))
 
     def commit_file(self, branch: str, path: str, text: str, message: str) -> None:
-        found = self.api.rest("GET", self.api.path("contents", urllib.parse.quote(path)) + "?" + urllib.parse.urlencode({"ref": branch}))
+        where = self.api.path("contents", urllib.parse.quote(path))
+        found = self.api.rest("GET", where + "?" + urllib.parse.urlencode({"ref": branch}))
         if not isinstance(found, dict) or not found.get("sha"):
             raise forge.ForgeError(rest.detail(found))
-        self.api.rest("PUT", self.api.path("contents", urllib.parse.quote(path)), {"message": message, "branch": branch, "sha": found["sha"],
+        self.api.rest("PUT", where, {"message": message, "branch": branch, "sha": found["sha"],
                       "content": base64.b64encode(text.encode("utf-8")).decode("ascii")}, ok=(200, 201))
 
     def delete_branch(self, branch: str) -> None:
