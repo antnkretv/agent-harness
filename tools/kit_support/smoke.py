@@ -730,12 +730,23 @@ class Smoke:
         newer = variant(self.kit, self.work, version, lambda text: text + "\nsmoke-kit-line\n")
         methodology = newer / "payload" / ".harness" / "methodology.json"
         methodology.write_text(edited(methodology.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
+        project = self.read_json(PROJECT)
+        project["modules"]["prose"].setdefault("settings", {})["glossaryValueExceptions"] = [
+            {"path": f"docs/page-{index}.md", "key": "title", "value": "Слово", "reason": "имя продукта"} for index in range(12)]
+        project["modules"]["prose"]["settings"]["localeDictionaries"] = ["dictionaries/" + "x" * 80 + ".json"]
+        self.write_json(PROJECT, project)
+        self.commit("chore: исключения глоссария")
         done = run(self.upgrade(newer), self.repo)
         output = done.stdout + done.stderr
         self.check("update", done.returncode == 0)
         if done.returncode:
             print(output[-3000:], flush=True)
             return
+        listed = [line for line in output.splitlines() if line.startswith("  - ") and ".settings." in line]
+        self.check("upgrade_settings_lines", installer_msg("upgrade_settings", "rules.pr-size.settings.lines") in output
+                   and any("rules.pr-size.settings.files" in line for line in listed)
+                   and ["page-11" not in line and "… +" in line for line in listed if "glossaryValueExceptions" in line] == [True]
+                   and ["x" * 60 not in line and "…" in line for line in listed if "localeDictionaries" in line] == [True])
         self.installed = newer
         after = self.read_json(PROJECT)["rules"]["pr-size"].get("settings", {})
         self.check("update_kit_version", self.read(EDITED) == (newer / "payload" / EDITED).read_text(encoding="utf-8"))

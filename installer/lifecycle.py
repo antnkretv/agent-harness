@@ -54,7 +54,11 @@ def configured(args: argparse.Namespace, change: bool) -> int:
         restore()
         raise
     if quiet and before is not None:
-        say("upgrade_settings", *drift(before, json.loads((root / PROJECT).read_text(encoding="utf-8"))))
+        diverged, removed = drift(before, json.loads((root / PROJECT).read_text(encoding="utf-8")))
+        if diverged or removed:
+            say("upgrade_settings", ", ".join(removed) or msg("option_none"))
+            for line in diverged:
+                print("  - " + line)
     given = getattr(args, "archive", None)
     if change and not given:
         return apply(argparse.Namespace(target=args.target, dry_run=False, archive=None, stage_gates=False))
@@ -76,13 +80,30 @@ def settings_of(project: dict) -> dict[str, tuple[object, dict]]:
             if prefix.partition(".")[0] != GIT and isinstance(holder.get("settings"), dict) for key, value in holder["settings"].items()}
 
 
-def drift(before: dict, after: dict) -> tuple[str, str]:
+def drift(before: dict, after: dict) -> tuple[list[str], list[str]]:
     now = settings_of(after)
-    shown = lambda value: json.dumps(value, ensure_ascii=False)
-    diverged = [f"{path}: {shown(value)} -> {shown(meta['default'])}" for path, (value, meta) in now.items()
+    diverged = [f"{path}: {brief(value)} -> {brief(meta['default'])}" for path, (value, meta) in now.items()
                 if "default" in (meta or {}) and meta["default"] != value]
     removed = [path for path, (_, meta) in settings_of(before).items() if path not in now and meta is not None]
-    return "; ".join(diverged) or msg("option_none"), ", ".join(removed) or msg("option_none")
+    return diverged, removed
+
+
+BRIEF = 60
+
+
+def brief(value) -> str:
+    text = json.dumps(value, ensure_ascii=False)
+    if len(text) <= BRIEF:
+        return text
+    if not isinstance(value, (list, dict)):
+        return text[:BRIEF] + "…"
+    items = list(value.items() if isinstance(value, dict) else value)
+    packed = lambda count: json.dumps(dict(items[:count]) if isinstance(value, dict) else items[:count], ensure_ascii=False)
+    shown = 0
+    while shown < len(items) and len(packed(shown + 1)) <= BRIEF:
+        shown += 1
+    head = packed(shown)[:-1] + ", " if shown else text[0]
+    return f"{head}… +{len(items) - shown}{text[-1]}"
 
 
 @staging
