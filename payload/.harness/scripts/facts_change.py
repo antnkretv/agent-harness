@@ -93,7 +93,9 @@ def note_plan(context, step, args, head: str = ""):
     if any(options(question, angles) < 2 for question in args.question):
         raise RuntimeError(msg("gate_question_form"))
     found = [items for items in (scope(text, angles) for text in [*args.question, args.planned]) if items]
-    objection = plan.get("objection") or any(items != {declared["clear"].casefold()} for items in found)
+    clear = declared["clear"].casefold()
+    explained = rf"{re.escape(clear)}(?:\s*[-–—:;,(]\s*(?!.*\b(?:но|кроме|однако|если|только)\b).*)?"
+    objection = plan.get("objection") or any(not re.fullmatch(explained, item) for items in found for item in items)
     unasked = objection and not (plan.get("objection") and plan.get("answered"))
     if args.planned and (not (found or plan.get("scope")) or unasked):
         raise RuntimeError(msg("gate_plan_scope", ", ".join(angles), declared["clear"]))
