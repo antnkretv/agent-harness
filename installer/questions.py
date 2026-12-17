@@ -46,6 +46,8 @@ def listed(raw) -> list:
     if isinstance(raw, list):
         return raw
     text = str(raw).strip()
+    if text == "-":
+        return []
     if text.startswith("["):
         value = json_value(text)
         if not isinstance(value, list):
@@ -205,7 +207,7 @@ def docs_list(raw) -> list[str]:
 
 def module_parser(values: list[str], low: int, high: int | None, multi: bool):
     def parse(raw):
-        picked = listed(raw) if multi else [one_of(values)(raw)]
+        picked = (listed(raw) or ([NONE] if NONE in values else [])) if multi else [one_of(values)(raw)]
         unknown = [value for value in picked if value not in values]
         if unknown or not picked:
             raise ValueError(msg("answer_not_option", ", ".join(map(str, unknown)) or "-", ", ".join(values)))

@@ -1379,9 +1379,13 @@ class Smoke:
         self.bootstrap()
         rule = "---\ndescription: ide\nglobs: README.md\nalwaysApply: false\n---\n\n# IDE\n"
         self.write(".cursor/rules/ide.mdc", rule)
+        self.write("src/App.sln", "\n")
         self.commit("chore: правило Cursor IDE")
-        if not self.configure("foreign_init", "modules.agents=claude-code"):
+        if not self.configure("foreign_init", "modules.agents=claude-code", "solutions=-", "extras=-"):
             return
+        project = self.read_json(PROJECT)
+        self.check("dash_nothing", not project.get("apps")
+                   and not any(project["modules"].get(name, {}).get("enabled") for name in catalog()["extras"]))
         tracked = run(["git", "ls-files", "--", ".cursor/rules"], self.repo).stdout.split()
         self.check("foreign_kept", tracked == [".cursor/rules/ide.mdc"] and self.read(".cursor/rules/ide.mdc") == rule
                    and not (self.repo / ".agents/rules/ide.md").exists() and "/.cursor/rules/" not in self.read(".gitignore"))
