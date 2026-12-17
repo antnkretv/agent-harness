@@ -1321,10 +1321,11 @@ class Smoke:
         self.write(".cursor/rules/backend/coding.mdc", rule)
         self.write(".cursor/rules/backend/style.mdc", "---\ndescription: style\nglobs: \"**/coding*.mdc\"\nalwaysApply: false\n---\n\n"
                                                       "# Style\n\nПравила лежат в .cursor/rules/ рядом.\n\n[Нет](../shared/gone.md)\n")
-        self.commit("chore: правило Cursor")
+        self.write(".claude/skills/own/SKILL.md", "---\nname: own\ndescription: own skill\n---\n\n# Own\n")
+        self.commit("chore: правило Cursor и скилл Claude")
         self.write("notes.txt", "own\n")
         self.write("README.md", "# smoke own\n")
-        self.owner_answers["modules.plan"] = "off"
+        self.owner_answers.update({"modules.plan": "off", "modules.agents": "claude-code,cursor"})
         done = self.init()
         if not self.answered("rule_init", done):
             return
@@ -1340,6 +1341,7 @@ class Smoke:
         untracked = run(["git", "ls-files", "--others", "--exclude-standard"], self.repo).stdout.split()
         self.check("index_staged", unstaged == ["README.md"] and untracked == ["notes.txt"]
                    and {".agents/rules/backend/coding.md", PROJECT, LOCK} <= staged)
+        self.check("skill_moved_staged", {".agents/skills/own/SKILL.md", ".claude/skills/own/SKILL.md"} <= staged)
         (self.repo / "notes.txt").unlink()
         run(["git", "checkout", "-q", "--", "README.md"], self.repo)
         moved, link = self.repo / ".agents/rules/backend/coding.md", self.repo / ".cursor/rules/backend/coding.mdc"
@@ -1362,6 +1364,10 @@ class Smoke:
         moved.unlink()
         self.expect("rule_copy_apply", self.apply())
         self.check("rule_copy_retired", not moved.exists() and not link.exists())
+        (self.repo / ".claude/skills").unlink()
+        self.write(".claude/skills/notes.txt", "own\n")
+        self.expect("skills_link_occupied", self.apply(), -1, reason=".claude/skills")
+        self.restore()
 
     def foreign(self) -> None:
         """Каталог правил невыбранного агента установка не трогает и в .gitignore не вносит."""

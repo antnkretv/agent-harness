@@ -337,7 +337,7 @@ def layer_checked(root: Path, every: list) -> None:
 
 
 def placed_layer(root: Path, every: list, kit: dict, tree: str, quiet: bool = False, warned: bool = True,
-                 ignored: list[str] | None = None, copied: bool = False) -> Installer:
+                 ignored: list[str] | None = None, copied: bool = False, strict: bool = True) -> Installer:
     with serialized(root):
         installer = place_files(root, every, kit, tree, ignored, copied)
         moved = subprocess.run([sys.executable, str(root / kit_path(AGENT_RULES))], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -349,6 +349,8 @@ def placed_layer(root: Path, every: list, kit: dict, tree: str, quiet: bool = Fa
             print(moved.stderr, end="")
         agents = subprocess.run([sys.executable, str(root / kit_path(AGENT_LINKS)), str(root)], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if agents.returncode:
+            if strict:
+                raise Refusal(agents.stderr.strip())
             print(agents.stderr.strip(), file=sys.stderr)
     return installer
 
@@ -359,7 +361,7 @@ def install(args: argparse.Namespace) -> int:
     project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
     every = plan(kit_root(), kit, load_catalog(), project, root, lock)
     layer_checked(root, every)
-    installer = placed_layer(root, every, kit, lock["kit"].get("tree", ""), copied=kit_copied(project))
+    installer = placed_layer(root, every, kit, lock["kit"].get("tree", ""), copied=kit_copied(project), strict=False)
     git(root, "config", "core.hooksPath", GITHOOKS, check=False)
     if installer.report:
         updated = sum(1 for _, state in installer.report if state == msg("state_updated"))
