@@ -26,10 +26,6 @@ def merge_json(base, extra):
     return base
 
 
-def scalar_list(value) -> bool:
-    return isinstance(value, list) and not any(isinstance(item, (dict, list)) for item in value)
-
-
 DROPPED = object()
 
 
@@ -39,10 +35,25 @@ def overlay_json(kit, mine, shipped: dict | None = None, path: str = ""):
                 else unshipped(value, shipped or {}, f"{path}/{key}") for key, value in mine.items()}
         return {**{key: value for key, value in kept.items() if value is not DROPPED},
                 **{key: value for key, value in kit.items() if key not in mine}}
-    if shipped is not None and scalar_list(kit) and scalar_list(mine):
-        retired = shipped.get(path, [])
-        return kit + [item for item in mine if item not in kit and item not in retired]
+    if shipped is not None and isinstance(kit, list) and isinstance(mine, list):
+        retired = shipped.get(path) if isinstance(shipped.get(path), list) else []
+        ids = {item["id"] for item in kit if keyed(item)}
+        own = [trimmed(item, kit + retired) for item in mine if item not in kit and item not in retired and not (keyed(item) and item["id"] in ids)]
+        return kit + [item for item in own if item is not DROPPED]
     return kit
+
+
+def frame(item) -> dict:
+    return {key: value for key, value in item.items() if not isinstance(value, list)}
+
+
+def trimmed(item, known: list):
+    twins = [other for other in known if isinstance(item, dict) and isinstance(other, dict) and frame(other) == frame(item)]
+    if not twins:
+        return item
+    left = {key: [entry for entry in value if not any(entry in twin.get(key, []) for twin in twins)] if isinstance(value, list) else value
+            for key, value in item.items()}
+    return left if any(isinstance(value, list) and value for value in left.values()) else DROPPED
 
 
 def unshipped(mine, shipped: dict, path: str):

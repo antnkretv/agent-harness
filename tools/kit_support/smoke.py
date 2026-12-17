@@ -36,6 +36,8 @@ from .fixtures import (
     IDENTITY,
     MATRIX_VALUES,
     NODE_FILES,
+    OWN_HOOK,
+    OWN_HOOKS,
     SMOKE_ANSWERS,
 )
 from .prompt_checks import uncalled_prompts
@@ -346,6 +348,9 @@ class Smoke:
         """Заведомое нарушение лежит фикстурой: сценарий кладет его в дерево и ждет отказа гейта."""
         self.write(path, (KIT / "tools" / "fixtures" / "violations" / violation).read_text(encoding="utf-8"))
 
+    def own_hooks(self) -> bool:
+        return all(OWN_HOOK in self.read(path) for path in OWN_HOOKS)
+
     def read(self, path: str) -> str:
         return (self.repo / path).read_text(encoding="utf-8")
 
@@ -374,9 +379,15 @@ class Smoke:
     def install(self) -> bool:
         """Установка в проект без нарушений не выключает гейтов, а verify с гейтами и пробами проходит."""
         self.bootstrap()
+        for path, data in OWN_HOOKS.items():
+            self.write_json(path, data)
+        self.commit("chore: свои хуки агентов")
         self.seed(pairs(self.answers()))
         if not self.answered("configure", self.init()):
             return False
+        verified = run(self.harness("verify"), self.repo).stdout
+        self.check("own_hooks_init", self.own_hooks()
+                   and not any(installer_msg("verify_edited_json", path) in verified for path in OWN_HOOKS))
         written = self.read_json(PROJECT).get("docs", {})
         self.check("docs_existing_only", "features" not in written and all((self.repo / path).exists() for path in written.values()))
         files = json.loads((self.kit / KIT_MANIFEST).read_text(encoding="utf-8"))["files"]
@@ -416,6 +427,7 @@ class Smoke:
                           .replace("# project:end\n", "/kept-line\n# project:end\n"), encoding="utf-8")
         done = run(self.apply() + ["--stage-gates"], self.repo)
         self.check("stage_gates", done.returncode == 0)
+        self.check("own_hooks_apply", self.own_hooks())
         named = [line for line in done.stdout.splitlines() if "-line" in line]
         self.check("ignore_dropped", len(named) == 1 and "/stale-line" in named[0] and "/kept-line" not in named[0]
                    and "/stale-line" not in self.read(".gitignore"))
@@ -761,6 +773,9 @@ class Smoke:
         releases = project["modules"]["release"]["extensions"]
         releases["tag-flow"] = {**releases.pop("gitflow"), "settings": {"versionFile": "VERSION"}}
         self.write_json(PROJECT, project)
+        settings = self.read_json(".claude/settings.json")
+        settings["hooks"]["SessionStart"][0]["hooks"].append({"type": "command", "command": OWN_HOOK + " inner"})
+        self.write_json(".claude/settings.json", settings)
         self.commit("chore: манифест прежней версии: исключения глоссария, без ссылки на секрет, с tag-flow")
         done = run(self.upgrade(newer), self.repo)
         output = done.stdout + done.stderr
@@ -774,6 +789,8 @@ class Smoke:
                    and any("rules.pr-size.settings.files" in line for line in listed)
                    and ["page-11" not in line and "… +" in line for line in listed if "glossaryValueExceptions" in line] == [True]
                    and ["x" * 60 not in line and "…" in line for line in listed if "localeDictionaries" in line] == [True])
+        commands = [hook["command"] for group in self.read_json(".claude/settings.json")["hooks"]["SessionStart"] for hook in group["hooks"]]
+        self.check("own_hooks_upgrade", self.own_hooks() and OWN_HOOK + " inner" in commands and len(commands) == len(set(commands)))
         self.check("upgrade_secrets_named", installer_msg("remediation_secrets", "GH_TOKEN") in output)
         self.check("upgrade_entries_order", json.dumps(self.read_json(PROJECT)["apps"]) == json.dumps(project["apps"]))
         releases = self.read_json(PROJECT)["modules"]["release"]["extensions"]
