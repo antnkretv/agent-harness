@@ -109,8 +109,13 @@ def ensure_event_hook() -> int:
     return 0
 
 
+DEFAULT_BRANCH_WORKFLOWS = {RELEASES: ("release-cut.yml", "release.yml"), "ci/review": ("code-review.yml",),
+                            "ci/issue": ("issue.yml",), "ci/alerts": ("alerts.yml",)}
+
+
 def dispatch_branch() -> int:
-    if RELEASES not in module_paths():
+    workflows = [name for path, names in DEFAULT_BRANCH_WORKFLOWS.items() if path in module_paths() for name in names]
+    if not workflows:
         return 0
     try:
         found = forge.dispatch_branch()
@@ -119,7 +124,7 @@ def dispatch_branch() -> int:
         return 1
     base = release_branches()[1]
     if found and found != base:
-        print(msg("setup_dispatch_branch", found, base), file=sys.stderr)
+        print(msg("setup_dispatch_branch", found, ", ".join(workflows), base), file=sys.stderr)
         return 1
     return 0
 

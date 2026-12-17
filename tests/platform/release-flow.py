@@ -216,10 +216,10 @@ if (KIT / "lib" / "github_adapter.py").is_file():
             setup.forge = adapter
             said = io.StringIO()
             with contextlib.redirect_stderr(said):
-                verdicts.append((setup.dispatch_branch(), msg("setup_dispatch_branch", found, release_branches()[1]) in said.getvalue()))
+                verdicts.append((setup.dispatch_branch(), "code-review.yml" in said.getvalue() and release_branches()[1] in said.getvalue()))
     finally:
         setup.forge = kept_forge
-    report("ветка по умолчанию GitHub не базовая: владельцу названа, базовая - тишина", [(1, True), (0, False)], verdicts)
+    report("ветка по умолчанию GitHub не базовая: владельцу названы она и workflow модулей ci, базовая - тишина", [(1, True), (0, False)], verdicts)
     print()
 if failed:
     print(f"release-flow: провалено {failed} из {checked}", file=sys.stderr)
