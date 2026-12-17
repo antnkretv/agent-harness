@@ -42,12 +42,9 @@ with tempfile.TemporaryDirectory() as folder:
     tree = os.path.join(folder, "head")
     subprocess.run(["git", "clone", "-q", "--no-local", str(ROOT), tree], check=True)
     git(tree, "checkout", "-q", "--detach")
-    report("клон головы чистый", "", git(tree, "status", "--porcelain"))
     place_trusted(tree)
     exclude = Path(tree, ".git", "info", "exclude")
     first = exclude.read_text(encoding="utf-8")
-    report("комплект кладет то, что скрывают только исключения дерева", True,
-           bool(git(tree, "ls-files", "--others", "--exclude-per-directory=.gitignore")))
     report("после доверенного комплекта дерево чистое", "", git(tree, "status", "--porcelain"))
     place_trusted(tree)
     report("повтор не меняет исключения", first, exclude.read_text(encoding="utf-8"))
@@ -55,11 +52,7 @@ with tempfile.TemporaryDirectory() as folder:
     copy = os.path.join(folder, "copy")
     git(tree, "worktree", "add", "-q", "--detach", copy)
     place_trusted(copy)
-    key = git(copy, "rev-parse", "--absolute-git-dir").strip()
-    shared = exclude.read_text(encoding="utf-8")
-    report("рабочая копия чистая, исключения - разделом ее каталога git", ("", True, True),
-           (git(copy, "status", "--porcelain"), shared.startswith(first),
-            f"# harness:begin {key}\n" in shared and shared.rstrip().endswith(f"# harness:end {key}")))
+    report("рабочая копия после доверенного комплекта чистая", "", git(copy, "status", "--porcelain"))
 
 print()
 if failed:

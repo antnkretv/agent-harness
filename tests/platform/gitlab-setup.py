@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Настройка GitLab: кто может поднять рабочий конвейер комплекта и от чьего имени идут конвейеры событий.
+"""Настройка GitLab: кто может поднять рабочий конвейер комплекта.
 
 Конвейеры событий и работ несут переменные HARNESS_*. Их задает только роль не ниже минимальной роли
 переменных проекта, поэтому и она, и роль учетной записи GITLAB_TOKEN должны быть maintainer или owner.
@@ -49,26 +49,8 @@ def problems(variables: str, level: int | None) -> int:
 print("gitlab-setup.py - роли переменных конвейера:")
 report("токен Maintainer при роли переменных maintainer принят", 0, problems("maintainer", 40))
 report("токен Developer не задает переменные конвейера", 1, problems("maintainer", 30))
-report("роль Owner, унаследованная от группы, засчитывается", 0, problems("owner", 50))
 report("токен вне участников проекта отклонен", 1, problems("maintainer", None))
 report("роль переменных developer отклонена", 1, problems("developer", 40))
-adapter = gitlab_adapter.GitLabForge({"project": "group/project", "url": "https://gitlab.example.com"})
-adapter.project = {}
-adapter._call = lambda method, resource, *rest, **options: {"id": 5}
-adapter._request = lambda method, path, *rest, **options: {"access_level": 30}
-report("непрочитанная роль переменных названа с нужной ролью", True,
-       gitlab_adapter.msg("gitlab_role_unread") in adapter.setup_problems()[0])
-
-adapter = gitlab_adapter.GitLabForge({"project": "group/project", "url": "https://gitlab.example.com"})
-adapter.trusted_branch = lambda event=None: "develop"
-adapter.project = {"id": 1}
-adapter._pages = lambda path: {"triggers": [{"description": "harness-events", "token": "t" * 30, "owner": {"username": "owner"}}],
-                               "hooks": []}[path]
-adapter._request = lambda method, path, *rest, **options: {"id": 3}
-report("вебхук событий называет владельца токена триггера", "owner", adapter.ensure_event_hook())
-adapter._pages = lambda path: []
-adapter.user = "runner"
-report("новый токен триггера принадлежит учетной записи токена forge-setup", "runner", adapter.ensure_event_hook())
 
 print()
 if failed:

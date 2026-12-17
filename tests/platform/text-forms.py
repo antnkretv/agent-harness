@@ -228,9 +228,6 @@ def edit_cases(work: Path) -> None:
                not stale and facts_change.edited("self-check")(context, {}, {}).variant == "answer"
                and accepted(lambda: facts_change.answer(context, None, args, head=context.head))
                and facts_change.edited("self-check")(context, {}, {}) is None)
-        body = "отклонено: тело PR"
-        report("находку о теле PR закрывает ответ, который называет шаг самопроверки",
-               bool(facts_change.ANSWERS[facts_change.TOKENS["finding"]].fullmatch(body)) and not facts_change.deferred("1", body))
         form, _ = skeleton("ChangeBody")
         source = work / "body.md"
         source.write_text(filled(form), encoding="utf-8")

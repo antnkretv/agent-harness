@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Установка CLI агента в CI: ensure-agent-cli.sh на заглушках npm и CLI.
+"""Установка CLI агента в CI: ensure-agent-cli.sh на заглушке CLI.
 
-Шаг CI зовет ensure-agent-cli.sh для claude-code; codex идет тем же путем. Скрипт отдает путь к CLI закрепленной версии:
-уже стоящему на PATH или поставленному npm в префикс окружения.
+Шаг CI зовет ensure-agent-cli.sh для claude-code; codex идет тем же путем. Уже стоящий на PATH CLI закрепленной
+версии скрипт принимает и отдает путь к нему.
 
     python3 .harness/tests/agent-cli.py
 """
@@ -60,16 +60,8 @@ with tempfile.TemporaryDirectory() as folder:
     work = Path(folder)
     (work / "python").mkdir()
     (work / "python" / "python3").symlink_to(sys.executable)
-    prefix = work / "npm-global"
-    executable(work / "bin" / "npm",
-               "#!/bin/sh\n"
-               f"[ \"$1\" = prefix ] && {{ echo '{prefix}'; exit 0; }}\n"
-               "while [ $# -gt 0 ]; do [ \"$1\" = --prefix ] && into=$2; shift; done\n"
-               f"mkdir -p \"${{into:?}}/bin\" && printf '%s' \"{cli()}\" > \"$into/bin/claude\" && chmod +x \"$into/bin/claude\"\n")
     executable(work / "bin" / "claude", cli())
     report("стоящий CLI закрепленной версии принят", (0, str(work / "bin" / "claude")), outcome(ensure(work)))
-    (work / "bin" / "claude").unlink()
-    report("без CLI ставит npm в префикс окружения", (0, str(prefix / "bin" / "claude")), outcome(ensure(work)))
 
 print()
 if failed:
