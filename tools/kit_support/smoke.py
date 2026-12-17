@@ -711,10 +711,12 @@ class Smoke:
         reserved = run(self.apply(), self.repo)
         self.check("secret_name_reserved", reserved.returncode != 0 and "(?!GITHUB_)" in reserved.stdout + reserved.stderr)
         self.restore()
-        self.write(".github/workflows/project-check.yml", "on: workflow_call\n")
+        kept = (".github/workflows/project-check.yml", ".harness/project/ci/check/integration.sh")
+        for path in kept:
+            self.write(path, "on: workflow_call\n")
         self.write(".github/workflows/own.yml", "env:\n  HARNESS_PYTHON: .venv/bin/python\n")
         retired = run(self.apply(), self.repo).stdout
-        self.check("retired_checks_named", installer_msg("remediation_project_check", ".github/workflows/project-check.yml")[:60] in retired
+        self.check("retired_checks_named", installer_msg("remediation_project_check", ", ".join(kept)) in retired
                    and installer_msg("remediation_harness_python") in retired)
         self.restore()
 
