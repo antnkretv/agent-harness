@@ -32,9 +32,9 @@ harness-release-plan:
   script:
     - |
       set -euo pipefail
-      args=()
+      args=(--branch "$CI_COMMIT_BRANCH")
       case "${HARNESS_RELEASE_REQUEST:-}" in
-        "" | head) ;;
+        "" | head | rc) ;;
         major) args+=(--major) ;;
         *) args+=(--version "$HARNESS_RELEASE_REQUEST") ;;
       esac
@@ -52,7 +52,7 @@ harness-release-tag:
   script:
     - |
       set -euo pipefail
-      if [ "$RELEASE_MODE" != release ]; then
+      if [ "$RELEASE_MODE" != release ] && [ "$RELEASE_MODE" != prerelease ]; then
         exit 0
       fi
       ./.harness/hooks/python.cmd .harness/kit/lib/forge.py tag "$RELEASE_TAG" "$RELEASE_SHA"

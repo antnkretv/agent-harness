@@ -1,13 +1,14 @@
 variables:
   HARNESS_RELEASE:
     value: ""
-    description: Ручной релиз на {{git.settings.releaseBranch}} - head (голова ветки), major (голова ветки с повышением major) или vX.Y.Z (откат на выпущенную версию); cut на {{git.settings.baseBranch}} - срез release/vX.Y.Z и MR в {{git.settings.releaseBranch}}; пусто - без релиза
+    description: На {{git.settings.releaseBranch}} - head (релиз головы), major (с повышением major) или vX.Y.Z (откат); rc на release/X.Y.Z и hotfix/X.Y.Z - предвыпуск vX.Y.Z-rc.N; cut на {{git.settings.baseBranch}} - срез release/X.Y.Z, на {{git.settings.releaseBranch}} - хотфикс hotfix/X.Y.Z, cut major и cut X.Y.Z задают версию; пусто - без релиза
 
 harness-release:
   stage: deploy
   rules:
     - if: $CI_COMMIT_BRANCH == "{{git.settings.releaseBranch}}" && $CI_PIPELINE_SOURCE == "push"
-    - if: $CI_COMMIT_BRANCH == "{{git.settings.releaseBranch}}" && $CI_PIPELINE_SOURCE == "web" && $HARNESS_RELEASE && $HARNESS_RELEASE != "cut"
+    - if: $CI_COMMIT_BRANCH == "{{git.settings.releaseBranch}}" && $CI_PIPELINE_SOURCE == "web" && $HARNESS_RELEASE && $HARNESS_RELEASE !~ /^cut( |$)/
+    - if: $CI_COMMIT_BRANCH =~ /^(release|hotfix)\// && $CI_PIPELINE_SOURCE == "web" && $HARNESS_RELEASE == "rc"
   resource_group: harness-release
   variables:
     HARNESS_RELEASE_REQUEST: $HARNESS_RELEASE
@@ -24,9 +25,17 @@ harness-release-cut:
   tags: {{harness.runner.release}}
   timeout: 30m
   rules:
-    - if: $CI_COMMIT_BRANCH == "{{git.settings.baseBranch}}" && $CI_PIPELINE_SOURCE == "web" && $HARNESS_RELEASE == "cut"
+    - if: ($CI_COMMIT_BRANCH == "{{git.settings.baseBranch}}" || $CI_COMMIT_BRANCH == "{{git.settings.releaseBranch}}") && $CI_PIPELINE_SOURCE == "web" && $HARNESS_RELEASE =~ /^cut( |$)/
   resource_group: harness-release-cut
   variables:
     GIT_DEPTH: "0"
   script:
-    - ./.harness/hooks/python.cmd .harness/kit/scripts/release.py cut --push
+    - |
+      set -euo pipefail
+      args=(--push --branch "$CI_COMMIT_BRANCH")
+      case "${HARNESS_RELEASE#cut}" in
+        "") ;;
+        " major") args+=(--major) ;;
+        *) args+=(--version "${HARNESS_RELEASE#cut }") ;;
+      esac
+      ./.harness/hooks/python.cmd .harness/kit/scripts/release.py cut "${args[@]}"
