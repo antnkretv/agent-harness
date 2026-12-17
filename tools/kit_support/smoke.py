@@ -1216,6 +1216,19 @@ class Smoke:
         self.commit("chore: установка комплекта")
         self.expect("docs_verify", self.harness("verify"))
 
+    def reseeded(self) -> None:
+        """Установка на ветке без слоя в клоне, где слой уже стоял: записи прошлой установки, которые git clean
+        оставил, заготовки не прячут."""
+        self.bootstrap()
+        if not self.answered("reseed_first", self.init()):
+            return
+        seeds = sorted(path for path, meta in self.read_json(INSTALLED_FILES).items() if meta.get("role") == "seed")
+        self.commit("chore: установка комплекта")
+        run(["git", "reset", "-q", "--hard", self.base], self.repo)
+        run(["git", "clean", "-fdq"], self.repo)
+        again = self.init()
+        self.check("reseed_seeds", again.code == 0 and bool(seeds) and all((self.repo / path).is_file() for path in seeds))
+
     def fresh(self) -> None:
         self.repo.mkdir(parents=True)
         run(["git", "init", "-q", "-b", "develop"], self.repo)
@@ -1554,6 +1567,8 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         report.reported()
         fresh = Smoke(kit_folder, [], root / "fresh")
         fresh.fresh()
+        reseed = Smoke(kit_folder, [], root / "reseed")
+        reseed.reseeded()
         piped = Smoke(kit_folder, [], root / "piped")
         piped.piped()
         developed = Smoke(kit_folder, [], root / "developed")
@@ -1582,6 +1597,6 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        runs = (scenario, bare, *ciless, report, fresh, piped, developed, relocated, ruled, foreign, relinked, script, signed, tokenless, matrix, hosted, issues, *sides)
+        runs = (scenario, bare, *ciless, report, fresh, reseed, piped, developed, relocated, ruled, foreign, relinked, script, signed, tokenless, matrix, hosted, issues, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]
