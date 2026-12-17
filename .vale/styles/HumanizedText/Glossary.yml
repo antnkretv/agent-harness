@@ -1,0 +1,8 @@
+extends: substitution
+message: 'Термин глоссария: "%s" вместо "%s"'
+level: suggestion
+scope: text
+ignorecase: true
+nonword: true
+swap:
+  '(?<![\p{L}\p{N}_])юзер\p{L}*': 'пользователь'
