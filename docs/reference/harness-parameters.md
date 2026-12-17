@@ -469,7 +469,7 @@ methodology с настройкой `tools` расширения `ci/issue` ил
 | `ci/issue.agent` | `decision` | `choice` | агент задач и стадий конвейера в CI, один из `agents.extensions` |
 | `ci/issue.tools` | `decision` | `object` | инструменты агента задач сверх `runners.issue.tools` |
 
-Задание Check `ci/gates` зовет `check-all.py --gates-only`: без `build-diagnostics`, но с точками входа приложений, поэтому задаче нужен SDK стека.
+Задание Check `ci/gates` зовет `check-all.py --gates-only`: с точками входа приложений и `build-diagnostics` по выводу сборки, поэтому задаче нужен SDK стека.
 Без `ci/gates` гейты идут локально, а `--checks` конвейера по умолчанию `local`.
 
 #### `ci/review`

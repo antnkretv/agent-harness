@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402
@@ -291,7 +291,11 @@ def main() -> int:
         gates = [gate for gate in gates if gate.docs]
     if args.change:
         gates = [gate for gate in gates if gate.rule in CHANGE_GATES]
-    if args.gates_only or args.tree or args.docs or args.change:
+    if args.gates_only:
+        apps = []
+        gates = [replace(gate, command=[*gate.command, "--output"]) if gate.build else gate
+                 for gate in gates if not gate.covered]
+    elif args.tree or args.docs or args.change:
         apps = []
         gates = [gate for gate in gates if not gate.build]
     else:

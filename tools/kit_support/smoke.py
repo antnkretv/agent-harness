@@ -799,6 +799,10 @@ class Smoke:
         self.expect("dotnet_diagnostics", [sys.executable, ".harness/kit/scripts/check/check-build-diagnostics.py",
                                            "--app", apps[0]["id"]], -1, reason="CS0168")
         self.check("dotnet_sarif", bool(list((self.repo / "src").glob("**/obj/Release/**/diagnostics.sarif"))))
+        self.write("src/Modules/Sample/Sample.Domain/Shared/Services/Unused.cs", self.read(
+            "src/Modules/Sample/Sample.Domain/Shared/Services/Unused.cs").replace("#pragma warning disable CS0168\n", ""))
+        self.expect("dotnet_diagnostics_ci", [sys.executable, ".harness/kit/scripts/check/check-all.py", "--gates-only", "--base",
+                                              self.base], -1, reason="CS0168", env={"CI": "true"})
         self.restore()
         self.write("src/Directory.Build.props", "<Project><PropertyGroup><CustomAfterMicrosoftCommonTargets>own.targets"
                    "</CustomAfterMicrosoftCommonTargets></PropertyGroup></Project>\n")

@@ -20,6 +20,8 @@ from manifest import app_entries  # noqa: E402
 from tool_pins import solution_projects  # noqa: E402
 
 LOG_NAME = "diagnostics.sarif"
+BUILD_WARNING = re.compile(r"^(?P<path>.*?)\(\d+,\d+\): warning (?!NU|MSB|NETSDK)[A-Za-z]+\d+: .*?(?= \[[^\]]+\]$|$)",
+                           re.MULTILINE)
 TARGETS = "dotnet/Harness.Build.targets"
 PROPERTY = "CustomAfterMicrosoftCommonTargets"
 ASSIGNED = re.compile(rf"<{PROPERTY}\b|[-/]p(?:roperty)?:{PROPERTY}\s*=", re.I)
@@ -103,9 +105,25 @@ def own_targets(solution: str, command: str) -> list[str]:
     return files + [command] * bool(ASSIGNED.search(command)) + ["$" + PROPERTY] * (PROPERTY in os.environ)
 
 
+def output_build(entry: dict) -> int:
+    built = subprocess.run([bash(), "-c", entry["command"] + " -t:Rebuild"], cwd=os.path.join(ROOT, entry["cwd"]), check=False,
+                           env={**os.environ, "DOTNET_CLI_UI_LANGUAGE": "en"},
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+    print(built.stdout, end="")
+    found = sorted({found.group(0).strip() for found in BUILD_WARNING.finditer(built.stdout)
+                    if not skipped(found.group("path").strip())})
+    for line in found:
+        print(line)
+    if found:
+        print(annotation("error", "diag_found", len(found)))
+        return 1
+    return built.returncode
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--app", required=True)
+    parser.add_argument("--output", action="store_true")
     args = parser.parse_args()
 
     app = next((app for app in get_records("apps", []) if app.get("id") == args.app and app.get("stack") == "dotnet"), {})
@@ -115,6 +133,8 @@ def main() -> int:
     if not entry or not entry["command"]:
         print(annotation("error", "diag_no_logs", LOG_NAME, configuration))
         return UNCHECKED
+    if args.output:
+        return output_build(entry)
     if clash := own_targets(app["solution"], entry["command"]):
         print(annotation("error", "diag_custom_targets", ", ".join(clash), PROPERTY))
         return 1
