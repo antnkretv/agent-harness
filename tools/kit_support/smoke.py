@@ -49,7 +49,8 @@ SELF_TESTS = (("self_manifest", ["bash", ".harness/tests/manifest.sh"]),
               ("self_release_flow", [sys.executable, ".harness/tests/release-flow.py"]),
               ("self_agent_failure", [sys.executable, ".harness/tests/agent-failure.py"]),
               ("self_trusted_tree", [sys.executable, ".harness/tests/trusted-tree.py"]),
-              ("self_review_wait", [sys.executable, ".harness/tests/review-wait.py"]))
+              ("self_review_wait", [sys.executable, ".harness/tests/review-wait.py"]),
+              ("self_agent_permissions", [sys.executable, ".harness/tests/agent-permissions.py"]))
 
 ENV = {**{key: value for key, value in os.environ.items() if key != "HARNESS_AGENT_RUN"
           and not key.startswith("HARNESS_TASK_") and not key.endswith("_TOKEN")
