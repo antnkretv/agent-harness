@@ -4,6 +4,7 @@ import datetime
 import functools
 import json
 import os
+import posixpath
 import re
 import runpy
 import tomllib
@@ -27,6 +28,7 @@ from .documents import block_of, json_indent, json_text, markers, merge_json, se
 from .links import target_of
 from .resources import (
     SETTINGS,
+    git,
     agent_links,
     KIT_LINK,
     document_seed,
@@ -409,6 +411,21 @@ def node_wiring(root: Path, path: str) -> tuple[bool, list[str]]:
     return NODE_ADAPTER in "".join(text for text, _ in found), [item for _, lost in found for item in lost]
 
 
+RETIRED_CHECKS = (".github/workflows/project-check.yml", ".gitlab/ci/project-check.yml")
+STYLE_BLIND = (("DiagnosticSuppressor", re.compile(r":\s*DiagnosticSuppressor\b"), ".cs"),
+               ("генератор исходников", re.compile(r"\[Generator\b|:\s*I(?:Incremental|Source)Generator\b"), ".cs"),
+               ("генератор исходников", re.compile(r'OutputItemType="Analyzer"|<PackageReference\s+Include="[^"]*(?:Generator|Mapperly)[^"]*"'),
+                (".csproj", ".props")))
+
+
+def style_blind(root: Path, folder: str) -> str:
+    listed = git(root, "ls-files", "-z", "--", f"{folder}/*.cs", f"{folder}/*.csproj", f"{folder}/*.props", check=False)
+    for path in sorted(filter(None, listed.split("\0"))):
+        for name, pattern, suffix in STYLE_BLIND:
+            if path.endswith(suffix) and pattern.search((root / path).read_text(encoding="utf-8", errors="replace")):
+                return name
+    return ""
+
 def remediation(root: Path, project: dict) -> list[str]:
     lines = []
     if "git/gitlab" in enabled(project):
@@ -428,15 +445,19 @@ def remediation(root: Path, project: dict) -> list[str]:
         lines += [msg("remediation_node_import", app["id"], item) for item in lost]
         if not wired and not role_off(app, "architecture"):
             lines.append(msg("remediation_node", app["id"], app["path"], NODE_ADAPTER))
+    for app in project.get("apps", []) if "stack/dotnet" in enabled(project) else []:
+        lint = app.get("entries", {}).get("lint", {})
+        default = "dotnet format style " + posixpath.basename(app.get("solution") or "")
+        if app.get("stack") == "dotnet" and app.get("solution") and lint.get("command", default).startswith(default) \
+                and (why := style_blind(root, posixpath.dirname(app["solution"]) or ".")):
+            lines.append(msg("remediation_dotnet_lint", app["id"], why))
     retired = [path for path in RETIRED_CHECKS if (root / path).is_file()]
     retired += sorted(path.relative_to(root).as_posix() for path in (root / ".harness/project/ci/check").glob("*.sh"))
     if retired:
         lines.append(msg("remediation_project_check", ", ".join(retired)))
-    ci = [*root.glob(".github/workflows/*.yml"), *root.glob(".gitlab/ci/*.yml"), root / ".gitlab-ci.yml", root / SETTINGS]
+    ci = [*root.glob(".github/workflows/*.y*ml"), *root.glob(".gitlab/ci/*.y*ml"), root / ".gitlab-ci.yml", root / SETTINGS]
     if os.environ.get("HARNESS_PYTHON") or any(path.is_file() and "HARNESS_PYTHON" in path.read_text(encoding="utf-8", errors="replace")
                                                 for path in ci):
         lines.append(msg("remediation_harness_python"))
     return lines
 
-
-RETIRED_CHECKS = (".github/workflows/project-check.yml", ".gitlab/ci/project-check.yml")

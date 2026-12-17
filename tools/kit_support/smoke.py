@@ -793,6 +793,20 @@ class Smoke:
             self.check("dotnet_format_found", bool(found) and all(app["entries"].get("format", {}).get("command")
                                                                     == "dotnet csharpier check ." for app in found))
         self.restore()
+        project = self.read_json(PROJECT)
+        for app in project["apps"]:
+            if app["stack"] == "dotnet":
+                app["entries"].pop("lint", None)
+        self.write_json(PROJECT, project)
+        self.write("src/Modules/Sample/Sample.Domain/Shared/Quiet.cs",
+                   "namespace Sample.Domain.Shared;\n\npublic abstract class Quiet : DiagnosticSuppressor;\n")
+        run(["git", "add", "--", "src/Modules/Sample/Sample.Domain/Shared/Quiet.cs"], self.repo)
+        if self.answered("dotnet_lint_change", self.change()):
+            found = [app for app in self.read_json(PROJECT)["apps"] if app["stack"] == "dotnet"]
+            shown = run(self.apply(), self.repo).stdout
+            self.check("dotnet_lint_off", bool(found) and all(app["entries"].get("lint") == {"enabled": False} for app in found)
+                       and installer_msg("remediation_dotnet_lint", found[0]["id"], "DiagnosticSuppressor") in shown)
+        self.restore()
         self.check("dotnet_no_wiring", not any(path.endswith("Directory.Build.targets")
                                                for path in run(["git", "ls-files", "--cached", "--others"], self.repo).stdout.splitlines()))
         self.plant("Unused.cs", "src/Modules/Sample/Sample.Domain/Shared/Services/Unused.cs")

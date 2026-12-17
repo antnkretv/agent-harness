@@ -44,7 +44,7 @@ from .questions import (
     present,
     setting_parser,
 )
-from .render import node_wiring
+from .render import node_wiring, style_blind
 from .resources import (
     APP_FIELDS,
     BRANCH,
@@ -398,6 +398,8 @@ def proposed_entries(root: Path | None, app: dict) -> dict:
                  for role, template in DOTNET_ROLES.items()}
         if root and local_formatter(root, folder):
             found["format"] = {"command": DOTNET_FORMAT, **own}
+        if root and style_blind(root, folder):
+            del found["lint"]
     else:
         found = {}
     gates = (load_catalog()["stacks"].get(app["stack"]) or {}).get("roles", {})
