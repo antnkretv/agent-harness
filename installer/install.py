@@ -40,7 +40,7 @@ from .resources import (
     stage_changed,
     worktree_state,
 )
-from .lock_install import archive_build, gitignored, layer_checked, placed_layer, record_path, recorded
+from .lock_install import archive_build, gitignored, kit_copied, layer_checked, placed_layer, record_path, recorded
 from .state import Installer
 from .verify import TOKEN_UNCHECKED, run_gate, stack_files, token_needs, token_state
 
@@ -133,7 +133,7 @@ def uncommitted(root: Path) -> list[str]:
 
 
 def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, tree: str, quiet: bool,
-                warned: bool) -> tuple[Installer, Installer]:
+                warned: bool, copied: bool) -> tuple[Installer, Installer]:
     layer_checked(root, planned)
     installer = Installer(root, False, placed)
     installer.shell(planned, lock, kit)
@@ -145,7 +145,7 @@ def write_layer(root: Path, planned: list, lock: dict, placed: set, kit: dict, t
     untracked = sorted(path for path in index_modes(root) if path in outside)
     if untracked:
         git(root, "rm", "-q", "--cached", "--", *untracked)
-    return installer, placed_layer(root, planned, kit, tree, quiet, warned, gitignored(planned))
+    return installer, placed_layer(root, planned, kit, tree, quiet, warned, gitignored(planned), copied)
 
 
 def filled_defaults(root: Path, data: dict, catalog: dict) -> dict | None:
@@ -216,7 +216,7 @@ def apply(args: argparse.Namespace) -> int:
             print("  - " + line)
         raise Refusal(msg("apply_ignored"))
     if not args.dry_run:
-        installer, moved = write_layer(root, planned, lock, placed, kit, tree, quiet, not released)
+        installer, moved = write_layer(root, planned, lock, placed, kit, tree, quiet, not released, kit_copied(project))
         installer.report += moved.report
         installer.warnings += [msg("apply_own_in_kit", path) for path in kit_squatters(root, planned)]
         installer.unchanged += moved.unchanged

@@ -522,6 +522,39 @@ class Smoke:
         self.check("githooks_changed_install", installs(["git", "switch", "-q", "--detach", self.base], ["git", "switch", "-q", "develop"]) == 1)
         run(["git", "branch", "-qD", "same"], self.repo)
 
+    def kit_copy(self) -> None:
+        """setup.kitCopy ставит в .harness/kit копию сборки: повторная установка ее не трогает, другая сборка ее
+        переписывает, свежий клон в CI получает копию той же командой, false возвращает ссылку."""
+        kit, install = self.repo / ".harness/kit", [sys.executable, LOADER, "install"]
+        run(["git", "switch", "-qc", "kit-copy"], self.repo)
+        project = self.read_json(PROJECT)
+        project["setup"] = {**project.get("setup", {}), "kitCopy": True}
+        self.write_json(PROJECT, project)
+        self.commit("build: копия комплекта")
+        copied = run(install, self.repo).returncode == 0 and kit.is_dir() and not kit.is_symlink()
+        stamp = (kit / ".copy").stat().st_mtime_ns if copied else 0
+        self.check("kit_copy_dir", copied and (kit / "lib/manifest.py").is_file()
+                   and all(os.access(hook, os.X_OK) for hook in (kit / "githooks").iterdir()))
+        run(install, self.repo)
+        self.check("kit_copy_kept", copied and (kit / ".copy").stat().st_mtime_ns == stamp)
+        if copied:
+            (kit / ".copy").write_text("stale", encoding="utf-8")
+            (kit / "leftover").write_text("", encoding="utf-8")
+        run(install, self.repo)
+        self.check("kit_copy_rebuilt", copied and kit.is_dir() and not kit.is_symlink() and not (kit / "leftover").exists()
+                   and not any(kit.with_name(name).exists() for name in ("kit.copy", "kit.stale"))
+                   and (kit / ".copy").read_text(encoding="utf-8") != "stale")
+        clone = self.work / "kit-copy-clone"
+        run(["git", "clone", "-q", str(self.repo), str(clone)], self.work)
+        fresh = run(install, clone, {"CI": "true", "GITHUB_ACTIONS": "true"})
+        self.check("kit_copy_ci_clone", fresh.returncode == 0 and (clone / ".harness/kit").is_dir()
+                   and not (clone / ".harness/kit").is_symlink() and (clone / ".harness/kit/lib/manifest.py").is_file())
+        shutil.rmtree(clone, ignore_errors=True)
+        run(["git", "switch", "-q", "develop"], self.repo)
+        run(["git", "branch", "-qD", "kit-copy"], self.repo)
+        self.restore()
+        self.check("kit_copy_off", self.linked())
+
     def refusals(self) -> None:
         """Каждый класс гейта отказывает на заведомом нарушении и называет его."""
         check = ".harness/kit/scripts/check/"
@@ -1454,6 +1487,7 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         scenario = Smoke(kit_folder, adapters, Path(folder))
         if scenario.install():
             scenario.reinstalled()
+            scenario.kit_copy()
             scenario.gates()
             scenario.interpreter()
             scenario.refusals()

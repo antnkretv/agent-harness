@@ -53,6 +53,7 @@
 | `policies` | фразы отложенной находки сверх комплекта ([политики](#политики-проекта)) | хук текстов |
 | `setup.snapshot` | команды Bash подготовки снапшота окружения | `cloud-setup.sh` |
 | `setup.session` | команды Bash старта сессии сверх снапшота | `ensure-repo-deps.sh --steps` и `--only-steps`: хук старта удаленной сессии, `.cursor/start.sh --steps` |
+| `setup.kitCopy` | `true`: `.harness/kit` - копия сборки, а не ссылка на кеш (контекст `docker build`) | `.harness/ah.py install` |
 
 Обязательны `project`, `git` и `modules`; `apps` без приложений не пишется. Форму манифеста задают
 `MANIFEST` в [`manifest_defaults.py`](../../payload/.harness/lib/manifest_defaults.py) и настройки модулей каталога
@@ -423,7 +424,7 @@ methodology с настройкой `tools` расширения `ci/issue` ил
 агентов, а перенос правил идет из всех трех каталогов. Ссылки ставит [`agent_links.py`](../../payload/.harness/lib/agent_links.py): неверную
 заменяет, ссылку на исчезнувшее правило удаляет. В git ссылки не попадают: в свежем клоне их ставит первая
 установка слоя - `python3 .harness/ah.py install` или `install` окружения Cursor Cloud; хуки агентов без
-ссылки `.harness/kit` молчат. На Windows без права на символическую ссылку ставится junction для каталога и жесткая ссылка
+`.harness/kit` молчат. На Windows без права на символическую ссылку ставится junction для каталога и жесткая ссылка
 для файла.
 
 Отказ ссылок в `ah install` называется и установку не останавливает. Отказ на старте сессии останавливает

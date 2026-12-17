@@ -272,7 +272,8 @@ MANIFEST = {
         **RULE, "enabled": ENABLED, "settings": {"shape": "object"}}}},
     "policies": {"shape": "object", "properties": {"findings": {"shape": "object", "properties": {"defer": TEXTS}}}},
     "setup": {"shape": "object", "properties": {"snapshot": {"shape": "texts", "pattern": COMMAND["pattern"]},
-                                                "session": {"shape": "texts", "pattern": COMMAND["pattern"]}}},
+                                                "session": {"shape": "texts", "pattern": COMMAND["pattern"]},
+                                                "kitCopy": {"shape": "flag"}}},
 }
 
 

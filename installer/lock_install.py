@@ -19,7 +19,7 @@ from pathlib import Path
 from .catalog import effective, load_catalog
 from .documents import block_of, json_text, markers
 from .render import plan
-from .resources import (GITHOOKS, GITIGNORE, KIT_LINK, KIT_MANIFEST, POSIX_MODES, PROJECT, Refusal, agent_links, git, kit_path, kit_place, kit_root, link_of, load_json, loader,
+from .resources import (GITHOOKS, GITIGNORE, KIT_LINK, KIT_MANIFEST, POSIX_MODES, PROJECT, SETUP, Refusal, agent_links, git, kit_path, kit_place, kit_root, link_of, load_json, loader,
                         msg, payload_module, prefixes, repository, say, sha256, visible_path)
 from .state import Installer
 from .verify import installed_kit
@@ -278,7 +278,11 @@ def retired(root: Path, paths, keep: set[str]) -> list[str]:
     return gone
 
 
-def place_files(root: Path, every: list, kit: dict, tree: str, ignored: list[str] | None) -> Installer:
+def kit_copied(project: dict) -> bool:
+    return (project.get(SETUP) or {}).get("kitCopy") is True
+
+
+def place_files(root: Path, every: list, kit: dict, tree: str, ignored: list[str] | None, copied: bool) -> Installer:
     items = relinked([item for item in every if item.place == "lock"])
     record = record_path(root)
     previous = recorded(record)
@@ -297,7 +301,7 @@ def place_files(root: Path, every: list, kit: dict, tree: str, ignored: list[str
         else:
             links.append(link)
     exclude(root, links, ignored)
-    loader().linked(root / KIT_LINK, build)
+    loader().linked(root / KIT_LINK, build, copied)
     for link in links:
         target = root / kit_path(link)
         if agent_links().current(root / link, target):
@@ -333,9 +337,9 @@ def layer_checked(root: Path, every: list) -> None:
 
 
 def placed_layer(root: Path, every: list, kit: dict, tree: str, quiet: bool = False, warned: bool = True,
-                 ignored: list[str] | None = None) -> Installer:
+                 ignored: list[str] | None = None, copied: bool = False) -> Installer:
     with serialized(root):
-        installer = place_files(root, every, kit, tree, ignored)
+        installer = place_files(root, every, kit, tree, ignored, copied)
         moved = subprocess.run([sys.executable, str(root / kit_path(AGENT_RULES))], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if not quiet:
             print(moved.stdout, end="")
@@ -355,7 +359,7 @@ def install(args: argparse.Namespace) -> int:
     project = effective(load_json(root / PROJECT, msg("no_project", root / PROJECT)))
     every = plan(kit_root(), kit, load_catalog(), project, root, lock)
     layer_checked(root, every)
-    installer = placed_layer(root, every, kit, lock["kit"].get("tree", ""))
+    installer = placed_layer(root, every, kit, lock["kit"].get("tree", ""), copied=kit_copied(project))
     git(root, "config", "core.hooksPath", GITHOOKS, check=False)
     if installer.report:
         updated = sum(1 for _, state in installer.report if state == msg("state_updated"))
