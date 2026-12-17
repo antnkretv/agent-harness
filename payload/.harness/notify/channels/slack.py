@@ -77,7 +77,7 @@ def deliver() -> int:
     token = setting(EXTENSION, "token", "")
     if not token:
         return SKIPPED
-    channel = setting(EXTENSION, "channel", "")
+    channel = setting(EXTENSION, "channels", {}).get(os.environ["NOTIFY_KIND"]) or setting(EXTENSION, "channel", "")
     template = setting(EXTENSION, "thread", "")
     message = {"channel": channel, "text": f"{heading(os.environ['NOTIFY_TITLE'])}\n\n{mrkdwn(os.environ['NOTIFY_BODY'])}"}
     if template and os.environ.get("NOTIFY_THREAD_KEY"):

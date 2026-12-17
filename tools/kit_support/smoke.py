@@ -50,7 +50,8 @@ SELF_TESTS = (("self_manifest", ["bash", ".harness/tests/manifest.sh"]),
               ("self_agent_failure", [sys.executable, ".harness/tests/agent-failure.py"]),
               ("self_trusted_tree", [sys.executable, ".harness/tests/trusted-tree.py"]),
               ("self_review_wait", [sys.executable, ".harness/tests/review-wait.py"]),
-              ("self_agent_permissions", [sys.executable, ".harness/tests/agent-permissions.py"]))
+              ("self_agent_permissions", [sys.executable, ".harness/tests/agent-permissions.py"]),
+              ("self_notify_slack", [sys.executable, ".harness/tests/notify-slack.py"]))
 
 ENV = {**{key: value for key, value in os.environ.items() if key != "HARNESS_AGENT_RUN"
           and not key.startswith("HARNESS_TASK_") and not key.endswith("_TOKEN")
@@ -663,6 +664,18 @@ class Smoke:
         """Обновление до следующей версии ставит ее файлы, а повторный apply ничего не меняет."""
         written = self.read_json(PROJECT)["rules"]["pr-size"].get("settings", {})
         self.check("defaults_written", {"files", "lines"} <= set(written))
+        project = self.read_json(PROJECT)
+        project["git"]["extensions"]["github"].setdefault("settings", {})["token"] = {"secret": "KIT_WRITE_TOKEN"}
+        self.write_json(PROJECT, project)
+        renamed = run(self.apply(), self.repo).returncode == 0 and "secrets.KIT_WRITE_TOKEN" in self.read(".github/workflows/issue.yml") \
+            and not any("secrets.GH_TOKEN" in path.read_text(encoding="utf-8") for path in (self.repo / ".github/workflows").glob("*.yml"))
+        listed = run([sys.executable, "-c", "import sys; sys.path.insert(0, '.harness/kit/lib'); import manifest; "
+                                            "print(manifest.secrets('git/github'))"], self.repo).stdout
+        self.check("secret_name_set", renamed and "KIT_WRITE_TOKEN" in listed and "GH_TOKEN" not in listed)
+        project["git"]["extensions"]["github"]["settings"]["token"] = {"secret": "GITHUB_PAT"}
+        self.write_json(PROJECT, project)
+        self.check("secret_name_reserved", run(self.apply(), self.repo).returncode != 0)
+        self.restore()
         self.write(".github/workflows/project-check.yml", "on: workflow_call\n")
         self.write(".github/workflows/own.yml", "env:\n  HARNESS_PYTHON: .venv/bin/python\n")
         retired = run(self.apply(), self.repo).stdout

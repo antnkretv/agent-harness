@@ -636,8 +636,6 @@ def own_off(s: Session, holder: str) -> bool:
 def holder_settings(s: Session, prefix: str, specs: dict, paths: frozenset[str]) -> dict:
     values = {}
     for key, meta in manifest_defaults().settings_in_force(specs, paths).items():
-        if meta.get("fixed"):
-            continue
         found = s.value(f"{prefix}.{key}", setting_parser(prefix, key, meta), meta.get("default", MISSING),
                         decision=meta["kind"] == "decision")
         if found is not MISSING and not (found == "" and meta["kind"] == "fact" and "default" not in meta):

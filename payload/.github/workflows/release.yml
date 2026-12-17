@@ -125,7 +125,7 @@ jobs:
         env:
           TAG: ${{ needs.plan.outputs.tag }}
           SHA: ${{ needs.plan.outputs.sha }}
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GH_TOKEN: ${{ secrets.{{git.extensions.github.settings.token.secret}} }}
         run: >-
           "$GITHUB_WORKSPACE/.harness/hooks/python.cmd" .harness/kit/scripts/release.py back-merge --tag "$TAG" --ref "$SHA"
 

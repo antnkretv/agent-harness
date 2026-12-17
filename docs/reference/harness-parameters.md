@@ -194,7 +194,7 @@ workspace - корень. Там идут `npm ci` и выбор npm по `devEn
 | `GITLAB_TOKEN` | `git/gitlab` | токен GitLab с правом `api` для вызовов поставщика кода |
 | `JIRA_TOKEN` | `tracker/jira` | необязательный токен Jira для чтения задач |
 
-Имена секретов модулей фиксирует комплект, манифест их не задает.
+Имена секретов модулей задают настройки манифеста с этими значениями по умолчанию; `GITLAB_TOKEN` у GitLab - переменная с этим именем.
 
 ### Окружение облачного агента
 
@@ -300,6 +300,7 @@ exit 0
 | `git.releaseBranch` | `decision` | `text` | ветка релиза, отличная от базовой |
 | `git/github.repo` | `fact` | `text` | репозиторий `owner/name` из `origin`, обязательно |
 | `git/github.url` | `decision` | `text` | сервер GitHub или GitHub Enterprise, в CI - `GITHUB_SERVER_URL` |
+| `git/github.token` | `decision` | `text` | имя секрета токена записи в CI, по умолчанию `GH_TOKEN` |
 | `git/gitlab.project` | `fact` | `text` | путь проекта `group/[subgroup/]name` из `origin`, обязательно |
 | `git/gitlab.url` | `fact` | `text` | адрес сервера из `origin`, по умолчанию `https://gitlab.com` |
 | `git/github.runners` | `decision` | `object` | метки `runs-on` по виду задания, по умолчанию `ubuntu-latest`; вид пишется при своем расширении или модуле (`keyRequires`): `gates` - `ci/gates`, `review` - `ci/review`, `issue` - `ci/issue`, `alerts` - `ci/alerts`, `release` - `release` |
@@ -348,6 +349,7 @@ Codex с входом ChatGPT требует свой раннер: `CODEX_HOME/
 | `tracker/jira.projects` | `decision` | `texts` | ключи проектов Jira, первый - для новых задач |
 | `tracker/jira.user` | `decision` | `text` | почта учетной записи Jira Cloud для токена API |
 | `tracker/jira.issueType` | `decision` | `text` | тип задач конвейера, по умолчанию `Task` |
+| `tracker/jira.token` | `decision` | `text` | имя секрета токена Jira, по умолчанию `JIRA_TOKEN` |
 
 Задача трекера Jira - ключ `PROJ-123`, ветка задачи по шаблону `branch/name`, например
 `feat/PROJ-123-слаг` или `feature/PROJ-123-слаг`. Связь запроса с задачей - ключ в описании: `Closes PROJ-123`
@@ -504,6 +506,7 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 | `ci/alerts.agent` | `decision` | `choice` | агент разбора в CI, один из `agents.extensions` |
 | `ci/alerts.grafana` | `decision` | `text` | адрес Grafana для алертов и прокси телеметрии, обязательно |
 | `ci/alerts.alertmanager` | `decision` | `text` | источник Alertmanager в Grafana для ссылок issue |
+| `ci/alerts.auth` | `decision` | `text` | имя секрета учетных данных маршрута Grafana, по умолчанию `GRAFANA_TRIAGE_AUTH` |
 | `ci/alerts.header` | `decision` | `text` | заголовок маршрута раннера у запроса с учетными данными |
 | `ci/alerts.pathsFile` | `fact` | `text` | Python-файл словаря `GRAFANA_OPS_PATHS` путей маршрута |
 | `ci/alerts.environment` | `decision` | `text` | окружение GitHub Actions заданий отбора и разбора; у GitLab - `harness` |
@@ -629,9 +632,11 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 
 | Настройка | Вид | Форма | Что задает |
 | --- | --- | --- | --- |
-| `notifications.events` | `decision` | `object` | каналы по видам уведомлений `release` и `alerts` |
+| `notifications.events` | `decision` | `object` | каналы по видам уведомлений `release` и `alerts`; вид без маршрута уходит во все включенные каналы |
 | `notifications/forge.onFailure` | `decision` | `choice` | отказ доставки: `fatal` или `warn` |
-| `notifications/slack.channel` | `decision` | `text` | канал Slack: литерал или переменная окружения |
+| `notifications/slack.channel` | `decision` | `text` | общий канал Slack: литерал или переменная окружения |
+| `notifications/slack.channels` | `decision` | `object` | канал Slack по виду уведомления `release` или `alerts`, без вида - общий |
+| `notifications/slack.token` | `decision` | `text` | имя секрета токена бота, по умолчанию `SLACK_BOT_TOKEN` |
 | `notifications/slack.onFailure` | `decision` | `choice` | отказ доставки: `fatal` или `warn` |
 | `notifications/slack.thread` | `decision` | `text` | регулярное выражение сообщения-треда, `{}` - ключ треда |
 

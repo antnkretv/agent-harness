@@ -194,7 +194,8 @@ def shape_problems(value, spec: dict, where: str) -> list[str]:
     if isinstance(value, dict) and value.keys() & {"secret", "env"} and set(sources) - {"literal"}:
         kind = "secret" if "secret" in value else "env"
         if kind not in sources or set(value) - {kind, "default" if kind == "env" else kind} \
-                or not isinstance(value[kind], str) or not re.fullmatch(ENV_NAME, value[kind]):
+                or not isinstance(value[kind], str) or not re.fullmatch(ENV_NAME, value[kind]) \
+                or kind == "secret" and value[kind].startswith("GITHUB_"):
             return [msg("shape_value", where, json.dumps(value, ensure_ascii=False), f"{{{kind}: {ENV_NAME}}}")]
         return shape_problems(value["default"], {**spec, "sources": ["literal"]}, where) if "default" in value else []
     shape = spec["shape"] if "literal" in sources else "/".join(sources)
@@ -231,7 +232,7 @@ def shape_problems(value, spec: dict, where: str) -> list[str]:
 
 
 def _holder(spec: dict, extensions: dict | None = None, flag: bool = True) -> dict:
-    settings = {key: meta for key, meta in (spec.get("settings") or {}).items() if not meta.get("fixed")}
+    settings = {key: meta for key, meta in (spec.get("settings") or {}).items()}
     properties = {"settings": {"shape": "object", "properties": settings,
                                "required": any(meta.get("required") and "default" not in meta for meta in settings.values())}}
     if flag:

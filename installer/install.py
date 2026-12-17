@@ -155,7 +155,7 @@ def filled_defaults(root: Path, data: dict, catalog: dict) -> dict | None:
             continue
         values = holder.get("settings") if isinstance(holder.get("settings"), dict) else {}
         missing = {key: value for key, value in manifest_defaults().setting_defaults(specs, paths).items()
-                   if not specs[key].get("fixed") and key not in values}
+                   if key not in values}
         if missing:
             holder["settings"] = {**values, **missing}
             added = True
