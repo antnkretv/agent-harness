@@ -33,6 +33,7 @@ from ci_common import (  # noqa: E402
     get_list,
     harness_file,
     heading_anchor,
+    ignored,
     kit_owned,
     linked,
     msg,
@@ -446,6 +447,7 @@ def check_instruction_locations(files: list[str]) -> list[str]:
     return [
         path for path in files
         if "/" in path and os.path.basename(path) in CENTRAL_INSTRUCTION_NAMES and path not in KIT_INSTRUCTIONS
+        and not ignored(path)
     ]
 
 
@@ -682,7 +684,7 @@ def agents() -> int:
         (msg("docs_title_link_texts"), check_link_texts(files), msg("docs_hint_link_texts")),
         (msg("docs_title_rules"), rules, msg("docs_hint_rules")),
         (msg("docs_title_limits"), check_instruction_limits(
-            [f for f in every if in_docs_area(f) and os.path.basename(f) in CENTRAL_INSTRUCTION_NAMES]),
+            [f for f in every if in_docs_area(f) and os.path.basename(f) in CENTRAL_INSTRUCTION_NAMES and not ignored(f)]),
          msg("docs_hint_limits")),
         (msg("docs_title_root_only"), check_instruction_locations(every), msg("docs_hint_root_only")),
     ]

@@ -621,6 +621,15 @@ class Smoke:
         self.expect("cursor_agents_rule", [sys.executable, check + "check-agent-files.py"], -1,
                     reason=".agents/rules/legacy.mdc")
         self.restore()
+        nested = "vendor/kit/AGENTS.md"
+        self.write(nested, "# Vendor\n")
+        run(["git", "add", "--", nested], self.repo)
+        self.expect("nested_instructions", [sys.executable, check + "check-agent-files.py"], -1, reason=nested)
+        manifest = self.read_json(PROJECT)
+        self.write_json(PROJECT, {**manifest, "ignored": [*manifest.get("ignored", []), "vendor/**"]})
+        done = run([sys.executable, check + "check-agent-files.py"], self.repo)
+        self.check("nested_instructions_ignored", nested not in done.stdout + done.stderr)
+        self.restore()
         manifest = self.read_json(PROJECT)
         manifest["rules"] = {"adr-reference": {"enabled": "false"}}
         self.write_json(PROJECT, manifest)
