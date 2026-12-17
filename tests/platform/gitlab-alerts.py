@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Разбор алертов на GitLab глазами адаптера площадки.
 
-Отбор записывает в issue прогон, который ведет разбор, а задания разбора идут дочерним конвейером: прогон
+Отбор идет по расписанию, которое заводит forge-setup, и записывает в issue прогон, который ведет разбор, а задания разбора идут дочерним конвейером: прогон
 разбора - родительский конвейер отбора. Занятость прогона и готовность PR разбора адаптер читает у площадки,
 ответ которой здесь дает заглушка.
 
@@ -71,6 +71,31 @@ statuses["review/code"] = forge.Check("review/code", "pending", "https://gitlab.
                                       "status", "")
 report("статус круга своей учетной записи от конвейера проекта - ревью запрошено", (True, False),
        (code.review_requested(5, "abc"), code.review_requested(5, "def")))
+
+sent: list = []
+code = gitlab_adapter.GitLabForge({"project": "group/project", "url": "https://gitlab.example.com"})
+code.trusted_branch = lambda event=None: "develop"
+code.user = "bot"
+code._request = lambda method, path, payload=None, ok=(200,), raw=False: sent.append((method, path, payload)) or {"id": 4}
+schedules: list = []
+code._pages = lambda path: schedules
+report("расписание отбора заводится на базовой ветке с переменными разбора", ("bot", [
+    ("POST", "pipeline_schedules", {"description": "harness-alerts", "ref": "develop", "cron": "*/10 * * * *", "active": True}),
+    ("POST", "pipeline_schedules/4/variables", {"key": "HARNESS_PIPELINE", "value": "1"}),
+    ("POST", "pipeline_schedules/4/variables", {"key": "HARNESS_ALERTS", "value": "1"})]), (code.ensure_alerts_schedule(), sent))
+sent.clear()
+schedules.append({"id": 4, "description": "harness-alerts"})
+details = {"id": 4, "ref": "develop", "cron": "*/10 * * * *", "active": True, "owner": {"username": "owner"},
+           "variables": [{"key": "HARNESS_PIPELINE"}, {"key": "HARNESS_ALERTS"}]}
+code._request = lambda method, path, payload=None, ok=(200,), raw=False: sent.append((method, path, payload)) or details
+report("заведенное расписание не дублируется", ("owner", [("GET", "pipeline_schedules/4", None)]),
+       (code.ensure_alerts_schedule(), sent))
+sent.clear()
+details.update(active=False, variables=[{"key": "HARNESS_PIPELINE"}])
+code.ensure_alerts_schedule()
+report("выключенное расписание без переменной разбора чинится", [
+    ("GET", "pipeline_schedules/4", None), ("PUT", "pipeline_schedules/4", {"ref": "develop", "cron": "*/10 * * * *", "active": True}),
+    ("POST", "pipeline_schedules/4/variables", {"key": "HARNESS_ALERTS", "value": "1"})], sent)
 
 print()
 if failed:

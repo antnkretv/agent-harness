@@ -109,6 +109,19 @@ def ensure_event_hook() -> int:
     return 0
 
 
+def ensure_alerts_schedule() -> int:
+    if "ci/alerts" not in module_paths():
+        return 0
+    try:
+        owner = forge.ensure_alerts_schedule()
+    except forge.ForgeError as error:
+        print(msg("setup_alerts_schedule_manual", error), file=sys.stderr)
+        return 1
+    if owner:
+        print(msg("setup_alerts_schedule", owner))
+    return 0
+
+
 def main() -> int:
     argparse.ArgumentParser().parse_args()
     print_secrets()
@@ -122,6 +135,7 @@ def main() -> int:
         return UNCHECKED if isinstance(error, forge.ForgeUnavailable) else 1
     secrets_missing = check_secrets()
     failed += ensure_event_hook()
+    failed += ensure_alerts_schedule()
     try:
         problems = forge.setup_problems()
     except forge.ForgeError as error:

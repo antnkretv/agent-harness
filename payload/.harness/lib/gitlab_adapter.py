@@ -23,6 +23,7 @@ LABEL_COLOR = "#428BCA"
 MAX_DESCRIPTION = 255
 DEVELOPER = 30
 HOOK = "harness-events"
+ALERTS_SCHEDULE, ALERTS_CRON = "harness-alerts", "*/10 * * * *"
 TOKEN_MIN = 20
 DOTENV = "harness.env"
 CARRIED = ("api", "web", "pipeline")
@@ -626,6 +627,21 @@ class GitLabForge(forge.Forge):
             if hook.get("id") != kept.get("id"):
                 self._request("DELETE", f"hooks/{hook['id']}", ok=(200, 204))
         return str((trigger.get("owner") or {}).get("username") or self.login())
+
+    def ensure_alerts_schedule(self) -> str:
+        wanted = {"ref": self.trusted_branch(), "cron": ALERTS_CRON, "active": True}
+        found = next((item for item in self._pages("pipeline_schedules") if item.get("description") == ALERTS_SCHEDULE), None)
+        if found is None:
+            found = self._request("POST", "pipeline_schedules", {"description": ALERTS_SCHEDULE, **wanted}, ok=(200, 201))
+        else:
+            found = self._request("GET", f"pipeline_schedules/{found['id']}")
+            if any(found.get(key) != value for key, value in wanted.items()):
+                self._request("PUT", f"pipeline_schedules/{found['id']}", wanted)
+        present = {item.get("key") for item in found.get("variables") or []}
+        for key in (MARK, "HARNESS_ALERTS"):
+            if key not in present:
+                self._request("POST", f"pipeline_schedules/{found['id']}/variables", {"key": key, "value": "1"}, ok=(200, 201))
+        return str((found.get("owner") or {}).get("username") or self.login())
 
     def _api(self) -> str:
         return (os.environ.get("CI_API_V4_URL") or f"{self.server()}/api/v4").rstrip("/")

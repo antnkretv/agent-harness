@@ -346,6 +346,9 @@ class Forge:
     def ensure_event_hook(self) -> str:
         return ""
 
+    def ensure_alerts_schedule(self) -> str:
+        return ""
+
     def owner_steps(self) -> str:
         return ""
 

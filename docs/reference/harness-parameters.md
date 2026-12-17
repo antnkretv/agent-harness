@@ -495,8 +495,8 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 переоткрывает задачи. Расширение ставит конвейер `alerts.yml`, у GitLab еще `alerts-triage.yml` дочернего
 конвейера разбора, `alerts.py` и промпт агента. Отбор читает алерты через Grafana и ведет задачу на ключ
 алерта; агент читает Prometheus, Loki и Tempo через прокси той же Grafana по путям маршрута раннера ([как
-идет разбор](#как-идет-разбор)). У GitLab отбор поднимает расписание на `git.settings.baseBranch` с
-переменными `HARNESS_PIPELINE=1` и `HARNESS_ALERTS=1`, повтор - ручной конвейер с ними и
+идет разбор](#как-идет-разбор)). У GitLab отбор поднимает расписание `harness-alerts`, которое заводит `forge-setup.py`, на
+`git.settings.baseBranch` с переменными `HARNESS_PIPELINE=1` и `HARNESS_ALERTS=1`, повтор - ручной конвейер с ними и
 `HARNESS_ALERTS_ISSUE=<номер>`. Токен записи агента - `GH_TOKEN` или `GITLAB_TOKEN`.
 
 | Настройка | Вид | Форма | Что задает |
