@@ -1,0 +1,204 @@
+<mxfile host="drawio" agent="agent-harness diagrams" version="24.7.17">
+  <diagram id="ci-trust" name="Доверие в CI">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2100" pageHeight="1300" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="Доверие в CI на GitHub: три файла и статус &lt;font face=&quot;Courier New&quot;&gt;ah/ready&lt;/font&gt;" style="text;html=1;whiteSpace=wrap;fontSize=24;align=left;verticalAlign=middle;fontColor=#333333;spacing=2;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="Три файла CI ставит &lt;font face=&quot;Courier New&quot;&gt;cicd.github-actions&lt;/font&gt;. Гарантию дают доверенные задания: они берут настройки из базовой ветки и код PR не исполняют. PR без метки &lt;font face=&quot;Courier New&quot;&gt;ah&lt;/font&gt; комплект игнорирует." style="text;html=1;whiteSpace=wrap;fontSize=13;align=left;verticalAlign=middle;fontColor=#333333;spacing=2;" vertex="1" parent="1">
+          <mxGeometry x="40" y="60" width="1600" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="g_dev" value="Машина разработчика: хуки не защита" style="swimlane;html=1;whiteSpace=wrap;startSize=50;fontSize=13;fontStyle=1;fillColor=#f5f5f5;strokeColor=#666666;swimlaneFillColor=#fafafa;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="1">
+          <mxGeometry x="40" y="140" width="300" height="720" as="geometry" />
+        </mxCell>
+        <mxCell id="g_pr" value="GitHub: PR" style="swimlane;html=1;whiteSpace=wrap;startSize=50;fontSize=13;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#f2f7fd;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="1">
+          <mxGeometry x="440" y="140" width="280" height="720" as="geometry" />
+        </mxCell>
+        <mxCell id="g_u" value="Недоверенное задание&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;.github/workflows/ah.yml&lt;/font&gt;" style="swimlane;html=1;whiteSpace=wrap;startSize=50;fontSize=13;fontStyle=1;fillColor=#f8cecc;strokeColor=#b85450;swimlaneFillColor=#fdf1f0;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="1">
+          <mxGeometry x="820" y="140" width="320" height="720" as="geometry" />
+        </mxCell>
+        <mxCell id="g_t" value="Доверенное задание&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;.github/workflows/ah-ready.yml&lt;/font&gt;" style="swimlane;html=1;whiteSpace=wrap;startSize=50;fontSize=13;fontStyle=1;fillColor=#d5e8d4;strokeColor=#82b366;swimlaneFillColor=#f1f8f0;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="1">
+          <mxGeometry x="1240" y="140" width="360" height="720" as="geometry" />
+        </mxCell>
+        <mxCell id="g_s" value="Итог" style="swimlane;html=1;whiteSpace=wrap;startSize=50;fontSize=13;fontStyle=1;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#fffbec;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="1">
+          <mxGeometry x="1700" y="140" width="300" height="720" as="geometry" />
+        </mxCell>
+        <mxCell id="a_open" value="&lt;b&gt;Шаг &lt;font face=&quot;Courier New&quot;&gt;publish&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;действие &lt;font face=&quot;Courier New&quot;&gt;git.open-change&lt;/font&gt;: черновой PR с меткой &lt;font face=&quot;Courier New&quot;&gt;ah&lt;/font&gt;&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#666666;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="g_dev">
+          <mxGeometry x="20" y="70" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="a_agent" value="&lt;b&gt;Агент в запуске&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;публикует только через шаги pipeline&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#f5f5f5;strokeColor=#666666;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="g_dev">
+          <mxGeometry x="20" y="180" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="a_hook" value="&lt;b&gt;Правило хуков: &lt;font face=&quot;Courier New&quot;&gt;deny&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;отклоняет публикацию на git-хостинг в обход действий модулей, например &lt;font face=&quot;Courier New&quot;&gt;gh pr create&lt;/font&gt; из оболочки агента&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#b85450;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="g_dev">
+          <mxGeometry x="20" y="290" width="260" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="a_note" value="Хуки и локальные проверки сообщают о нарушении раньше, но их можно обойти. Локальный журнал автора статус не дает." style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=top;fontColor=#555555;spacing=2;" vertex="1" parent="g_dev">
+          <mxGeometry x="20" y="440" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p_ah" value="&lt;b&gt;PR с меткой &lt;font face=&quot;Courier New&quot;&gt;ah&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;черновой PR pipeline&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=2;" vertex="1" parent="g_pr">
+          <mxGeometry x="20" y="70" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p_other" value="&lt;b&gt;PR без метки &lt;font face=&quot;Courier New&quot;&gt;ah&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;открыт вне pipeline&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#666666;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="g_pr">
+          <mxGeometry x="20" y="290" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p_ignored" value="&lt;b&gt;Комплект его игнорирует&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;проверок комплекта нет, статус &lt;font face=&quot;Courier New&quot;&gt;ah/ready&lt;/font&gt; не публикуется. Метку &lt;font face=&quot;Courier New&quot;&gt;ah&lt;/font&gt; человек ставит сам: PR получает гейты по диффу и вердикт ревью&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#666666;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="g_pr">
+          <mxGeometry x="20" y="400" width="240" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="u_code" value="&lt;b&gt;Код головы PR&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;без секретов, токен только на чтение&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#b85450;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="g_u">
+          <mxGeometry x="20" y="70" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="u_gates" value="&lt;b&gt;&lt;font face=&quot;Courier New&quot;&gt;ah ci&lt;/font&gt;: проверки и гейты&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;все, что исполняет код PR&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#b85450;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="g_u">
+          <mxGeometry x="20" y="180" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="u_log" value="&lt;b&gt;Итог и журнал запуска&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;выкладываются артефактом&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#b85450;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="g_u">
+          <mxGeometry x="20" y="290" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="t_base" value="&lt;b&gt;Код и &lt;font face=&quot;Courier New&quot;&gt;.ah/&lt;/font&gt; базовой ветки&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;&lt;font face=&quot;Courier New&quot;&gt;lock.json&lt;/font&gt; базовой ветки, секреты&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#82b366;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="g_t">
+          <mxGeometry x="20" y="70" width="320" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="t_ref" value="&lt;b&gt;Сверяет &lt;font face=&quot;Courier New&quot;&gt;ah.yml&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;файл в голове PR совпадает с эталоном версии, иначе статус не ставится&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#82b366;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="g_t">
+          <mxGeometry x="20" y="180" width="320" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="t_artifact" value="&lt;b&gt;Читает итог первого задания&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;артефакт через модуль &lt;font face=&quot;Courier New&quot;&gt;cicd&lt;/font&gt;&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#82b366;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="g_t">
+          <mxGeometry x="20" y="290" width="320" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="t_gates" value="&lt;b&gt;Повторяет гейты сам&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;&lt;font face=&quot;Courier New&quot;&gt;git/evidence-diff&lt;/font&gt; по диффу; &lt;font face=&quot;Courier New&quot;&gt;develop/requirements-*&lt;/font&gt; по задаче и телу PR, только для PR с запуском&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#82b366;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="g_t">
+          <mxGeometry x="20" y="400" width="320" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="t_review" value="&lt;b&gt;Учитывает ревью&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;вердикт круга ревью в CI или одобрение PR человеком, закрытые треды&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#82b366;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="g_t">
+          <mxGeometry x="20" y="510" width="320" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="s_when" value="&lt;b&gt;&lt;font face=&quot;Courier New&quot;&gt;success&lt;/font&gt;&lt;/b&gt;: круг ревью в CI одобрил PR, треды закрыты, проверки и гейты прошли.&lt;br&gt;&lt;br&gt;&lt;b&gt;&lt;font face=&quot;Courier New&quot;&gt;pending&lt;/font&gt;&lt;/b&gt; &quot;ждет одобрения человека&quot;: &lt;font face=&quot;Courier New&quot;&gt;review: local&lt;/font&gt;, &lt;font face=&quot;Courier New&quot;&gt;rounds: 0&lt;/font&gt; или круги ревью без одобрения. Одобрение PR человеком на git-хостинге переводит статус в &lt;font face=&quot;Courier New&quot;&gt;success&lt;/font&gt;.&lt;br&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;checks: none&lt;/font&gt; статус не меняет: проверки в CI идут на любом PR с меткой &lt;font face=&quot;Courier New&quot;&gt;ah&lt;/font&gt;." style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#d6b656;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="g_s">
+          <mxGeometry x="20" y="70" width="260" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="s_status" value="&lt;b&gt;Commit status &lt;font face=&quot;Courier New&quot;&gt;ah/ready&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;ставит только доверенное задание и только для PR с меткой &lt;font face=&quot;Courier New&quot;&gt;ah&lt;/font&gt;&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fff2cc;strokeColor=#d6b656;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=2;" vertex="1" parent="g_s">
+          <mxGeometry x="20" y="510" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="s_protect" value="&lt;b&gt;Защита ветки&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;требовать &lt;font face=&quot;Courier New&quot;&gt;ah/ready&lt;/font&gt; решает команда; &lt;font face=&quot;Courier New&quot;&gt;ah doctor&lt;/font&gt; сообщает состояние&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#666666;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="g_s">
+          <mxGeometry x="20" y="620" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="g_run" value="Доверенное задание &lt;font face=&quot;Courier New&quot;&gt;.github/workflows/ah-run.yml&lt;/font&gt;: строки таблицы &lt;font face=&quot;Courier New&quot;&gt;triggers&lt;/font&gt;" style="swimlane;html=1;whiteSpace=wrap;startSize=30;fontSize=13;fontStyle=1;fillColor=#d5e8d4;strokeColor=#82b366;swimlaneFillColor=#f1f8f0;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="1">
+          <mxGeometry x="40" y="900" width="1960" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="run_ev" value="&lt;b&gt;События строк &lt;font face=&quot;Courier New&quot;&gt;triggers&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;метка на PR, комментарий с упоминанием агента, расписание, ручной запуск, выпуск&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#82b366;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="g_run">
+          <mxGeometry x="20" y="50" width="440" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="run_job" value="&lt;b&gt;Код и &lt;font face=&quot;Courier New&quot;&gt;.ah/&lt;/font&gt; базовой ветки, секреты&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;ключ агента, токен записи, секреты окружений. Файл генерирует &lt;font face=&quot;Courier New&quot;&gt;ah sync&lt;/font&gt; из &lt;font face=&quot;Courier New&quot;&gt;triggers&lt;/font&gt;: расписание GitHub читает только из файла&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#82b366;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="g_run">
+          <mxGeometry x="560" y="50" width="560" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="run_pipe" value="&lt;b&gt;&lt;font face=&quot;Courier New&quot;&gt;ah ci&lt;/font&gt; запускает pipeline строки&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;&lt;font face=&quot;Courier New&quot;&gt;review&lt;/font&gt; по метке, &lt;font face=&quot;Courier New&quot;&gt;develop&lt;/font&gt; или &lt;font face=&quot;Courier New&quot;&gt;reply&lt;/font&gt; по комментарию, &lt;font face=&quot;Courier New&quot;&gt;diagnose&lt;/font&gt; по расписанию, &lt;font face=&quot;Courier New&quot;&gt;release&lt;/font&gt; вручную, &lt;font face=&quot;Courier New&quot;&gt;deploy&lt;/font&gt; по выпуску&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#82b366;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="g_run">
+          <mxGeometry x="1220" y="50" width="720" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="legend" value="Обозначения" style="swimlane;html=1;whiteSpace=wrap;startSize=26;fontSize=12;fontStyle=1;fillColor=#f5f5f5;strokeColor=#666666;swimlaneFillColor=#fafafa;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1120" width="1100" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="lga0" value="" style="ellipse;fillColor=#333333;strokeColor=none;" vertex="1" parent="legend">
+          <mxGeometry x="20" y="50" width="10" height="10" as="geometry" />
+        </mxCell>
+        <mxCell id="lgb0" value="" style="ellipse;fillColor=none;strokeColor=none;" vertex="1" parent="legend">
+          <mxGeometry x="100" y="50" width="10" height="10" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt0" value="ход работы" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=middle;fontColor=#333333;spacing=2;" vertex="1" parent="legend">
+          <mxGeometry x="120" y="40" width="160" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="lga1" value="" style="ellipse;fillColor=#333333;strokeColor=none;" vertex="1" parent="legend">
+          <mxGeometry x="290" y="50" width="10" height="10" as="geometry" />
+        </mxCell>
+        <mxCell id="lgb1" value="" style="ellipse;fillColor=none;strokeColor=none;" vertex="1" parent="legend">
+          <mxGeometry x="370" y="50" width="10" height="10" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt1" value="отказ правила хуков" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=middle;fontColor=#333333;spacing=2;" vertex="1" parent="legend">
+          <mxGeometry x="390" y="40" width="160" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="lga2" value="" style="ellipse;fillColor=#333333;strokeColor=none;" vertex="1" parent="legend">
+          <mxGeometry x="560" y="50" width="10" height="10" as="geometry" />
+        </mxCell>
+        <mxCell id="lgb2" value="" style="ellipse;fillColor=none;strokeColor=none;" vertex="1" parent="legend">
+          <mxGeometry x="640" y="50" width="10" height="10" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt2" value="событие CI" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=middle;fontColor=#333333;spacing=2;" vertex="1" parent="legend">
+          <mxGeometry x="660" y="40" width="160" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="lga3" value="" style="ellipse;fillColor=#333333;strokeColor=none;" vertex="1" parent="legend">
+          <mxGeometry x="830" y="50" width="10" height="10" as="geometry" />
+        </mxCell>
+        <mxCell id="lgb3" value="" style="ellipse;fillColor=none;strokeColor=none;" vertex="1" parent="legend">
+          <mxGeometry x="910" y="50" width="10" height="10" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt3" value="чтение артефакта" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=middle;fontColor=#333333;spacing=2;" vertex="1" parent="legend">
+          <mxGeometry x="930" y="40" width="160" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="e_publish" value="через действие модуля" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="a_agent" target="a_open">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_bypass" value="в обход действий" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#b85450;strokeWidth=1.5;fontColor=#b85450;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="a_agent" target="a_hook">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_ignored" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="p_other" target="p_ignored">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_open" value="открывает" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="a_open" target="p_ah">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_u1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="u_code" target="u_gates">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_u2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="u_gates" target="u_log">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_trigger" value="событие PR" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="p_ah" target="u_code">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_base_t_ref" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t_base" target="t_ref">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_ref_t_artifact" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t_ref" target="t_artifact">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_artifact_t_gates" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t_artifact" target="t_gates">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_gates_t_review" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t_gates" target="t_review">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_artifact" value="артефакт" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#82b366;dashed=1;dashPattern=2 3;strokeWidth=1.5;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="u_log" target="t_artifact">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_wfrun" value="событие &lt;font face=&quot;Courier New&quot;&gt;workflow_run&lt;/font&gt;: первое задание завершилось" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;dashed=1;dashPattern=8 4;strokeWidth=1.5;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="g_u" target="g_t">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="980.0" y="120" />
+              <mxPoint x="1420.0" y="120" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_status" value="ставит статус" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="t_review" target="s_status">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_protect" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="s_status" target="s_protect">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_run1" value="событие" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;dashed=1;dashPattern=8 4;strokeWidth=1.5;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="run_ev" target="run_job">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_run2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="run_job" target="run_pipe">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lge0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="lga0" target="lgb0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lge1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#b85450;strokeWidth=1.5;fontColor=#b85450;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="lga1" target="lgb1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lge2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;dashed=1;dashPattern=8 4;strokeWidth=1.5;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="lga2" target="lgb2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lge3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#82b366;dashed=1;dashPattern=2 3;strokeWidth=1.5;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="lga3" target="lgb3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

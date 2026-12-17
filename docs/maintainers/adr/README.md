@@ -1,0 +1,17 @@
+# ADR agent-harness 2.0
+
+Решения, на которые опираются разработка и сопровождение 2.0. Принятый ADR не переписывают, его заменяет новый ADR со ссылкой на старый.
+
+| ADR | Решение |
+| --- | --- |
+| [0001](0001-parts-and-boundaries.md) | Части комплекта и границы |
+| [0002](0002-module-contract.md) | Контракт модуля |
+| [0003](0003-pipeline-format-and-runner.md) | Формат pipeline и исполнитель |
+| [0004](0004-acceptance-and-gates.md) | Приемка шага и гейты |
+| [0005](0005-iteration-limit-and-blocked.md) | Лимит итераций и `blocked` |
+| [0006](0006-human-in-the-loop.md) | Human-in-the-loop |
+| [0007](0007-silent-outside-run.md) | Комплект молчит без запуска |
+| [0008](0008-hook-events-and-agent-extension.md) | Общие события хуков и расширение агента |
+| [0009](0009-journal-and-events.md) | Журнал и события |
+| [0010](0010-methodology.md) | Методология как расширение |
+| [0011](0011-pipeline-customization.md) | Настройка pipeline проектом |
