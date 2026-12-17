@@ -139,7 +139,7 @@
       "delegate": ".agents/skills/ah-issue-dev/delegated-task.md",
       "flags": {"base": ".+", "review": "ci|local", "rounds": "0|[1-9][0-9]*|max", "merge": "human|agent", "checks": "ci|local|none", "plan": "(true)?", "worktree": "(true)?"}
     },
-    "ah-release": {"kind": "skill", "pipeline": "release", "workspace": "main", "module": "release/tag-flow", "flags": {"merge": "human|agent"}},
+    "ah-release": {"kind": "skill", "pipeline": "release", "workspace": "main", "module": "release/gitflow", "flags": {"merge": "human|agent"}},
     "issue": {"kind": "agent", "module": "ci/issue", "pipeline": "change", "workspace": "task", "until": ["draft-pr", "review"]}
   },
   "session": {

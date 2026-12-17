@@ -2,7 +2,7 @@
 
 > **Тип (Diataxis):** Справочник
 
-Релиз конвейером harness ставит модуль `release/tag-flow`, уведомления - модуль `notifications`
+Релиз конвейером harness ставит модуль `release/gitflow`, уведомления - модуль `notifications`
 ([параметры](harness-parameters.md#release)). Без модуля `release` порядок публикации задают CI проекта и
 его инструкция релиза. Шаги веток релиза и хотфикса - `.harness/kit/process.md` §11
 ([process.md §11](../../payload/.harness/process.md#11-релиз-и-хотфикс)).

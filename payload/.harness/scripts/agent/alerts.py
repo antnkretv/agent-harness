@@ -40,7 +40,7 @@ NAMES = 300
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 TRACE_ID = re.compile(r"[0-9a-fA-F]{1,32}")
 SPANS = 200
-RELEASES = "release/tag-flow"
+RELEASES = "release/gitflow"
 RELEASE_LINES = 40
 ROLLOUT = 3600
 

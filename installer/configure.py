@@ -709,7 +709,9 @@ def answers_from(project: dict, catalog: dict, installed: frozenset[str] = froze
                 found[f"modules.{name}"] = OFF
             continue
         found.update(holder_answers(f"modules.{name}", entry))
-        extensions = entry.get("extensions") if isinstance(entry.get("extensions"), dict) else {}
+        formerly = {meta["formerly"]: extension for extension, meta in spec.get("extensions", {}).items() if meta.get("formerly")}
+        extensions = {formerly.get(extension, extension): holder
+                      for extension, holder in (entry.get("extensions") if isinstance(entry.get("extensions"), dict) else {}).items()}
         for extension, holder in extensions.items():
             if isinstance(holder, dict):
                 found.update(holder_answers(f"modules.{name}.extensions.{extension}", holder))

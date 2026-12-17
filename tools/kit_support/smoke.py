@@ -730,8 +730,10 @@ class Smoke:
             role: {"enabled": True, "command": "true"} for role in ("format", "lint", "analyze", "architecture", "test")}}]
         for app in project["apps"]:
             app["entries"] = {role: dict(reversed(entry.items())) for role, entry in app["entries"].items()}
+        releases = project["modules"]["release"]["extensions"]
+        releases["tag-flow"] = releases.pop("gitflow")
         self.write_json(PROJECT, project)
-        self.commit("chore: исключения глоссария, манифест без ссылки на секрет")
+        self.commit("chore: манифест прежней версии: исключения глоссария, без ссылки на секрет, с tag-flow")
         done = run(self.upgrade(newer), self.repo)
         output = done.stdout + done.stderr
         self.check("update", done.returncode == 0)
@@ -745,6 +747,9 @@ class Smoke:
                    and ["x" * 60 not in line and "…" in line for line in listed if "localeDictionaries" in line] == [True])
         self.check("upgrade_secrets_named", installer_msg("remediation_secrets", "GH_TOKEN") in output)
         self.check("upgrade_entries_order", json.dumps(self.read_json(PROJECT)["apps"]) == json.dumps(project["apps"]))
+        releases = self.read_json(PROJECT)["modules"]["release"]["extensions"]
+        self.check("upgrade_renamed", list(releases) == ["gitflow"]
+                   and installer_msg("upgrade_renamed", "modules.release.extensions.tag-flow", "modules.release.extensions.gitflow") in output)
         self.installed = newer
         after = self.read_json(PROJECT)["rules"]["pr-size"].get("settings", {})
         self.check("update_kit_version", self.read(EDITED) == (newer / "payload" / EDITED).read_text(encoding="utf-8"))
