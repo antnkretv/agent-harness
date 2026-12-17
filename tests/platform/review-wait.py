@@ -41,10 +41,13 @@ guard = (text_templates.render("comment/review-guard", {"ReviewReasons": REASONS
          + "\n\n" + text_data.mark("comment/review-guard", {"Reasons": "1", "SHA": HEAD}))
 
 
-def failure(labels: tuple[str, ...], body: str, created: str, since: str = "2026-12-16T10:00:00Z", member: bool = True) -> str:
-    forge.notes = lambda number: [forge.Note(id="1", author="bot", member=member, created=created, body=body)]
-    context = SimpleNamespace(pull=SimpleNamespace(number=6, labels=labels))
-    return facts_review.round_failure(context, HEAD, facts_review.moment(since))
+def failure(labels: tuple[str, ...], body: str, created: str, since: str = "2026-12-16T10:00:00Z", member: bool = True,
+            later: float = 60, statuses: dict | None = None) -> str:
+    forge.notes = lambda number: [forge.Note(id="1", author="bot", member=member, created=created, body=body)] if body else []
+    forge.commit_results = lambda sha: statuses or {}
+    start = facts_review.moment(since)
+    context = SimpleNamespace(pull=SimpleNamespace(number=6, labels=labels), clock=lambda: start + later)
+    return facts_review.round_failure(context, HEAD, start)
 
 
 label = forge.review_label("failed")
@@ -52,9 +55,27 @@ print("review-wait.py - провал удаленного круга:")
 report("метка провала и заметка стража - причина по проходам", REASONS[2:],
        failure((label,), guard, "2026-12-16T10:05:00Z"))
 report("без метки провала круг еще идет", "", failure((), guard, "2026-12-16T10:05:00Z"))
-report("заметка прежнего круга не в счет", "", failure((label,), guard, "2026-12-16T09:00:00Z"))
+report("заметка прежнего круга сразу после запроса не в счет", "", failure((label,), guard, "2026-12-16T09:00:00Z"))
+report("метка держится после запроса, а страж повторную заметку не пишет - провал с причиной прежней заметки",
+       REASONS[2:], failure((label,), guard, "2026-12-16T09:00:00Z", later=600))
+canceled = {"review/requirements": forge.Check("review/requirements", "error", "", "bot", "status", "вердикта нет")}
+report("без заметки стража провал по снятому статусу прохода", "review/requirements: вердикта нет",
+       failure((label,), "", "", later=600, statuses=canceled))
 report("заметка другой головы не в счет", "", failure((label,), guard.replace(HEAD, "b" * 40), "2026-12-16T10:05:00Z"))
 report("заметка постороннего не в счет", "", failure((label,), guard, "2026-12-16T10:05:00Z", member=False))
+
+start = facts_review.moment("2026-12-16T10:00:00Z")
+facts_review.current = lambda context: {}
+facts_review.pending = lambda context: [{"id": "requirements"}]
+facts_review.history = lambda context: ({}, set(), [])
+facts_review.limited = lambda context, spent, extend=False: ""
+forge.notes = lambda number: []
+forge.commit_results = lambda sha: canceled
+context = SimpleNamespace(pull=SimpleNamespace(number=6, labels=(label,), url=""), head=HEAD, clock=lambda: start + 600,
+                          state={"rounds": [{"head": HEAD, "mode": "remote", "at": "2026-12-16T10:00:00Z"}]})
+outcome = facts_review.round_outcome(context)
+report("шаг ревью при провале круга не ждет, а запрашивает повтор с причиной", ("act", "retry", "review/requirements: вердикта нет"),
+       (outcome.kind, outcome.variant, outcome.values.get("RoundReason")))
 
 print()
 if failed:

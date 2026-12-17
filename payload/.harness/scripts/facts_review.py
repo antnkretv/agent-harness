@@ -171,7 +171,8 @@ def carry(context) -> Outcome:
     wait_minutes = fallback("waitMinutes")
     last = rounds[-1] if rounds else {}
     values = {"WaitMinutes": wait_minutes}
-    if last.get("mode") == "remote" and context.clock() - moment(last["at"]) < wait_minutes * 60:
+    if last.get("mode") == "remote" and context.clock() - moment(last["at"]) < wait_minutes * 60 \
+            and not round_failure(context, head, moment(last["at"])):
         return wait("wait", values)
     if not rounds or last["mode"] == "remote" and len(rounds) <= fallback("retries"):
         return act("carry", values)
@@ -208,16 +209,24 @@ def uncollected(context, head: str) -> dict:
     return {**last, "work": str(plan.parent)} if plan.is_file() else {}
 
 
+FAILURE_GRACE = 300
+
+
 def round_failure(context, head: str, since: float) -> str:
     label = forge.review_label("failed")
     if label not in context.pull.labels:
         return ""
-    for note in reversed(forge.notes(context.pull.number)):
-        if ((note.bot or note.member) and moment(note.created) >= since
-                and text_data.marked(note.body, "comment/review-guard").get("SHA") == head):
-            reasons = [line[2:].strip() for line in text_data.unmarked(note.body).splitlines() if line.startswith("- ")]
-            return text_data.inert("; ".join(reasons)) or label
-    return ""
+    notes = [note for note in reversed(forge.notes(context.pull.number)) if (note.bot or note.member)
+             and text_data.marked(note.body, "comment/review-guard").get("SHA") == head]
+    fresh = [note for note in notes if moment(note.created) >= since]
+    if not fresh and context.clock() - since < FAILURE_GRACE:
+        return ""
+    prefix = methodology("tokens.statusPrefix") + "/"
+    reasons = [line[2:].strip() for line in text_data.unmarked((fresh or notes)[0].body).splitlines()
+               if line.startswith("- ")] if notes else []
+    reasons = reasons or [f"{name}: {check.description}" for name, check in forge.commit_results(head).items()
+                          if name.startswith(prefix) and check.state in ("failure", "error")]
+    return text_data.inert("; ".join(reasons)) or label
 
 
 def round_outcome(context) -> Outcome | None:
