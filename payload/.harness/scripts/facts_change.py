@@ -61,8 +61,12 @@ def options(text: str, angles: list[str]) -> int:
 
 
 def scope_values(step: dict, plan: dict) -> dict:
-    return {"PlanQuestions": "\n".join("- " + item for item in plan.get("questions", [])),
-            "ScopeAngles": "\n".join(f"- {angle}:" for angle in step["angles"])}
+    lines, asked = angle_lines(step["angles"]), plan.get("questions", [])
+    sweep = [found[0].strip() for text in asked for line in lines for found in line.finditer(text)]
+    for line in lines:
+        asked = [re.sub(line.pattern + r"\n?", "", text, flags=line.flags) for text in asked]
+    return {"PlanQuestions": "\n\n".join(text.strip() for text in asked),
+            "PlanScope": "\n".join(sweep) or "-", "ScopeAngles": "\n".join(f"- {angle}:" for angle in step["angles"])}
 
 
 def planned(context, stage: dict, step: dict):
@@ -476,7 +480,7 @@ FACTS = {
     "task-branch": Fact(branch, {"start": ()}, observe=observe_start, evidence=evidence_start, history=True, first=True),
     "base-merged": Fact(merged_base, {"merge": ("BaseRef",), "rebase": ("BaseRef", "OldBase")}, observe=observe_base, evidence=observe_base, history=True,
                         first=True),
-    "planned": Fact(planned, {"ask": ("ScopeAngles",), "wait": ("PlanQuestions",), "answered": ("ScopeAngles",),
+    "planned": Fact(planned, {"ask": ("ScopeAngles",), "wait": ("PlanQuestions", "PlanScope"), "answered": ("ScopeAngles",),
                               "plan": ("ScopeAngles", "PlanPrompt")}, action="plan"),
     "committed": Fact(commits, {"commit": (), "implement": (), "by-plan": ("ImplementPlan",)}, observe=observe_commits, evidence=observe_commits,
                       history=True),

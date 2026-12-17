@@ -170,6 +170,9 @@ def edit_cases(work: Path) -> None:
                 change(state)
             return done
 
+        shown = facts_change.scope_values(step, {"questions": [question + "\n" + sweep]})
+        report("ожидание ответа выводит варианты вопроса отдельно от сверки", (question, sweep),
+               (shown["PlanQuestions"], shown["PlanScope"]))
         marks = [plan("Подтверждаете спеку?"), plan("Подтверждаете спеку?\n" + sweep), plan(planned="возражений нет"), plan(question)]
         report("вопрос без вариантов, сверка вместо вариантов и закрытие без сверки отклоняются",
                marks == [False, False, False, True], str(marks))
