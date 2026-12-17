@@ -246,7 +246,9 @@ def apply(args: argparse.Namespace) -> int:
         print(f"{GITIGNORE}: {', '.join(installer.dropped)} - {msg('state_retired')}")
     if shown:
         say("apply_summary", len(installer.report) + installer.notes + installer.unchanged, len(installer.report))
-    remedies = [] if released else installer.warnings + remediation(root, project) + [found.text for found in stack_files(root, project)]
+    secrets = getattr(args, "secrets", [])
+    remedies = [] if released else installer.warnings + remediation(root, project) + [found.text for found in stack_files(root, project)] \
+        + ([msg("remediation_secrets", ", ".join(secrets))] if secrets else [])
     if remedies:
         say("apply_remediation")
         for line in remedies:
