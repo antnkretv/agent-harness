@@ -10,7 +10,7 @@ from pathlib import Path
 import sys
 import time
 
-from ci_common import KIT_LINK, LOCK, base_read, file_hash, git_run, linked, msg, placed_digest, step_docs
+from ci_common import KIT_LINK, base_read, file_hash, git_run, linked, msg, placed_digest, step_docs, unharnessed
 from manifest import MANIFEST, METHODOLOGY, PROJECT_FILES, harness_file, json_file, project_values, state_file, task_folder
 from file_lock import Busy, locked as file_locked
 
@@ -36,10 +36,9 @@ def write_json(path: Path, data: object) -> None:
 def base_manifest(base: str, name: str) -> dict:
     path = f".harness/{name}" if name.startswith(PROJECT_FILES) else f"{KIT_LINK}/{name}"
     found = base_read(base, path) if base else None
-    if found is None and base and base_read(base, LOCK) is None and not os.environ.get("CI") \
-            and os.path.isfile(harness_file(name)):
+    if found is None and unharnessed(base) and os.path.isfile(harness_file(name)):
         found = Path(harness_file(name)).read_bytes()
-        unharnessed(base)
+        branch_rules(base)
     if found is None:
         raise Blocked(msg('runtime_unsupported_audit_composition'))
     loaded = json.loads(found)
@@ -47,7 +46,7 @@ def base_manifest(base: str, name: str) -> dict:
 
 
 @functools.cache
-def unharnessed(base: str) -> None:
+def branch_rules(base: str) -> None:
     print(msg("runtime_base_unharnessed", base), file=sys.stderr)
 
 

@@ -24,6 +24,7 @@ for name in ("CI", "GITHUB_ACTIONS", "GITLAB_CI"):
     os.environ.pop(name, None)
 import script_paths  # noqa: E402,F401
 import pipeline_state  # noqa: E402
+import review_evidence  # noqa: E402
 from pipeline_state import Blocked  # noqa: E402
 
 failed = 0
@@ -83,10 +84,16 @@ try:
 finally:
     manifest.write_bytes(kept)
 
-pipeline_state.unharnessed.cache_clear()
+report("база без harness: хэш правил ревью - по ветке, без отказа", review_evidence.policy_hash(""), review_evidence.policy_hash(bare))
+
+pipeline_state.branch_rules.cache_clear()
+review_evidence.policy_hash.cache_clear()
 os.environ["CI"] = "true"
 try:
     report("в CI база без harness по-прежнему останавливает аудит", (None, ""), read(bare, "methodology.json"))
+    with contextlib.suppress(RuntimeError):
+        review_evidence.policy_hash(bare)
+        report("в CI хэш правил ревью без базы с harness отказывает", True, False)
 finally:
     os.environ.pop("CI")
 
