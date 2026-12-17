@@ -1180,7 +1180,14 @@ class Smoke:
         pipelines = lambda: set(self.read_json(".harness/kit/methodology.json")["pipelines"])
         idle = "release" not in pipelines()
         self.owner_answers["modules.release"] = "gitflow"
-        self.check("release_processes_module", idle and self.change().code == 0 and "release" in pipelines())
+        enabled = self.change()
+        questions = [meta["question"] for meta in catalog()["modules"]["release"]["extensions"]["gitflow"]["settings"].values()]
+        self.check("release_processes_module", idle and enabled.code == 0 and "release" in pipelines())
+        self.check("release_version_asked", all(any(title.startswith(question) for title in enabled.asked) for question in questions))
+        holder = "modules.release.extensions.gitflow.settings."
+        self.owner_answers.update({holder + "versionFile": "VERSION", holder + "versionField": "(.+)"})
+        answered = self.change().code == 0 and self.read_json(PROJECT)["modules"]["release"]["extensions"]["gitflow"]["settings"]
+        self.check("release_version_answered", answered == {"versionFile": "VERSION", "versionField": "(.+)"})
         self.expect("release_on_verify", self.harness("verify"))
 
     def piped(self) -> None:

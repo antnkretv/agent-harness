@@ -377,8 +377,10 @@
           "title": "Процесс релизов gitflow",
           "formerly": "tag-flow",
           "settings": {
-            "versionFile": {"shape": "text", "kind": "decision", "default": ""},
-            "versionField": {"shape": "text", "kind": "decision", "default": ""}
+            "versionFile": {"shape": "text", "kind": "decision", "default": "",
+                            "question": "Файл версии проекта от корня, пусто - версия только в тегах?"},
+            "versionField": {"shape": "text", "kind": "decision", "default": "",
+                             "question": "Поле версии: путь через точки в .json, иначе regex с одной группой?"}
           }
         }
       }
