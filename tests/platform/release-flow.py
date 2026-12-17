@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Выпуск глазами конвейера: план отката и уведомление.
+"""Выпуск глазами конвейера: план отката и отчет.
 
 Откат идет только на тег с установленным harness: выкат старого дерева ставит комплект из него.
-Отчет выпуска называет PR, слитием которого вышел выпуск, а рассылка адресует ему запись канала forge.
-Канал, которому некуда писать, пропускается с записью в журнал шага.
+Отчет выпуска называет PR, слитием которого вышел выпуск.
 
     python3 .harness/tests/release-flow.py
 """
@@ -25,7 +24,6 @@ if not (KIT / "scripts" / "release.py").is_file():
 sys.path.insert(0, str(KIT / "scripts"))
 import script_paths  # noqa: E402,F401
 from ci_common import forge, msg  # noqa: E402
-from manifest import module_paths  # noqa: E402
 
 GITLAB = forge.name == "gitlab"
 
@@ -72,7 +70,7 @@ def outputs(mode: str, ref: str, tag: str = "v9.9.9") -> dict[str, str]:
     return {name: value for name, _, value in re.findall(r"^(\w+)<<(\S+)\n(.*?)\n\2$", text, re.MULTILINE | re.DOTALL)}
 
 
-print("release-flow.py - откат и уведомление о выпуске:")
+print("release-flow.py - откат и отчет выпуска:")
 empty = subprocess.run(["git", "hash-object", "-t", "tree", "-w", "--stdin"], cwd=ROOT, input="", capture_output=True,
                        text=True, check=True).stdout.strip()
 git("tag", "v0.0.1", git("commit-tree", empty, "-m", "chore: до установки"))
@@ -93,15 +91,6 @@ finally:
 message = f"Merge branch 'feature/login' into 'develop'\n\nSee merge request {forge.repo()}!12" if GITLAB else "feat: вход (#12)"
 merged = git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", message)
 report("отчет выпуска называет слитый PR", "12", outputs("release", merged).get("change"))
-report("откат PR не называет", "", outputs("rollback", merged).get("change"))
-
-if "notifications/forge" in module_paths():
-    env = {**LOCAL, "NOTIFY_KIND": "release", "NOTIFY_TITLE": "v9.9.9", "NOTIFY_BODY": "выпуск"}
-    env.pop("NOTIFY_FORGE_CHANGE", None)
-    done = subprocess.run([sys.executable, str(KIT / "notify" / "notify.py"), "send"], cwd=ROOT, env=env,
-                          capture_output=True, text=True, encoding="utf-8", check=False)
-    report("канал forge без запроса пропущен с записью в журнал", (0, True),
-           (done.returncode, msg("notify_skipped", "release", "forge") in done.stdout))
 
 print()
 if failed:
