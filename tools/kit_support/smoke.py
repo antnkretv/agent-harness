@@ -737,6 +737,10 @@ class Smoke:
             {"path": f"docs/page-{index}.md", "key": "title", "value": "Слово", "reason": "имя продукта"} for index in range(12)]
         project["modules"]["prose"]["settings"]["localeDictionaries"] = ["dictionaries/" + "x" * 80 + ".json"]
         del project["git"]["extensions"]["github"]["settings"]["token"]
+        project["apps"] = [*project.get("apps", []), {"id": "tools", "path": ".", "stack": "other", "entries": {
+            role: {"enabled": True, "command": "true"} for role in ("format", "lint", "analyze", "architecture", "test")}}]
+        for app in project["apps"]:
+            app["entries"] = {role: dict(reversed(entry.items())) for role, entry in app["entries"].items()}
         self.write_json(PROJECT, project)
         self.commit("chore: исключения глоссария, манифест без ссылки на секрет")
         done = run(self.upgrade(newer), self.repo)
@@ -751,6 +755,7 @@ class Smoke:
                    and ["page-11" not in line and "… +" in line for line in listed if "glossaryValueExceptions" in line] == [True]
                    and ["x" * 60 not in line and "…" in line for line in listed if "localeDictionaries" in line] == [True])
         self.check("upgrade_secrets_named", installer_msg("remediation_secrets", "GH_TOKEN") in output)
+        self.check("upgrade_entries_order", json.dumps(self.read_json(PROJECT)["apps"]) == json.dumps(project["apps"]))
         self.installed = newer
         after = self.read_json(PROJECT)["rules"]["pr-size"].get("settings", {})
         self.check("update_kit_version", self.read(EDITED) == (newer / "payload" / EDITED).read_text(encoding="utf-8"))
