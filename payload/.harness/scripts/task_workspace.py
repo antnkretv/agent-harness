@@ -6,7 +6,7 @@ from pathlib import Path
 import stat
 import sys
 
-from ci_common import GitError, forge, git, install_kit, kit_stale, linked, msg, record_files, release_branches, tracker
+from ci_common import LOCK, GitError, forge, git, install_kit, kit_stale, linked, msg, record_files, release_branches, tracker, unharnessed
 from kit_paths import GITHOOKS_TASK
 from manifest import STATE, TASK, common_dir, json_file, methodology, required, task_folder, tasks_dir
 from manifest_defaults import COMMITS as COMMIT_TYPES
@@ -75,7 +75,7 @@ def issue_type(issue) -> str:
 
 RUN_AFTER_MERGE = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py run change --until after-merge"
 TAKE = "./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/task-worktree.py take {}"
-TASK_KEYS = ("branch", "base", "issue", "change", "paths", "terms", "baseSha", "allocationHead", "phase")
+TASK_KEYS = ("branch", "base", "issue", "change", "paths", "terms", "baseSha", "allocationHead", "fork", "phase")
 
 
 def erased(path: Path, remove) -> list[str]:
@@ -506,10 +506,12 @@ class Workspace:
             if not opened and (local or remote) and not (canonical(branch) and self.owned(branch, base_sha, local or remote)):
                 raise Blocked(msg("workspace_collision", branch, path))
             local = self.sync_head(branch, pull=opened[0] if opened else None)
+            fork = local or remote or self.harnessed_fork(base, base_sha)
             tree = self.layout["tree"] if apart else self.relative(branch, self.main)
             data = {"branch": branch, "base": base, "issue": issue, "change": opened[0].number if opened else 0,
                     "phase": "allocating", "paths": {"tree": tree}, "terms": given,
-                    "baseSha": base_sha, "allocationHead": local or remote or base_sha}
+                    "baseSha": base_sha, "allocationHead": fork,
+                    **({"fork": fork} if fork != base_sha and not (local or remote) else {})}
             self.save(data)
             data = self.load(branch)
             path = Path(data["path"])
@@ -519,6 +521,15 @@ class Workspace:
             if head and not opened and self.absorbed(base_sha, head):
                 git("merge", "--quiet", "--no-edit", base_sha, cwd=path, auth=True)
             return data
+
+    def harnessed_fork(self, base: str, base_sha: str) -> str:
+        if not unharnessed(base_sha):
+            return base_sha
+        head = git("rev-parse", "--verify", "HEAD^{commit}", cwd=self.main, check=False)
+        if not head or not git("cat-file", "-t", f"{head}:{LOCK}", cwd=self.main, check=False):
+            return base_sha
+        print(msg("workspace_base_unharnessed", base, head[:12]), file=sys.stderr)
+        return head
 
     def issue_branch(self, issue: str) -> str:
         if not issue:

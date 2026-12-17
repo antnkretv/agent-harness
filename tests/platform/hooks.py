@@ -448,6 +448,26 @@ def pipeline_tool(repo: Path, name: str, *args: str, cwd: Path | None = None) ->
     return done.stdout.strip()
 
 
+def check_base_fork() -> None:
+    """База без harness: ветка задачи идет от головы основного клона, где harness закоммичен, а свои коммиты
+    задачи считаются от этой головы."""
+    if not shutil.which("git"):
+        print("SKIP base fork: git is unavailable")
+        return
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
+        repo = task_repo(work)
+        for command in (["switch", "-q", "-c", "feature/kit"], ["add", "-f", ".harness/project/lock.json"],
+                        ["-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "-c", "core.hooksPath=",
+                         "commit", "-q", "-m", "chore: установка комплекта"]):
+            run(["git", *command], cwd=repo, env=probe_env())
+        head = run(["git", "rev-parse", "HEAD"], cwd=repo, env=probe_env()).stdout.strip()
+        done = run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/task-worktree.py"), "start", "--type", "chore",
+                    "--key", "probe-fork", "--json"], cwd=repo, env=probe_env(OFFLINE + ("CI",), PYTHONIOENCODING="utf-8"))
+        data = json.loads(done.stdout or "{}")
+        if done.returncode or (data.get("allocationHead"), data.get("fork")) != (head, head) or head[:12] not in done.stderr:
+            fail(f"start over a base without harness must fork from the harnessed head: {done.stdout} {done.stderr}")
+
+
 def check_task_folder() -> None:
     if not shutil.which("git"):
         print("SKIP task folder: git is unavailable")
@@ -1221,7 +1241,7 @@ def check_forge_pause() -> None:
 
 
 CHECKS = (check_text_lint, check_findings_gate, check_close_gate, check_merge_gate, check_push_gate, check_pipeline_deny,
-          check_release_merge, check_marker_gate, check_agent_branches, check_session_gate, check_task_folder,
+          check_release_merge, check_marker_gate, check_agent_branches, check_session_gate, check_base_fork, check_task_folder,
           check_release_folder, check_merge_watch, check_loader, check_pipeline_modes, check_forge_pause)
 
 

@@ -612,7 +612,7 @@ class TaskSession(Session):
 
     @cached_property
     def committed(self) -> bool:
-        return git("rev-list", "--count", self.data["base"] + "..HEAD", cwd=self.path) != "0"
+        return git("rev-list", "--count", (self.data.get("fork") or self.data["base"]) + "..HEAD", cwd=self.path) != "0"
 
     @cached_property
     def pull(self):

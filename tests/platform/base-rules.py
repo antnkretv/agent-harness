@@ -25,6 +25,7 @@ for name in ("CI", "GITHUB_ACTIONS", "GITLAB_CI"):
 import script_paths  # noqa: E402,F401
 import pipeline_state  # noqa: E402
 import review_evidence  # noqa: E402
+from task_workspace import Workspace  # noqa: E402
 from pipeline_state import Blocked  # noqa: E402
 
 failed = 0
@@ -85,6 +86,13 @@ finally:
     manifest.write_bytes(kept)
 
 report("база без harness: хэш правил ревью - по ветке, без отказа", review_evidence.policy_hash(""), review_evidence.policy_hash(bare))
+
+head = git("rev-parse", "HEAD")
+said = io.StringIO()
+with contextlib.redirect_stderr(said):
+    forks = (Workspace(ROOT).harnessed_fork("origin/bare", bare), Workspace(ROOT).harnessed_fork("origin/main", head))
+report("копия задачи при базе без harness идет от головы с ним, при базе с ним - от базы", (head, head, True),
+       (*forks, "origin/bare" in said.getvalue() and "origin/main" not in said.getvalue()))
 
 pipeline_state.branch_rules.cache_clear()
 review_evidence.policy_hash.cache_clear()

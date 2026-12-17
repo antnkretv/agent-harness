@@ -152,7 +152,7 @@ def planner(state: dict) -> dict | None:
 
 
 def task_commits(context) -> int:
-    return int(git("rev-list", "--count", "--no-merges", context.data["base"] + "..HEAD", cwd=context.path))
+    return int(git("rev-list", "--count", "--no-merges", (context.data.get("fork") or context.data["base"]) + "..HEAD", cwd=context.path))
 
 
 def plan_holds(context, command: list[str]) -> bool:
