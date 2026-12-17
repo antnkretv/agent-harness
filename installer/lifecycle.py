@@ -53,8 +53,11 @@ def configured(args: argparse.Namespace, change: bool) -> int:
     except Refusal:
         restore()
         raise
+    secrets = []
     if quiet and before is not None:
-        diverged, removed = drift(before, json.loads((root / PROJECT).read_text(encoding="utf-8")))
+        old, now = settings_of(before), settings_of(json.loads((root / PROJECT).read_text(encoding="utf-8")))
+        diverged, removed = drift(old, now)
+        secrets = secrets_added(old, now)
         if diverged or removed:
             say("upgrade_settings", ", ".join(removed) or msg("option_none"))
             for line in diverged:
@@ -65,7 +68,7 @@ def configured(args: argparse.Namespace, change: bool) -> int:
     archive = Path(given).resolve() if given else released(kit, kit["version"])
     try:
         code = apply(argparse.Namespace(target=args.target, dry_run=False, archive=str(archive), stage_gates=False, quiet=quiet,
-                                        tokens=tokens))
+                                        tokens=tokens, secrets=secrets))
         if code == 0 and not change and not quiet and not released_entry():
             say("apply_next")
         return code
@@ -77,14 +80,19 @@ def configured(args: argparse.Namespace, change: bool) -> int:
 def settings_of(project: dict) -> dict[str, tuple[object, dict]]:
     return {f"{prefix}.settings.{key}": (value, specs.get(key, {}) if specs is not None else None)
             for prefix, holder, specs in manifest_defaults().setting_holders(project, load_catalog(), load_methodology()["rules"])
-            if prefix.partition(".")[0] != GIT and isinstance(holder.get("settings"), dict) for key, value in holder["settings"].items()}
+            if isinstance(holder.get("settings"), dict) for key, value in holder["settings"].items()}
 
 
-def drift(before: dict, after: dict) -> tuple[list[str], list[str]]:
-    now = settings_of(after)
+def secrets_added(old: dict, now: dict) -> list[str]:
+    return sorted({value["secret"] for path, (value, _) in now.items()
+                   if isinstance(value, dict) and value.get("secret") and old.get(path, (None,))[0] != value})
+
+
+def drift(old: dict, now: dict) -> tuple[list[str], list[str]]:
+    kept = lambda path: path.partition(".")[0] != GIT
     diverged = [f"{path}: {brief(value)} -> {brief(meta['default'])}" for path, (value, meta) in now.items()
-                if "default" in (meta or {}) and meta["default"] != value]
-    removed = [path for path, (_, meta) in settings_of(before).items() if path not in now and meta is not None]
+                if kept(path) and "default" in (meta or {}) and meta["default"] != value]
+    removed = [path for path, (_, meta) in old.items() if kept(path) and path not in now and meta is not None]
     return diverged, removed
 
 

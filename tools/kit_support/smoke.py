@@ -736,8 +736,9 @@ class Smoke:
         project["modules"]["prose"].setdefault("settings", {})["glossaryValueExceptions"] = [
             {"path": f"docs/page-{index}.md", "key": "title", "value": "Слово", "reason": "имя продукта"} for index in range(12)]
         project["modules"]["prose"]["settings"]["localeDictionaries"] = ["dictionaries/" + "x" * 80 + ".json"]
+        del project["git"]["extensions"]["github"]["settings"]["token"]
         self.write_json(PROJECT, project)
-        self.commit("chore: исключения глоссария")
+        self.commit("chore: исключения глоссария, манифест без ссылки на секрет")
         done = run(self.upgrade(newer), self.repo)
         output = done.stdout + done.stderr
         self.check("update", done.returncode == 0)
@@ -749,6 +750,7 @@ class Smoke:
                    and any("rules.pr-size.settings.files" in line for line in listed)
                    and ["page-11" not in line and "… +" in line for line in listed if "glossaryValueExceptions" in line] == [True]
                    and ["x" * 60 not in line and "…" in line for line in listed if "localeDictionaries" in line] == [True])
+        self.check("upgrade_secrets_named", installer_msg("remediation_secrets", "GH_TOKEN") in output)
         self.installed = newer
         after = self.read_json(PROJECT)["rules"]["pr-size"].get("settings", {})
         self.check("update_kit_version", self.read(EDITED) == (newer / "payload" / EDITED).read_text(encoding="utf-8"))
