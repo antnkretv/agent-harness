@@ -99,13 +99,14 @@ def cut_unreviewed(readiness, change) -> bool:
             and cut_of(change.head_sha, source_of(change.head, release, source), change.head))
 
 
-RELEASE_VALUES = ("ProductionBranch", "BaseBranch", "ChangeNumber", "ChangeLink", "FixRef", "PollMinutes")
+RELEASE_VALUES = ("ProductionBranch", "BaseBranch", "CutBranch", "ChangeNumber", "ChangeLink", "FixRef", "PollMinutes")
 
 
 def release_values(context) -> dict:
     pull, found = context.pull, fix(context)
     production, base = branches(context)
-    return {"ProductionBranch": production, "BaseBranch": base, "ChangeNumber": pull.number if pull else "",
+    return {"ProductionBranch": production, "BaseBranch": base, "CutBranch": pull.head if pull else "",
+            "ChangeNumber": pull.number if pull else "",
             "ChangeLink": forge.change_link(pull.number) if pull else "",
             "FixRef": forge.change_ref(found.number) if found else "", "PollMinutes": fallback("pollMinutes")}
 
