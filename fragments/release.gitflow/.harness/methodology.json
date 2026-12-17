@@ -1,4 +1,34 @@
 {
+  "mergeMethods": [
+    {
+      "into": [
+        "cut",
+        "hotfix"
+      ],
+      "method": "squash"
+    },
+    {
+      "from": [
+        "cut",
+        "hotfix"
+      ],
+      "into": [
+        "production"
+      ],
+      "method": "merge"
+    },
+    {
+      "from": [
+        "cut",
+        "hotfix",
+        "back"
+      ],
+      "into": [
+        "base"
+      ],
+      "method": "merge"
+    }
+  ],
   "entries": {
     "ah-release": {
       "kind": "skill",
@@ -100,7 +130,6 @@
           "done": [
             "merged"
           ],
-          "method": "merge",
           "merges": {
             "into": [
               "production"
@@ -172,7 +201,6 @@
           "done": [
             "merged"
           ],
-          "method": "merge",
           "merges": {
             "into": [
               "base"
@@ -226,7 +254,6 @@
           "done": [
             "merged"
           ],
-          "method": "squash",
           "prompts": {
             "merge": {
               "id": "release-merge-fix"

@@ -6,7 +6,7 @@ import re
 import threading
 import time
 
-from ci_common import BACK_PREFIX, CUT_PREFIX, forge, git, opened_from, processes, release_branches
+from ci_common import BACK_PREFIX, CUT_PREFIX, HOTFIX_PREFIX, forge, git, methodology, opened_from, release_branches
 from platform_messages import msg
 from session_log import shell_command, shell_segments
 
@@ -27,15 +27,15 @@ Lookup = Callable[[str], "tuple[str, str] | None"]
 def roles(branch: str) -> set[str]:
     release, base = release_branches()
     found = {"production"} if branch == release else {"base"} if branch == base else set()
-    return found | ({"cut"} if branch.startswith(CUT_PREFIX) else {"back"} if branch.startswith(BACK_PREFIX) else set())
+    prefixes = {CUT_PREFIX: "cut", HOTFIX_PREFIX: "hotfix", BACK_PREFIX: "back"}
+    return found | {role for prefix, role in prefixes.items() if branch.startswith(prefix)}
 
 
 def required(head: str, target: str) -> str:
     into, came = roles(target), roles(head)
-    steps = [step for process in processes().values() for step in process["steps"]
-             if step.get("method") and set(step.get("merges", {}).get("into", [])) & into]
-    exact = [step for step in steps if set(step["merges"].get("from", [])) & came]
-    general = [step for step in steps if "from" not in step["merges"]]
+    rules = [rule for rule in methodology("mergeMethods") if set(rule["into"]) & into]
+    exact = [rule for rule in rules if set(rule.get("from", [])) & came]
+    general = [rule for rule in rules if "from" not in rule]
     return str((exact or general or [{}])[0].get("method", ""))
 
 

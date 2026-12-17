@@ -8,13 +8,14 @@ import os
 import re
 import sys
 from pathlib import Path
-from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, RELEASES, ROOT, forge, git, heading_anchor, load_prompt, methodology, msg, platform_messages, processes, reported, rules_by_id, step_docs, title_key, workflow, workflow_files
+from ci_common import HARNESS_BLOCK, LOCK, READY_STATUS, RELEASES, ROOT, forge, git, release_branches, heading_anchor, load_prompt, methodology, msg, platform_messages, processes, reported, rules_by_id, step_docs, title_key, workflow, workflow_files
 from kit_paths import visible_path
 from manifest import AGENTS, METHODOLOGY, extensions, catalog as manifest_catalog, event_readers, methodology as manifest_methodology, harness_file, kit_gates, module_paths, problems as manifest_problems, project as manifest_project, rule_records
 from message_format import load as load_messages
 from manifest_defaults import COMMITS as COMMIT_TYPES
 import pipeline_engine as engine
 import facts_release
+from merge_policy import required
 import pipeline_facts
 from pipeline_state import Blocked
 import template_files
@@ -391,11 +392,10 @@ def process_facts(methodology: dict) -> list[tuple[str, object]]:
     review = methodology["review"]
     facts = [("review.labels." + key, label) for key, label in review["labels"].items()]
     facts += [(f"review.passes[{entry['id']}].budget", entry["budget"]) for entry in review["passes"]]
+    facts += [(f"mergeMethods[{index}].method", rule["method"]) for index, rule in enumerate(methodology["mergeMethods"])]
     for name, process in methodology["processes"].items():
         for step in process["steps"]:
             where = f"processes.{name}.steps[{step['id']}]"
-            if "method" in step:
-                facts.append((where + ".method", step["method"]))
             if "handoff" in step:
                 facts.append((where + ".handoff.label", step["handoff"]["label"]))
             facts += [(where + ".readiness", platform_messages.msg(title_key("readiness", item["id"])))
@@ -463,8 +463,7 @@ def check_tool_copies(problems: list[str]) -> None:
             if found.group(1) not in allowed:
                 problems.append(msg("pipeline_workflow_label_literal", relative, text.count("\n", 0, found.start()) + 1,
                                     found.group(1), ", ".join(sorted(allowed)) or "-"))
-    method = next((step["method"] for process in processes().values() for step in process["steps"]
-                   if "merged" in step.get("done", []) and step.get("method")), "")
+    method = required("", release_branches()[1])
     for kind in extensions(AGENTS) if method else ():
         for setting, found in agent(kind).merge_methods(Path(ROOT)):
             if found != method:
@@ -508,8 +507,6 @@ def check_references(methodology: dict, problems: list[str]) -> None:
             for gate in step.get("gates", []):
                 if not rules.get(gate, {}).get("gate"):
                     problems.append(msg("pipeline_step_gate", stage, gate))
-            if "merged" in step.get("done", []) and step["executor"] == "human" and "method" not in step:
-                problems.append(platform_messages.msg("pipeline_step_method", stage + ".method", "-", "squash, merge, rebase"))
             if step.get("handoff", {}).get("actor") == step["executor"]:
                 problems.append(msg("pipeline_handoff_same_actor", msg("pipeline_where_handoff_step", step["id"]),
                                     repr(step["executor"])))

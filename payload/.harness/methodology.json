@@ -152,6 +152,7 @@
     "commit": {}
   },
   "tasks": {"root": ".harness/worktrees", "paths": {"tree": "tree", "session": "session", "review": "session/review-{head}"}},
+  "mergeMethods": [{"into": ["base", "production"], "method": "squash"}],
   "pipelines": {
     "change": ["develop", "simplification", "draft-pr", "review", "final-gates", "merge"]
   },
@@ -282,7 +283,6 @@
           "needs": ["merge-authorized"],
           "done": ["merged"],
           "handoff": {"label": "merge-by-agent", "actor": "agent"},
-          "method": "squash",
           "merges": {"into": ["base", "production"]}
         },
         {"id": "after-merge", "executor": "agent", "needs": ["merged"], "done": ["issue-closed", "workspace-retired"]}

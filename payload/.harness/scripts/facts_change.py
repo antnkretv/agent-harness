@@ -242,6 +242,7 @@ def handed(step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
 
 def awaited(context, step: dict):
     from facts_review import current, pending, unreviewed
+    from merge_policy import required
 
     label = merge_label(context)
     handoff = context.state["acks"].get("handoff", {}).get("head")
@@ -256,7 +257,7 @@ def awaited(context, step: dict):
     elif labels(context) & set(context.pull.labels):
         found = step.get("handoff", {})
         return act("merge", {
-            "MergeLabel": found["label"], "MergeMethod": step.get("method", ""),
+            "MergeLabel": found["label"], "MergeMethod": required(context.pull.head, context.pull.base),
             "ChangeNumber": context.pull.number, "MergeHead": head}) if found.get("label") else None
     if context.watching(context.data["branch"]):
         return end(step["id"], msg("gate_outcome_waiting"))

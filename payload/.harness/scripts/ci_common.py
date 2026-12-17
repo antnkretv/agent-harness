@@ -104,7 +104,7 @@ def task_base() -> str:
     return f"origin/{base.removeprefix('origin/')}" if base else "origin/" + required("git.settings.baseBranch")
 
 
-CUT_PREFIX, BACK_PREFIX = "release/", "back-merge/"
+CUT_PREFIX, HOTFIX_PREFIX, BACK_PREFIX = "release/", "hotfix/", "back-merge/"
 RELEASES = "release/gitflow"
 
 
@@ -192,7 +192,7 @@ def release_branches() -> tuple[str, str]:
 
 
 def release_flow(branch: str) -> bool:
-    return branch in release_branches() or branch.startswith((CUT_PREFIX, BACK_PREFIX))
+    return branch in release_branches() or branch.startswith((CUT_PREFIX, HOTFIX_PREFIX, BACK_PREFIX))
 
 
 LOCK = ".harness/project/lock.json"
