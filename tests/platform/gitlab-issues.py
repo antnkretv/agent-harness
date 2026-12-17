@@ -40,7 +40,8 @@ ISSUE = {"iid": 7, "title": "Вход", "description": "Строка\\\nдаль
          "labels": ["feat"], "created_at": "2026-12-01T10:00:00.000Z", "state": "opened",
          "assignees": [{"username": "dev", "id": 4}], "author": {"username": "owner"}}
 NOTES = [{"id": 1, "author": {"username": "dev"}, "created_at": "2026-12-01T11:00:00.000Z", "body": "раньше"},
-         {"id": 2, "author": {"username": "bot", "bot": True}, "created_at": "2026-12-02T11:00:00.000Z", "body": "позже"}]
+         {"id": 2, "author": {"username": "bot", "bot": True}, "created_at": "2026-12-02T11:00:00.000Z", "body": "позже"},
+         {"id": 3, "author": {"username": "owner"}, "created_at": "2026-12-02T12:00:00.000Z", "body": "added label", "system": True}]
 sent: list[tuple[str, str, object]] = []
 
 
@@ -82,7 +83,7 @@ except tracker.TrackerError as error:
     report("отказ площадки - ошибка трекера", 403, error.status)
 report("ссылки MR: свои закрывающие и упоминания", [("7", True), ("8", False)],
        [(item.number, item.closing) for item in issues.references("Closes #7, refs group/project#8, fixes other/x#9")])
-report("заметки после отметки времени", ["2"], [note.id for note in issues.issue_notes("7", "2026-12-02T00:00:00Z")])
+report("заметки после отметки времени без системных", ["2"], [note.id for note in issues.issue_notes("7", "2026-12-02T00:00:00Z")])
 code.change_body = lambda number: "Closes: #3\n"
 report("MR закрывает задачи из ответа площадки и из описания", {"7", "3"}, issues.closing_issues({12}))
 report("открытые и закрытые задачи метки", ["7", "7"], [issue.key for issue in issues.find_issues("feat", open_only=False)])

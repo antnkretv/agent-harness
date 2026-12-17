@@ -1217,10 +1217,10 @@ class GitLabIssues(tracker.Tracker):
         notes = []
         for item in self._list(query(self._issue(key, "notes"), sort="asc", order_by="created_at")):
             created, user = rest.utc(item.get("created_at") or ""), item.get("author") or {}
-            if not since or created >= since:
+            if not item.get("system") and (not since or created >= since):
                 notes.append(tracker.IssueNote(id=str(item.get("id") or ""), author=user.get("username") or "", created=created,
                                                body=soft_breaks(item.get("body") or ""), bot=bool(user.get("bot")),
-                                               system=bool(item.get("system")), updated=rest.utc(item.get("updated_at") or "")))
+                                               updated=rest.utc(item.get("updated_at") or "")))
         return notes
 
     def login(self) -> str:
