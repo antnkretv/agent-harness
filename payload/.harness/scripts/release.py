@@ -21,6 +21,7 @@ LISTED_ISSUES = 20
 DEPLOY_JOB, TAG_JOB = "harness-release-deploy", "harness-release-tag"
 NUMBER = re.compile(r"\d+\.\d+\.\d+")
 PROBE = "harness-version-probe"
+JOB_STATUS = {"failed": "failure", "canceled": "cancelled"}
 MERGED = re.compile(r"Merge (?:pull request #\d+ from [^/\s]+/|branch ')([^'\s]+)")
 
 
@@ -117,7 +118,7 @@ def plan(ref: str, major: bool, version: str = "", *,
         tag = prefix + version.removeprefix("v")
         if tag not in tagged(prefix):
             fail("release_no_such_tag", tag)
-        found = {"mode": "rollback", "tag": tag, "previous": "", "sha": git("rev-parse", f"{tag}^{{commit}}")}
+        found = {"mode": "rollback", "tag": tag, "previous": known[-1][1], "sha": git("rev-parse", f"{tag}^{{commit}}")}
         if not harnessed(tag):
             output_plan(dict(found), prefix=prefix)
             fail("release_rollback_unharnessed", tag)
@@ -245,14 +246,15 @@ def command_next(args: argparse.Namespace) -> None:
 
 
 def results(args: argparse.Namespace) -> tuple[str, str]:
-    if args.deploy is not None or args.tagged is not None:
-        return args.deploy or "", args.tagged or ""
+    deploy, tagged = (JOB_STATUS.get(value, value or "") for value in (args.deploy, args.tagged))
+    if deploy and tagged:
+        return deploy, tagged
     try:
         jobs = forge.run_jobs()
     except forge.ForgeError as error:
         print(annotation("warning", "release_jobs_unread", error), file=sys.stderr)
-        return "", ""
-    return jobs.get(DEPLOY_JOB, ""), jobs.get(TAG_JOB, "")
+        return deploy, tagged
+    return deploy or jobs.get(DEPLOY_JOB, ""), tagged or jobs.get(TAG_JOB, "")
 
 
 def failed_stage(rollback: bool, deploy: str, tagged: str, build: str | None = None) -> str:
@@ -432,7 +434,7 @@ def report_arguments(report: argparse.ArgumentParser) -> None:
     report.add_argument("--tag", required=True)
     report.add_argument("--previous", default="")
     report.add_argument("--ref", default="HEAD")
-    outcomes = ("success", "failure", "cancelled", "skipped")
+    outcomes = ("success", "failure", "cancelled", "skipped", *JOB_STATUS)
     report.add_argument("--build", choices=outcomes)
     report.add_argument("--deploy", choices=outcomes)
     report.add_argument("--tagged", choices=outcomes)

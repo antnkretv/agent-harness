@@ -61,8 +61,12 @@ def options(text: str, angles: list[str]) -> int:
 
 
 def scope_values(step: dict, plan: dict) -> dict:
-    return {"PlanQuestions": "\n".join("- " + item for item in plan.get("questions", [])),
-            "ScopeAngles": "\n".join(f"- {angle}:" for angle in step["angles"])}
+    lines, asked = angle_lines(step["angles"]), plan.get("questions", [])
+    sweep = [found[0].strip() for text in asked for line in lines for found in line.finditer(text)]
+    for line in lines:
+        asked = [re.sub(line.pattern + r"\n?", "", text, flags=line.flags) for text in asked]
+    return {"PlanQuestions": "\n\n".join(text.strip() for text in asked),
+            "PlanScope": "\n".join(sweep) or "-", "ScopeAngles": "\n".join(f"- {angle}:" for angle in step["angles"])}
 
 
 def planned(context, stage: dict, step: dict):
@@ -93,7 +97,9 @@ def note_plan(context, step, args, head: str = ""):
     if any(options(question, angles) < 2 for question in args.question):
         raise RuntimeError(msg("gate_question_form"))
     found = [items for items in (scope(text, angles) for text in [*args.question, args.planned]) if items]
-    objection = plan.get("objection") or any(items != {declared["clear"].casefold()} for items in found)
+    clear = declared["clear"].casefold()
+    explained = rf"{re.escape(clear)}(?:\s*[-–—:;,(]\s*(?!.*\b(?:но|кроме|однако|если|только)\b).*)?"
+    objection = plan.get("objection") or any(not re.fullmatch(explained, item) for items in found for item in items)
     unasked = objection and not (plan.get("objection") and plan.get("answered"))
     if args.planned and (not (found or plan.get("scope")) or unasked):
         raise RuntimeError(msg("gate_plan_scope", ", ".join(angles), declared["clear"]))
@@ -152,7 +158,7 @@ def planner(state: dict) -> dict | None:
 
 
 def task_commits(context) -> int:
-    return int(git("rev-list", "--count", "--no-merges", context.data["base"] + "..HEAD", cwd=context.path))
+    return int(git("rev-list", "--count", "--no-merges", (context.data.get("fork") or context.data["base"]) + "..HEAD", cwd=context.path))
 
 
 def plan_holds(context, command: list[str]) -> bool:
@@ -474,7 +480,7 @@ FACTS = {
     "task-branch": Fact(branch, {"start": ()}, observe=observe_start, evidence=evidence_start, history=True, first=True),
     "base-merged": Fact(merged_base, {"merge": ("BaseRef",), "rebase": ("BaseRef", "OldBase")}, observe=observe_base, evidence=observe_base, history=True,
                         first=True),
-    "planned": Fact(planned, {"ask": ("ScopeAngles",), "wait": ("PlanQuestions",), "answered": ("ScopeAngles",),
+    "planned": Fact(planned, {"ask": ("ScopeAngles",), "wait": ("PlanQuestions", "PlanScope"), "answered": ("ScopeAngles",),
                               "plan": ("ScopeAngles", "PlanPrompt")}, action="plan"),
     "committed": Fact(commits, {"commit": (), "implement": (), "by-plan": ("ImplementPlan",)}, observe=observe_commits, evidence=observe_commits,
                       history=True),

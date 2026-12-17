@@ -205,7 +205,7 @@ def apply(args: argparse.Namespace) -> int:
         for line in collisions:
             print("  - " + line)
         raise Refusal(msg("apply_case_collision"))
-    placed = set(recorded(record_path(root)).get("files", {}))
+    placed = set(recorded(record_path(root)).get("files", {})) if (root / LOCK).exists() else set()
     installer = Installer(root, True, placed)
     installer.shell(planned, lock, kit)
     written = {path for path, _ in installer.report}

@@ -299,7 +299,7 @@ def read_lock(root: Path) -> dict:
         found = json.loads((root / INSTALLED_FILES).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         found = {}
-    lock["files"] = found if isinstance(found, dict) else {}
+    lock["files"] = found if path.exists() and isinstance(found, dict) else {}
     return lock
 
 

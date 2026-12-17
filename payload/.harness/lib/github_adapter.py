@@ -302,6 +302,9 @@ class GitHubForge(forge.Forge):
     def default_branch(self) -> str:
         return str(self._call("GET").get("default_branch") or "")
 
+    def dispatch_branch(self) -> str:
+        return self.default_branch()
+
     def owner_steps(self) -> str:
         return msg("github_owner_steps")
 

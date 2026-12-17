@@ -784,6 +784,8 @@ class Smoke:
         self.check("update_kit_version", self.read(EDITED) == (newer / "payload" / EDITED).read_text(encoding="utf-8"))
         self.check("defaults_upgrade", after.get("files") == written["files"] and after.get("extra") == 7 and "lines" not in after)
         self.commit(f"chore: установка комплекта {version}")
+        again = run(self.upgrade(newer), self.repo)
+        self.check("upgrade_current", again.returncode == 0 and installer_msg("upgrade_current", version) in again.stdout)
         self.released(newer)
         self.settled("update")
 
@@ -1178,7 +1180,14 @@ class Smoke:
         pipelines = lambda: set(self.read_json(".harness/kit/methodology.json")["pipelines"])
         idle = "release" not in pipelines()
         self.owner_answers["modules.release"] = "gitflow"
-        self.check("release_processes_module", idle and self.change().code == 0 and "release" in pipelines())
+        enabled = self.change()
+        questions = [meta["question"] for meta in catalog()["modules"]["release"]["extensions"]["gitflow"]["settings"].values()]
+        self.check("release_processes_module", idle and enabled.code == 0 and "release" in pipelines())
+        self.check("release_version_asked", all(any(title.startswith(question) for title in enabled.asked) for question in questions))
+        holder = "modules.release.extensions.gitflow.settings."
+        self.owner_answers.update({holder + "versionFile": "VERSION", holder + "versionField": "(.+)"})
+        answered = self.change().code == 0 and self.read_json(PROJECT)["modules"]["release"]["extensions"]["gitflow"]["settings"]
+        self.check("release_version_answered", answered == {"versionFile": "VERSION", "versionField": "(.+)"})
         self.expect("release_on_verify", self.harness("verify"))
 
     def piped(self) -> None:
@@ -1215,6 +1224,19 @@ class Smoke:
                    and not (self.repo / "docs" / "README.md").exists())
         self.commit("chore: установка комплекта")
         self.expect("docs_verify", self.harness("verify"))
+
+    def reseeded(self) -> None:
+        """Установка на ветке без слоя в клоне, где слой уже стоял: записи прошлой установки, которые git clean
+        оставил, заготовки не прячут."""
+        self.bootstrap()
+        if not self.answered("reseed_first", self.init()):
+            return
+        seeds = sorted(path for path, meta in self.read_json(INSTALLED_FILES).items() if meta.get("role") == "seed")
+        self.commit("chore: установка комплекта")
+        run(["git", "reset", "-q", "--hard", self.base], self.repo)
+        run(["git", "clean", "-fdq"], self.repo)
+        again = self.init()
+        self.check("reseed_seeds", again.code == 0 and bool(seeds) and all((self.repo / path).is_file() for path in seeds))
 
     def fresh(self) -> None:
         self.repo.mkdir(parents=True)
@@ -1554,6 +1576,8 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         report.reported()
         fresh = Smoke(kit_folder, [], root / "fresh")
         fresh.fresh()
+        reseed = Smoke(kit_folder, [], root / "reseed")
+        reseed.reseeded()
         piped = Smoke(kit_folder, [], root / "piped")
         piped.piped()
         developed = Smoke(kit_folder, [], root / "developed")
@@ -1582,6 +1606,6 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
         for stack, absent in (("dotnet", NODE_FILES), ("node", DOTNET_FILES))[:2 * bool(adapters)]:
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
-        runs = (scenario, bare, *ciless, report, fresh, piped, developed, relocated, ruled, foreign, relinked, script, signed, tokenless, matrix, hosted, issues, *sides)
+        runs = (scenario, bare, *ciless, report, fresh, reseed, piped, developed, relocated, ruled, foreign, relinked, script, signed, tokenless, matrix, hosted, issues, *sides)
         print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
         return [problem for each in runs for problem in each.problems]
