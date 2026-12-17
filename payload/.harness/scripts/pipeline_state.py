@@ -2,14 +2,16 @@ from __future__ import annotations
 
 from contextlib import ExitStack, contextmanager
 
+import functools
 import hashlib
 import json
 import os
 from pathlib import Path
+import sys
 import time
 
-from ci_common import KIT_LINK, base_read, file_hash, git_run, linked, msg, placed_digest, step_docs
-from manifest import MANIFEST, METHODOLOGY, PROJECT_FILES, json_file, project_values, state_file, task_folder
+from ci_common import KIT_LINK, base_read, file_hash, git_run, linked, msg, placed_digest, step_docs, unharnessed
+from manifest import MANIFEST, METHODOLOGY, PROJECT_FILES, harness_file, json_file, project_values, state_file, task_folder
 from file_lock import Busy, locked as file_locked
 
 
@@ -34,10 +36,18 @@ def write_json(path: Path, data: object) -> None:
 def base_manifest(base: str, name: str) -> dict:
     path = f".harness/{name}" if name.startswith(PROJECT_FILES) else f"{KIT_LINK}/{name}"
     found = base_read(base, path) if base else None
+    if found is None and unharnessed(base) and os.path.isfile(harness_file(name)):
+        found = Path(harness_file(name)).read_bytes()
+        branch_rules(base)
     if found is None:
         raise Blocked(msg('runtime_unsupported_audit_composition'))
     loaded = json.loads(found)
     return project_values(loaded) if name == MANIFEST else loaded
+
+
+@functools.cache
+def branch_rules(base: str) -> None:
+    print(msg("runtime_base_unharnessed", base), file=sys.stderr)
 
 
 def base_definitions(base: str, pipeline: str) -> tuple[list[str], dict, str]:

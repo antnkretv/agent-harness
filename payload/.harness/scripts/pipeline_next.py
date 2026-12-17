@@ -89,6 +89,10 @@ def runner(doc: dict) -> dict:
 def load(root: Path) -> dict:
     path = state_file(root)
     state = {key: value for key, value in json_file(path).items() if key not in RUNNER} if path else {}
+    if "clarify" in state:
+        clarify = state.pop("clarify")
+        state.setdefault("plan", {**clarify, "scope": bool(clarify.get("done"))})
+        state.get("facts", {}).pop("clarify_asked", None)
     if state:
         data = json_file(task_folder(root) / TASK)
         state.update(branch=data["branch"], change=data.get("change", 0), entry={"base": data["base"], **data.get("terms", {})})
@@ -608,7 +612,7 @@ class TaskSession(Session):
 
     @cached_property
     def committed(self) -> bool:
-        return git("rev-list", "--count", self.data["base"] + "..HEAD", cwd=self.path) != "0"
+        return git("rev-list", "--count", (self.data.get("fork") or self.data["base"]) + "..HEAD", cwd=self.path) != "0"
 
     @cached_property
     def pull(self):
@@ -671,7 +675,7 @@ class TaskSession(Session):
             if not step.get("guard"):
                 continue
             found = flow.outcome(stage, step)
-            if found is None:
+            if found is None or engine.variant(step, found.variant).get("edits"):
                 continue
             return flow.answer(stage, step, found).text
         if paths and not all(path.resolve().is_relative_to(folder) for path in paths):
@@ -832,7 +836,7 @@ def on_prompt(root: Path, transcript: str = "", prompt: str = "") -> str:
         if human:
             state.pop("stall", None)
             state.pop("muted", None)
-            if pipeline_facts.produced(pipeline_steps(state), "clarified"):
+            if pipeline_facts.produced(pipeline_steps(state), "planned"):
                 facts_change.answered(state)
             facts_review.heard(state)
         session_log.noted(state, transcript)

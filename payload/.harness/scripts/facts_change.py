@@ -9,7 +9,7 @@ import sys
 import change_cost
 from ci_common import BASE_BRANCH, forge, git, git_run, load_prompt, methodology, msg, processes, tracker
 from executables import executable
-from manifest import catalog_spec, extensions, module_setting, project
+from manifest import catalog_spec, extensions
 from pipeline_facts import Action, Fact, act, end, pause
 from pipeline_state import Blocked
 import review_evidence
@@ -29,62 +29,98 @@ def terms(context) -> str:
 
 
 def branch(context, stage: dict, step: dict):
-    return None if context.data else act("claim", tail=terms(context))
+    return None if context.data else act("start", tail=terms(context))
 
 
-def evidence_claim(pipeline) -> dict:
+def evidence_start(pipeline) -> dict:
     change = pipeline.change()
     return pipeline.claim(change.head, change)
 
 
-def observe_claim(pipeline) -> dict:
+def observe_start(pipeline) -> dict:
     change = pipeline.change() if pipeline.args.change or pipeline.state.get('change') else None
     return pipeline.claim(git('branch', '--show-current', cwd=pipeline.runtime.path), change, actor=True)
-
-
-def clarified(context, stage: dict, step: dict):
-    clarify = context.state.get("clarify", {})
-    if clarify.get("done"):
-        return None
-    values = {"ClarifyQuestions": "\n".join("- " + item for item in clarify.get("questions", []))}
-    if clarify.get("questions") and not clarify.get("answered"):
-        return pause("wait", values)
-    if clarify.get("questions"):
-        return act("answered", values)
-    if not context.remembered("clarify_asked"):
-        from session_log import journal_mark
-
-        context.keep(clarify_asked=journal_mark(context.state) or {"at": context.now()})
-    return act("ask", values)
 
 
 OPTION = re.compile(r"^[ \t]*(?:-|\d+\.)[ \t]+\S", re.M)
 
 
-def note_clarify(context, step, args, head: str = ""):
+def angle_lines(angles: list[str]) -> list[re.Pattern]:
+    return [re.compile(rf"^[ \t]*-[ \t]*{re.escape(angle)}[ \t]*:[ \t]*(\S.*)$", re.M | re.I) for angle in angles]
+
+
+def scope(text: str, angles: list[str]) -> set[str] | None:
+    found = [line.search(text) for line in angle_lines(angles)]
+    return {item[1].strip().rstrip(".").casefold() for item in found} if all(found) else None
+
+
+def options(text: str, angles: list[str]) -> int:
+    for line in angle_lines(angles):
+        text = line.sub("", text)
+    return len(OPTION.findall(text))
+
+
+def scope_values(step: dict, plan: dict) -> dict:
+    lines, asked = angle_lines(step["angles"]), plan.get("questions", [])
+    sweep = [found[0].strip() for text in asked for line in lines for found in line.finditer(text)]
+    for line in lines:
+        asked = [re.sub(line.pattern + r"\n?", "", text, flags=line.flags) for text in asked]
+    return {"PlanQuestions": "\n\n".join(text.strip() for text in asked),
+            "PlanScope": "\n".join(sweep) or "-", "ScopeAngles": "\n".join(f"- {angle}:" for angle in step["angles"])}
+
+
+def planned(context, stage: dict, step: dict):
+    plan = context.state.get("plan", {})
+    found = planner(context.state)
+    if found is None and plan.get("done") or found is not None and context.remembered("plan_commits") is not None:
+        return None
+    values = scope_values(step, plan)
+    if plan.get("questions") and not plan.get("answered"):
+        return pause("wait", values)
+    if not context.remembered("plan_asked"):
+        from session_log import journal_mark
+
+        context.keep(plan_asked=journal_mark(context.state) or {"at": context.now()})
+    if found is None:
+        return act("answered" if plan.get("questions") else "ask", values)
+    if plan.get("scope") and plan_holds(context, found["ready"]):
+        context.keep(plan_commits=task_commits(context))
+        return None
+    return act("plan", {**values, "PlanPrompt": load_prompt(context.path / found["prompt"]).strip()})
+
+
+def note_plan(context, step, args, head: str = ""):
     from session_log import spoke
 
-    if any(len(OPTION.findall(question)) < 2 for question in args.question or []):
+    declared = context.step_of("planned")
+    angles, plan = declared["angles"], context.state.get("plan", {})
+    if any(options(question, angles) < 2 for question in args.question):
         raise RuntimeError(msg("gate_question_form"))
-    if (args.assume or args.clarified) and module_setting(project(), "agents", "pushback") == "full" \
-            and not spoke(context.state, context.remembered("clarify_asked", {})):
-        raise RuntimeError(msg("gate_clarify_silent"))
+    found = [items for items in (scope(text, angles) for text in [*args.question, args.planned]) if items]
+    clear = declared["clear"].casefold()
+    explained = rf"{re.escape(clear)}(?:\s*[-–—:;,(]\s*(?!.*\b(?:но|кроме|однако|если|только)\b).*)?"
+    objection = plan.get("objection") or any(not re.fullmatch(explained, item) for items in found for item in items)
+    unasked = objection and not (plan.get("objection") and plan.get("answered"))
+    if args.planned and (not (found or plan.get("scope")) or unasked):
+        raise RuntimeError(msg("gate_plan_scope", ", ".join(angles), declared["clear"]))
+    if args.planned and not spoke(context.state, context.remembered("plan_asked", {})):
+        raise RuntimeError(msg("gate_plan_silent"))
 
     def change(fresh: dict) -> None:
-        clarify = fresh.setdefault("clarify", {})
+        current = fresh.setdefault("plan", {})
         if args.question:
-            clarify.update(questions=([] if clarify.get("done") else clarify.get("questions", [])) + args.question,
-                           answered=False, done=False)
-        waiting = clarify.get("questions") and not clarify.get("answered")
-        if args.clarified or args.assume and not waiting:
-            clarify["done"] = True
+            current.update(questions=([] if current.get("answered") else current.get("questions", [])) + args.question, answered=False)
+        if found:
+            current.update(scope=True, objection=objection)
+        if args.planned and not (current.get("questions") and not current.get("answered")):
+            current["done"] = True
 
     return change
 
 
 def answered(state: dict) -> None:
-    if state.get("clarify", {}).get("questions"):
-        state["clarify"]["answered"] = True
+    if state.get("plan", {}).get("questions"):
+        state["plan"]["answered"] = True
 
 
 def ancestor(context, commit: str, of: str) -> bool | None:
@@ -122,22 +158,12 @@ def planner(state: dict) -> dict | None:
 
 
 def task_commits(context) -> int:
-    return int(git("rev-list", "--count", "--no-merges", context.data["base"] + "..HEAD", cwd=context.path))
+    return int(git("rev-list", "--count", "--no-merges", (context.data.get("fork") or context.data["base"]) + "..HEAD", cwd=context.path))
 
 
 def plan_holds(context, command: list[str]) -> bool:
     return subprocess.run([executable(command[0]), *command[1:], "--base", context.data["base"]], cwd=context.path,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode == 0
-
-
-def planned(context, stage: dict, step: dict):
-    found = planner(context.state)
-    if found is None or context.remembered("plan_commits") is not None:
-        return None
-    if plan_holds(context, found["ready"]):
-        context.keep(plan_commits=task_commits(context))
-        return None
-    return act("plan", {"PlanPrompt": load_prompt(context.path / found["prompt"]).strip()})
 
 
 def commits(context, stage: dict, step: dict):
@@ -242,6 +268,7 @@ def handed(step: dict, steps: list[dict]) -> dict[str, tuple[str, ...]]:
 
 def awaited(context, step: dict):
     from facts_review import current, pending, unreviewed
+    from merge_policy import required
 
     label = merge_label(context)
     handoff = context.state["acks"].get("handoff", {}).get("head")
@@ -256,7 +283,7 @@ def awaited(context, step: dict):
     elif labels(context) & set(context.pull.labels):
         found = step.get("handoff", {})
         return act("merge", {
-            "MergeLabel": found["label"], "MergeMethod": step.get("method", ""),
+            "MergeLabel": found["label"], "MergeMethod": required(context.pull.head, context.pull.base),
             "ChangeNumber": context.pull.number, "MergeHead": head}) if found.get("label") else None
     if context.watching(context.data["branch"]):
         return end(step["id"], msg("gate_outcome_waiting"))
@@ -450,11 +477,11 @@ def answer(context, step, args, head: str = ""):
 
 EDIT_VARIANTS = {"launch": ("PromptPath",), "answer": ("ReportPath", "ReportLines")}
 FACTS = {
-    "task-branch": Fact(branch, {"claim": ()}, observe=observe_claim, evidence=evidence_claim, history=True, first=True),
-    "clarified": Fact(clarified, dict.fromkeys(("ask", "wait", "answered"), ("ClarifyQuestions",)), action="clarify"),
+    "task-branch": Fact(branch, {"start": ()}, observe=observe_start, evidence=evidence_start, history=True, first=True),
     "base-merged": Fact(merged_base, {"merge": ("BaseRef",), "rebase": ("BaseRef", "OldBase")}, observe=observe_base, evidence=observe_base, history=True,
                         first=True),
-    "planned": Fact(planned, {"plan": ("PlanPrompt",)}),
+    "planned": Fact(planned, {"ask": ("ScopeAngles",), "wait": ("PlanQuestions", "PlanScope"), "answered": ("ScopeAngles",),
+                              "plan": ("ScopeAngles", "PlanPrompt")}, action="plan"),
     "committed": Fact(commits, {"commit": (), "implement": (), "by-plan": ("ImplementPlan",)}, observe=observe_commits, evidence=observe_commits,
                       history=True),
     "clean": Fact(clean, {"commit": ()}, observe=observe_clean, history=True, first=True),
@@ -467,9 +494,8 @@ FACTS = {
     "self-checked": Fact(edited("self-check"), EDIT_VARIANTS, action="answer", once=True),
 }
 ACTIONS = {
-    "clarify": Action(note_clarify, flags=(("question", {"action": "append", "default": []}),
-                                           ("assume", {"action": "store_true"}),
-                                           ("clarified", {"action": "store_true"}))),
+    "plan": Action(note_plan, flags=(("question", {"action": "append", "default": []}),
+                                     ("planned", {"default": "", "metavar": "SCOPE"}))),
     "retire-workspace": Action(apply=retire),
     "subagent": Action(subagent),
     "answer": Action(answer, flags=(("answer", {"action": "append", "default": [], "metavar": "N"}),)),

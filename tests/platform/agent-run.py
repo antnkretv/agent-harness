@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Запуск агента без копии задачи: запасной режим разбора.
 
-Триаж алертов (alert-triage.yml) вызывает agent-run.py в режиме agent с --read-only-fallback.
-Если копию задачи выделить нельзя, запуск не падает, а идет режимом ответа: промпт несет запрет
-правок, а CLI агента получает запрет пишущих инструментов.
+Триаж алертов (alerts.yml на GitHub, alerts-triage.yml на GitLab) вызывает agent-run.py в режиме
+agent с --read-only-fallback. Если копию задачи выделить нельзя, запуск не падает, а идет режимом
+ответа: промпт несет запрет правок, а CLI агента получает запрет пишущих инструментов.
 
     python3 .harness/tests/agent-run.py
 """
@@ -20,8 +20,6 @@ from pathlib import Path
 ROOT = str(Path(__file__).resolve().parents[2])
 sys.path.insert(0, os.path.join(ROOT, ".harness", "kit", "scripts"))
 import script_paths  # noqa: E402,F401
-import text_templates  # noqa: E402
-from ci_common import msg  # noqa: E402
 from permission_policy import WRITE_TOOLS  # noqa: E402
 
 failed = 0
@@ -59,15 +57,12 @@ with tempfile.TemporaryDirectory() as folder:
                            "--provider", "claude-code", "--mode", "agent", "--read-only-fallback", "--model", "probe",
                            "--prompt-file", str(work / "prompt.md"), "--log", str(work / "log.jsonl"), "--workdir", str(repo)],
                           capture_output=True, text=True, encoding="utf-8", env=env)
-    reason = msg("workspace_identity_required")
     seen = json.loads((work / "seen.json").read_text(encoding="utf-8")) if (work / "seen.json").exists() else {}
-    prompt, argv = seen.get("stdin", ""), seen.get("argv", [])
+    argv = seen.get("argv", [])
     denied = argv[argv.index("--disallowedTools") + 1].split(",") if "--disallowedTools" in argv else []
     report("копия задачи не выделена - запуск идет разбором и завершается успешно", 0, done.returncode)
     if done.returncode:
         print(done.stdout + done.stderr, file=sys.stderr)
-    report("промпт разбора несет причину и запрет правок", True,
-           text_templates.prompt("agent/read-only", {"ReadOnlyReason": reason}) in prompt)
     report("CLI агента получает запрет пишущих инструментов", [], [tool for tool in WRITE_TOOLS if tool not in denied])
 
 print()

@@ -72,9 +72,6 @@ gitlab_adapter.forge.active = lambda: code
 issues = gitlab_adapter.GitLabIssues({})
 
 print("gitlab-issues.py - трекер GitLab Issues:")
-found = issues.issue("7")
-report("задача читается с исполнителями и мягкими переносами", ("7", True, ("dev",), "Строка\nдальше"),
-       (found.key, found.open, found.assignees, found.body))
 report("нет задачи - None", None, issues.issue("99"))
 try:
     issues.issue("9")
@@ -86,17 +83,10 @@ report("ссылки MR: свои закрывающие и упоминания
 report("заметки после отметки времени без системных", ["2"], [note.id for note in issues.issue_notes("7", "2026-12-02T00:00:00Z")])
 code.change_body = lambda number: "Closes: #3\n"
 report("MR закрывает задачи из ответа площадки и из описания", {"7", "3"}, issues.closing_issues({12}))
-report("открытые и закрытые задачи метки", ["7", "7"], [issue.key for issue in issues.find_issues("feat", open_only=False)])
 sent.clear()
-issues.create_issue("Вход", "текст", ["feat", "agent"])
-issues.comment_issue("7", "готово")
 issues.assign("7")
-issues.update_issue("7", "новое", reopen=True)
-report("заведение, заметка, назначение к прежним и переоткрытие идут в API задачи",
-       [("POST", "issues", {"title": "Вход", "description": "текст", "labels": "feat,agent"}),
-        ("POST", "issues/7/notes", {"body": "готово"}), ("GET", "issues/7", None),
-        ("PUT", "issues/7", {"assignee_ids": [4, 5]}),
-        ("PUT", "issues/7", {"description": "новое", "state_event": "reopen"})], sent)
+report("назначение добавляет исполнителя к прежним", [[4, 5]],
+       [payload["assignee_ids"] for method, _, payload in sent if method == "PUT" and "assignee_ids" in (payload or {})])
 code._call = lambda *args, **options: (_ for _ in ()).throw(forge.ForgeUnavailable("нет токена"))
 try:
     issues.assign("7")

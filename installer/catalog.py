@@ -73,6 +73,10 @@ def lookup(data: dict, path: str, missing=None):
 GIT = manifest_defaults().GIT
 
 
+def formerly(spec: dict) -> dict[str, str]:
+    return {meta["formerly"]: name for name, meta in spec.get("extensions", {}).items() if meta.get("formerly")}
+
+
 def modules_of(project: dict) -> dict:
     found = project.get("modules")
     return found if isinstance(found, dict) else {}

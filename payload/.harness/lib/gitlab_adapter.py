@@ -24,6 +24,7 @@ MAX_DESCRIPTION = 255
 DEVELOPER = 30
 HOOK = "harness-events"
 ALERTS_SCHEDULE, ALERTS_CRON = "harness-alerts", "*/10 * * * *"
+RELEASE_PATTERNS = ("release/*", "hotfix/*")
 TOKEN_MIN = 20
 DOTENV = "harness.env"
 CARRIED = ("api", "web", "pipeline")
@@ -628,6 +629,22 @@ class GitLabForge(forge.Forge):
                 self._request("DELETE", f"hooks/{hook['id']}", ok=(200, 204))
         return str((trigger.get("owner") or {}).get("username") or self.login())
 
+    def protect_releases(self) -> list[str]:
+        try:
+            present = [str(item.get("name") or "") for item in self._pages("protected_branches")]
+        except forge.ForgeError:
+            return list(RELEASE_PATTERNS)
+        refused = []
+        for name in RELEASE_PATTERNS:
+            if any(found.startswith(name[:-1]) for found in present):
+                continue
+            try:
+                self._request("POST", "protected_branches", {"name": name, "push_access_level": 40, "merge_access_level": 30},
+                              ok=(200, 201))
+            except forge.ForgeError:
+                refused.append(name)
+        return refused
+
     def ensure_alerts_schedule(self) -> str:
         wanted = {"ref": self.trusted_branch(), "cron": ALERTS_CRON, "active": True}
         found = next((item for item in self._pages("pipeline_schedules") if item.get("description") == ALERTS_SCHEDULE), None)
@@ -1102,6 +1119,11 @@ class GitLabForge(forge.Forge):
 
     def create_branch(self, branch: str, sha: str) -> None:
         self._request("POST", "repository/branches", {"branch": branch, "ref": sha}, ok=(200, 201))
+
+    def commit_file(self, branch: str, path: str, text: str, message: str) -> None:
+        self._request("POST", "repository/commits", {"branch": branch, "commit_message": message,
+                                                     "actions": [{"action": "update", "file_path": path, "content": text}]},
+                      ok=(200, 201))
 
     def delete_branch(self, branch: str) -> None:
         self._request("DELETE", f"repository/branches/{quoted(branch)}", ok=(200, 204))

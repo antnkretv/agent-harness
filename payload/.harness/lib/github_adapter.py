@@ -3,6 +3,7 @@ from __future__ import annotations
 from github_transport import Api, REPO, SERVER, TOKEN, rest_login
 from github_evidence import ReviewEvidence
 
+import base64
 import dataclasses
 import json
 import os
@@ -300,6 +301,9 @@ class GitHubForge(forge.Forge):
 
     def default_branch(self) -> str:
         return str(self._call("GET").get("default_branch") or "")
+
+    def dispatch_branch(self) -> str:
+        return self.default_branch()
 
     def owner_steps(self) -> str:
         return msg("github_owner_steps")
@@ -756,6 +760,14 @@ class GitHubForge(forge.Forge):
 
     def create_branch(self, branch: str, sha: str) -> None:
         self.api.rest("POST", self.api.path("git", "refs"), {"ref": f"refs/heads/{branch}", "sha": sha}, ok=(200, 201))
+
+    def commit_file(self, branch: str, path: str, text: str, message: str) -> None:
+        where = self.api.path("contents", urllib.parse.quote(path))
+        found = self.api.rest("GET", where + "?" + urllib.parse.urlencode({"ref": branch}))
+        if not isinstance(found, dict) or not found.get("sha"):
+            raise forge.ForgeError(rest.detail(found))
+        self.api.rest("PUT", where, {"message": message, "branch": branch, "sha": found["sha"],
+                      "content": base64.b64encode(text.encode("utf-8")).decode("ascii")}, ok=(200, 201))
 
     def delete_branch(self, branch: str) -> None:
         self.api.rest("DELETE", self.api.path("git", "refs", "heads", branch), ok=(200, 204))

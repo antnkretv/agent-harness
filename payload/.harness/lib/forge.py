@@ -206,6 +206,8 @@ class Forge:
     def _token(self) -> str:
         if token := self.token():
             return token
+        if os.environ.get("CI_COMMIT_REF_PROTECTED") == "false":
+            raise ForgeUnavailable(msg("forge_token_unprotected", ", ".join(self.token_names), os.environ.get("CI_COMMIT_REF_NAME", "")))
         raise ForgeUnavailable(msg("forge_no_token", ", ".join(self.token_names)))
 
     def repo(self) -> str:
@@ -347,6 +349,12 @@ class Forge:
     def ensure_event_hook(self) -> str:
         return ""
 
+    def protect_releases(self) -> list[str]:
+        return []
+
+    def dispatch_branch(self) -> str:
+        return ""
+
     def ensure_alerts_schedule(self) -> str:
         return ""
 
@@ -445,6 +453,9 @@ class Forge:
         self._refuse()
 
     def create_branch(self, branch: str, sha: str) -> None:
+        self._refuse()
+
+    def commit_file(self, branch: str, path: str, text: str, message: str) -> None:
         self._refuse()
 
     def delete_branch(self, branch: str) -> None:

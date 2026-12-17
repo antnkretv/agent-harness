@@ -32,6 +32,9 @@ def word_cap(tools, action: str, field: str) -> int | None:
     return None
 
 
+TARGET, LATER = re.compile(r"\bв\s+(?:ветк[уи]\s+(?:релиза|хотфикса)|release/|hotfix/)"), re.compile(r"\b(?:позже|потом|следующ)")
+
+
 def defer_phrases() -> tuple[str, ...]:
     return tuple(phrase.lower() for phrase in policy("findings.defer"))
 
@@ -50,8 +53,9 @@ def deferrals(text: str) -> list[str]:
     phrases, mark = defer_phrases(), waiver()
     if re.search(rf"^\s*{re.escape(mark)}\s*\S", text, re.I | re.M):
         return []
-    body = own_text(text).lower()
-    return [phrase for phrase in phrases if phrase in body]
+    sentences = re.split(r"[.!?]+(?=\s|$)|\n+", own_text(text).lower())
+    return [phrase for phrase in phrases
+            if any(phrase in sentence and not (TARGET.search(sentence) and not LATER.search(sentence)) for sentence in sentences)]
 
 
 def defer_checked() -> bool:

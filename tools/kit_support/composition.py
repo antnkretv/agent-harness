@@ -22,7 +22,7 @@ from installer.catalog import (
     shape_problems,
     wanted,
 )
-from installer.documents import block_of, markers
+from installer.documents import block_of, markers, merge_json
 from installer.render import AGENT_SERVERS, fragment_folder
 from installer.links import installed_links, installed_test
 from installer.cli import archive_commands
@@ -101,7 +101,8 @@ def composition(kit: dict) -> list[str]:
     kept, flagged = set(loader().OWN_ARCHIVE), archive_commands()
     if kept != flagged:
         problems.append(msg("kit_loader_archive", ", ".join(sorted(kept)), ", ".join(sorted(flagged))))
-    methodology = json.loads((KIT / "payload" / METHODOLOGY).read_text(encoding="utf-8"))
+    methodology = functools.reduce(merge_json, (json.loads(path.read_text(encoding="utf-8")) for path in
+                                                [KIT / "payload" / METHODOLOGY, *sorted(KIT.glob("fragments/*/" + METHODOLOGY))]))
     problems += [f"{METHODOLOGY}: {line}" for line in shape_problems(methodology, METHODOLOGY_FORM)]
     problems += [f"{METHODOLOGY}: {line}" for line in rule_setting_problems(methodology)]
     budget = max(entry["budget"] for entry in methodology["review"]["passes"])

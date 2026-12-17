@@ -13,6 +13,7 @@ from .catalog import (
     shape_problems,
     branch_problems,
     enabled,
+    formerly,
     found_files,
     ignored_found,
     is_on,
@@ -405,7 +406,8 @@ def proposed_entries(root: Path | None, app: dict) -> dict:
     gates = (load_catalog()["stacks"].get(app["stack"]) or {}).get("roles", {})
     for role, gate in gates.items():
         found[role] = {**found.get(role, {}), "gate": gate}
-    entries = {role: {"enabled": True, **({"gate": gates[role]} if role in gates else {}), **entry}
+    defaults = lambda role: {"enabled": True, **({"gate": gates[role]} if role in gates else {})}
+    entries = {role: entry | {key: value for key, value in defaults(role).items() if key not in entry}
                for role, entry in app.get("entries", {}).items()}
     added = {role: {"enabled": True, **entry} for role, entry in found.items() if role not in entries}
     if "architecture" in added and app["stack"] == "node" and root is not None and not node_wiring(root, app["path"])[0]:
@@ -708,7 +710,8 @@ def answers_from(project: dict, catalog: dict, installed: frozenset[str] = froze
                 found[f"modules.{name}"] = OFF
             continue
         found.update(holder_answers(f"modules.{name}", entry))
-        extensions = entry.get("extensions") if isinstance(entry.get("extensions"), dict) else {}
+        extensions = {formerly(spec).get(extension, extension): holder
+                      for extension, holder in (entry.get("extensions") if isinstance(entry.get("extensions"), dict) else {}).items()}
         for extension, holder in extensions.items():
             if isinstance(holder, dict):
                 found.update(holder_answers(f"modules.{name}.extensions.{extension}", holder))

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -32,7 +33,7 @@ def report(name: str, want, got) -> None:
     print(f"  FAIL  {name}\n        ждали: {want}\n        было:  {got}", file=sys.stderr)
 
 
-def flags(work: Path, mode: str) -> tuple[str, str]:
+def flags(work: Path, trusted: Path, mode: str) -> tuple[str, str]:
     repo = work / mode
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
     (repo / ".claude").mkdir()
@@ -41,7 +42,7 @@ def flags(work: Path, mode: str) -> tuple[str, str]:
     (work / "prompt.md").write_text("Проверка.\n", encoding="utf-8")
     env = {**{name: value for name, value in os.environ.items() if name not in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY")},
            "PATH": f"{work / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}", "CI": ""}
-    subprocess.run([sys.executable, os.path.join(ROOT, ".harness", "kit", "scripts", "agent", "agent-run.py"), "--provider",
+    subprocess.run([sys.executable, str(trusted / ".harness" / "kit" / "scripts" / "agent" / "agent-run.py"), "--provider",
                     "claude-code", "--mode", mode, "--detached", "--model", "probe", "--allowed-tools", "Read",
                     "--prompt-file", str(work / "prompt.md"), "--log", str(work / f"{mode}.jsonl"), "--workdir", str(repo)],
                    capture_output=True, text=True, encoding="utf-8", env=env, check=False)
@@ -60,20 +61,16 @@ with tempfile.TemporaryDirectory() as folder:
                     "print(json.dumps({'type': 'result', 'subtype': 'success', 'is_error': False, 'result': 'готово'}))\n",
                     encoding="utf-8")
     stub.chmod(0o755)
-    settings = Path(ROOT, ".claude", "settings.json")
-    kept = settings.read_text(encoding="utf-8")
-    data = json.loads(kept)
-    data.setdefault("permissions", {}).setdefault("allow", []).append("Bash(make probe:*)")
-    settings.write_text(json.dumps(data), encoding="utf-8")
-    try:
-        allowed, denied = flags(work, "agent")
-        report("сессия агента: allow доверенной копии и deny ветки, без allow ветки", (True, True, False, True),
-               ("Read" in allowed, "Bash(make probe:*)" in allowed, "Bash(make sneak:*)" in allowed,
-                "Bash(make release:*)" in denied))
-        allowed, _ = flags(work, "reply")
-        report("сессия ответа разрешений проекта не получает", False, "Bash(make probe:*)" in allowed)
-    finally:
-        settings.write_text(kept, encoding="utf-8")
+    trusted = work / "trusted"
+    shutil.copytree(Path(ROOT, ".harness"), trusted / ".harness", ignore=shutil.ignore_patterns("__pycache__", "worktrees", "tests"))
+    (trusted / ".claude").mkdir()
+    (trusted / ".claude" / "settings.json").write_text(json.dumps({"permissions": {"allow": ["Bash(make probe:*)"]}}),
+                                                       encoding="utf-8")
+    allowed, denied = flags(work, trusted, "agent")
+    report("сессия агента: allow доверенной копии и deny ветки, без allow ветки", (True, False, True),
+           ("Bash(make probe:*)" in allowed, "Bash(make sneak:*)" in allowed, "Bash(make release:*)" in denied))
+    allowed, _ = flags(work, trusted, "reply")
+    report("сессия ответа разрешений проекта не получает", False, "Bash(make probe:*)" in allowed)
 
 print()
 if failed:

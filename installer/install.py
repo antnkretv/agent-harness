@@ -205,7 +205,7 @@ def apply(args: argparse.Namespace) -> int:
         for line in collisions:
             print("  - " + line)
         raise Refusal(msg("apply_case_collision"))
-    placed = set(recorded(record_path(root)).get("files", {}))
+    placed = set(recorded(record_path(root)).get("files", {})) if (root / LOCK).exists() else set()
     installer = Installer(root, True, placed)
     installer.shell(planned, lock, kit)
     written = {path for path, _ in installer.report}
@@ -246,7 +246,9 @@ def apply(args: argparse.Namespace) -> int:
         print(f"{GITIGNORE}: {', '.join(installer.dropped)} - {msg('state_retired')}")
     if shown:
         say("apply_summary", len(installer.report) + installer.notes + installer.unchanged, len(installer.report))
-    remedies = [] if released else installer.warnings + remediation(root, project) + [found.text for found in stack_files(root, project)]
+    secrets = getattr(args, "secrets", [])
+    remedies = [] if released else installer.warnings + remediation(root, project) + [found.text for found in stack_files(root, project)] \
+        + ([msg("remediation_secrets", ", ".join(secrets))] if secrets else [])
     if remedies:
         say("apply_remediation")
         for line in remedies:

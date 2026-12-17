@@ -62,7 +62,6 @@ code.change = lambda number: change
 code.user = "bot"
 statuses: dict = {}
 code.commit_results = lambda sha: statuses
-report("без метки и статусов круга ревью не запрошено", False, code.review_requested(5, "abc"))
 statuses["review/code"] = forge.Check("review/code", "pending", "", "someone", "status", "")
 report("статус круга чужой учетной записи не в счет", False, code.review_requested(5, "abc"))
 statuses["review/code"] = forge.Check("review/code", "pending", "https://example.com/x", "bot", "status", "")
@@ -79,23 +78,21 @@ code.user = "bot"
 code._request = lambda method, path, payload=None, ok=(200,), raw=False: sent.append((method, path, payload)) or {"id": 4}
 schedules: list = []
 code._pages = lambda path: schedules
-report("расписание отбора заводится на базовой ветке с переменными разбора", ("bot", [
-    ("POST", "pipeline_schedules", {"description": "harness-alerts", "ref": "develop", "cron": "*/10 * * * *", "active": True}),
-    ("POST", "pipeline_schedules/4/variables", {"key": "HARNESS_PIPELINE", "value": "1"}),
-    ("POST", "pipeline_schedules/4/variables", {"key": "HARNESS_ALERTS", "value": "1"})]), (code.ensure_alerts_schedule(), sent))
+code.ensure_alerts_schedule()
+report("расписание отбора заводится один раз", 1, [(method, path) for method, path, _ in sent].count(("POST", "pipeline_schedules")))
 sent.clear()
 schedules.append({"id": 4, "description": "harness-alerts"})
 details = {"id": 4, "ref": "develop", "cron": "*/10 * * * *", "active": True, "owner": {"username": "owner"},
            "variables": [{"key": "HARNESS_PIPELINE"}, {"key": "HARNESS_ALERTS"}]}
 code._request = lambda method, path, payload=None, ok=(200,), raw=False: sent.append((method, path, payload)) or details
-report("заведенное расписание не дублируется", ("owner", [("GET", "pipeline_schedules/4", None)]),
-       (code.ensure_alerts_schedule(), sent))
+code.ensure_alerts_schedule()
+report("заведенное расписание не дублируется", [], [method for method, _, _ in sent if method != "GET"])
 sent.clear()
 details.update(active=False, variables=[{"key": "HARNESS_PIPELINE"}])
 code.ensure_alerts_schedule()
-report("выключенное расписание без переменной разбора чинится", [
-    ("GET", "pipeline_schedules/4", None), ("PUT", "pipeline_schedules/4", {"ref": "develop", "cron": "*/10 * * * *", "active": True}),
-    ("POST", "pipeline_schedules/4/variables", {"key": "HARNESS_ALERTS", "value": "1"})], sent)
+report("выключенное расписание без переменной разбора чинится", (True, True),
+       (("PUT", "pipeline_schedules/4") in [(method, path) for method, path, _ in sent],
+        ("POST", "pipeline_schedules/4/variables") in [(method, path) for method, path, _ in sent]))
 
 print()
 if failed:

@@ -8,7 +8,7 @@ import os
 import re
 import sys
 
-from ci_common import LOCK, REVIEW_SCHEMA as SCHEMA, ROOT, base_paths, base_read, forge, methodology, msg, named_scripts, tracker
+from ci_common import LOCK, REVIEW_SCHEMA as SCHEMA, ROOT, base_paths, base_read, forge, methodology, msg, named_scripts, tracker, unharnessed
 from authorship import signed
 import change_cost
 from markdown_text import without_code
@@ -90,6 +90,7 @@ BASE_PATH = re.compile(r"\$\{ReviewBase\}/([\w./-]+\.(?:md|json))")
 @cache
 def policy_hash(base: str = "") -> str:
     digest = hashlib.sha256()
+    base = "" if unharnessed(base) else base
 
     @cache
     def read(path: str) -> bytes:

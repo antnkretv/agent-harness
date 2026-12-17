@@ -26,15 +26,21 @@ workflow:
     - '[ "$RELEASE_MODE" != released ] || exit 0'
     - '[ "$RELEASE_SHA" = "$CI_COMMIT_SHA" ] || git checkout --quiet --detach "$RELEASE_SHA"'
     - python3 .harness/ah.py install
+  after_script:
+    - echo "RELEASE_DEPLOY_RESULT=$CI_JOB_STATUS" >> "$HARNESS_DOTENV"
+  artifacts:
+    when: always
+    reports:
+      dotenv: harness.env
 
 harness-release-plan:
   extends: .harness-release
   script:
     - |
       set -euo pipefail
-      args=()
+      args=(--branch "$CI_COMMIT_BRANCH")
       case "${HARNESS_RELEASE_REQUEST:-}" in
-        "" | head) ;;
+        "" | head | rc) ;;
         major) args+=(--major) ;;
         *) args+=(--version "$HARNESS_RELEASE_REQUEST") ;;
       esac
@@ -49,12 +55,19 @@ harness-release-tag:
   needs: [harness-release-plan, harness-release-deploy]
   variables:
     GIT_DEPTH: "1"
+  after_script:
+    - echo "RELEASE_TAG_RESULT=$CI_JOB_STATUS" >> "$HARNESS_DOTENV"
+  artifacts:
+    when: always
+    reports:
+      dotenv: harness.env
   script:
     - |
       set -euo pipefail
-      if [ "$RELEASE_MODE" != release ]; then
-        exit 0
-      fi
+      case "$RELEASE_MODE" in
+        release | prerelease) ;;
+        *) exit 0 ;;
+      esac
       ./.harness/hooks/python.cmd .harness/kit/lib/forge.py tag "$RELEASE_TAG" "$RELEASE_SHA"
 
 harness-release-back-merge:
@@ -84,8 +97,11 @@ harness-release-report:
       base_branch=$(./.harness/hooks/python.cmd .harness/kit/lib/manifest.py get project/manifest.json .git.settings.baseBranch)
       git fetch --quiet --no-tags origin "+refs/heads/$base_branch:refs/remotes/origin/$base_branch"
       body="$CI_PROJECT_DIR/release-report.md"
+      results=()
+      [ -z "${RELEASE_DEPLOY_RESULT:-}" ] || results+=(--deploy "$RELEASE_DEPLOY_RESULT")
+      [ -z "${RELEASE_TAG_RESULT:-}" ] || results+=(--tagged "$RELEASE_TAG_RESULT")
       ./.harness/hooks/python.cmd .harness/kit/scripts/release.py report --mode "$RELEASE_MODE" --tag "$RELEASE_TAG" \
-        --previous "$RELEASE_PREVIOUS" --ref "$RELEASE_SHA" --body-file "$body"
+        --previous "$RELEASE_PREVIOUS" --ref "$RELEASE_SHA" --body-file "$body" "${results[@]}"
 {{#if module:notifications}}      NOTIFY_KIND=release NOTIFY_TITLE="$(output title)" NOTIFY_STATUS="$(output status)" NOTIFY_FORGE_CHANGE="$(output change)" NOTIFY_BODY="$(cat "$body")" ./.harness/hooks/python.cmd .harness/kit/notify/notify.py send
 {{/if}}      [ -z "$(output failed)" ]
   artifacts:

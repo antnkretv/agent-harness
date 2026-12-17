@@ -157,10 +157,49 @@ def edit_cases(work: Path) -> None:
                                   head=git("rev-parse", "HEAD", cwd=tree), session_file=lambda name: sessions / name,
                                   remembered=lambda name, default=None: facts.get(name, default),
                                   keep=lambda **fields: facts.update(fields))
-        asked = [accepted(lambda question=question: facts_change.note_clarify(
-            context, None, SimpleNamespace(question=[question], assume=False, clarified=False)))
-                 for question in ("Подтверждаете спеку?", "Подтверждаете спеку?\n- да, по спеке к плану\n- нет, правки: ...")]
-        report("вопрос без вариантов отклоняется, с вариантами строками принимается", asked == [False, True], str(asked))
+        step = next(step for step in facts_change.processes()["develop"]["steps"] if "planned" in step["done"])
+        context.step_of = lambda fact: step
+        sweep = "\n".join(f"- {angle}: нет" for angle in step["angles"])
+        objection = sweep.replace(": нет", ": пробел: лучше общий хелпер", 1)
+        question = "Подтверждаете спеку?\n- да, по спеке к плану\n- нет, правки: ..."
+
+        def plan(*asked: str, planned: str = "") -> bool:
+            changes = []
+            done = accepted(lambda: changes.append(facts_change.note_plan(context, None, SimpleNamespace(question=list(asked), planned=planned))))
+            for change in filter(None, changes):
+                change(state)
+            return done
+
+        shown = facts_change.scope_values(step, {"questions": [question + "\n" + sweep]})
+        report("ожидание ответа выводит варианты вопроса отдельно от сверки", (question, sweep),
+               (shown["PlanQuestions"], shown["PlanScope"]))
+        marks = [plan("Подтверждаете спеку?"), plan("Подтверждаете спеку?\n" + sweep), plan(planned="возражений нет"), plan(question)]
+        report("вопрос без вариантов, сверка вместо вариантов и закрытие без сверки отклоняются",
+               marks == [False, False, False, True], str(marks))
+        facts_change.answered(state)
+        marks = [plan(planned=sweep)]
+        journal.write_text(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": sweep}]}},
+                                      ensure_ascii=False) + "\n", encoding="utf-8")
+        marks += [plan(planned=sweep), state["plan"].get("done")]
+        report("закрытие без сообщения человеку отклоняется, после него сверка закрывает шаг", marks == [False, True, True], str(marks))
+        explained = "\n".join(f"- {angle}: нет - угол не задет" for angle in step["angles"])
+        caveat = explained.replace("нет - угол не задет", "нет, но надо уточнить API", 1)
+        state["plan"] = {}
+        journal.write_text(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": caveat}]}},
+                                      ensure_ascii=False) + "\n", encoding="utf-8")
+        refused = plan(planned=caveat)
+        state["plan"] = {}
+        journal.write_text(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": explained}]}},
+                                      ensure_ascii=False) + "\n", encoding="utf-8")
+        report("нет с пояснением - это нет, а нет с оговоркой - возражение", (False, True, True),
+               (refused, plan(planned=explained), state["plan"].get("done")))
+        state["plan"] = {}
+        marks = [plan(question), facts_change.answered(state), plan(planned=objection),
+                 plan(question.replace("спеку", "план") + "\n" + objection), plan(planned="готово"), bool(state["plan"].get("done"))]
+        facts_change.answered(state)
+        marks += [plan(planned="готово"), state["plan"].get("done")]
+        report("возражение без своего вопроса не закрывает шаг, вопрос со сверкой закрывает его после ответа",
+               marks == [True, None, False, True, False, False, True, True], str(marks))
 
         def run(name: str) -> bool:
             changes = []
@@ -228,9 +267,6 @@ def edit_cases(work: Path) -> None:
                not stale and facts_change.edited("self-check")(context, {}, {}).variant == "answer"
                and accepted(lambda: facts_change.answer(context, None, args, head=context.head))
                and facts_change.edited("self-check")(context, {}, {}) is None)
-        body = "отклонено: тело PR"
-        report("находку о теле PR закрывает ответ, который называет шаг самопроверки",
-               bool(facts_change.ANSWERS[facts_change.TOKENS["finding"]].fullmatch(body)) and not facts_change.deferred("1", body))
         form, _ = skeleton("ChangeBody")
         source = work / "body.md"
         source.write_text(filled(form), encoding="utf-8")

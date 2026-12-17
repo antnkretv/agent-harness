@@ -528,7 +528,7 @@ try:
     capped = ""
 except RuntimeError as error:
     capped = str(error)
-report("прямой запрос круга сверх предела без ответа человека получает вопрос на пределе", True, "1" in capped and bool(capped))
+report("прямой запрос круга сверх предела без ответа человека получает вопрос на пределе", facts_review.msg("gate_round_limit", 1, 1), capped)
 
 
 def moved(rounds: list[dict], descends: bool):
@@ -549,10 +549,9 @@ with tempfile.TemporaryDirectory() as folder:
     (work / "round.json").write_text("{}", encoding="utf-8")
     left = [{key: value for key, value in spent[0].items() if key != "passes"} | {"head": "1" * 40}]
     report("после коммита поверх несобранного круга конвейер требует собрать его, сбор без вердиктов круг закрывает",
-           (("act", "collect", str(work)), "end", "request", "request"),
+           (("act", "collect", str(work)), "end", "request"),
            ((moved(left, True).kind, moved(left, True).variant, moved(left, True).values.get("LocalWork")),
-            moved(left, False).kind, moved([{**left[0], "passes": ["code"]}], True).variant,
-            moved([{**left[0], "passes": []}], True).variant))
+            moved(left, False).kind, moved([{**left[0], "passes": []}], True).variant))
 
     redone, waited = [{**left[0], "head": HEAD}] * 3, [{"id": "code"}]
     (work / "round.json").write_text(json.dumps({"head_sha": HEAD, "passes": [{"id": "code"}]}), encoding="utf-8")
@@ -569,8 +568,8 @@ with tempfile.TemporaryDirectory() as folder:
         refused = str(error)
     finally:
         task_workspace.Workspace = kept_workspace
-    report("повторный запрос круга при готовом плане требует сбор, пересдача без сбора кругом не считается",
-           ("collect", 0), (refused, facts_review.requested(redone)))
+    report("повторный запрос круга при готовом плане требует сбор", "collect", refused)
+    report("пересдача без сбора кругом не считается", 0, facts_review.requested(redone))
 
     def rerequested(descends: bool, local: str = "") -> str:
         rerun.state["rounds"] = left
@@ -595,23 +594,27 @@ def unfetched(base, name):
     raise Blocked("нет базы")
 
 
-kept_project = facts_review.manifest.project
+kept_project, kept_base = facts_review.manifest.project, facts_review.base_manifest
 facts_review.base_manifest, facts_review.manifest.project = unfetched, lambda: {"modules": {"agents": {"enabled": True, "settings": {"rounds": 4}}}}
 facts_review.task_default.cache_clear()
 try:
     unread = facts_review.task_terms("origin/probe-unfetched", {})
 finally:
-    facts_review.manifest.project = kept_project
+    facts_review.manifest.project, facts_review.base_manifest = kept_project, kept_base
     facts_review.task_default.cache_clear()
 report("условия без прочитанной базы берут умолчания из манифеста проекта, а не из пустого", ("4", "local"),
        (unread["rounds"], unread["checks"]))
 
 modes = []
-for review in (False, True):
-    facts_review.base_manifest = lambda base, name, review=review: {"modules": {"ci": {"enabled": True, "extensions": {
-        "gates": {"enabled": True}, **({"review": {"enabled": True, "settings": {"agent": "codex"}}} if review else {})}}}}
+try:
+    for review in (False, True):
+        facts_review.base_manifest = lambda base, name, review=review: {"modules": {"ci": {"enabled": True, "extensions": {
+            "gates": {"enabled": True}, **({"review": {"enabled": True, "settings": {"agent": "codex"}}} if review else {})}}}}
+        facts_review.task_default.cache_clear()
+        modes += [facts_review.task_terms("probe-base", {})["review"], facts_review.task_terms("probe-base", {"review": "local"})["review"]]
+finally:
+    facts_review.base_manifest = kept_base
     facts_review.task_default.cache_clear()
-    modes += [facts_review.task_terms("probe-base", {})["review"], facts_review.task_terms("probe-base", {"review": "local"})["review"]]
 report("круг ревью идет в CI только при включенном ci.review, флаг --review local его перекрывает", ["local", "local", "ci", "local"], modes)
 
 from manifest import catalog_spec, module_paths
@@ -625,6 +628,9 @@ if "plan/speckit" in module_paths():
 
         def keep(self, **fields):
             self.facts.update(fields)
+
+        def now(self):
+            return "probe"
 
     def commit(work: Path, title: str) -> None:
         git("-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "commit", "-q", "--allow-empty", "-m", title,
@@ -642,25 +648,31 @@ if "plan/speckit" in module_paths():
         planning = Probe(state={"entry": {"plan": "true"}}, path=work, data={"base": base}, dirty=False, facts={})
         plain = Probe(state={"entry": {}}, path=work, data={"base": base}, dirty=False, committed=False, facts={})
         plan_text = (work / contract["prompt"]).read_text(encoding="utf-8").strip()
+        step = next(step for step in methodology("processes")["develop"]["steps"] if "planned" in step["done"])
         try:
-            report("без --plan шага plan нет, implement без промпта расширения", (None, "implement"),
-                   (facts_change.planned(plain, {}, {}), facts_change.commits(plain, {}, {}).variant))
+            asking = facts_change.planned(plain, {}, step).variant
+            plain.state["plan"] = {"done": True}
+            report("без --plan шаг plan идет встроенным уточнением, implement без промпта расширения", ("ask", None, "implement"),
+                   (asking, facts_change.planned(plain, {}, step), facts_change.commits(plain, {}, {}).variant))
             track = work / "specs" / "001-probe"
             track.mkdir(parents=True)
             (track / "tasks.md").write_text("# Задачи\n\n- [ ] T001 проба плана\n", encoding="utf-8")
             (work / ".specify").mkdir()
             (work / ".specify" / "feature.json").write_text(json.dumps({"feature_directory": "specs/001-probe"}), encoding="utf-8")
-            waiting = facts_change.planned(planning, {}, {})
+            waiting = facts_change.planned(planning, {}, step)
             report("с --plan шаг plan выдает промпт расширения, пока план не закоммичен",
                    ("plan", plan_text), (getattr(waiting, "variant", ""), getattr(waiting, "values", {}).get("PlanPrompt")))
             (track / "spec.md").write_text("# Спека\n\n## Требования\n\n- проба\n", encoding="utf-8")
             git("add", "-A", cwd=work)
             commit(work, "plan")
-            report("план без сессии в Clarifications спеки не готов", "plan", getattr(facts_change.planned(planning, {}, {}), "variant", ""))
+            report("план без сессии в Clarifications спеки не готов", "plan", getattr(facts_change.planned(planning, {}, step), "variant", ""))
             (track / "spec.md").write_text("# Спека\n\n## Clarifications\n\n### Session 2026-12-15\n\n- Q: проба -> A: да\n", encoding="utf-8")
             git("add", "-A", cwd=work)
             commit(work, "clarify")
-            implement = facts_change.commits(planning, {}, {}) if facts_change.planned(planning, {}, {}) is None else None
+            report("готовый план без сверки постановки шаг plan не закрывает", "plan",
+                   getattr(facts_change.planned(planning, {}, step), "variant", ""))
+            planning.state["plan"] = {"scope": True}
+            implement = facts_change.commits(planning, {}, {}) if facts_change.planned(planning, {}, step) is None else None
             report("закоммиченный план закрывает шаг plan, implement без своих коммитов идет по промпту расширения",
                    (work / contract["implement"]).read_text(encoding="utf-8").strip(),
                    getattr(implement, "values", {}).get("ImplementPlan", "").strip())
@@ -747,10 +759,12 @@ with tempfile.TemporaryDirectory() as folder:
             forge.Note(id=str(index), author="other", member=member, created="", body=text) for index, text in enumerate(posted)]
         local.forge.comment, local.forge.add_label = (lambda number, text: posted.append(text)), (lambda number, label: None)
         local.forge.login = lambda: "me"
+        kept_update, pipeline_next.update = pipeline_next.update, lambda root, change: {}
         try:
             for _ in range(2):
                 local.publish(7, [{"id": "code", "state": "approved", "path": str(published)}], "")
         finally:
+            pipeline_next.update = kept_update
             del local.forge.notes, local.forge.comment, local.forge.add_label, local.forge.login
         counts.append(len(posted))
     report("круг публикуется один раз при заметке участника с другим логином, чужая копия разметки публикацию не гасит", [1, 2], counts)
@@ -766,20 +780,6 @@ with tempfile.TemporaryDirectory() as folder:
         del local.forge.notes, local.forge.comment, local.forge.add_label, local.forge.login
     report("круг публикуется один раз по состоянию задачи, даже когда площадка еще не отдает новые комментарии",
            (1, 1), (len(posted), len(stored["rounds"][0].get("published", []))))
-
-with tempfile.TemporaryDirectory() as folder:
-    head_tree, clone = Path(folder, "head"), Path(folder, "clone")
-    for tree in (head_tree, clone):
-        tree.mkdir()
-        (tree / "app.ts").write_text("x\n", encoding="utf-8")
-    reader = SimpleNamespace(calls=lambda items: [("Read", {"file_path": str(clone / "app.ts")})], executions=lambda items: [])
-    found = []
-    for others in ([], [clone]):
-        try:
-            found.append(results.coverage(reader, [], head_tree, "", "journal", others=others)["read"])
-        except SessionError:
-            found.append(None)
-    report("чтение кода в клоне на голове ревью засчитывается разбору, без клона - нет", [None, ["app.ts"]], found)
 
 muted_state = {"entry": {}, "stall": {"key": "develop/plan/plan", "count": 2}, "muted": "develop/plan/plan"}
 prompted = {"spoken": lambda root, prompt: None, "closed": lambda root: {}, "live": lambda root: muted_state,

@@ -7,7 +7,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import UNCHECKED, forge, module_paths, msg, secrets, setting, title  # noqa: E402
+from ci_common import RELEASES, UNCHECKED, forge, module_paths, msg, release_branches, secrets, setting, title  # noqa: E402
 from manifest import catalog_spec, ci_on, event_readers, secrets_use  # noqa: E402
 from manifest_defaults import COMMITS as COMMIT_TYPES  # noqa: E402
 
@@ -109,6 +109,35 @@ def ensure_event_hook() -> int:
     return 0
 
 
+DEFAULT_BRANCH_WORKFLOWS = {RELEASES: ("release-cut.yml", "release.yml"), "ci/review": ("code-review.yml",),
+                            "ci/issue": ("issue.yml",), "ci/alerts": ("alerts.yml",)}
+
+
+def dispatch_branch() -> int:
+    workflows = [name for path, names in DEFAULT_BRANCH_WORKFLOWS.items() if path in module_paths() for name in names]
+    if not workflows:
+        return 0
+    try:
+        found = forge.dispatch_branch()
+    except forge.ForgeError as error:
+        print(msg("setup_unavailable", error), file=sys.stderr)
+        return 1
+    base = release_branches()[1]
+    if found and found != base:
+        print(msg("setup_dispatch_branch", found, ", ".join(workflows), base), file=sys.stderr)
+        return 1
+    return 0
+
+
+def protect_releases() -> int:
+    if RELEASES not in module_paths():
+        return 0
+    refused = forge.protect_releases()
+    if refused:
+        print(msg("setup_releases_unprotected", ", ".join(refused)), file=sys.stderr)
+    return len(refused)
+
+
 def ensure_alerts_schedule() -> int:
     if "ci/alerts" not in module_paths():
         return 0
@@ -136,6 +165,8 @@ def main() -> int:
     secrets_missing = check_secrets()
     failed += ensure_event_hook()
     failed += ensure_alerts_schedule()
+    failed += protect_releases()
+    failed += dispatch_branch()
     try:
         problems = forge.setup_problems()
     except forge.ForgeError as error:

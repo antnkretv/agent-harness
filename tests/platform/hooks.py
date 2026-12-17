@@ -203,15 +203,18 @@ def check_merge_gate() -> None:
     sys.path.insert(0, str(ROOT / ".harness" / "kit" / "scripts"))
     import script_paths  # noqa: F401
     import merge_policy
+    from ci_common import CUT_PREFIX, HOTFIX_PREFIX, RELEASES, module_paths
 
     release, base = merge_policy.release_branches()
-    pulls = {"1": ("feature/probe", base), "2": ("fix/probe", release), "3": (base, release),
-             "4": (merge_policy.CUT_PREFIX + "v9.9.9", release), "5": (release, base),
-             "6": (merge_policy.BACK_PREFIX + "v9.9.9", base)}
-    declared = read_json(ROOT / ".harness" / "kit" / "methodology.json")["processes"]
-    task, cut, back = (next(step["method"] for step in declared[name]["steps"] if step["id"] == "merge")
-                       for name in ("merge", "release-merge", "release-back-merge"))
-    wanted = {"1": task, "2": task, "3": cut, "4": cut, "5": back, "6": back}
+    task, cut = "squash", "merge"
+    pulls = {"1": ("feature/probe", base), "2": ("fix/probe", release), "3": (base, release)}
+    wanted = {"1": task, "2": task, "3": task}
+    if RELEASES in module_paths():
+        branch, hotfix = CUT_PREFIX + "9.9.9", HOTFIX_PREFIX + "9.9.10"
+        pulls.update({"3": (branch, release), "4": (hotfix, release), "5": (merge_policy.BACK_PREFIX + "v9.9.9", base),
+                      "6": (branch, base), "7": (hotfix, base), "8": ("fix/probe", branch), "9": ("fix/probe", hotfix),
+                      "10": (HOTFIX_PREFIX + "123-payment-timeout", release)})
+        wanted.update({"3": cut, "4": cut, "5": cut, "6": cut, "7": cut, "8": task, "9": task, "10": task})
     method = registry(".harness/kit/messages.env", "perms_merge_method")
     tools = merge_policy.forge.tools
     for number, right in wanted.items():
@@ -304,6 +307,11 @@ def check_findings_gate() -> None:
         fail("shared forge text hook did not refuse a deferred finding")
 
     expect_silent(SHARED_LINT, payload(f"{announced}\n{waiver} #12"))
+    expect_silent(SHARED_LINT, payload("- Исправление в ветку релиза отдельным PR"))
+    for deferred in ("Опечатку починю отдельным PR позже.", "Опечатку починю отдельным PR в ветку develop.",
+                     "Опечатку починю отдельным PR в release/1.2.0 потом."):
+        if expect_json(SHARED_LINT, payload(deferred)).get("deny") is not True:
+            fail(f"shared forge text hook passed a deferral to a separate PR: {deferred}")
     expect_silent(SHARED_LINT, payload(f"> беру {phrase}\n\nНет, чиню здесь же."))
     # Тело задачи - место, где отложенное живет по праву.
     expect_silent(SHARED_LINT, payload(announced, tools.prefix + tools.documents[0]))
@@ -443,6 +451,26 @@ def pipeline_tool(repo: Path, name: str, *args: str, cwd: Path | None = None) ->
     if done.returncode != 0:
         fail(f"probe: {name} {' '.join(args)} failed: {done.stderr.strip() or done.stdout.strip()}")
     return done.stdout.strip()
+
+
+def check_base_fork() -> None:
+    """База без harness: ветка задачи идет от головы основного клона, где harness закоммичен, а свои коммиты
+    задачи считаются от этой головы."""
+    if not shutil.which("git"):
+        print("SKIP base fork: git is unavailable")
+        return
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
+        repo = task_repo(work)
+        for command in (["switch", "-q", "-c", "feature/kit"], ["add", "-f", ".harness/project/lock.json"],
+                        ["-c", "user.name=probe", "-c", "user.email=probe@example.invalid", "-c", "core.hooksPath=",
+                         "commit", "-q", "-m", "chore: установка комплекта"]):
+            run(["git", *command], cwd=repo, env=probe_env())
+        head = run(["git", "rev-parse", "HEAD"], cwd=repo, env=probe_env()).stdout.strip()
+        done = run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/task-worktree.py"), "start", "--type", "chore",
+                    "--key", "probe-fork", "--json"], cwd=repo, env=probe_env(OFFLINE + ("CI",), PYTHONIOENCODING="utf-8"))
+        data = json.loads(done.stdout or "{}")
+        if done.returncode or (data.get("allocationHead"), data.get("fork")) != (head, head) or head[:12] not in done.stderr:
+            fail(f"start over a base without harness must fork from the harnessed head: {done.stdout} {done.stderr}")
 
 
 def check_task_folder() -> None:
@@ -664,26 +692,30 @@ class SessionProbe:
     def started(self, **extra: str) -> tuple[dict, str]:
         return self.hook("tool", {"tool_name": "Bash", "tool_input": {"command": NEXT_STEP}, **extra})
 
-    def claim(self, key: str, *flags: str, cwd: Path | None = None) -> dict:
+    def start(self, key: str, *flags: str, cwd: Path | None = None) -> dict:
         return json.loads(self.tool("task-worktree.py", "start", "--type", "chore", "--key", key, *flags, "--json", cwd=cwd))
+
+    def said(self) -> None:
+        with self.spoken.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": self.sweep()}]}},
+                                    ensure_ascii=False) + "\n")
 
     def conditions(self) -> str:
         return self.tool("pipeline-run.py", "next", "change").splitlines()[-1]
 
-    def said(self) -> None:
-        with self.spoken.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "возражений нет"}]}},
-                                    ensure_ascii=False) + "\n")
+    def sweep(self) -> str:
+        steps = read_json(self.repo / ".harness" / "kit" / "methodology.json")["processes"]["develop"]["steps"]
+        return "\n".join(f"- {angle}: нет" for step in steps for angle in step.get("angles", []))
 
-    def clarified(self) -> Path:
-        """Задача probe в основном клоне после шага clarify; возвращает каталог задачи."""
+    def planned(self) -> Path:
+        """Задача probe в основном клоне после шага plan; возвращает каталог задачи."""
         self.hook("prompt", {"prompt": self.call + " task"})
         self.said()
         self.started(transcript_path=str(self.spoken))
-        folder = self.tasks / self.claim("probe")["branch"]
+        folder = self.tasks / self.start("probe")["branch"]
         self.started(transcript_path=str(self.spoken))
         self.said()
-        self.tool("pipeline-run.py", "next", "change", "--assume")
+        self.tool("pipeline-run.py", "next", "change", "--planned", self.sweep())
         return folder
 
 
@@ -714,28 +746,33 @@ def check_session_entry(probe: SessionProbe) -> None:
         fail(f"start without --worktree must refuse a dirty main clone: {code} {stderr!r}")
 
 
-def check_session_clarify(probe: SessionProbe) -> None:
-    """Задача в основном клоне: правка ждет clarify, --assume требует сообщения человеку, остановка ведет к шагу."""
+def check_session_plan(probe: SessionProbe) -> None:
+    """Задача в основном клоне: правка ждет шага plan, закрытие требует сверки постановки, остановка ведет к шагу."""
     repo, tasks = probe.repo, probe.tasks
     probe.hook("prompt", {"prompt": probe.call + " task"})
     probe.said()
     allowed(probe.started(transcript_path=str(probe.spoken)), "first pipeline call")
-    claimed = probe.claim("probe")
-    folder = tasks / claimed["branch"]
+    task = probe.start("probe")
+    folder = tasks / task["branch"]
     record = read_json(folder / "task.json")
-    if (Path(claimed["path"]) != repo or (folder / "tree").exists() or not (folder / "session" / "state.json").is_file()
+    if (Path(task["path"]) != repo or (folder / "tree").exists() or not (folder / "session" / "state.json").is_file()
             or "pipeline" in record or probe.heard.exists()
-            or run(["git", "branch", "--show-current"], cwd=repo, env=probe_env()).stdout.strip() != claimed["branch"]):
-        fail(f"start without --worktree must switch the main clone and lay out the task folder without tree/: {claimed!r}")
+            or run(["git", "branch", "--show-current"], cwd=repo, env=probe_env()).stdout.strip() != task["branch"]):
+        fail(f"start without --worktree must switch the main clone and lay out the task folder without tree/: {task!r}")
     probe.started(transcript_path=str(probe.spoken))
-    refused(probe.edit(repo / "file.txt"), instruction("steps/develop/clarify/ask"), "edit before clarify in the main clone")
-    done = run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/pipeline-run.py"), "next", "change", "--assume"],
-               cwd=repo, env=probe_env(OFFLINE, PYTHONIOENCODING="utf-8"))
-    if done.returncode == 0 or not registry(".harness/kit/scripts/messages.env", "gate_clarify_silent").search(done.stderr):
-        fail(f"clarify must refuse the --assume mark without a message to the human after the step: {done.stderr!r}")
+    refused(probe.edit(repo / "file.txt"), instruction("steps/develop/plan/ask"), "edit before plan in the main clone")
+    for mark, refusal in (("возражений нет", "gate_plan_scope"), (probe.sweep(), "gate_plan_silent")):
+        done = run([sys.executable, str(repo / ".harness/kit/scripts/pipeline/pipeline-run.py"), "next", "change", "--planned", mark],
+                   cwd=repo, env=probe_env(OFFLINE, PYTHONIOENCODING="utf-8"))
+        if done.returncode == 0 or not registry(".harness/kit/scripts/messages.env", refusal).search(done.stderr):
+            fail(f"plan must refuse a close with {refusal}: {done.stderr!r}")
     probe.said()
-    probe.tool("pipeline-run.py", "next", "change", "--assume")
-    allowed(probe.edit(repo / "file.txt"), "edit in the task clone after clarify")
+    probe.tool("pipeline-run.py", "next", "change", "--question", "Берем?\n- да\n- нет\n" + probe.sweep())
+    probe.hook("prompt", {"prompt": "да"})
+    if not instruction("steps/develop/plan/answered").fullmatch(probe.hook("stop", {})[0].get("reason", "")):
+        fail("an answer of the human to the plan question must lead to the close of the step")
+    probe.tool("pipeline-run.py", "next", "change", "--planned", "да")
+    allowed(probe.edit(repo / "file.txt"), "edit in the task clone after plan")
 
     implement = instruction("steps/develop/implement/implement")
     if not implement.fullmatch(probe.hook("stop", {})[0].get("reason", "")):
@@ -770,17 +807,17 @@ def check_session_clarify(probe: SessionProbe) -> None:
 
 
 def check_session_worktree(probe: SessionProbe) -> None:
-    """Вторая задача с --worktree получает свое дерево и свой clarify, первая задача идет дальше."""
+    """Вторая задача с --worktree получает свое дерево и свой шаг plan, первая задача идет дальше."""
     repo, tasks = probe.repo, probe.tasks
-    probe.clarified()
+    probe.planned()
     probe.heard.write_text(json.dumps({"worktree": "true"}), encoding="utf-8")
-    second = probe.claim("probe-tree")
+    second = probe.start("probe-tree")
     copy = Path(second["path"])
     if copy != tasks / second["branch"] / "tree" or not (copy / ".git").is_file():
         fail(f"start with --worktree must lay out the task tree: {second!r}")
     shutil.copytree(repo / ".harness", copy / ".harness", ignore=shutil.ignore_patterns("worktrees"), dirs_exist_ok=True)
-    refused(probe.edit(copy / "file.txt", cwd=copy), instruction("steps/develop/clarify/ask"), "edit before clarify in the task tree")
-    allowed(probe.edit(repo / "file.txt"), "edit of the first task after clarify while the second one runs")
+    refused(probe.edit(copy / "file.txt", cwd=copy), instruction("steps/develop/plan/ask"), "edit before plan in the task tree")
+    allowed(probe.edit(repo / "file.txt"), "edit of the first task after plan while the second one runs")
     if (repo / ".harness" / "session").exists():
         fail("the pipeline must not create .harness/session in the main clone")
 
@@ -788,7 +825,7 @@ def check_session_worktree(probe: SessionProbe) -> None:
 def check_session_delegate(probe: SessionProbe) -> None:
     """После завершенной задачи новое сообщение уходит субагенту с унаследованными условиями."""
     repo, call, work = probe.repo, probe.call, probe.work
-    folder = probe.clarified()
+    folder = probe.planned()
     journal = work / "ended.jsonl"
     state = folder / "session" / "state.json"
     inherited = call + " --base probe-base --review local --merge agent --worktree"
@@ -843,7 +880,7 @@ def check_session_delegate(probe: SessionProbe) -> None:
 def check_session_fault(probe: SessionProbe) -> None:
     """Ошибка движка: остановка называет ее один раз, правка в клоне отказывает с ее текстом, вне клона проходит."""
     repo, work = probe.repo, probe.work
-    probe.clarified()
+    probe.planned()
     fault = registry(".harness/kit/messages.env", "gate_fault")
     engine = repo / ".harness" / "kit" / "scripts" / "pipeline_next.py"
     working = engine.read_text(encoding="utf-8")
@@ -876,19 +913,50 @@ def check_session_fault(probe: SessionProbe) -> None:
         fail("session gate must report a broken engine on a Cursor stop once")
 
 
-def check_session_reclaim(probe: SessionProbe) -> None:
-    """Новый claim ветки после --leave начинает сессию задачи заново."""
-    folder = probe.clarified()
+def check_session_restart(probe: SessionProbe) -> None:
+    """Новый start ветки после --leave начинает сессию задачи заново."""
+    folder = probe.planned()
     state = folder / "session" / "state.json"
     leftover = folder / "session" / "report-simplify-probe.md"
     leftover.write_text("probe\n", encoding="utf-8")
     state.write_text(json.dumps({**read_json(state), "facts": {"simplified": "probe"}, "journals": {"probe": {}}}), encoding="utf-8")
     probe.tool("pipeline-run.py", "next", "change", "--leave")
     probe.heard.write_text(json.dumps({"merge": "agent"}), encoding="utf-8")
-    probe.claim("probe")
+    probe.start("probe")
     fresh = read_json(state)
     if leftover.exists() or fresh.get("heard") != {"merge": "agent"} or "facts" in fresh or "journals" in fresh:
-        fail(f"a new claim of a left branch must start from a clean task session: {fresh!r}")
+        fail(f"a new start of a left branch must start from a clean task session: {fresh!r}")
+
+
+def check_session_legacy(probe: SessionProbe) -> None:
+    """Задача, начатая до переименования шага claim в start, продолжается со следующего шага."""
+    probe.hook("prompt", {"prompt": probe.call + " task"})
+    probe.started()
+    state = probe.tasks / probe.start("probe")["branch"] / "session" / "state.json"
+    legacy = {"develop/claim": {"head": "probe"}}
+    state.write_text(json.dumps({**read_json(state), "acks": legacy, "journals": {"probe": {"records": legacy}}}), encoding="utf-8")
+    refused(probe.edit(probe.repo / "file.txt"), instruction("steps/develop/plan/ask"), "edit in a task started at the claim step")
+
+
+def check_session_clarified(probe: SessionProbe) -> None:
+    """Задача, начатая до слияния clarify и plan, продолжается: закрытое уточнение закрывает шаг plan."""
+    repo = probe.repo
+    probe.hook("prompt", {"prompt": probe.call + " task"})
+    probe.started()
+    folder = probe.tasks / probe.start("probe")["branch"]
+    state = folder / "session" / "state.json"
+    state.write_text(json.dumps({**read_json(state), "clarify": {"questions": ["q"], "answered": True, "done": True}}), encoding="utf-8")
+    allowed(probe.edit(repo / "file.txt"), "edit after the clarify step of a task started before the plan step merge")
+    if not instruction("steps/develop/implement/implement").fullmatch(probe.hook("stop", {})[0].get("reason", "")):
+        fail("a task with a closed clarify step must go on past the plan step")
+
+
+def check_session_planning(probe: SessionProbe) -> None:
+    """С --plan шаг plan правку не держит: расширение пишет план до закрытия шага."""
+    probe.hook("prompt", {"prompt": probe.call + " --plan task"})
+    probe.started()
+    probe.start("probe")
+    allowed(probe.edit(probe.repo / "file.txt"), "edit while the plan extension plans the task")
 
 
 def check_session_gate() -> None:
@@ -896,7 +964,8 @@ def check_session_gate() -> None:
         print("SKIP session gate: git is unavailable")
         return
     failed = []
-    for scenario in (check_session_entry, check_session_clarify, check_session_worktree, check_session_delegate, check_session_fault, check_session_reclaim):
+    for scenario in (check_session_entry, check_session_plan, check_session_worktree, check_session_delegate, check_session_fault, check_session_restart,
+                     check_session_legacy, check_session_clarified, check_session_planning):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
             try:
                 scenario(SessionProbe(work))
@@ -1177,7 +1246,7 @@ def check_forge_pause() -> None:
 
 
 CHECKS = (check_text_lint, check_findings_gate, check_close_gate, check_merge_gate, check_push_gate, check_pipeline_deny,
-          check_release_merge, check_marker_gate, check_agent_branches, check_session_gate, check_task_folder,
+          check_release_merge, check_marker_gate, check_agent_branches, check_session_gate, check_base_fork, check_task_folder,
           check_release_folder, check_merge_watch, check_loader, check_pipeline_modes, check_forge_pause)
 
 
