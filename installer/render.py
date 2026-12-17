@@ -448,7 +448,8 @@ def remediation(root: Path, project: dict) -> list[str]:
     for app in project.get("apps", []) if "stack/dotnet" in enabled(project) else []:
         lint = app.get("entries", {}).get("lint", {})
         default = "dotnet format style " + posixpath.basename(app.get("solution") or "")
-        if app.get("stack") == "dotnet" and app.get("solution") and lint.get("command", default).startswith(default) \
+        if app.get("stack") == "dotnet" and app.get("solution") and lint.get("enabled") is not False \
+                and lint.get("command", default).startswith(default) \
                 and (why := style_blind(root, posixpath.dirname(app["solution"]) or ".")):
             lines.append(msg("remediation_dotnet_lint", app["id"], why))
     retired = [path for path in RETIRED_CHECKS if (root / path).is_file()]

@@ -708,7 +708,8 @@ class Smoke:
         self.check("secret_name_set", renamed and "KIT_WRITE_TOKEN" in listed and "GH_TOKEN" not in listed)
         project["git"]["extensions"]["github"]["settings"]["token"] = {"secret": "GITHUB_PAT"}
         self.write_json(PROJECT, project)
-        self.check("secret_name_reserved", run(self.apply(), self.repo).returncode != 0)
+        reserved = run(self.apply(), self.repo)
+        self.check("secret_name_reserved", reserved.returncode != 0 and "(?!GITHUB_)" in reserved.stdout + reserved.stderr)
         self.restore()
         self.write(".github/workflows/project-check.yml", "on: workflow_call\n")
         self.write(".github/workflows/own.yml", "env:\n  HARNESS_PYTHON: .venv/bin/python\n")
@@ -851,9 +852,16 @@ class Smoke:
         run(["git", "add", "--", "src/Modules/Sample/Sample.Domain/Shared/Quiet.cs"], self.repo)
         if self.answered("dotnet_lint_change", self.change()):
             found = [app for app in self.read_json(PROJECT)["apps"] if app["stack"] == "dotnet"]
+            advice = installer_msg("remediation_dotnet_lint", found[0]["id"], "DiagnosticSuppressor") if found else "-"
+            quiet = run(self.apply(), self.repo).stdout
+            project = self.read_json(PROJECT)
+            for app in project["apps"]:
+                if app["stack"] == "dotnet":
+                    app["entries"].pop("lint", None)
+            self.write_json(PROJECT, project)
             shown = run(self.apply(), self.repo).stdout
             self.check("dotnet_lint_off", bool(found) and all(app["entries"].get("lint") == {"enabled": False} for app in found)
-                       and installer_msg("remediation_dotnet_lint", found[0]["id"], "DiagnosticSuppressor") in shown)
+                       and advice not in quiet and advice in shown)
         self.restore()
         self.check("dotnet_no_wiring", not any(path.endswith("Directory.Build.targets")
                                                for path in run(["git", "ls-files", "--cached", "--others"], self.repo).stdout.splitlines()))

@@ -227,7 +227,7 @@ def round_failure(context, head: str, since: float) -> str:
     reasons = [line[2:].strip() for line in text_data.unmarked((fresh or notes)[0].body).splitlines()
                if line.startswith("- ")] if notes else []
     reasons = reasons or [f"{name}: {check.description}" for name, check in failing.items()]
-    return text_data.inert("; ".join(reasons)) or label
+    return text_data.inert("; ".join(reason.removesuffix(".") for reason in reasons)) or label
 
 
 def round_outcome(context) -> Outcome | None:
