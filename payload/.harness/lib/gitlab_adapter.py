@@ -629,21 +629,22 @@ class GitLabForge(forge.Forge):
                 self._request("DELETE", f"hooks/{hook['id']}", ok=(200, 204))
         return str((trigger.get("owner") or {}).get("username") or self.login())
 
-    def protect_releases(self) -> list[str]:
+    def protect_releases(self) -> tuple[list[str], list[str]]:
         try:
             present = [str(item.get("name") or "") for item in self._pages("protected_branches")]
         except forge.ForgeError:
-            return list(RELEASE_PATTERNS)
-        refused = []
+            return [], list(RELEASE_PATTERNS)
+        created, refused = [], []
         for name in RELEASE_PATTERNS:
             if any(found.startswith(name[:-1]) for found in present):
                 continue
             try:
                 self._request("POST", "protected_branches", {"name": name, "push_access_level": 40, "merge_access_level": 30},
                               ok=(200, 201))
+                created.append(name)
             except forge.ForgeError:
                 refused.append(name)
-        return refused
+        return created, refused
 
     def ensure_alerts_schedule(self) -> str:
         wanted = {"ref": self.trusted_branch(), "cron": ALERTS_CRON, "active": True}

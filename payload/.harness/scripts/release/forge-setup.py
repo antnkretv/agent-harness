@@ -132,7 +132,9 @@ def dispatch_branch() -> int:
 def protect_releases() -> int:
     if RELEASES not in module_paths():
         return 0
-    refused = forge.protect_releases()
+    created, refused = forge.protect_releases()
+    if created:
+        print(msg("setup_releases_protected", ", ".join(created)))
     if refused:
         print(msg("setup_releases_unprotected", ", ".join(refused)), file=sys.stderr)
     return len(refused)
