@@ -7,7 +7,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import script_paths  # noqa: E402,F401
-from ci_common import UNCHECKED, forge, module_paths, msg, secrets, setting, title  # noqa: E402
+from ci_common import RELEASES, UNCHECKED, forge, module_paths, msg, secrets, setting, title  # noqa: E402
 from manifest import catalog_spec, ci_on, event_readers, secrets_use  # noqa: E402
 from manifest_defaults import COMMITS as COMMIT_TYPES  # noqa: E402
 
@@ -109,6 +109,15 @@ def ensure_event_hook() -> int:
     return 0
 
 
+def protect_releases() -> int:
+    if RELEASES not in module_paths():
+        return 0
+    refused = forge.protect_releases()
+    if refused:
+        print(msg("setup_releases_unprotected", ", ".join(refused)), file=sys.stderr)
+    return len(refused)
+
+
 def ensure_alerts_schedule() -> int:
     if "ci/alerts" not in module_paths():
         return 0
@@ -136,6 +145,7 @@ def main() -> int:
     secrets_missing = check_secrets()
     failed += ensure_event_hook()
     failed += ensure_alerts_schedule()
+    failed += protect_releases()
     try:
         problems = forge.setup_problems()
     except forge.ForgeError as error:

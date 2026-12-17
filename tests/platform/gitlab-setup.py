@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -51,6 +52,39 @@ report("токен Maintainer при роли переменных maintainer п
 report("токен Developer не задает переменные конвейера", 1, problems("maintainer", 30))
 report("токен вне участников проекта отклонен", 1, problems("maintainer", None))
 report("роль переменных developer отклонена", 1, problems("developer", 40))
+
+
+def protected(present: list[str], refuse: bool) -> tuple[list[str], list[str]]:
+    adapter = gitlab_adapter.GitLabForge({"project": "group/project", "url": "https://gitlab.example.com"})
+    adapter._pages = lambda resource, *rest: [{"name": name} for name in present] if resource == "protected_branches" else []
+    posted = []
+
+    def post(method: str, path: str, payload=None, *rest, **options) -> dict:
+        posted.append(payload["name"])
+        if refuse:
+            raise gitlab_adapter.forge.ForgeError("403", 403)
+        return {}
+
+    adapter._request = post
+    return adapter.protect_releases(), posted
+
+
+report("защита ставится только недостающим веткам gitflow", ([], ["hotfix/*"]), protected(["release/*"], False))
+report("своя защита release/1.* владельца не ослабляется общим release/*", ([], ["hotfix/*"]), protected(["release/1.*"], False))
+report("без прав на защиту ветки названы владельцу", (["release/*", "hotfix/*"], ["release/*", "hotfix/*"]), protected([], True))
+for name in ("GITLAB_TOKEN", "CI_JOB_TOKEN"):
+    os.environ.pop(name, None)
+os.environ.update(CI_COMMIT_REF_PROTECTED="false", CI_COMMIT_REF_NAME="release/1.2.0")
+try:
+    gitlab_adapter.GitLabForge({"project": "group/project", "url": "https://gitlab.example.com"})._token()
+    said = ""
+except gitlab_adapter.forge.ForgeUnavailable as error:
+    said = str(error)
+finally:
+    for name in ("CI_COMMIT_REF_PROTECTED", "CI_COMMIT_REF_NAME"):
+        os.environ.pop(name)
+report("нехватка токена на незащищенной ветке называет ветку, а не settings.env", (True, False),
+       ("release/1.2.0" in said, "settings.env" in said))
 
 print()
 if failed:
