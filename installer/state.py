@@ -195,6 +195,9 @@ class Installer:
         elif target.exists() and item.path in self.placed and not previous:
             self.write(item.path, content, item.executable)
             self.report.append((item.path, msg("state_seed_adopted")))
+        elif target.exists() and item.relinked and previous.get("sha256") == sha256(target.read_bytes()) != sha256(content):
+            self.write(item.path, content, item.executable)
+            self.report.append((item.path, msg("state_updated")))
         elif target.exists():
             if previous:
                 self.unchanged += 1

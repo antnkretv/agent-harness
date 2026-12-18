@@ -322,7 +322,7 @@ def disabled_gates(rules: list[dict]) -> dict[str, str]:
 
 def gate_off(title: str, script: str, off: dict[str, str], found: list[Finding]) -> bool:
     if script in off:
-        found.append(Finding("warning", msg("verify_gate_off", title, off[script])))
+        found.append(Finding("info", msg("verify_gate_off", title, off[script])))
     return script in off
 
 
@@ -500,6 +500,8 @@ def verify(args: argparse.Namespace) -> int:
     rules = rule_registry(methodology, project, catalog)
     findings += registry(root, methodology, project, catalog, rules)
     findings += app_entries(root, project)
+    findings += [Finding("info", msg("verify_seed_off", path))
+                 for path, entry in (project.get("seeds") or {}).items() if manifest_defaults().switched_off(entry)]
     findings += stack_files(root, project)
     findings += tools(kit, project)
     hooks = git(root, "config", "--local", "--get", "core.hooksPath", check=False)
@@ -525,7 +527,7 @@ def verify(args: argparse.Namespace) -> int:
 
 def reported(lock: dict, findings: list) -> int:
     errors = [f for f in findings if f.level == "error"]
-    marks = {"error": "ERROR ", "warning": "WARN  "}
+    marks = {"error": "ERROR ", "warning": "WARN  ", "info": "INFO  "}
     for finding in findings:
         print(marks[finding.level] + finding.text)
     say("verify_summary", lock["kit"].get("version"), len(errors),

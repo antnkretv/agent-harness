@@ -271,6 +271,7 @@ MANIFEST = {
     "apps": {"shape": "records", "key": "id", "properties": APP},
     "rules": {"shape": "object", "names": ID, "each": {"shape": "object", "properties": {
         **RULE, "enabled": ENABLED, "settings": {"shape": "object"}}}},
+    "seeds": {"shape": "object", "each": {"shape": "object", "off": "holder", "properties": {"enabled": ENABLED}}},
     "policies": {"shape": "object", "properties": {"findings": {"shape": "object", "properties": {"defer": TEXTS}}}},
     "setup": {"shape": "object", "properties": {"snapshot": {"shape": "texts", "pattern": COMMAND["pattern"]},
                                                 "session": {"shape": "texts", "pattern": COMMAND["pattern"]},

@@ -53,7 +53,7 @@ SETTINGS = ".harness/settings.env"
 GITIGNORE = ".gitignore"
 SETTINGS_DEFAULTS = ".harness/settings.defaults.env"
 SETUP = "setup"
-OWN_SECTIONS = ("rules", "policies", SETUP)
+OWN_SECTIONS = ("rules", "policies", "seeds", SETUP)
 SKILLS = ".agents/skills"
 SOURCES = ("literal", "env", "secret")
 ENV_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
@@ -191,6 +191,7 @@ class Item:
     extend: str = ""
     place: str = ""
     source: str = ""
+    relinked: bool = False
 
     def __post_init__(self) -> None:
         self.place = place_of(self.role, self.place)
