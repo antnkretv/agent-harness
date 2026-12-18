@@ -12,6 +12,7 @@
 | [0006](0006-human-in-the-loop.md) | Human-in-the-loop |
 | [0007](0007-silent-outside-run.md) | Комплект молчит без запуска |
 | [0008](0008-hook-events-and-agent-extension.md) | Общие события хуков и расширение агента |
-| [0009](0009-journal-and-events.md) | Журнал и события |
+| [0009](0009-journal-and-events.md) | Журнал и состояние задачи |
 | [0010](0010-methodology.md) | Методология как расширение |
 | [0011](0011-pipeline-customization.md) | Настройка pipeline проектом |
+| [0012](0012-configuration-layers.md) | Конфиг в три слоя |
