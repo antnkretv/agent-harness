@@ -1,2 +1,18 @@
+# harness:begin core
+/.harness/kit
+/.harness/kit.*
+/.harness/settings.env
+/.harness/worktrees/
+/.harness/project/installed.json
+/.harness/project/install.lock
+/.harness/**/__pycache__/
+/.claude/skills
+/.claude/rules/
+/.cursor/rules/
+.vale-work/
+# harness:end core
+
+# project:begin
 /dist/
 __pycache__/
+# project:end

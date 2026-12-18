@@ -5,6 +5,15 @@
         "hooks": [
           {
             "type": "command",
+            "command": "./.harness/hooks/agent.cmd --fetch session-start codex",
+            "timeout": 900
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
             "command": "bash tools/hooks/human-files.sh start",
             "timeout": 30
           }
@@ -16,8 +25,44 @@
         "hooks": [
           {
             "type": "command",
+            "command": "./.harness/hooks/agent.cmd agent-gate codex stop",
+            "timeout": 180
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
             "command": "bash tools/hooks/human-files.sh",
             "timeout": 30
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./.harness/hooks/agent.cmd agent-gate codex prompt",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./.harness/hooks/agent.cmd agent-deny codex",
+            "timeout": 60
+          },
+          {
+            "type": "command",
+            "command": "./.harness/hooks/agent.cmd agent-gate codex tool",
+            "timeout": 60
           }
         ]
       }

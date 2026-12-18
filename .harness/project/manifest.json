@@ -1,0 +1,126 @@
+{
+  "project": {
+    "name": "agent-harness"
+  },
+  "git": {
+    "settings": {
+      "baseBranch": "develop",
+      "releaseBranch": "master"
+    },
+    "extensions": {
+      "github": {
+        "settings": {
+          "token": {
+            "secret": "GH_TOKEN"
+          },
+          "repo": "antnkretv/agent-harness",
+          "url": "https://github.com"
+        }
+      }
+    }
+  },
+  "docs": {
+    "index": "docs/maintainers/README.md"
+  },
+  "ignored": [
+    "payload/**",
+    "fragments/**",
+    "skills/**",
+    "tools/fixtures/**",
+    "tests/**"
+  ],
+  "modules": {
+    "tracker": {
+      "enabled": true,
+      "extensions": {
+        "github-issues": {
+          "enabled": true
+        }
+      }
+    },
+    "agents": {
+      "enabled": true,
+      "settings": {
+        "findings": "same-pr",
+        "rounds": 5
+      },
+      "extensions": {
+        "claude-code": {
+          "enabled": true
+        },
+        "codex": {
+          "enabled": true
+        },
+        "cursor": {
+          "enabled": true
+        }
+      }
+    },
+    "plan": {
+      "enabled": true,
+      "extensions": {
+        "speckit": {
+          "enabled": true
+        }
+      }
+    },
+    "prose": {
+      "enabled": true,
+      "settings": {
+        "glossaryLevel": "suggestion",
+        "glossaryValueExceptions": [],
+        "localeDictionaries": [
+          "ru.json"
+        ]
+      }
+    },
+    "secret-scan": {
+      "enabled": true
+    }
+  },
+  "rules": {
+    "diagnostic-integrity": {
+      "enabled": true
+    },
+    "commit-format": {
+      "enabled": true
+    },
+    "findings-in-pr": {
+      "enabled": true
+    },
+    "agent-signature": {
+      "enabled": true
+    },
+    "comment-layer": {
+      "enabled": false
+    },
+    "text-registry": {
+      "enabled": false
+    },
+    "adr-reference": {
+      "enabled": true
+    },
+    "tool-pins": {
+      "enabled": false
+    },
+    "docs-structure": {
+      "enabled": false
+    },
+    "agent-files": {
+      "enabled": false
+    },
+    "doc-symbols": {
+      "enabled": true
+    },
+    "test-usefulness": {
+      "enabled": true
+    },
+    "pr-size": {
+      "enabled": true,
+      "settings": {
+        "files": 50,
+        "lines": 1500
+      }
+    }
+  }
+}

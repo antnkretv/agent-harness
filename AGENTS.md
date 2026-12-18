@@ -1,5 +1,7 @@
 # Agents: репозиторий agent-harness
 
+Правила комплекта harness - [.harness/kit/AGENTS.md](.harness/kit/AGENTS.md): прочитай целиком до работы.
+
 | Путь | Что это |
 | --- | --- |
 | `payload/` | файлы, которые комплект ставит в проекты |
