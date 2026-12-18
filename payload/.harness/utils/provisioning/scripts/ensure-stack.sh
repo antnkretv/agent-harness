@@ -12,8 +12,10 @@ set -euo pipefail
 export HARNESS_SAY_PREFIX="stack: "
 # shellcheck source=../lib/shell-common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/shell-common.sh"
-# shellcheck source=../lib/dotnet.sh
-. "$(dirname "${BASH_SOURCE[0]}")/../lib/dotnet.sh"
+if [ -r "$(dirname "${BASH_SOURCE[0]}")/../lib/dotnet.sh" ]; then
+  # shellcheck source=../lib/dotnet.sh
+  . "$(dirname "${BASH_SOURCE[0]}")/../lib/dotnet.sh"
+fi
 
 case "${1:-}" in
   "") ;;
