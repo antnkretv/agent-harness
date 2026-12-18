@@ -400,7 +400,9 @@ def compose(plan: Plan) -> dict[str, str]:
     written: dict[str, str] = {}
     twins = plan.twin_files()
     for path in sorted(set(plan.files) | set(plan.moves)):
-        if path in plan.owned or path in twins or kit_record(path) or posixpath.basename(path).endswith("ignore"):
+        if path in plan.owned or path in twins or kit_record(path) or posixpath.basename(path).endswith("ignore") \
+                or path not in plan.moves and (manifest.ignored(path) or not path.endswith(agent_links.RULE_SUFFIXES)
+                                               and not path.startswith(agent_links.AGENT_DIRS)):
             continue
         original = textual(path)
         if original is None:

@@ -36,6 +36,8 @@ from .fixtures import (
     IDENTITY,
     MATRIX_VALUES,
     NODE_FILES,
+    OWN_HOOK,
+    OWN_HOOKS,
     SMOKE_ANSWERS,
 )
 from .prompt_checks import uncalled_prompts
@@ -346,6 +348,9 @@ class Smoke:
         """Заведомое нарушение лежит фикстурой: сценарий кладет его в дерево и ждет отказа гейта."""
         self.write(path, (KIT / "tools" / "fixtures" / "violations" / violation).read_text(encoding="utf-8"))
 
+    def own_hooks(self) -> bool:
+        return all(OWN_HOOK in self.read(path) for path in OWN_HOOKS)
+
     def read(self, path: str) -> str:
         return (self.repo / path).read_text(encoding="utf-8")
 
@@ -374,9 +379,15 @@ class Smoke:
     def install(self) -> bool:
         """Установка в проект без нарушений не выключает гейтов, а verify с гейтами и пробами проходит."""
         self.bootstrap()
+        for path, data in OWN_HOOKS.items():
+            self.write_json(path, data)
+        self.commit("chore: свои хуки агентов")
         self.seed(pairs(self.answers()))
         if not self.answered("configure", self.init()):
             return False
+        verified = run(self.harness("verify"), self.repo).stdout
+        self.check("own_hooks_init", self.own_hooks()
+                   and not any(installer_msg("verify_edited_json", path) in verified for path in OWN_HOOKS))
         written = self.read_json(PROJECT).get("docs", {})
         self.check("docs_existing_only", "features" not in written and all((self.repo / path).exists() for path in written.values()))
         files = json.loads((self.kit / KIT_MANIFEST).read_text(encoding="utf-8"))["files"]
@@ -416,6 +427,7 @@ class Smoke:
                           .replace("# project:end\n", "/kept-line\n# project:end\n"), encoding="utf-8")
         done = run(self.apply() + ["--stage-gates"], self.repo)
         self.check("stage_gates", done.returncode == 0)
+        self.check("own_hooks_apply", self.own_hooks())
         named = [line for line in done.stdout.splitlines() if "-line" in line]
         self.check("ignore_dropped", len(named) == 1 and "/stale-line" in named[0] and "/kept-line" not in named[0]
                    and "/stale-line" not in self.read(".gitignore"))
@@ -609,6 +621,15 @@ class Smoke:
         self.expect("cursor_agents_rule", [sys.executable, check + "check-agent-files.py"], -1,
                     reason=".agents/rules/legacy.mdc")
         self.restore()
+        nested = "vendor/kit/AGENTS.md"
+        self.write(nested, "# Vendor\n")
+        run(["git", "add", "--", nested], self.repo)
+        self.expect("nested_instructions", [sys.executable, check + "check-agent-files.py"], -1, reason=nested)
+        manifest = self.read_json(PROJECT)
+        self.write_json(PROJECT, {**manifest, "ignored": [*manifest.get("ignored", []), "vendor/**"]})
+        done = run([sys.executable, check + "check-agent-files.py"], self.repo)
+        self.check("nested_instructions_ignored", nested not in done.stdout + done.stderr)
+        self.restore()
         manifest = self.read_json(PROJECT)
         manifest["rules"] = {"adr-reference": {"enabled": "false"}}
         self.write_json(PROJECT, manifest)
@@ -761,6 +782,9 @@ class Smoke:
         releases = project["modules"]["release"]["extensions"]
         releases["tag-flow"] = {**releases.pop("gitflow"), "settings": {"versionFile": "VERSION"}}
         self.write_json(PROJECT, project)
+        settings = self.read_json(".claude/settings.json")
+        settings["hooks"]["SessionStart"][0]["hooks"].append({"type": "command", "command": OWN_HOOK + " inner"})
+        self.write_json(".claude/settings.json", settings)
         self.commit("chore: манифест прежней версии: исключения глоссария, без ссылки на секрет, с tag-flow")
         done = run(self.upgrade(newer), self.repo)
         output = done.stdout + done.stderr
@@ -774,6 +798,8 @@ class Smoke:
                    and any("rules.pr-size.settings.files" in line for line in listed)
                    and ["page-11" not in line and "… +" in line for line in listed if "glossaryValueExceptions" in line] == [True]
                    and ["x" * 60 not in line and "…" in line for line in listed if "localeDictionaries" in line] == [True])
+        commands = [hook["command"] for group in self.read_json(".claude/settings.json")["hooks"]["SessionStart"] for hook in group["hooks"]]
+        self.check("own_hooks_upgrade", self.own_hooks() and OWN_HOOK + " inner" in commands and len(commands) == len(set(commands)))
         self.check("upgrade_secrets_named", installer_msg("remediation_secrets", "GH_TOKEN") in output)
         self.check("upgrade_entries_order", json.dumps(self.read_json(PROJECT)["apps"]) == json.dumps(project["apps"]))
         releases = self.read_json(PROJECT)["modules"]["release"]["extensions"]
@@ -1304,13 +1330,19 @@ class Smoke:
         self.write(".cursor/rules/backend/coding.mdc", rule)
         self.write(".cursor/rules/backend/style.mdc", "---\ndescription: style\nglobs: \"**/coding*.mdc\"\nalwaysApply: false\n---\n\n"
                                                       "# Style\n\nПравила лежат в .cursor/rules/ рядом.\n\n[Нет](../shared/gone.md)\n")
-        self.commit("chore: правило Cursor")
+        self.write(".claude/skills/own/SKILL.md", "---\nname: own\ndescription: own skill\n---\n\n# Own\n")
+        untouched = {"tools/rules.py": "RULE = '.cursor/rules/backend/coding.mdc'\n",
+                     "vendor/notes.md": "См. .cursor/rules/backend/coding.mdc\n"}
+        for path, text in untouched.items():
+            self.write(path, text)
+        self.commit("chore: правило Cursor и скилл Claude")
         self.write("notes.txt", "own\n")
         self.write("README.md", "# smoke own\n")
-        self.owner_answers["modules.plan"] = "off"
+        self.owner_answers.update({"modules.plan": "off", "modules.agents": "claude-code,cursor", "ignored": "vendor/**"})
         done = self.init()
         if not self.answered("rule_init", done):
             return
+        self.check("mentions_outside_docs_kept", all(self.read(path) == text and path not in done.output for path, text in untouched.items()))
         style = self.read(".agents/rules/backend/style.md")
         head = style.split("\n---\n", 1)[0]
         self.check("rule_unresolved", any(line.startswith(".agents/rules/backend/style.md:") and "/shared/gone.md)" in line
@@ -1323,6 +1355,7 @@ class Smoke:
         untracked = run(["git", "ls-files", "--others", "--exclude-standard"], self.repo).stdout.split()
         self.check("index_staged", unstaged == ["README.md"] and untracked == ["notes.txt"]
                    and {".agents/rules/backend/coding.md", PROJECT, LOCK} <= staged)
+        self.check("skill_moved_staged", {".agents/skills/own/SKILL.md", ".claude/skills/own/SKILL.md"} <= staged)
         (self.repo / "notes.txt").unlink()
         run(["git", "checkout", "-q", "--", "README.md"], self.repo)
         moved, link = self.repo / ".agents/rules/backend/coding.md", self.repo / ".cursor/rules/backend/coding.mdc"
@@ -1345,15 +1378,23 @@ class Smoke:
         moved.unlink()
         self.expect("rule_copy_apply", self.apply())
         self.check("rule_copy_retired", not moved.exists() and not link.exists())
+        (self.repo / ".claude/skills").unlink()
+        self.write(".claude/skills/notes.txt", "own\n")
+        self.expect("skills_link_occupied", self.apply(), -1, reason=".claude/skills")
+        self.restore()
 
     def foreign(self) -> None:
         """Каталог правил невыбранного агента установка не трогает и в .gitignore не вносит."""
         self.bootstrap()
         rule = "---\ndescription: ide\nglobs: README.md\nalwaysApply: false\n---\n\n# IDE\n"
         self.write(".cursor/rules/ide.mdc", rule)
+        self.write("src/App.sln", "\n")
         self.commit("chore: правило Cursor IDE")
-        if not self.configure("foreign_init", "modules.agents=claude-code"):
+        if not self.configure("foreign_init", "modules.agents=claude-code", "solutions=-", "extras=-"):
             return
+        project = self.read_json(PROJECT)
+        self.check("dash_nothing", not project.get("apps")
+                   and not any(project["modules"].get(name, {}).get("enabled") for name in catalog()["extras"]))
         tracked = run(["git", "ls-files", "--", ".cursor/rules"], self.repo).stdout.split()
         self.check("foreign_kept", tracked == [".cursor/rules/ide.mdc"] and self.read(".cursor/rules/ide.mdc") == rule
                    and not (self.repo / ".agents/rules/ide.md").exists() and "/.cursor/rules/" not in self.read(".gitignore"))
