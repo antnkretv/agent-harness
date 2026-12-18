@@ -249,6 +249,12 @@ def ignored_seeds(kit: dict, project: dict, paths: frozenset[str], root: Path) -
     return {path: seeds[path] for path, *_ in project_ignored(root, sorted(seeds))} if seeds else {}
 
 
+def off_seeds(kit: dict, project: dict) -> dict[str, str]:
+    seeds = project.get("seeds") or {}
+    return {docs_target(path, project): path for path, meta in kit["files"].items()
+            if "optional" in meta and manifest_defaults().switched_off(seeds.get(docs_target(path, project)))}
+
+
 def removed_seeds(lock: dict, root: Path) -> set[str]:
     return {path for path, entry in lock["files"].items()
             if entry.get("role") == "seed" and path.endswith(".md") and not (root / path).exists()}
@@ -314,8 +320,10 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
     absent = absent_paths(kit, paths)
     unplaced = sorted(absent)
     prune = registry_pruner(kit_dir, kit, paths) if absent else unpruned
-    hidden = ignored_seeds(kit, project, paths, root)
-    unplaced = sorted({*unplaced, *hidden.values()})
+    off = off_seeds(kit, project)
+    hidden = {**ignored_seeds(kit, project, paths, root), **off}
+    unplaced = sorted({*unplaced, *(source for path, source in hidden.items() if path not in off), *off})
+    switchable = {docs_target(path, project) for path, meta in kit["files"].items() if "optional" in meta}
     absent = {docs_target(path, project) for path in absent} | removed_seeds(lock, root) | set(hidden)
     servers = agent_servers(kit, project, paths)
     items = []
@@ -327,6 +335,7 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
         if meta.get("render"):
             text = render(data.decode("utf-8"), project, extra, path).rstrip("\r\n")
             data = (text + "\n" if text else "").encode("utf-8")
+        relinked = path.endswith(".md") and relink(data.decode("utf-8"), path, switchable) != data.decode("utf-8")
         if path.endswith(".md") and absent:
             data = relink(data.decode("utf-8"), path, absent).encode("utf-8")
         data = prune(path, data)
@@ -345,7 +354,8 @@ def plan(kit_dir: Path, kit: dict, catalog: dict, project: dict, root: Path, loc
         for destination in destinations(path, meta, project):
             placed = source_of(destination)
             items.append(Item(placed, meta.get("role", "managed"), owner(meta), data, executable,
-                              meta.get("app", "core"), meta.get("extend", ""), meta.get("place", "") if placed == destination else "", path))
+                              meta.get("app", "core"), meta.get("extend", ""), meta.get("place", "") if placed == destination else "", path,
+                              relinked=relinked))
     items.append(Item(source_of(INSTALLED_CATALOG), "managed", "core", (kit_dir / CATALOG).read_bytes(), False))
     items.append(Item(source_of(INSTALLED_ABSENT), "managed", "core", json_text(unplaced).encode("utf-8"), False))
     items.append(Item(source_of(INSTALLED_FILES), "managed", "core", json_text(shell_state(items)).encode("utf-8"), False))

@@ -190,6 +190,8 @@
     "AGENTS.md": {"module": "core", "role": "seed"},
     "CLAUDE.md": {"module": "agents/claude-code", "role": "seed"},
     "docs/README.md": {"render": true},
+    "docs/features/README.md": {"optional": []},
+    "docs/platform/adr/README.md": {"optional": ["adr-reference"]},
     "docs/platform/operations/alerting.md": {"module": "ci/alerts"},
     "specs/README.md": {"module": "plan/speckit", "role": "seed"}
   }

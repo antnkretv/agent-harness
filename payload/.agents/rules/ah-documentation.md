@@ -27,12 +27,12 @@ git и PR - `.harness/kit/process.md` и корневой `CONTRIBUTING.md`, е�
 | [`{{docs.index}}`](../../{{docs.index}}) | индекс документации |
 | документ приложения из [таблицы приложений](#приложения) | стек и команды приложения |
 | документ архитектуры проекта, на который ведет [индекс](../../{{docs.index}}) | архитектура и карта модулей |
-| `{{docs.features}}/README.md` | индекс фич |
-| `{{docs.features}}/<фича>/` | устройство фичи |
+{{#if seed:features}}| `{{docs.features}}/README.md` | индекс фич |
+{{/if}}| `{{docs.features}}/<фича>/` | устройство фичи |
 | раздел продукта проекта, если он есть | продукт и рынок |
 | `{{docs.adr}}/<area>/` | принятое решение и его причины |
-| [`{{docs.adr}}/README.md`](../../{{docs.adr}}/README.md) | реестр ADR проекта ([правило ADR](../../.agents/rules/ah-adr.md)) |
-{{harness.fragment.document-roles}}| `.agents/skills/ah-issue-dev/pipeline.md` | устройство конвейера: стадии, сессия, рабочая копия задачи |
+{{#if seed:adr}}| [`{{docs.adr}}/README.md`](../../{{docs.adr}}/README.md) | реестр ADR проекта ([правило ADR](../../.agents/rules/ah-adr.md)) |
+{{/if}}{{harness.fragment.document-roles}}| `.agents/skills/ah-issue-dev/pipeline.md` | устройство конвейера: стадии, сессия, рабочая копия задачи |
 | `.harness/kit/AGENTS.md`, `.harness/kit/process.md` | правила комплекта: проект их не правит, обновление перезаписывает; справка - `{{harness.docs}}/README.md` |
 | `.harness/project/manifest.json`, `.harness/kit/methodology.json` | исполняемые величины конвейера |
 | `.harness/kit/templates/` (форма PR - `change/request.md`{{#if module:tracker}}, форма задачи - `issue/request.md`{{/if}}) | шаблоны публикуемых текстов и форм отчетов агента |

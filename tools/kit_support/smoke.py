@@ -1263,6 +1263,39 @@ class Smoke:
         run(["git", "clean", "-fdq"], self.repo)
         again = self.init()
         self.check("reseed_seeds", again.code == 0 and bool(seeds) and all((self.repo / path).is_file() for path in seeds))
+        self.commit("chore: установка комплекта заново")
+        self.seeds_off()
+
+    def seeds_off(self) -> None:
+        """Выключенная заготовка не ставится, ссылки комплекта на нее становятся текстом, а включение ставит ее снова."""
+        features, adr = "docs/features/README.md", "docs/platform/adr/README.md"
+        manifest = self.read_json(PROJECT)
+        for key, seeds, reason in (("seed_unknown", {"docs/README.md": {"enabled": False}}, "seeds.docs/README.md"),
+                                   ("seed_rule_on", {adr: {"enabled": False}}, "adr-reference"),
+                                   ("seed_reason", {features: {"enabled": False, "reason": "smoke"}}, "seeds." + features + ".reason")):
+            self.write_json(PROJECT, {**manifest, "seeds": seeds})
+            self.expect(key, self.apply(), -1, reason=reason)
+            self.restore()
+        rules = {**manifest.get("rules", {}), "adr-reference": {"enabled": False}}
+        self.write_json(PROJECT, {**manifest, "rules": rules, "seeds": {features: {"enabled": False}, adr: {"enabled": False}}})
+        if not self.expect("seeds_off_apply", self.apply()):
+            return
+        named = ("docs/README.md", ".agents/rules/ah-adr.md", ".agents/rules/ah-documentation.md", ".specify/memory/constitution.md",
+                 ".agents/skills/speckit-market/SKILL.md")
+        texts = [self.read(path) for path in named if (self.repo / path).is_file()]
+        self.check("seeds_off_unlinked", not (self.repo / features).exists() and not (self.repo / adr).exists() and len(texts) == len(named)
+                   and not any(name in text for text in texts for name in (features, adr)))
+        self.commit("chore: реестры фич и ADR выключены")
+        verified = run(self.harness("verify"), self.repo)
+        lines = verified.stdout.splitlines()
+        self.check("seeds_off_verify", verified.returncode == 0 and any(line.startswith("INFO") and features in line for line in lines)
+                   and not any(line.startswith("WARN") for line in lines))
+        if verified.returncode:
+            print(verified.stdout + verified.stderr, flush=True)
+        self.write_json(PROJECT, manifest)
+        self.check("seeds_on_again", run(self.apply(), self.repo).returncode == 0 and (self.repo / features).is_file()
+                   and (self.repo / adr).is_file() and "features/README.md)" in self.read("docs/README.md")
+                   and "adr/README.md)" in self.read(".specify/memory/constitution.md"))
 
     def fresh(self) -> None:
         self.repo.mkdir(parents=True)
@@ -1423,7 +1456,11 @@ class Smoke:
         prompt = self.read(".harness/kit/prompts/steps/simplification/simplify.md")
         self.check("rules_kept", all((self.repo / path).is_file() for path in CORE_FILES) and "ah-code-simplifier" in prompt)
         self.commit("chore: правила выключены")
-        self.expect("rules_verify", self.harness("verify"))
+        verified = run(self.harness("verify"), self.repo)
+        self.check("rules_verify", verified.returncode == 0 and any(line.startswith("INFO") for line in verified.stdout.splitlines())
+                   and not any(line.startswith("WARN") for line in verified.stdout.splitlines()))
+        if verified.returncode or "WARN" in verified.stdout:
+            print(verified.stdout + verified.stderr, flush=True)
         checked = run([sys.executable, ".harness/kit/scripts/check/check-all.py"], self.repo)
         self.check("own_rule_off", checked.returncode == 0 and not ran.exists() and "own-off" in self.read_json(PROJECT)["rules"])
         self.owner_answers.update({f"modules.{name}": "on" for name in EXTRA_MODULES})
