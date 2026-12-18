@@ -129,7 +129,9 @@ def extension_paths(*keys: str) -> list[str]:
 
 
 def ignored(path: str) -> bool:
-    return any(glob_matches(item, path) for item in project().get("ignored") or [])
+    folders = path.split("/")[:-1]
+    return any(glob_matches(item, path) or "/" not in item.strip() and any(glob_matches(item, folder) for folder in folders)
+               for item in project().get("ignored") or [])
 
 
 def git_prefix() -> str:

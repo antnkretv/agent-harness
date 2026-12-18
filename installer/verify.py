@@ -500,7 +500,8 @@ def verify(args: argparse.Namespace) -> int:
     rules = rule_registry(methodology, project, catalog)
     findings += registry(root, methodology, project, catalog, rules)
     findings += app_entries(root, project)
-    findings += [Finding("info", msg("verify_seed_off", path))
+    findings += [Finding("warning", msg("verify_seed_off_kept", path)) if (root / path).exists()
+                 else Finding("info", msg("verify_seed_off", path))
                  for path, entry in (project.get("seeds") or {}).items() if manifest_defaults().switched_off(entry)]
     findings += stack_files(root, project)
     findings += tools(kit, project)
