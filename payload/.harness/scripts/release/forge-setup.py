@@ -139,6 +139,8 @@ def protect_releases() -> int:
         print(msg("setup_releases_unprotected", ", ".join(refused)), file=sys.stderr)
     for name, inside in narrow.items():
         print(msg("setup_releases_narrow", name, ", ".join(inside), name), file=sys.stderr)
+        if open_branches := forge.unprotected(name[:-1]):
+            print(msg("setup_releases_open", ", ".join(open_branches)), file=sys.stderr)
     return len(refused) + len(narrow)
 
 

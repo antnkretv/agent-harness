@@ -352,6 +352,9 @@ class Forge:
     def protect_releases(self) -> tuple[list[str], list[str], dict[str, list[str]]]:
         return [], [], {}
 
+    def unprotected(self, prefix: str) -> list[str]:
+        return []
+
     def dispatch_branch(self) -> str:
         return ""
 

@@ -653,6 +653,13 @@ class GitLabForge(forge.Forge):
                 refused.append(name)
         return created, refused, narrow
 
+    def unprotected(self, prefix: str) -> list[str]:
+        try:
+            found = self._pages(f"repository/branches?search={quoted('^' + prefix)}")
+        except forge.ForgeError:
+            return []
+        return sorted(name for item in found if (name := str(item.get("name") or "")).startswith(prefix) and item.get("protected") is not True)
+
     def ensure_alerts_schedule(self) -> str:
         wanted = {"ref": self.trusted_branch(), "cron": ALERTS_CRON, "active": True}
         found = next((item for item in self._pages("pipeline_schedules") if item.get("description") == ALERTS_SCHEDULE), None)
