@@ -3,24 +3,24 @@
   "hooks": {
     "sessionStart": [
       {
-        "command": "bash tools/hooks/human-files.sh start",
-        "timeout": 30
-      },
-      {
         "command": "./.harness/hooks/agent.cmd --fetch session-start cursor",
         "timeout": 900
+      },
+      {
+        "command": "bash tools/hooks/human-files.sh start",
+        "timeout": 30
       }
     ],
     "stop": [
       {
-        "command": "bash tools/hooks/human-files.sh cursor",
-        "timeout": 30,
-        "loop_limit": 3
-      },
-      {
         "command": "./.harness/hooks/agent.cmd agent-gate cursor stop",
         "timeout": 180,
         "loop_limit": 50
+      },
+      {
+        "command": "bash tools/hooks/human-files.sh cursor",
+        "timeout": 30,
+        "loop_limit": 3
       }
     ],
     "workspaceOpen": [

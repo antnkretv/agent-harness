@@ -5,8 +5,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash tools/hooks/human-files.sh start",
-            "timeout": 30
+            "command": "./.harness/hooks/agent.cmd --fetch session-start codex",
+            "timeout": 900
           }
         ]
       },
@@ -14,8 +14,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./.harness/hooks/agent.cmd --fetch session-start codex",
-            "timeout": 900
+            "command": "bash tools/hooks/human-files.sh start",
+            "timeout": 30
           }
         ]
       }
@@ -25,8 +25,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash tools/hooks/human-files.sh",
-            "timeout": 30
+            "command": "./.harness/hooks/agent.cmd agent-gate codex stop",
+            "timeout": 180
           }
         ]
       },
@@ -34,8 +34,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./.harness/hooks/agent.cmd agent-gate codex stop",
-            "timeout": 180
+            "command": "bash tools/hooks/human-files.sh",
+            "timeout": 30
           }
         ]
       }

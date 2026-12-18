@@ -41,7 +41,7 @@
 ### Язык, источники истины, базовая ветка
 
 Язык спек и docs - **русский**. Источник архитектурных решений -
-[`docs/platform/adr/`](../../docs/platform/adr/README.md); правила ADR -
+[реестр ADR](../../docs/platform/adr/README.md); правила ADR -
 `ah-adr`.
 Карта SDD-артефактов - `ah-specs`. Базовая ветка -
 `develop` (ключ `git.settings.baseBranch` манифеста).
@@ -94,7 +94,7 @@ git - `.harness/kit/CONTRIBUTING.md` и корневой `CONTRIBUTING.md` пр�
 
 **История поправок.**
 
-`1.0.0` (2026-12-17) - редакция методологии harness 1.1.0: принцип I,
+`1.0.0` (2026-12-18) - редакция методологии harness 1.1.1: принцип I,
 ссылки на общие требования harness и дельта проекта по манифесту.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-17
+**Version**: 1.0.0 | **Ratified**: 2026-12-18 | **Last Amended**: 2026-12-18

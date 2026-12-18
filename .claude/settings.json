@@ -5,6 +5,17 @@
         "matcher": "startup|resume",
         "hooks": [
           {
+            "command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" --fetch session-start claude",
+            "statusMessage": "Подготовка окружения сессии",
+            "timeout": 900,
+            "type": "command"
+          }
+        ]
+      },
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh\"",
             "statusMessage": "Инструменты smoke комплекта...",
@@ -21,30 +32,9 @@
             "timeout": 30
           }
         ]
-      },
-      {
-        "matcher": "startup|resume",
-        "hooks": [
-          {
-            "command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" --fetch session-start claude",
-            "statusMessage": "Подготовка окружения сессии",
-            "timeout": 900,
-            "type": "command"
-          }
-        ]
       }
     ],
     "PostToolUse": [
-      {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/tools/hooks/human-files.sh\"",
-            "timeout": 30
-          }
-        ]
-      },
       {
         "matcher": "Edit|Write|MultiEdit",
         "hooks": [
@@ -55,10 +45,9 @@
             "type": "command"
           }
         ]
-      }
-    ],
-    "Stop": [
+      },
       {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
         "hooks": [
           {
             "type": "command",
@@ -66,7 +55,9 @@
             "timeout": 30
           }
         ]
-      },
+      }
+    ],
+    "Stop": [
       {
         "hooks": [
           {
@@ -74,6 +65,15 @@
             "statusMessage": "Проверка шага конвейера",
             "timeout": 180,
             "type": "command"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/tools/hooks/human-files.sh\"",
+            "timeout": 30
           }
         ]
       }
