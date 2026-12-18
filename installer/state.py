@@ -8,7 +8,7 @@ import tomllib
 from pathlib import Path
 
 from .documents import (DROPPED, block_of, compose, converted, entry_markers, hollow, json_indent, json_text, layout, markers,
-                        merge_json, overlay_json, seed_bytes, unshipped, unwired)
+                        overlay_json, seed_bytes, unshipped, unwired)
 from .render import AGENT_SERVERS, server_clashes
 from .resources import (
     GITIGNORE,
@@ -177,7 +177,7 @@ class Installer:
                 kit, mine = json.loads(new), json.loads(current)
             except json.JSONDecodeError as error:
                 raise Refusal(msg("json_broken", item.path, error)) from None
-            merged = overlay_json(kit, mine, previous.get("lists")) if previous else merge_json(mine, kit)
+            merged = overlay_json(kit, mine, previous.get("lists") if previous else {})
             new = json_text(merged, json_indent(current)).encode("utf-8")
         if current == new:
             self.unchanged += 1
@@ -195,6 +195,9 @@ class Installer:
         elif target.exists() and item.path in self.placed and not previous:
             self.write(item.path, content, item.executable)
             self.report.append((item.path, msg("state_seed_adopted")))
+        elif target.exists() and item.relinked and previous.get("sha256") == sha256(target.read_bytes()) != sha256(content):
+            self.write(item.path, content, item.executable)
+            self.report.append((item.path, msg("state_updated")))
         elif target.exists():
             if previous:
                 self.unchanged += 1

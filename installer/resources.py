@@ -10,7 +10,7 @@ import runpy
 import subprocess
 import tarfile
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 HERE = Path(__file__).resolve().parents[1]
 _FORMAT = importlib.util.spec_from_file_location("harness_message_format", HERE / "payload" / ".harness" / "lib" / "message_format.py")
@@ -53,7 +53,7 @@ SETTINGS = ".harness/settings.env"
 GITIGNORE = ".gitignore"
 SETTINGS_DEFAULTS = ".harness/settings.defaults.env"
 SETUP = "setup"
-OWN_SECTIONS = ("rules", "policies", SETUP)
+OWN_SECTIONS = ("rules", "policies", "seeds", SETUP)
 SKILLS = ".agents/skills"
 SOURCES = ("literal", "env", "secret")
 ENV_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
@@ -165,9 +165,13 @@ def staging(handler):
 
 def stage_changed(root: Path, before: dict[str, str]) -> None:
     changed = [path for path, state in worktree_state(root, unstaged=True).items() if before.get(path) != state]
-    if changed:
-        git(root, "--literal-pathspecs", "add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul",
-            input="".join(path + "\0" for path in changed))
+    linked = agent_links().linked
+    gone = [path for path in changed if not os.path.lexists(root / path)
+            or any(linked(root / parent) for parent in PurePosixPath(path).parents[:-1])]
+    for command, paths in ((["rm", "-q", "--cached", "--ignore-unmatch"], gone), (["add", "-A"], [path for path in changed if path not in gone])):
+        if paths:
+            git(root, "--literal-pathspecs", *command, "--pathspec-from-file=-", "--pathspec-file-nul",
+                input="".join(path + "\0" for path in paths))
 
 
 def repository(target: str) -> Path:
@@ -191,6 +195,7 @@ class Item:
     extend: str = ""
     place: str = ""
     source: str = ""
+    relinked: bool = False
 
     def __post_init__(self) -> None:
         self.place = place_of(self.role, self.place)

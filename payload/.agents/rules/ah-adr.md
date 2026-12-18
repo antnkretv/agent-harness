@@ -10,7 +10,7 @@ paths:
 
 > **Тип (Diataxis):** Справочник
 
-Реестр - [`{{docs.adr}}/README.md`](../../{{docs.adr}}/README.md). ADR - запись о выборе с контекстом,
+{{#if seed:adr}}Реестр - [`{{docs.adr}}/README.md`](../../{{docs.adr}}/README.md). {{/if}}ADR - запись о выборе с контекстом,
 обоснованием и последствиями{{harness.fragment.decision-registry}}.
 
 ## Порог

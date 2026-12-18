@@ -27,12 +27,12 @@ git и PR - `.harness/kit/process.md` и корневой `CONTRIBUTING.md`, е�
 | [`{{docs.index}}`](../../{{docs.index}}) | индекс документации |
 | документ приложения из [таблицы приложений](#приложения) | стек и команды приложения |
 | документ архитектуры проекта, на который ведет [индекс](../../{{docs.index}}) | архитектура и карта модулей |
-| `{{docs.features}}/README.md` | индекс фич |
+{{#if seed:features}}| `{{docs.features}}/README.md` | индекс фич |
 | `{{docs.features}}/<фича>/` | устройство фичи |
-| раздел продукта проекта, если он есть | продукт и рынок |
+{{/if}}| раздел продукта проекта, если он есть | продукт и рынок |
 | `{{docs.adr}}/<area>/` | принятое решение и его причины |
-| [`{{docs.adr}}/README.md`](../../{{docs.adr}}/README.md) | реестр ADR проекта ([правило ADR](../../.agents/rules/ah-adr.md)) |
-{{harness.fragment.document-roles}}| `.agents/skills/ah-issue-dev/pipeline.md` | устройство конвейера: стадии, сессия, рабочая копия задачи |
+{{#if seed:adr}}| [`{{docs.adr}}/README.md`](../../{{docs.adr}}/README.md) | реестр ADR проекта ([правило ADR](../../.agents/rules/ah-adr.md)) |
+{{/if}}{{harness.fragment.document-roles}}| `.agents/skills/ah-issue-dev/pipeline.md` | устройство конвейера: стадии, сессия, рабочая копия задачи |
 | `.harness/kit/AGENTS.md`, `.harness/kit/process.md` | правила комплекта: проект их не правит, обновление перезаписывает; справка - `{{harness.docs}}/README.md` |
 | `.harness/project/manifest.json`, `.harness/kit/methodology.json` | исполняемые величины конвейера |
 | `.harness/kit/templates/` (форма PR - `change/request.md`{{#if module:tracker}}, форма задачи - `issue/request.md`{{/if}}) | шаблоны публикуемых текстов и форм отчетов агента |
@@ -113,7 +113,7 @@ git и PR - `.harness/kit/process.md` и корневой `CONTRIBUTING.md`, е�
 - Файл документации - до 1 МБ, большой бинарник - вне репозитория по ссылке. Каталоги `legal/` и
   `assets/` корня документации от лимита свободны.
 
-## Документ фичи
+{{#if seed:features}}## Документ фичи
 
 Одна фича - одна папка. Правка поведения фичи и правка ее документа - одно изменение: поведение
 понимают по документу, а не по коду. Пустой файл для незатронутой стороны не заводи.
@@ -129,7 +129,7 @@ git и PR - `.harness/kit/process.md` и корневой `CONTRIBUTING.md`, е�
 Статус в индексе фичи: `complete` - граница реализована; `partial` - в границе нет исполняемого пути,
 остаток назван; `pilot` - путь построен, живая приемка не подтверждена.
 
-## Размещение и имена
+{{/if}}## Размещение и имена
 
 Документы платформы лежат в папках тем `{{docs.platform}}/`, в его корне документов нет.
 

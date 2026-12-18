@@ -130,6 +130,9 @@ def holds(condition: str, project: dict) -> bool:
     if kind == "setting":
         path, key, expected = setting_condition(value)
         return str(setting_or_default(project, path, key)) == expected
+    if kind == "seed":
+        seed = manifest_defaults().doc_places(project["docs"])[value] + "/README.md"
+        return not manifest_defaults().switched_off((project.get("seeds") or {}).get(seed))
     return bool(lookup(project, condition))
 
 
@@ -177,7 +180,7 @@ def file_modules(meta: dict) -> list[str]:
     return [module] if isinstance(module, str) else list(module)
 
 
-FILE_FIELDS = ("module", "also", "app", "role", "place", "render", "extend", "executable")
+FILE_FIELDS = ("module", "also", "app", "role", "place", "render", "extend", "executable", "optional")
 SOURCE_KEYS = ("leaks",)
 
 
@@ -319,8 +322,22 @@ def validate(raw: dict, root: Path, catalog: dict) -> list[str]:
     project = effective(raw)
     problems += branch_problems(project["git"]["settings"]["baseBranch"], project["git"]["settings"]["releaseBranch"])
     problems += module_problems(project, catalog)
+    problems += seed_problems(project)
     for app in project.get("apps", []):
         problems += app_problems(app, root)
+    return problems
+
+
+def seed_problems(project: dict) -> list[str]:
+    if not project.get("seeds"):
+        return []
+    optional = {docs_target(path, project): meta["optional"] for path, meta in load_kit(HERE)["files"].items() if "optional" in meta}
+    rules, problems = project.get("rules") or {}, []
+    for path, entry in (project.get("seeds") or {}).items():
+        if path not in optional:
+            problems.append(msg("param_seed_unknown", path, ", ".join(sorted(optional))))
+        elif manifest_defaults().switched_off(entry):
+            problems += [msg("param_seed_rule", path, rule) for rule in optional[path] if not manifest_defaults().switched_off(rules.get(rule))]
     return problems
 
 

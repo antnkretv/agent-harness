@@ -349,7 +349,10 @@ class Forge:
     def ensure_event_hook(self) -> str:
         return ""
 
-    def protect_releases(self) -> list[str]:
+    def protect_releases(self) -> tuple[list[str], list[str], dict[str, list[str]]]:
+        return [], [], {}
+
+    def unprotected(self, prefix: str) -> list[str]:
         return []
 
     def dispatch_branch(self) -> str:
