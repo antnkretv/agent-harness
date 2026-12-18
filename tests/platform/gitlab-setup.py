@@ -72,26 +72,31 @@ def protecting(present: list[str], refuse: bool) -> tuple[gitlab_adapter.GitLabF
     return adapter, posted
 
 
-def protected(present: list[str], refuse: bool) -> tuple[tuple[list[str], list[str]], list[str]]:
+def protected(present: list[str], refuse: bool) -> tuple[tuple[list[str], list[str], dict[str, list[str]]], list[str]]:
     adapter, posted = protecting(present, refuse)
     return adapter.protect_releases(), posted
 
 
-report("защита ставится только недостающим веткам gitflow", ((["hotfix/*"], []), ["hotfix/*"]), protected(["release/*"], False))
-report("своя защита release/1.* владельца не ослабляется общим release/*", ((["hotfix/*"], []), ["hotfix/*"]),
-       protected(["release/1.*"], False))
-report("без прав на защиту ветки названы владельцу", (([], ["release/*", "hotfix/*"]), ["release/*", "hotfix/*"]), protected([], True))
+report("защита ставится только недостающим веткам gitflow", ((["hotfix/*"], [], {}), ["hotfix/*"]), protected(["release/*"], False))
+report("узкий шаблон владельца release/1.* не ослабляется: release/* не ставится, пробел назван",
+       ((["hotfix/*"], [], {"release/*": ["release/1.*"]}), ["hotfix/*"]), protected(["release/1.*"], False))
+report("одиночная защищенная ветка hotfix/0.1.3 не ослабляется: hotfix/* не ставится, пробел назван",
+       (([], [], {"hotfix/*": ["hotfix/0.1.3"]}), []), protected(["release/*", "hotfix/0.1.3"], False))
+report("широкий шаблон владельца * покрывает обе ветки", (([], [], {}), []), protected(["*"], False))
+report("без прав на защиту ветки названы владельцу", (([], ["release/*", "hotfix/*"], {}), ["release/*", "hotfix/*"]), protected([], True))
 SETUP = LIB.parent / "scripts" / "release" / "forge-setup.py"
 if SETUP.is_file():
     spec = importlib.util.spec_from_file_location("forge_setup", SETUP)
     setup = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(setup)
-    setup.forge, _ = protecting(["release/*"], False)
     setup.module_paths = lambda: [setup.RELEASES]
-    said = io.StringIO()
-    with contextlib.redirect_stdout(said):
-        code = setup.protect_releases()
-    report("forge-setup называет поставленную защиту веток", (0, True), (code, "hotfix/*" in said.getvalue()))
+    said = []
+    for present in (["release/*"], ["release/*", "hotfix/0.*"]):
+        setup.forge, _ = protecting(present, False)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            said.append((setup.protect_releases(), "hotfix/*" in out.getvalue(), "hotfix/0.*" in err.getvalue()))
+    report("forge-setup называет поставленную защиту и пробел у узкой защиты владельца", [(0, True, False), (1, False, True)], said)
 for name in ("GITLAB_TOKEN", "CI_JOB_TOKEN"):
     os.environ.pop(name, None)
 os.environ.update(CI_COMMIT_REF_PROTECTED="false", CI_COMMIT_REF_NAME="release/1.2.0")
