@@ -1254,10 +1254,11 @@ class Smoke:
         self.write_json(PROJECT, {**manifest, "rules": rules, "seeds": {features: {"enabled": False}, adr: {"enabled": False}}})
         if not self.expect("seeds_off_apply", self.apply()):
             return
-        texts = [self.read(path) for path in ("docs/README.md", ".agents/rules/ah-adr.md", ".specify/memory/constitution.md")
-                 if (self.repo / path).is_file()]
-        self.check("seeds_off_unlinked", not (self.repo / features).exists() and not (self.repo / adr).exists() and len(texts) == 3
-                   and not any(name in text for text in texts for name in ("features/README.md)", "adr/README.md)")))
+        named = ("docs/README.md", ".agents/rules/ah-adr.md", ".agents/rules/ah-documentation.md", ".specify/memory/constitution.md",
+                 ".agents/skills/speckit-market/SKILL.md")
+        texts = [self.read(path) for path in named if (self.repo / path).is_file()]
+        self.check("seeds_off_unlinked", not (self.repo / features).exists() and not (self.repo / adr).exists() and len(texts) == len(named)
+                   and not any(name in text for text in texts for name in (features, adr)))
         self.commit("chore: реестры фич и ADR выключены")
         verified = run(self.harness("verify"), self.repo)
         lines = verified.stdout.splitlines()

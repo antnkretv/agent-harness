@@ -130,6 +130,9 @@ def holds(condition: str, project: dict) -> bool:
     if kind == "setting":
         path, key, expected = setting_condition(value)
         return str(setting_or_default(project, path, key)) == expected
+    if kind == "seed":
+        seed = manifest_defaults().doc_places(project["docs"])[value] + "/README.md"
+        return not manifest_defaults().switched_off((project.get("seeds") or {}).get(seed))
     return bool(lookup(project, condition))
 
 
