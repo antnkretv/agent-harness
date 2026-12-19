@@ -1,22 +1,19 @@
 # Прототип реестра внешней методологии для example-project
 
-Файл-пример к отчету [project-methodology.md](project-methodology.md): `.ah/extensions/methodology.project/registry.yaml` выпуска 2.0.0. Проект он не меняет.
+Файл-пример к отчету [project-methodology.md](project-methodology.md): `.ah/registry.yaml` выпуска 2.0.0. Проект он не меняет.
 
 ```yaml
 # Прототип реестра методологии проекта example-project (ветка develop, коммит <commit>).
 # Файл-пример к исследованию: в проект не кладется и правил проекта не меняет.
 #
-# Где живет: .ah/extensions/methodology.project/registry.yaml (выпуск 2.0.0). Рядом лежат
-# extension.yaml расширения и файлы переопределений: им нужна дописка в промпт шага с областью
-# (шаг, аспект, пути; отчет, раздел 6.1, п. 2).
+# Где живет: .ah/registry.yaml (выпуск 2.0.0). Переопределениям нужна дописка в промпт шага
+# с областью (шаг, проверяющий, пути; отчет, раздел 6.1, п. 2).
 # Реестр хранит указатели, маски, хеши и цитаты расхождений. Текст правил остается в файлах проекта.
-# Файлов комплекта реестр не подключает: example-project не ставит methodology.agent-harness.
+# Файлов комплекта реестр не подключает: правил комплекта в 2.0 нет.
 # Пометка "# догадка" - вывод не из файла, а предположение; его подтверждает человек при приемке реестра.
 
 schema: 2
-id: methodology.project
 kind: external              # файлы проекта читаются на месте, не копируются и не правятся
-module: methodology
 
 trust:                      # отчет, раздел 5.1, п. 6
   readFrom: base            # приемка, ревью и гейты читают реестр и файлы проекта из базовой ветки
@@ -26,9 +23,9 @@ accepted: null              # PR человека, которым реестр �
 scan:
   commit: <commit>           # голова develop при сканировании
   date: 2026-12-16
-  by: "скилл методологии проекта"   # запускает ответ на вопрос ah init или команда человека
+  by: "скилл реестра"        # запускает команда человека
 
-# Как перевести правила и скиллы проекта в шапку правила методологии 2.0 (description, paths).
+# Как перевести правила и скиллы проекта в шапку правила 2.0 (description, paths).
 # Формат знает адаптер агента (контракт адаптера, задача #237).
 formats:
   cursor-mdc:
@@ -118,7 +115,7 @@ knowledge:
       check: "robot_validate_profile(profile=DL)" }
   - { id: backlog.index,             path: core/todo/README.md,                       category: [backlog], hash: <hash> }
   - { id: backlog.business-operations, path: core/todo/business-operations/README.md, category: [backlog, requirements], hash: <hash>,
-      ids: "колонка «№» - устойчивый идентификатор строки" }
+      ids: "колонка '№' - устойчивый идентификатор строки" }
   - { id: backlog.ui,                path: "core/todo/ui/*.md",                       category: [backlog, requirements] }
   - { id: plans.business-operations, path: "core/todo/business-operations/*.plan.md", category: [plans] }
   - { id: plans.ui,                  path: "core/todo/ui/*/*.plan.md",                category: [plans] }
@@ -168,13 +165,13 @@ skills:
     step: implement
     paramsFrom: issue              # номер строки todo в тексте задачи трекера
     requiresTools: [codegraph, serena]
-    checkedBy: { agents/evidence-read: [SKILL.md], aspect: project-rules }   # параметр файлов у гейта: отчет 6.1, п. 3
+    checkedBy: { agents/evidence-read: [SKILL.md], reviewer: project-rules }   # параметр файлов у гейта: отчет 6.1, п. 3
   - id: skill.change-workflow
     path: .cursor/skills/change-workflow/SKILL.md
     hash: <hash>
     input: "--skill change-workflow"
     step: implement
-    checkedBy: { agents/evidence-read: [SKILL.md], aspect: project-rules }
+    checkedBy: { agents/evidence-read: [SKILL.md], reviewer: project-rules }
   - id: skill.to-template-json
     path: .cursor/skills/to-template-json/SKILL.md
     hash: <hash>
@@ -184,7 +181,7 @@ skills:
     writeScope: ["src/Frontend/src/apps/editor/media/templates/TPL/**/*.json"]   # allowlist записи скилла
     stopOnFail: true               # STOP и откат JSON по правилам скилла; для pipeline - blocked
     calls: [skill.canonicalize-cs]   # domain-template-json - только командой человека после успешного перегона
-    checkedBy: { agents/evidence-read: [SKILL.md], git/evidence-diff: writeScope, aspect: project-rules }   # параметр области у гейта: отчет 6.1, п. 3
+    checkedBy: { agents/evidence-read: [SKILL.md], git/evidence-diff: writeScope, reviewer: project-rules }   # параметр области у гейта: отчет 6.1, п. 3
   - id: skill.canonicalize-cs
     path: .cursor/skills/canonicalize-cs/SKILL.md
     hash: <hash>
@@ -197,7 +194,7 @@ skills:
     hash: <hash>
     input: "--skill domain-template-json"
     step: review
-    as: aspect                     # одна привязка: аспект ревью, см. aspects
+    as: reviewer                   # одна привязка: проверяющий ревью, см. reviewers
   - id: skill.port-ui
     path: .cursor/skills/port-ui/SKILL.md
     hash: <hash>
@@ -207,8 +204,8 @@ skills:
     dialog: before-save            # вопросы человеку до сохранения - вопросы шага plan
     doneCheck: "файл плана есть, строка todo ссылается на него"   # если команда напишет гейт-команду
 
-# Аспекты ревью расширения: промпт и роль, кода ядра не нужно.
-aspects:
+# Проверяющие ревью: промпт и роль, кода ядра не нужно.
+reviewers:
   - id: project-rules
     step: review
     input: "правила реестра по путям диффа, документы областей, скилл запуска, conflicts исполнителя; все из базы"
@@ -218,7 +215,7 @@ aspects:
     step: review
     skill: skill.domain-template-json
     runWhen: "только командой человека: --skill domain-template-json или строка triggers конфига"
-    proposeWhen: { paths: ["**/media/templates/**/*.json"] }   # агент предлагает аспект вопросом шага plan
+    proposeWhen: { paths: ["**/media/templates/**/*.json"] }   # агент предлагает проверяющего вопросом шага plan
     verdict: { ok: approve, warn: advise, fail: changes }
 
 # --------------------------------------------------------------------------------------------
@@ -241,9 +238,9 @@ templates:
 
 # --------------------------------------------------------------------------------------------
 # Переопределения: ответ человека на противоречие правил проекта. Текст дописывается в промпт
-# шага или аспекта; область - шаг, аспект, пути.
+# шага или проверяющего; область - шаг, проверяющий, пути.
 # status: proposed - ждет ответа человека; accepted - принято PR человека.
-# Споры с инвариантами решает контракт шага: он сильнее правил методологии.
+# Споры с инвариантами решает контракт шага: он сильнее правил проекта.
 # --------------------------------------------------------------------------------------------
 overrides:
   - id: O1
@@ -258,7 +255,7 @@ overrides:
 # --------------------------------------------------------------------------------------------
 # Найденные расхождения (раздел 4 отчета) и чем они закрыты. Цитаты комплекта - версии 1.1.0.
 # kind: direct (12) | conditional (4) | internal (1) | none (1) | invariant (3)
-# Расхождения с файлами комплекта закрывает состав: example-project не ставит methodology.agent-harness.
+# Расхождения с файлами комплекта закрывает состав: правил комплекта в 2.0 нет.
 # --------------------------------------------------------------------------------------------
 conflicts:
   - id: К1
@@ -270,37 +267,37 @@ conflicts:
     kind: direct
     project: { at: rule.docs-style, quote: "Не создавай второй словарь" }
     kit: { at: product-terms, quote: "Новый или спорный термин сначала внеси строкой в эту таблицу, затем в тексты." }
-    closedBy: "methodology.agent-harness не ставится: глоссария product-terms нет"
+    closedBy: "правил комплекта в 2.0 нет: глоссария product-terms нет"
   - id: К3
     kind: direct
     project: { at: rule.docs-style, quote: "Корневой `docs/adr/` не используй." }
     kit: { at: ah-adr, quote: "Шапка - поля `Статус`, `Дата`, `Область`" }
-    closedBy: "methodology.agent-harness не ставится: ah-adr и журнала ADR нет"
+    closedBy: "правил комплекта в 2.0 нет: ah-adr и журнала ADR нет"
   - id: К4
     kind: direct
     project: { at: rule.base, quote: "Не создавай документацию без явного запроса." }
     kit: { at: ah-documentation, quote: "Технический документ объявляет один тип Diataxis строкой сразу под H1" }
-    closedBy: "methodology.agent-harness не ставится: ah-documentation нет"
+    closedBy: "правил комплекта в 2.0 нет: ah-documentation нет"
   - id: К5
     kind: direct
     project: { at: skill.porting-legacy-operations, quote: "В месте предполагаемой реализации оставь комментарий с ID блокера." }
     kit: { at: ah-code-comments, quote: "Метки `FR-NNN` и `NFR-NNN`" }
-    closedBy: "methodology.agent-harness не ставится: ah-code-comments и гейта comment-layer нет"
+    closedBy: "правил комплекта в 2.0 нет: ah-code-comments и гейта comment-layer нет"
   - id: К6
     kind: direct
-    project: { at: rule.frontend, quote: "Новый экспортируемый «компонент» сопроводи кратким JSDoc на русском." }
+    project: { at: rule.frontend, quote: "Новый экспортируемый 'компонент' сопроводи кратким JSDoc на русском." }
     kit: { at: ah-code-comments, quote: "ноль комментариев - нормальный результат" }
-    closedBy: "methodology.agent-harness не ставится: ah-code-comments и ah-code-docs нет"
+    closedBy: "правил комплекта в 2.0 нет: ah-code-comments и ah-code-docs нет"
   - id: К7
     kind: direct
     project: { at: rule.base, quote: "Применяй TDD при реализации нового поведения и исправлении ошибок" }
     kit: { at: ah-test-usefulness, quote: "Ноль новых тестов - нормальный результат." }
-    closedBy: "methodology.agent-harness не ставится: ah-test-usefulness нет"
+    closedBy: "правил комплекта в 2.0 нет: ah-test-usefulness нет"
   - id: К8
     kind: direct
     project: { at: rule.base, quote: "Внутри выбранных рамок не добавляй функциональность вне задачи." }
     kit: { at: ah-scope-findings, quote: "Находка: чини ее в этом PR, по теме задачи и не по теме" }
-    closedBy: "methodology.agent-harness не ставится: ah-scope-findings нет; в 1.x - agents.findings: report"
+    closedBy: "правил комплекта в 2.0 нет: политику находок задает настройка pipeline develop; в 1.x - agents.findings: report"
   - id: К9
     kind: direct
     project: { at: rule.base, quote: "продолжай работу, которая от него не зависит." }
@@ -320,7 +317,7 @@ conflicts:
     kind: direct
     project: { at: rule.stage, quote: "Используй подходящие инструменты MCP, когда они помогают установить фактическое поведение." }
     kit: { at: ".harness/kit/AGENTS.md", quote: "Навигация по коду - через LSP, если он подключен." }
-    closedBy: "methodology.agent-harness не ставится; LSP не подключать; только чтение для ревью - задача 19"
+    closedBy: "правил комплекта в 2.0 нет; LSP не подключать; только чтение для ревью - задача 19"
   - id: К13
     kind: conditional
     note: "вложенные .cursor/rules шаблона dotnet new - справочник (knowledge ref.*), а не правило агента"
@@ -329,15 +326,15 @@ conflicts:
     project: { at: rule.docs-style, quote: "ASD-STE100" }
     kit: { at: ah-text, quote: "Vale (гейт `prose`) проверяет реестры текста" }
     note: "в том числе букву U+0451 и длинное тире U+2014"
-    closedBy: "methodology.agent-harness не ставится; Vale не подключать"
+    closedBy: "правил комплекта в 2.0 нет; Vale не подключать"
   - id: К15
     kind: conditional
     note: "doc-symbols (1.x) проверяет docs/features/ и src/Frontend/docs/, их нет; гейт зеленый и ничего не проверяет"
-    closedBy: "в 1.x - doc-symbols выключен; doctor - находка «нет файлов в охвате»; в 2.0.0 гейт принадлежит methodology.agent-harness и не ставится"
+    closedBy: "в 1.x - doc-symbols выключен; doctor - находка 'нет файлов в охвате'; в 2.0.0 гейт остается проверкой репозитория комплекта и не ставится"
   - id: К16
     kind: conditional
     note: "аспекты ревью не называют правил проекта по путям"
-    closedBy: "аспект project-rules"
+    closedBy: "проверяющий project-rules"
   - id: К17
     kind: internal
     projectA: { at: rule.base, quote: "Применяй TDD при реализации нового поведения" }
@@ -367,11 +364,10 @@ conflicts:
 # --------------------------------------------------------------------------------------------
 configProposal:
   "2.0.0":                             # .ah/config.yaml
-    methodology: [project]             # одна методология; methodology.agent-harness не ставится
     checks:
-      git/commit-format: { on: verify }   # сверяет заголовок с templates.git/commit-title; шаг - догадка
-      # гейты methodology.agent-harness (pr-size, doc-symbols, docs-structure, adr-reference, comment-layer)
-      # без этого расширения недоступны: строк off для них не нужно; Vale не подключать
+      git/commit-format: { on: implement }   # сверяет заголовок с templates.git/commit-title; шаг - догадка
+      # гейтов правил комплекта (doc-symbols, docs-structure, adr-reference, comment-layer) в 2.0 нет:
+      # строк off для них не нужно; Vale не подключать
   "1.x":                               # .harness/project/manifest.json
     rules:
       agent-files: off                 # К1

@@ -13,6 +13,9 @@
 | [0007](0007-silent-outside-run.md) | Комплект молчит без запуска |
 | [0008](0008-hook-events-and-agent-extension.md) | Общие события хуков и расширение агента |
 | [0009](0009-journal-and-events.md) | Журнал и состояние задачи |
-| [0010](0010-methodology.md) | Методология как расширение |
+| [0010](0010-methodology.md) | Методология - процесс вендора |
 | [0011](0011-pipeline-customization.md) | Настройка pipeline проектом |
-| [0012](0012-configuration-layers.md) | Конфиг в три слоя |
+| [0012](0012-configuration-layers.md) | Конфиг в три слоя и секреты |
+| [0013](0013-install-mode.md) | Режим установки |
+| [0014](0014-model-evolution.md) | Устойчивость к развитию моделей |
+| [0015](0015-project-ci.md) | CI проекта: ah check и запуски агента |
