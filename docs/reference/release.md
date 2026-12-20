@@ -94,7 +94,7 @@ major, с `version=vX.Y.Z` - выкладывает коммит этого те
 ## Сессия релиза
 
 Шаги сессии, правку сбоя, флаг `--merge` и правило одной сессии описывают skill
-[`ah-release`](../../payload/.agents/skills/ah-release/SKILL.md) и
+[`ah-release-version`](../../payload/.agents/skills/ah-release-version/SKILL.md) и
 [process.md §11](../../payload/.harness/process.md#11-релиз-и-хотфикс). Здесь - условия, по которым
 команда `pipeline-run.py next release` выбирает шаг.
 

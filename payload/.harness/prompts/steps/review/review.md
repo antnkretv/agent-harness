@@ -1,6 +1,6 @@
 # review
 
-Выполни skill [`ah-review`](../../../../.agents/skills/ah-review/SKILL.md).
+Выполни skill [`ah-review-pr`](../../../../.agents/skills/ah-review-pr/SKILL.md).
 
 ## review-comments
 
@@ -10,4 +10,4 @@
 `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render comment/thread-reply --set-file ThreadReply=<файл> --commit <SHA>`
 и опубликуй готовый файл без правок: метку автора команда уже поставила. Thread закрывает тот, кто внёс исправление. Не закрывай отклонённое
 замечание без ответа и не отвечай обещанием вместо результата. Состав ответа, в том числе при несогласии, - строка
-"Ответ на замечание PR" раздела "Задачи, изменения и ответы агента" в `.agents/rules/ah-text.md`.
+"Ответ на замечание PR" раздела "Задачи, изменения и ответы агента" в `.agents/rules/ah-text-style.md`.

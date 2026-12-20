@@ -12,14 +12,14 @@ paths:
 
 > **Тип (Diataxis):** Справочник
 
-Структура и проверяемые свойства документации. Язык - [стандарт текста](../../.agents/rules/ah-text.md),
-вычитка - скилл `ah-docs-text`, комментарии - [`ah-code-comments.md`](../../.agents/rules/ah-code-comments.md),
+Структура и проверяемые свойства документации. Язык - [стандарт текста](../../.agents/rules/ah-text-style.md),
+комментарии - [`ah-code-comments.md`](../../.agents/rules/ah-code-comments.md),
 git и PR - `.harness/kit/process.md` и корневой `CONTRIBUTING.md`, если он есть.
 
 ## Карта ролей
 
 У документа одна роль. Факт описывает документ, чья роль его покрывает, остальные ссылаются
-([одно место факта](../../.agents/rules/ah-text.md#содержание)).
+([одно место факта](../../.agents/rules/ah-text-style.md#содержание)).
 
 | Документ | Роль |
 | --- | --- |
@@ -31,8 +31,8 @@ git и PR - `.harness/kit/process.md` и корневой `CONTRIBUTING.md`, е�
 | `{{docs.features}}/<фича>/` | устройство фичи |
 {{/if}}| раздел продукта проекта, если он есть | продукт и рынок |
 | `{{docs.adr}}/<area>/` | принятое решение и его причины |
-{{#if seed:adr}}| [`{{docs.adr}}/README.md`](../../{{docs.adr}}/README.md) | реестр ADR проекта ([правило ADR](../../.agents/rules/ah-adr.md)) |
-{{/if}}{{harness.fragment.document-roles}}| `.agents/skills/ah-issue-dev/pipeline.md` | устройство конвейера: стадии, сессия, рабочая копия задачи |
+{{#if seed:adr}}| [`{{docs.adr}}/README.md`](../../{{docs.adr}}/README.md) | реестр ADR проекта ([правило ADR](../../.agents/rules/ah-doc-adr.md)) |
+{{/if}}{{harness.fragment.document-roles}}| `.agents/skills/ah-develop-issue/pipeline.md` | устройство конвейера: стадии, сессия, рабочая копия задачи |
 | `.harness/kit/AGENTS.md`, `.harness/kit/process.md` | правила комплекта: проект их не правит, обновление перезаписывает; справка - `{{harness.docs}}/README.md` |
 | `.harness/project/manifest.json`, `.harness/kit/methodology.json` | исполняемые величины конвейера |
 | `.harness/kit/templates/` (форма PR - `change/request.md`{{#if module:tracker}}, форма задачи - `issue/request.md`{{/if}}) | шаблоны публикуемых текстов и форм отчетов агента |
@@ -56,7 +56,7 @@ git и PR - `.harness/kit/process.md` и корневой `CONTRIBUTING.md`, е�
 
 - Правило - норма, документ - описание системы.
 - Скилл и правило правят в том же изменении, что и поведение, которое они описывают: действующую фразу
-  переписывают ([оговорки](../../.agents/rules/ah-text.md#содержание)).
+  переписывают ([оговорки](../../.agents/rules/ah-text-style.md#содержание)).
 - Инструкции агентов лежат только в корне: в каталогах приложений и `docs/` нет своих `AGENTS.md`,
   `CLAUDE.md`, `REVIEW.md`, `CONTRIBUTING.md`, rules и skills.
 - Корневой `AGENTS.md` держит только решения до выбора документа. Процедуры, версии, списки работ,
@@ -155,7 +155,7 @@ git и PR - `.harness/kit/process.md` и корневой `CONTRIBUTING.md`, е�
 
 ## Архитектурные решения
 
-ADR заводи, когда меняется направление зависимости, граница модуля, контракт между хостами или норма всему дереву, а не на уровне фичи и не для операционной величины; ссылка на ADR - полный путь или `<область>/NNNN`. Нумерация, заведение и жизненный цикл - [правило ADR](../../.agents/rules/ah-adr.md).
+ADR заводи, когда меняется направление зависимости, граница модуля, контракт между хостами или норма всему дереву, а не на уровне фичи и не для операционной величины; ссылка на ADR - полный путь или `<область>/NNNN`. Нумерация, заведение и жизненный цикл - [правило ADR](../../.agents/rules/ah-doc-adr.md).
 
 ## Проверка
 

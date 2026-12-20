@@ -347,8 +347,8 @@
             "document-roles": "| `specs/<track>/` | активное требование и план |\n| [`specs/README.md`](../../specs/README.md) | статусы треков |\n| `.specify/memory/constitution.md` | принципы проекта |\n| `.specify/templates/` | шаблоны артефактов Spec Kit |\n",
             "document-conventions": " и артефакты Spec Kit в `specs/`",
             "decision-registry": "; реестр спек - [specs/README.md](../../specs/README.md)",
-            "process-rules": ", план задачи - [`ah-specs.md`](../.agents/rules/ah-specs.md)",
-            "agents": "| План задачи | [`ah-specs.md`](../.agents/rules/ah-specs.md), треки - [`specs/README.md`](../specs/README.md) |\n",
+            "process-rules": ", план задачи - [`ah-spec-artifacts.md`](../.agents/rules/ah-spec-artifacts.md)",
+            "agents": "| План задачи | [`ah-spec-artifacts.md`](../.agents/rules/ah-spec-artifacts.md), треки - [`specs/README.md`](../specs/README.md) |\n",
             "review-law": " и принципы конституции `${ReviewBase}/.specify/memory/constitution.md`, если она есть,"
           },
           "paths": {

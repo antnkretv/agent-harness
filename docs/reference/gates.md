@@ -296,7 +296,7 @@ export default defineConfig(
 | `node-adapter` | Конфиг ESLint приложения подключает правила адаптера: недостающее правило и слой называет гейт |
 | `docs-structure`, `doc-symbols`, `adr-reference` | Ссылки, якоря, имена кода и ADR в документах чинятся по выводу гейта |
 | `text-registry` | Текст для людей переносится в реестр своего корня ([реестры текста](#реестры-текста)) |
-| `prose` | Замечания Vale в значениях реестров чинятся по [стандарту текста](../../payload/.agents/rules/ah-text.md) |
+| `prose` | Замечания Vale в значениях реестров чинятся по [стандарту текста](../../payload/.agents/rules/ah-text-style.md) |
 | `comment-layer` | Комментарии чинятся по [стандарту комментариев](../../payload/.agents/rules/ah-code-comments.md) |
 | `test-usefulness` | Сценарии без своего правила удаляются по [критерию полезности теста](../../payload/.agents/rules/ah-test-usefulness.md) |
 
@@ -369,7 +369,7 @@ from manifest import harness_file
 ## Круг ревью
 
 Круг ревью в CI ставит расширение `ci/review` ([параметры](harness-parameters.md#cireview)). Без расширения или с флагом
-`--review local` круги идут субагентами сессии скиллом `ah-review`: у локального круга нет статусов
+`--review local` круги идут субагентами сессии скиллом `ah-review-pr`: у локального круга нет статусов
 `review/<проход>`, стража и метки отказа, его вердикт - комментарий с пометкой круга. Ниже - круг в CI.
 
 Круг - подготовка (`review-round.py prepare`), проходы (`pass <id>`) и страж. Состав и параметры проходов

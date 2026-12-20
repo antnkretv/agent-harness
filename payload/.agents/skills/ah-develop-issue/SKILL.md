@@ -1,7 +1,7 @@
 ---
-name: ah-issue-dev
+name: ah-develop-issue
 argument-hint: "[--base <ветка>] [--review ci|local] [--rounds <N>|max|0] [--merge human|agent] [--checks ci|local|none] [--plan] [--worktree] <постановка>"
-description: Ведет задачу по конвейеру проекта от постановки до PR, ревью и Ready. Использовать при вызове /ah-issue-dev, по issue, событию issue или PR и когда человек ставит задачу на изменение кода.
+description: Ведет задачу по конвейеру проекта от постановки до PR, ревью и Ready. Использовать при вызове /ah-develop-issue, по issue, событию issue или PR и когда человек ставит задачу на изменение кода.
 ---
 
 # Конвейер разработки
@@ -45,10 +45,9 @@ description: Ведет задачу по конвейеру проекта от
 
 ## Тексты и площадка
 
-- Issue, PR, коммит, комментарий и ответ - по [стандарту текста](../../rules/ah-text.md#задачи-изменения-и-ответы-агента),
-  вычитка - [ah-docs-text](../ah-docs-text/SKILL.md). Требование к шаблону печатает
-  `text_templates.py show <шаблон>`. Служебный отчет аудита в публикацию не копируй.
-- Issue заводи только по просьбе человека; попутную находку веди по [политике находок](../../rules/ah-scope-findings.md).
+- Issue, PR, коммит, комментарий и ответ - по [стандарту текста](../../rules/ah-text-style.md#задачи-изменения-и-ответы-агента).
+  Требование к шаблону печатает `text_templates.py show <шаблон>`. Служебный отчет аудита в публикацию не копируй.
+- Issue заводи только по просьбе человека; попутную находку веди по [политике находок](../../rules/ah-pr-scope.md).
 {{#if module:tracker}}- Новая issue: `text_templates.py form IssueText` => заполни слоты =>
   `text_templates.py render issue/task --set-file IssueText=-` => коннектор или
   `tracker.py create --title <заголовок> --body - --label <тип>`. Заголовок и метки -

@@ -157,7 +157,7 @@ workspace - корень. Там идут `npm ci` и выбор npm по `devEn
 | `docs.requirements` | `docs/platform/requirements/registry.md` | реестр требований, который сверяет `requirements-registry` |
 | `docs.product` | `docs/product` | продуктовый раздел: рынок и конкуренты |
 
-Пути задает ответ `docs` - объект JSON, полный игнор - ответ `ignored`. Машинный текст - каталоги комплекта и агентов, пути расширения `plan` - объявляет комплект; датированную запись гейты узнают по дате в имени файла, тип Diataxis проверяют во всем каталоге документации ([`ah-documentation.md`](../../payload/.agents/rules/ah-documentation.md#тип-документа)).
+Пути задает ответ `docs` - объект JSON, полный игнор - ответ `ignored`. Машинный текст - каталоги комплекта и агентов, пути расширения `plan` - объявляет комплект; датированную запись гейты узнают по дате в имени файла, тип Diataxis проверяют во всем каталоге документации ([`ah-doc-structure.md`](../../payload/.agents/rules/ah-doc-structure.md#тип-документа)).
 
 ### Политики проекта
 
@@ -178,7 +178,7 @@ workspace - корень. Там идут `npm ci` и выбор npm по `devEn
   настройки со значениями по умолчанию, строка `ИМЯ=значение`. `apply` пишет его версией комплекта.
 - **Файл человека:** `.harness/settings.env` вне git: строку `/.harness/settings.env` держит блок комплекта
   `.gitignore`. `apply` один раз создает его копией значений по умолчанию и дальше не трогает. Рабочая
-  копия задачи читает файл основного клона - корня общего `.git` ([`task-worktree.py`](../../payload/.agents/skills/ah-issue-dev/pipeline.md#авторская-рабочая-копия)).
+  копия задачи читает файл основного клона - корня общего `.git` ([`task-worktree.py`](../../payload/.agents/skills/ah-develop-issue/pipeline.md#авторская-рабочая-копия)).
 - **Порядок чтения:** переменная окружения, затем `settings.env`, затем `settings.defaults.env`; токены и другие
   секреты комплект локально берет из `settings.env`, без значения там - из переменной окружения, а в CI (`CI=true`) - только из нее.
   Пустое значение настройку не задает. Кавычки не снимаются: значение идет до конца строки.
@@ -377,7 +377,7 @@ Jira связывает с задачей сама по ключу. Без `trac
 | `agents/claude-code.cli` | `decision` | `text` | версия CLI Claude Code в CI или `latest`, пишется при `ci/review`, `ci/issue` или `ci/alerts` |
 | `agents/codex.cli` | `decision` | `text` | версия CLI Codex в CI или `latest`, пишется при `ci/review`, `ci/issue` или `ci/alerts` |
 | `agents/cursor.cli` | `decision` | `text` | версия CLI Cursor в CI или `latest`, пишется при `ci/review`, `ci/issue` или `ci/alerts` |
-| `agents.findings` | `decision` | `choice` | попутная находка вне постановки ([находки по пути](../../payload/.agents/rules/ah-scope-findings.md)) |
+| `agents.findings` | `decision` | `choice` | попутная находка вне постановки ([находки по пути](../../payload/.agents/rules/ah-pr-scope.md)) |
 | `agents/codex.auth` | `decision` | `choice` | вход Codex в CI: `api-key` или `chatgpt`, пишется при `ci/review`, `ci/issue` или `ci/alerts` |
 
 Версию CLI агента установка не спрашивает: ее меняют правкой манифеста и `apply`; CLI Cursor на native Windows ставит его собственный установщик; Node без `.node-version` - версия стека node комплекта. Процессы и промпты ссылаются полем `runner` на исполнителя: `review-code`, `review-requirements`,
@@ -409,12 +409,12 @@ methodology с настройкой `tools` расширения `ci/issue` ил
 `alwaysApply` для Cursor, `paths` для Claude Code, матчеры на одни пути. Правило не ссылается на правила,
 скиллы и хуки в каталоге агента: их видит один агент.
 
-Правила комплекта называются с префиксом `ah-`, как его скиллы: `ah-text.md`, `ah-log-messages.md`,
-`ah-code-comments.md`, `ah-test-usefulness.md`, `ah-documentation.md`, `ah-adr.md`, `ah-scope-findings.md` и
-`ah-specs.md`. Они обновляются вместе с комплектом, и проект их не правит: гейт `harness-files` отклоняет
-правку. Дополнение проекта к норме - свое правило рядом с тем же именем без префикса (`text.md`,
-`code-comments.md`, `test-usefulness.md`, `documentation.md`) и теми же матчерами: агент читает оба правила.
-Глоссарий `product-terms.md` - заготовка, его ведет проект.
+Правила комплекта называются с префиксом `ah-`, как его скиллы: `ah-text-style.md`,
+`ah-code-comments.md`, `ah-test-usefulness.md`, `ah-doc-structure.md`, `ah-doc-adr.md`, `ah-pr-scope.md` и
+`ah-spec-artifacts.md`. Они обновляются вместе с комплектом, и проект их не правит: гейт `harness-files` отклоняет
+правку. Дополнение проекта к норме - свое правило рядом с тем же именем без префикса (`text-style.md`,
+`code-comments.md`, `test-usefulness.md`, `doc-structure.md`) и теми же матчерами: агент читает оба правила.
+Глоссарий `text-glossary.md` ведет проект: из него гейт `prose` берет термины.
 
 В каталогах агентов правила лежат только ссылками `.claude/rules/<подкаталог>/<имя>.md` и
 `.cursor/rules/<подкаталог>/<имя>.mdc` с именем и подкаталогом правила; скиллы Claude Code читает
@@ -479,7 +479,7 @@ methodology с настройкой `tools` расширения `ci/issue` ил
 Круг ревью PR агентами в CI. Расширение ставит круг у площадки - `code-review.yml` у
 GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitlab/ci/review-round.yml` у GitLab, - его
 шаги `review-round.py`, запуск сессии агента `agent-run.py`, план и публикатор вердикта, гейт метки
-круга ([круг ревью](gates.md#круг-ревью)). Выключено - ревью идет локальным кругом скилла `ah-review` субагентами сессии, флаг `--review local` скилла выбирает его и при включенном. Исполнителя
+круга ([круг ревью](gates.md#круг-ревью)). Выключено - ревью идет локальным кругом скилла `ah-review-pr` субагентами сессии, флаг `--review local` скилла выбирает его и при включенном. Исполнителя
 задает `ci/review.agent` ([агенты в CI](#агенты-в-ci)).
 
 #### `ci/issue`
@@ -488,7 +488,7 @@ GitHub, `.gitlab/ci/review.yml` с дочерним конвейером `.gitla
 конвейера; требует `tracker`. Расширение ставит воркфлоу агента у площадки - `issue.yml`
 у GitHub, `.gitlab/ci/issue.yml` у GitLab, - и промпт агента; событие GitLab разбирает задача
 `harness-event` из `.gitlab/ci/events.yml`. Выключено - задачу и PR ведет агент разработчика скиллом
-`ah-issue-dev`. Токен записи агента: секрет `GH_TOKEN` у GitHub, переменная
+`ah-develop-issue`. Токен записи агента: секрет `GH_TOKEN` у GitHub, переменная
 `GITLAB_TOKEN` у GitLab. Исполнителя задает `ci/issue.agent` ([агенты в CI](#агенты-в-ci)).
 
 #### `ci/alerts`
@@ -606,11 +606,11 @@ Git-хуки комплекта `.harness/kit/githooks` ставятся все�
 
 ### `plan`
 
-Планирование задачи - пункт вопроса "Что еще включить?", отмеченный по умолчанию (единственное расширение выбирается без вопроса, снятая отметка пишет `enabled: false`): глубина шага `plan` конвейера по флагу `--plan` скилла `ah-issue-dev` (`terms.plan` в `task.json`, по умолчанию `false`): планирование расширением вместо уточнения. Ядро берет у включенного расширения только поля каталога: `plan.prompt` - промпт шага `plan`, `plan.implement` - промпт шага `implement` при `--plan`, `plan.ready` - команда готовности плана (ядро добавляет `--base <база задачи>`, код 0 закрывает шаг), `plan.done` - такая же команда готовности реализации: без кода 0 шаг `implement` не закрывается и коммитами после плана, `paths` - служебные, вендорные и машинные пути, области и пути выпуска, `fragments` - вставки текста в файлы ядра. Выключен - флаг `--plan` отклоняется, постановку несет задача трекера.
+Планирование задачи - пункт вопроса "Что еще включить?", отмеченный по умолчанию (единственное расширение выбирается без вопроса, снятая отметка пишет `enabled: false`): глубина шага `plan` конвейера по флагу `--plan` скилла `ah-develop-issue` (`terms.plan` в `task.json`, по умолчанию `false`): планирование расширением вместо уточнения. Ядро берет у включенного расширения только поля каталога: `plan.prompt` - промпт шага `plan`, `plan.implement` - промпт шага `implement` при `--plan`, `plan.ready` - команда готовности плана (ядро добавляет `--base <база задачи>`, код 0 закрывает шаг), `plan.done` - такая же команда готовности реализации: без кода 0 шаг `implement` не закрывается и коммитами после плана, `paths` - служебные, вендорные и машинные пути, области и пути выпуска, `fragments` - вставки текста в файлы ядра. Выключен - флаг `--plan` отклоняется, постановку несет задача трекера.
 
 | Расширение | Что ставит |
 | --- | --- |
-| `plan/speckit` | Spec Kit: `.specify/`, скиллы `speckit-*`, правило `ah-specs.md`, промпты шага `plan` и проверка готовности плана |
+| `plan/speckit` | Spec Kit: `.specify/`, скиллы `speckit-*` и `ah-research-market`, правило `ah-spec-artifacts.md`, промпты шага `plan` и проверка готовности плана |
 
 ### `release`
 
@@ -739,8 +739,7 @@ GitHub и CI GitLab; программу выключенного модуля о
 Гейты стеков `build-diagnostics` и `node-adapter` - поле `gate` ролей приложения, а не записи `rules` ([точки входа](#точки-входа-приложения)).
 `build-diagnostics` подключает `.harness/kit/dotnet/Harness.Build.targets` к сборке роли `analyze` свойством `CustomAfterMicrosoftCommonTargets`, файлов в проекте не ставит.
 
-Скиллы `ah-code-simplifier` (субагент шага `simplify`), `ah-docs-text`, `ah-code-docs` и `ah-log-inventory` -
-часть ядра и ставятся всегда.
+Скилл `ah-simplify-code` (субагент шага `simplify`) - часть ядра и ставится всегда.
 
 ### Настройки правил
 
@@ -791,7 +790,7 @@ GitHub и CI GitLab; программу выключенного модуля о
 
 Заготовки заполняет проект, установка существующие не перезаписывает, удаленные не возвращает и заготовку
 выключенного модуля не снимает. Поэтому в заготовке нет текста и ссылок, которые зависят от модулей: их держат
-управляемые правила, например таблицы `.agents/rules/ah-documentation.md`.
+управляемые правила, например таблицы `.agents/rules/ah-doc-structure.md`.
 Реестры фич и ADR выключает `seeds.<путь>` с `"enabled": false`, реестр ADR - вместе с `rules.adr-reference`;
 ссылки на выключенную или удаленную заготовку в файлах комплекта установка заменяет текстом.
 Прочие [формы документов](doc-templates/) не ставятся: проект копирует нужную в папку `docs.delivery` или `docs.operations`.
@@ -818,14 +817,14 @@ GitHub и CI GitLab; программу выключенного модуля о
 | lsp-mcp-server, Node.js | `lsp` | `installation.npm` в `.harness/kit/utils/provisioning/lsp-mcp.json`, Node.js - с PATH |
 | пакет `mcp`, образ Python | `stands/mcp-stand` | `requirements.txt` и digest образа в `Dockerfile` mcp-stand |
 
-## Конвейер ah-issue-dev и площадка
+## Конвейер ah-develop-issue и площадка
 
 Композиции `pipelines`, определения процессов, исполнители `runners`, круг ревью и политики лежат в
 [`.harness/kit/methodology.json`](../../payload/.harness/methodology.json); версии CLI и инструменты агентов в
 CI - в `agents` манифеста проекта. Связи сверяет
 [`check-pipeline.py`](../../payload/.harness/scripts/check/check-pipeline.py), исполнение и подтверждения стадий -
 [`pipeline-run.py`](../../payload/.harness/scripts/pipeline/pipeline-run.py), инструкции агента -
-[`ah-issue-dev`](../../payload/.agents/skills/ah-issue-dev/SKILL.md).
+[`ah-develop-issue`](../../payload/.agents/skills/ah-develop-issue/SKILL.md).
 [`forge-setup.py`](../../payload/.harness/scripts/release/forge-setup.py) ставит недостающие метки, сверяет по
 именам секреты включенных расширений, у GitLab заводит вебхук событий и печатает владельцу то, чего
 сделать не может: защиту веток (у GitLab с gitflow ставит защиту `release/*` и `hotfix/*`), ветку по умолчанию GitHub для кнопок релиза и событий `ci` и свои раннеры. Без модулей `ci` и `release` - только метки.

@@ -15,7 +15,7 @@
 - **Площадки и CI:** GitHub и GitHub Actions, GitLab и GitLab Runner.
 - **Задачи:** GitHub Issues, Jira.
 - **Уведомления:** Slack, комментарии в PR.
-- **Процессы:** GitHub Spec Kit, конвейер `ah-issue-dev`, Conventional Commits, gitflow, релизы.
+- **Процессы:** GitHub Spec Kit, конвейер `ah-develop-issue`, Conventional Commits, gitflow, релизы.
 - **Стек:** .NET (SARIF, CSharpier), Node.js и TypeScript (npm, ESLint).
 - **Хуки и гейты:** архитектурные гейты, целостность ссылок, полезность тестов, gitleaks, shellcheck, vale, git hooks.
 - **Шаблоны:** ADR, документация, комментарии, PR, уведомления.
@@ -68,7 +68,7 @@ python3 .harness/ah.py install
 В новой сессии введите:
 
 ```
-/ah-issue-dev [флаги] <ключ задачи в трекере или постановка>
+/ah-develop-issue [флаги] <ключ задачи в трекере или постановка>
 ```
 
 | Флаг             | Что задает                                         | Значения                                    | По умолчанию                                         |
@@ -89,7 +89,7 @@ python3 .harness/ah.py install
 ##### Пример
 
 ```
-/ah-issue-dev --plan --worktree --base branch_test --review ci --rounds 2 --merge agent --checks ci DEV-123
+/ah-develop-issue --plan --worktree --base branch_test --review ci --rounds 2 --merge agent --checks ci DEV-123
 ```
 
 1. Агент возьмет задачу DEV-123 из таск-трекера
@@ -105,7 +105,7 @@ python3 .harness/ah.py install
 #### 2.2 Релиз
 
 ```
-/ah-release [--merge human|agent]
+/ah-release-version [--merge human|agent]
 ```
 
 | Флаг      | Что задает                         | Значения         | По умолчанию |
