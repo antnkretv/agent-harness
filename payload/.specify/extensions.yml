@@ -5,11 +5,11 @@ hooks:
   # Рыночная сверка
   before_clarify:
     - extension: harness
-      command: speckit.market
+      command: ah.research-market
       optional: false
       enabled: true
   after_implement:
     - extension: harness
-      command: ah.issue-dev
+      command: ah.develop-issue
       optional: false
       enabled: true

@@ -1,7 +1,7 @@
-Сработал триггер конвейера ah-issue-dev: обработай событие и доведи его до ответа, правки или Ready.
+Сработал триггер конвейера ah-develop-issue: обработай событие и доведи его до ответа, правки или Ready.
 Событие: ${EventKind}. Цель: ${EventTarget} ${EventRef}, номер для команд - ${EventNumber}.
 
-Действуй по `.agents/skills/ah-issue-dev/SKILL.md` (разделы `pr-event` и `issue-event`) и промптам шагов
+Действуй по `.agents/skills/ah-develop-issue/SKILL.md` (разделы `pr-event` и `issue-event`) и промптам шагов
 `.harness/kit/prompts/steps/review/review.md` (раздел `review-comments`) и
 `.harness/kit/prompts/steps/merge/ready.md`. Получи структуру конвейера командой
 `./.harness/hooks/python.cmd .harness/kit/scripts/pipeline/pipeline-run.py plan change`.
@@ -55,12 +55,12 @@ worktree управляет обвязка: другую ветку не соз�
   (`request-review`). Когда условия `processes.merge.steps[ready].readiness` выполнены, переведи
   запрос в Ready (`ready`). Идущие проверки дождись: повторяй `checks <SHA головы>` с паузой
   `./.harness/hooks/python.cmd -c "import time; time.sleep(60)"`. Круг без вердикта - локальный
-  резерв по skill ah-review. Бюджет состоявшихся кругов исчерпан - напиши в запросе, что нужен человек, и
+  резерв по skill ah-review-pr. Бюджет состоявшихся кругов исчерпан - напиши в запросе, что нужен человек, и
   остановись.
 - Упала проверка: читай `checks` и `job-log` каждого упавшего задания. Падение в задании, чей вход
   дифф не трогает, проверь на базе только командой упавшего шага в отдельном detached worktree: на коммитах
   базы `check` не запускается. Повторилось на базе - это попутная находка по
-  `.agents/rules/ah-scope-findings.md`, а не регрессия запроса. Причину называй по строке журнала и
+  `.agents/rules/ah-pr-scope.md`, а не регрессия запроса. Причину называй по строке журнала и
   коду, который ее дает: повторный прогон без правки ее не доказывает.
 
 ## Запреты

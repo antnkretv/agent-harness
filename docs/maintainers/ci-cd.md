@@ -4,7 +4,7 @@
 
 Устройство конвейеров комплекта для того, кто правит файлы CI, хуки и скрипты круга. Поведение, видимое
 команде проекта, - [гейты](../reference/gates.md), [релиз](../reference/release.md) и
-[параметры](../reference/harness-parameters.md#конвейер-ah-issue-dev-и-площадка).
+[параметры](../reference/harness-parameters.md#конвейер-ah-develop-issue-и-площадка).
 
 ## Карта конвейеров
 
@@ -68,7 +68,7 @@
 
 Запрос, очередь, вердикт, апрув и владение кругом -
 [круг ревью в справке](../reference/gates.md#круг-ревью). Порядок шагов -
-[`ah-review`](../../payload/.agents/skills/ah-review/SKILL.md).
+[`ah-review-pr`](../../payload/.agents/skills/ah-review-pr/SKILL.md).
 
 - **Конвейер круга** зовет только подкоманды `review-round.py`: `prepare`, `pass <id>`, `guard`, у GitLab
   `yielded`. Бюджеты, маркеры и исполнителей держит раздел `review` методологии, копий в CI нет:

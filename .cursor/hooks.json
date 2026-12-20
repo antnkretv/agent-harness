@@ -3,15 +3,62 @@
   "hooks": {
     "sessionStart": [
       {
+        "command": "./.harness/hooks/agent.cmd --fetch session-start cursor",
+        "timeout": 900
+      },
+      {
         "command": "bash tools/hooks/human-files.sh start",
         "timeout": 30
       }
     ],
     "stop": [
       {
+        "command": "./.harness/hooks/agent.cmd agent-gate cursor stop",
+        "timeout": 180,
+        "loop_limit": 50
+      },
+      {
         "command": "bash tools/hooks/human-files.sh cursor",
         "timeout": 30,
         "loop_limit": 3
+      }
+    ],
+    "workspaceOpen": [
+      {
+        "command": "./.harness/hooks/agent.cmd --fetch session-start cursor",
+        "timeout": 900
+      }
+    ],
+    "beforeSubmitPrompt": [
+      {
+        "command": "./.harness/hooks/agent.cmd agent-gate cursor prompt",
+        "timeout": 60
+      }
+    ],
+    "preToolUse": [
+      {
+        "command": "./.harness/hooks/agent.cmd agent-deny cursor"
+      },
+      {
+        "command": "./.harness/hooks/agent.cmd agent-gate cursor tool",
+        "timeout": 60
+      },
+      {
+        "command": "./.harness/hooks/agent.cmd forge-text-lint cursor",
+        "timeout": 60
+      }
+    ],
+    "beforeReadFile": [
+      {
+        "command": "./.harness/hooks/agent.cmd agent-gate cursor read",
+        "timeout": 60
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "./.harness/hooks/agent.cmd cursor-relay cursor edit comments-file",
+        "matcher": "Write",
+        "timeout": 120
       }
     ]
   }

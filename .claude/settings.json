@@ -5,6 +5,17 @@
         "matcher": "startup|resume",
         "hooks": [
           {
+            "command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" --fetch session-start claude",
+            "statusMessage": "Подготовка окружения сессии",
+            "timeout": 900,
+            "type": "command"
+          }
+        ]
+      },
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh\"",
             "statusMessage": "Инструменты smoke комплекта...",
@@ -25,6 +36,17 @@
     ],
     "PostToolUse": [
       {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" comments-file",
+            "statusMessage": "Проверка комментариев в измененном файле",
+            "timeout": 120,
+            "type": "command"
+          }
+        ]
+      },
+      {
         "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
         "hooks": [
           {
@@ -39,12 +61,100 @@
       {
         "hooks": [
           {
+            "command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" agent-gate claude stop",
+            "statusMessage": "Проверка шага конвейера",
+            "timeout": 180,
+            "type": "command"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/tools/hooks/human-files.sh\"",
             "timeout": 30
           }
         ]
       }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" agent-gate claude prompt",
+            "timeout": 60,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Grep|Glob",
+        "hooks": [
+          {
+            "command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" agent-deny claude",
+            "timeout": 60,
+            "type": "command"
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" agent-gate claude tool",
+            "timeout": 60,
+            "type": "command"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" forge-text-lint claude",
+            "statusMessage": "Проверка текста перед публикацией в GitHub",
+            "timeout": 60,
+            "type": "command"
+          }
+        ],
+        "matcher": "mcp__github__.*"
+      },
+      {
+        "hooks": [
+          {
+            "command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" agent-gate claude tool",
+            "timeout": 60,
+            "type": "command"
+          }
+        ],
+        "matcher": "mcp__github__update_pull_request"
+      },
+      {
+        "hooks": [
+          {
+            "command": "\"$CLAUDE_PROJECT_DIR/.harness/hooks/agent.cmd\" agent-deny claude",
+            "timeout": 60,
+            "type": "command"
+          }
+        ],
+        "matcher": "mcp__github__merge_pull_request"
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(git push --force-with-lease*)",
+      "Bash(git push * --force-with-lease*)",
+      "Read(./.harness/kit/**)",
+      "Read(./.harness/worktrees/**/tree/.harness/kit/**)",
+      "Read(~/.cache/agent-harness-*/**)"
+    ],
+    "deny": [
+      "Edit(./.harness/kit/**)",
+      "Edit(~/.cache/agent-harness-*/**)",
+      "Read(./.harness/settings.env)"
     ]
   }
 }

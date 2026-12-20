@@ -672,7 +672,7 @@ TEMPLATES = {**platform_messages.TEMPLATES, **{key: value for path in REGISTRIES
 msg = functools.partial(format_message, TEMPLATES)
 
 
-GLOSSARY = ".agents/rules/product-terms.md"
+GLOSSARY = ".agents/rules/text-glossary.md"
 GLOSSARY_CELL = re.compile(r"(?<!\\)\|")
 GLOSSARY_PATTERN = re.compile(r"`([^`]+)`")
 

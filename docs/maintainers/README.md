@@ -17,7 +17,7 @@
 | [`environment.md`](environment.md) | сопровождающий | подготовка сессии агента и раннера |
 | [`prompts.md`](prompts.md) | сопровождающий | промпты исполнителей |
 | [`docs/reference/`](../reference/README.md) | команда проекта | справка в архиве и по тегу версии; файлы поставки называют ее меткой `{{harness.docs}}` |
-| [`ah-documentation.md`](../../payload/.agents/rules/ah-documentation.md#карта-ролей) | агент проекта | роли документов проекта |
+| [`ah-doc-structure.md`](../../payload/.agents/rules/ah-doc-structure.md#карта-ролей) | агент проекта | роли документов проекта |
 | [`harness-init`](../../skills/harness-init/SKILL.md), [`harness-sync`](../../skills/harness-sync/SKILL.md) | агент | установка и обновление проекта из архива |
 
 - **Факт живет в одном документе**, остальные ссылаются. Списки полей, лимиты и флаги живут в коде и
@@ -75,7 +75,7 @@ python3 tests/prompt-probes/run.py --before origin/develop --after HEAD
 проекта: удален или переименован ключ, параметр или файл, новая обязательная проверка валит
 существующее дерево. Несовместимые изменения выходят пакетом в одном мажоре, остальное - минор или патч.
 
-Работа идет от `develop`: ветка задачи, PR, squash merge с текстом по скиллу [`ah-squash-merge`](../../.claude/skills/ah-squash-merge/SKILL.md). Merge-коммитов нет ни в `develop`, ни в `master`.
+Работа идет по gitflow от `develop`: задача - PR и squash merge в `develop`; выпуск - ветка `release/<версия>`, merge-коммит в `master` с текстом по скиллу [`release-commit`](../../.agents/skills/release-commit/SKILL.md) и возврат в `develop` merge-коммитом.
 
 1. Подними `version` в `develop`. Версию в `install.sh` и `install.ps1` подставляет `kit.py build`.
 2. Выпусти предвыпуск `v<версия>-rc.<N>`: ручной запуск `release.yml` на ветке.
@@ -86,7 +86,7 @@ python3 tests/prompt-probes/run.py --before origin/develop --after HEAD
    после rc - новый rc и новая приемка; правка `tests/`, `tools/`, `docs/maintainers` rc не требует.
    - [ ] установка: ветку прошлой приемки обнови до rc `ah upgrade`; с нуля и донастройкой агентом по
      `harness-init` - если rc меняет `installer/` или `skills/harness-init`, и раз на финальном кандидате;
-   - [ ] `/ah-issue-dev` без подсказок агенту, параллельно в отдельных клонах: обычный, `--plan`,
+   - [ ] `/ah-develop-issue` без подсказок агенту, параллельно в отдельных клонах: обычный, `--plan`,
      `--worktree --rounds 2 --merge human`, задача с реальным вызовом функции в существующем коде;
    - [ ] ночной `check --matrix` зеленый; сценарий установщика проверяет smoke - непокрытый добавь туда.
    Чистая приемка - все прогоны до Ready без дефектов комплекта и вмешательств; выпуск - после двух чистых подряд.

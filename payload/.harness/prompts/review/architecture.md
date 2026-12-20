@@ -1,7 +1,7 @@
 Проход архитектуры для ${ChangeLink}.
 
-Порядок разбора возьми из skill `ah-architecture-review` -
-`${ReviewBase}/.agents/skills/ah-architecture-review/SKILL.md`. Планка прохода - разделы ниже,
+Порядок разбора возьми из skill `ah-review-architecture` -
+`${ReviewBase}/.agents/skills/ah-review-architecture/SKILL.md`. Планка прохода - разделы ниже,
 общая планка выше и `${ReviewBase}/REVIEW.md` проекта, если он есть; предмет соседних проходов из skill сюда не переноси.
 Постановка и обещания запроса не основание находки и не оправдание нарушения архитектуры; замену
 или причину снятого поведения из `${ReviewInput}/context.md` учитывай по общему правилу круга. ADR и

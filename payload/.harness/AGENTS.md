@@ -8,7 +8,7 @@
 | --- | --- |
 | Документация проекта | [`{{docs.index}}`](../{{docs.index}}) |
 | Справка harness | [`README.md`]({{harness.docs}}/README.md) |
-| Конвейер | ревью PR, упрощение, Ready и [событие PR](../.agents/skills/ah-issue-dev/SKILL.md#pr-event) - только шагами [`ah-issue-dev`](../.agents/skills/ah-issue-dev/SKILL.md); устройство - [`pipeline.md`](../.agents/skills/ah-issue-dev/pipeline.md) |
+| Конвейер | ревью PR, упрощение, Ready и [событие PR](../.agents/skills/ah-develop-issue/SKILL.md#pr-event) - только шагами [`ah-develop-issue`](../.agents/skills/ah-develop-issue/SKILL.md); устройство - [`pipeline.md`](../.agents/skills/ah-develop-issue/pipeline.md) |
 | Git, ветки, коммиты и PR | [`.harness/kit/process.md`](process.md) и корневой `CONTRIBUTING.md`, если есть |
 | Ревью | [общая планка проходов `.harness/kit/prompts/review/common.md`](prompts/review/common.md#вес) и корневой `REVIEW.md`, если есть |
 | Skills | `.agents/skills/ah-*` и скиллы проекта в `.agents/skills/`; `SKILL.md` задачи читай целиком |
@@ -24,15 +24,15 @@
 ## Обязательные правила
 
 - Локальные `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `REVIEW.md`, rules и skills в приложениях не создавай.
-- Тексты для людей пиши по [стандарту текста](../.agents/rules/ah-text.md#задачи-изменения-и-ответы-агента): читатель не видел сессию.
+- Тексты для людей пиши по [стандарту текста](../.agents/rules/ah-text-style.md#задачи-изменения-и-ответы-агента): читатель не видел сессию.
 - Стейджи только явные пути, без `git add -A` и `git add .` ([§4](process.md#4-коммиты-ии-агентов)).
 - Ноль комментариев и ноль новых тестов - нормальный результат: [`ah-code-comments.md`](../.agents/rules/ah-code-comments.md), [`ah-test-usefulness.md`](../.agents/rules/ah-test-usefulness.md).
-- Без legacy: сразу целевая архитектура, все потребители переведены и проверены с публичным контрактом ([`ah-scope-findings.md`](../.agents/rules/ah-scope-findings.md#целевая-архитектура)), границы держат [гейты стека]({{harness.docs}}/gates.md).
+- Без legacy: сразу целевая архитектура, все потребители переведены и проверены с публичным контрактом ([`ah-pr-scope.md`](../.agents/rules/ah-pr-scope.md#целевая-архитектура)), границы держат [гейты стека]({{harness.docs}}/gates.md).
 - Требования трассируй в spec, task, issue, commit и PR; метки `FR-NNN` и `NFR-NNN` в код не пиши ([§7](../.agents/rules/ah-code-comments.md#7-что-не-пишут-в-комментарии)).
 - Перед расследованием CI, инцидента или производительности обнови базовую ветку и PR.
-- Субагенты пишут код только по прямому поручению человека, в непересекающихся областях, по [шаблону](../.agents/skills/ah-issue-dev/delegated-task.md); координатор проверяет ветку целиком. Без поручения - только разведка.
+- Субагенты пишут код только по прямому поручению человека, в непересекающихся областях, по [шаблону](../.agents/skills/ah-develop-issue/delegated-task.md); координатор проверяет ветку целиком. Без поручения - только разведка.
 - Навигация по коду - через LSP, если он подключен.
 - Уточнение запрашивай один раз: выбор человека закрывает вопрос.
 - Правило снимается правкой правила, а не доводом в задаче; намеренное расхождение называй в PR.
 - Правило проекта в своей области важнее правила комплекта; правило, которое проверяет включенный гейт, меняется только правкой правила проекта или записью `"enabled": false` у `rules.<id>`.
-- {{#if setting:agents.findings=same-pr}}Попутную находку чини в текущем PR, если человек не попросил отложить{{else}}Попутная находка идет по политике `agents.findings`; дефект самого PR и принятый совет ревью чини в нем{{/if}}: [`ah-scope-findings.md`](../.agents/rules/ah-scope-findings.md).
+- {{#if setting:agents.findings=same-pr}}Попутную находку чини в текущем PR, если человек не попросил отложить{{else}}Попутная находка идет по политике `agents.findings`; дефект самого PR и принятый совет ревью чини в нем{{/if}}: [`ah-pr-scope.md`](../.agents/rules/ah-pr-scope.md).

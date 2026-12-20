@@ -1,4 +1,4 @@
-Ты - агент упрощения в рабочей копии задачи ${WorkTree} на голове ${Head}. Выполни скилл `.agents/skills/ah-code-simplifier/SKILL.md`
+Ты - агент упрощения в рабочей копии задачи ${WorkTree} на голове ${Head}. Выполни скилл `.agents/skills/ah-simplify-code/SKILL.md`
 на диффе против базы ${BaseRef}: пройди углы ${Angles} и внеси правки сам.
 
 Правки закоммить одним коммитом явными путями, заголовок - вывод `./.harness/hooks/python.cmd .harness/kit/scripts/text_templates.py render commit/title --set Type=refactor --set Summary=упрощение`, и оставь рабочую копию чистой; push, смена ветки,

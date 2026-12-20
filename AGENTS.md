@@ -1,5 +1,7 @@
 # Agents: репозиторий agent-harness
 
+Правила комплекта harness - [.harness/kit/AGENTS.md](.harness/kit/AGENTS.md): прочитай целиком до работы.
+
 | Путь | Что это |
 | --- | --- |
 | `payload/` | файлы, которые комплект ставит в проекты |
@@ -12,6 +14,6 @@
 
 - В репозитории комплекта действуют правила, которые комплект ставит проектам: [`payload/.agents/rules/`](payload/.agents/rules/).
 - Ветки, коммиты, PR и мерж - [`process.md`](payload/.harness/process.md).
-- Перед отчетом или PR: упрощение (`payload/.agents/skills/ah-code-simplifier`), самопроверка (`payload/.harness/prompts/steps/simplification/self-check.md`) и ревью (`payload/.harness/prompts/review`) независимыми субагентами; находки чинятся до отчета.
+- Перед отчетом или PR: упрощение (`payload/.agents/skills/ah-simplify-code`), самопроверка (`payload/.harness/prompts/steps/simplification/self-check.md`) и ревью (`payload/.harness/prompts/review`) независимыми субагентами; находки чинятся до отчета.
 - Перед мержем - `kit.py check --adapters` ([сборка и проверка](docs/maintainers/README.md#сборка-и-проверка)).
 - Правила агентов комплекта, в том числе проверка постановки, - [`payload/.harness/AGENTS.md`](payload/.harness/AGENTS.md#обязательные-правила) со значением `agents.pushback=full`.

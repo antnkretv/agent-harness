@@ -7,7 +7,7 @@
     },
     {"id": "commit-format", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-commits.py", "base": true},
     {"id": "findings-in-pr", "doc": ".harness/kit/process.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
-    {"id": "agent-signature", "doc": ".agents/rules/ah-text.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
+    {"id": "agent-signature", "doc": ".agents/rules/ah-text-style.md", "gate": ".harness/kit/hooks/forge-text-lint.py"},
     {
       "id": "comment-layer",
       "doc": ".agents/rules/ah-code-comments.md",
@@ -20,7 +20,7 @@
     },
     {
       "id": "adr-reference",
-      "doc": ".agents/rules/ah-documentation.md",
+      "doc": ".agents/rules/ah-doc-structure.md",
       "gate": ".harness/kit/scripts/check/check-adr-refs.py"
     },
     {
@@ -30,13 +30,13 @@
     },
     {
       "id": "docs-structure",
-      "doc": ".agents/rules/ah-documentation.md",
+      "doc": ".agents/rules/ah-doc-structure.md",
       "gate": ".harness/kit/scripts/check/check-docs.py"
     },
-    {"id": "agent-files", "doc": ".agents/rules/ah-documentation.md", "gate": ".harness/kit/scripts/check/check-agent-files.py"},
+    {"id": "agent-files", "doc": ".agents/rules/ah-doc-structure.md", "gate": ".harness/kit/scripts/check/check-agent-files.py"},
     {
       "id": "doc-symbols",
-      "doc": ".agents/rules/ah-documentation.md",
+      "doc": ".agents/rules/ah-doc-structure.md",
       "gate": ".harness/kit/scripts/check/check-doc-symbols.py"
     },
     {
@@ -63,12 +63,12 @@
     {"id": "app-hooks", "doc": ".harness/kit/process.md", "gate": ".harness/kit/scripts/check/check-app-hooks.py"},
     {
       "id": "pipeline",
-      "doc": ".agents/skills/ah-issue-dev/pipeline.md",
+      "doc": ".agents/skills/ah-develop-issue/pipeline.md",
       "gate": ".harness/kit/scripts/check/check-pipeline.py",
       "copies": [
-        ".agents/skills/ah-issue-dev/SKILL.md", ".agents/skills/ah-review/SKILL.md", ".agents/skills/ah-code-simplifier/SKILL.md",
+        ".agents/skills/ah-develop-issue/SKILL.md", ".agents/skills/ah-review-pr/SKILL.md", ".agents/skills/ah-simplify-code/SKILL.md",
         "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "REVIEW.md", ".harness/kit/AGENTS.md", ".harness/kit/CLAUDE.md", ".harness/kit/process.md",
-        "{{docs.delivery}}/*.md", "{{docs.operations}}/*.md", ".agents/skills/ah-issue-dev/pipeline.md",".harness/kit/prompts/*/*.md",
+        "{{docs.delivery}}/*.md", "{{docs.operations}}/*.md", ".agents/skills/ah-develop-issue/pipeline.md",".harness/kit/prompts/*/*.md",
         ".harness/kit/prompts/steps/*/*.md", ".harness/kit/templates/change/request.md",
         ".codex/agents/*.toml", ".harness/kit/scripts/messages.env", ".harness/kit/scripts/*/messages.env", ".harness/kit/scripts/*.py",
         ".harness/kit/scripts/*/*.py", ".harness/kit/lib/*.py", "README.md"
@@ -130,13 +130,13 @@
     }
   },
   "entries": {
-    "ah-issue-dev": {
+    "ah-develop-issue": {
       "kind": "skill",
       "default": true,
       "pipeline": "change",
       "workspace": "task",
       "until": ["merge/ready"],
-      "delegate": ".agents/skills/ah-issue-dev/delegated-task.md",
+      "delegate": ".agents/skills/ah-develop-issue/delegated-task.md",
       "flags": {"base": ".+", "review": "ci|local", "rounds": "0|[1-9][0-9]*|max", "merge": "human|agent", "checks": "ci|local|none", "plan": "(true)?", "worktree": "(true)?"}
     },
     "issue": {"kind": "agent", "module": "ci/issue", "pipeline": "change", "workspace": "task", "until": ["draft-pr", "review"]}
@@ -158,7 +158,7 @@
   },
   "processes": {
     "develop": {
-      "doc": ".agents/skills/ah-issue-dev/SKILL.md",
+      "doc": ".agents/skills/ah-develop-issue/SKILL.md",
       "audit": true,
       "steps": [
         {"id": "start", "executor": "agent", "done": ["task-branch"], "guard": true},
@@ -178,7 +178,7 @@
       ]
     },
     "simplification": {
-      "doc": ".agents/skills/ah-code-simplifier/SKILL.md",
+      "doc": ".agents/skills/ah-simplify-code/SKILL.md",
       "audit": true,
       "angles": ["Повторное использование", "Упрощение", "Эффективность", "Уровень правки", "Тесты"],
       "steps": [
@@ -206,7 +206,7 @@
       ]
     },
     "draft-pr": {
-      "doc": ".agents/skills/ah-issue-dev/SKILL.md",
+      "doc": ".agents/skills/ah-develop-issue/SKILL.md",
       "steps": [
         {
           "id": "draft-pr",
@@ -222,7 +222,7 @@
       ]
     },
     "review": {
-      "doc": ".agents/skills/ah-review/SKILL.md",
+      "doc": ".agents/skills/ah-review-pr/SKILL.md",
       "steps": [
         {
           "id": "review",
@@ -243,7 +243,7 @@
       ]
     },
     "final-gates": {
-      "doc": ".agents/skills/ah-issue-dev/SKILL.md",
+      "doc": ".agents/skills/ah-develop-issue/SKILL.md",
       "steps": [
         {
           "id": "gates",
@@ -258,7 +258,7 @@
       ]
     },
     "merge": {
-      "doc": ".agents/skills/ah-issue-dev/SKILL.md",
+      "doc": ".agents/skills/ah-develop-issue/SKILL.md",
       "steps": [
         {
           "id": "ready",
@@ -269,7 +269,7 @@
             {"id": "approvals", "reader": "reviews"},
             {"id": "threads", "reader": "threads"},
             {"id": "checks", "reader": "checks"},
-            {"id": "accepted-advice", "reader": "threads", "doc": ".agents/rules/ah-scope-findings.md"}
+            {"id": "accepted-advice", "reader": "threads", "doc": ".agents/rules/ah-pr-scope.md"}
           ],
           "prompts": {
             "unreviewed": {"id": "ready-local", "run": "ready", "action": "mark-ready"},
@@ -292,7 +292,7 @@
   },
   "review": {
     "module": "ci/review",
-    "doc": ".agents/skills/ah-review/SKILL.md",
+    "doc": ".agents/skills/ah-review-pr/SKILL.md",
     "workflow": "review",
     "verdict": ".harness/kit/scripts/review_verdict.py",
     "labels": {"request": "run-review", "failed": "review-failed", "managed": "agent-managed", "local": "review-local"},
@@ -325,7 +325,7 @@
       }
     ],
     "fallback": {
-      "doc": ".agents/skills/ah-review/SKILL.md",
+      "doc": ".agents/skills/ah-review-pr/SKILL.md",
       "script": ".harness/kit/scripts/review/review-local.py",
       "waitMinutes": 45,
       "pollMinutes": 5,
@@ -346,7 +346,7 @@
   },
   "policies": {
     "findings": {
-      "doc": ".agents/rules/ah-scope-findings.md",
+      "doc": ".agents/rules/ah-pr-scope.md",
       "defer": [
         "не чинилось", "вне объема", "вне scope", "вне скоупа", "out of scope", "не входит в scope", "выходит за рамки", "за рамками", "не в этом pr",
         "не в текущем pr", "отдельным pr", "отдельного pr", "следующим pr", "separate pr", "отдельная задача", "отдельной задачей", "отдельной задачи",
