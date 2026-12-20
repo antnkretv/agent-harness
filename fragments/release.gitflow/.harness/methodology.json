@@ -31,7 +31,7 @@
     }
   ],
   "entries": {
-    "ah-release": {
+    "ah-release-version": {
       "kind": "skill",
       "pipeline": "release",
       "workspace": "main",
@@ -147,7 +147,7 @@
       ]
     },
     "release-deliver": {
-      "doc": ".agents/skills/ah-release/SKILL.md",
+      "doc": ".agents/skills/ah-release-version/SKILL.md",
       "steps": [
         {
           "id": "deliver",

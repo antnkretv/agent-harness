@@ -1,5 +1,5 @@
 ---
-name: ah-architecture-review
+name: ah-review-architecture
 description: Независимое архитектурное ревью PR, ADR, RFC, спеки или системы - границы, путь данных, отказы, рост, компромиссы. Использовать для прохода architecture и по просьбе оценить архитектуру; не для обычного code review.
 ---
 

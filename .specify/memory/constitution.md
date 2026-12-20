@@ -14,7 +14,7 @@
 - SoT, DRY, KISS, безопасность и приватность - `.harness/kit/CONTRIBUTING.md` §13;
 - полезность теста - `ah-test-usefulness`;
 - комментарии и запрет пометок `FR-NNN` в них - `ah-code-comments`;
-- документ фичи и роли документов - `ah-documentation`.
+- документ фичи и роли документов - `ah-doc-structure`.
 
 ## Core Principles
 
@@ -26,7 +26,7 @@
 Делай фичу в объеме MVP: то, что заказано. Функцию без пользы, подтвержденной оценкой, не
 делай: фича ради фичи недопустима. Спека называет пользу до реализации, а не после. Попутная
 находка объем фичи не расширяет: с ней поступают по
-`ah-scope-findings`.
+`ah-pr-scope`.
 **Гейт:** проход требований ревью (`.harness/kit/prompts/review/requirements.md`).
 
 ## Дельта проекта
@@ -42,8 +42,8 @@
 
 Язык спек и docs - **русский**. Источник архитектурных решений -
 [реестр ADR](../../docs/platform/adr/README.md); правила ADR -
-`ah-adr`.
-Карта SDD-артефактов - `ah-specs`. Базовая ветка -
+`ah-doc-adr`.
+Карта SDD-артефактов - `ah-spec-artifacts`. Базовая ветка -
 `develop` (ключ `git.settings.baseBranch` манифеста).
 
 ### Раскладка дерева
@@ -72,7 +72,7 @@
 ## Development Workflow & Quality Gates
 
 Порядок шагов Spec Kit - `.specify/workflows/speckit/workflow.yml`; артефакты трека, рыночная
-сверка и трассировка - `ah-specs`;
+сверка и трассировка - `ah-spec-artifacts`;
 git - `.harness/kit/CONTRIBUTING.md` и корневой `CONTRIBUTING.md` проекта, если он есть; инструкции
 агентов - [`AGENTS.md`](../../AGENTS.md) с `.harness/kit/AGENTS.md`.
 

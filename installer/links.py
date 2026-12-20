@@ -41,7 +41,7 @@ def folders(paths: set[str]) -> set[str]:
 
 
 def installed_test(tracked: set[str], placed: set[str]) -> Callable[[str], bool]:
-    held, kit = folders(tracked), folders(placed)
+    held, kit = folders(tracked) | {".agents/rules"}, folders(placed)
     return lambda target: (not KIT_RULE.fullmatch(target) and target not in tracked and target not in held
                            and (target in placed or target in kit))
 

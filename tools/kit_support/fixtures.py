@@ -46,7 +46,7 @@ NODE_FILES = (".harness/kit/lib/eslint-boundaries.js", ".harness/kit/scripts/che
 DOTNET_FILES = (".harness/kit/dotnet/Harness.Build.targets", ".harness/kit/scripts/check/check-build-diagnostics.py")
 IDENTITY = {"GIT_AUTHOR_NAME": "smoke", "GIT_AUTHOR_EMAIL": "smoke@example.invalid",
             "GIT_COMMITTER_NAME": "smoke", "GIT_COMMITTER_EMAIL": "smoke@example.invalid"}
-EDITED = ".agents/skills/ah-issue-dev/delegated-task.md"
+EDITED = ".agents/skills/ah-develop-issue/delegated-task.md"
 OWN_HOOK = ": own-hook"
 OWN_HOOKS = {".claude/settings.json": {"hooks": {"SessionStart": [{"matcher": "startup", "hooks": [{"type": "command", "command": OWN_HOOK}]}]}},
              ".codex/hooks.json": {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": OWN_HOOK}]}]}},

@@ -183,14 +183,14 @@ def tree_hashes(folder: Path) -> dict[str, str]:
 
 
 GLOSSARY_FILE = ".vale/styles/HumanizedText/Glossary.yml"
+GLOSSARY = ".agents/rules/text-glossary.md"
 RULES_OFF = ("comment-layer",)
 PROVISIONING = ".harness/kit/utils/provisioning/scripts/"
 LSP_CONFIG = ".harness/kit/utils/provisioning/lsp-mcp.json"
 LSP_SERVERS = {"dotnet": "csharp", "node": "typescript"}
 STACK_IGNORED = {"dotnet": [], "node": ["package-lock.json"]}
 MODULE_FILES = (".vale.ini", ".vale", ".gitleaks.toml", PROVISIONING + "ensure-vale.sh", PROVISIONING + "ensure-gitleaks.sh")
-CORE_FILES = (".harness/kit/hooks/comments-file.sh", *(f".agents/skills/{name}/SKILL.md"
-                                                       for name in ("ah-code-simplifier", "ah-docs-text", "ah-code-docs", "ah-log-inventory")))
+CORE_FILES = (".harness/kit/hooks/comments-file.sh", ".agents/skills/ah-simplify-code/SKILL.md")
 EXTRA_MODULES = ("prose", "secret-scan")
 
 
@@ -607,10 +607,10 @@ class Smoke:
         self.write(workflow, self.read(workflow) + "# smoke-managed-edit\n")
         self.expect("managed_gate", [sys.executable, check + "check-harness-files.py"], -1, reason=workflow)
         self.restore()
-        rule = self.repo / ".agents/rules/ah-text.md"
+        rule = self.repo / ".agents/rules/ah-text-style.md"
         text = rule.read_bytes()
         rule.write_bytes(text + b"\n# smoke-lock-edit\n")
-        self.expect("lock_extend", [sys.executable, check + "check-harness-files.py"], -1, reason=".agents/rules/text.md")
+        self.expect("lock_extend", [sys.executable, check + "check-harness-files.py"], -1, reason=".agents/rules/text-style.md")
         rule.write_bytes(text)
         variant = ".harness/kit/prompts/steps/develop/start/start.md"
         prompt = self.read(variant)
@@ -1280,8 +1280,8 @@ class Smoke:
         self.write_json(PROJECT, {**manifest, "rules": rules, "seeds": {features: {"enabled": False}, adr: {"enabled": False}}})
         if not self.expect("seeds_off_apply", self.apply()):
             return
-        named = ("docs/README.md", ".agents/rules/ah-adr.md", ".agents/rules/ah-documentation.md", ".specify/memory/constitution.md",
-                 ".agents/skills/speckit-market/SKILL.md")
+        named = ("docs/README.md", ".agents/rules/ah-doc-adr.md", ".agents/rules/ah-doc-structure.md", ".specify/memory/constitution.md",
+                 ".agents/skills/ah-research-market/SKILL.md")
         texts = [self.read(path) for path in named if (self.repo / path).is_file()]
         self.check("seeds_off_unlinked", not (self.repo / features).exists() and not (self.repo / adr).exists() and len(texts) == len(named)
                    and not any(name in text for text in texts for name in (features, adr)))
@@ -1399,7 +1399,7 @@ class Smoke:
         for key, path, text, reason in (
                 ("rule_clash", ".cursor/rules/backend/Coding.mdc", rule,
                  ".cursor/rules/backend/Coding.mdc и .agents/rules/backend/coding.md"),
-                ("rule_kit_name", ".cursor/rules/ah-specs.mdc", rule, ".cursor/rules/ah-specs.mdc и .agents/rules/ah-specs.md"),
+                ("rule_kit_name", ".cursor/rules/ah-spec-artifacts.mdc", rule, ".cursor/rules/ah-spec-artifacts.mdc и .agents/rules/ah-spec-artifacts.md"),
                 ("rule_cursor_md", ".cursor/rules/notes.md", "# Notes\n", ".cursor/rules/notes.md")):
             self.write(path, text)
             run(["git", "add", "-f", "--", path], self.repo)
@@ -1454,7 +1454,7 @@ class Smoke:
         if not self.expect("rules_off", self.apply()):
             return
         prompt = self.read(".harness/kit/prompts/steps/simplification/simplify.md")
-        self.check("rules_kept", all((self.repo / path).is_file() for path in CORE_FILES) and "ah-code-simplifier" in prompt)
+        self.check("rules_kept", all((self.repo / path).is_file() for path in CORE_FILES) and "ah-simplify-code" in prompt)
         self.commit("chore: правила выключены")
         verified = run(self.harness("verify"), self.repo)
         self.check("rules_verify", verified.returncode == 0 and any(line.startswith("INFO") for line in verified.stdout.splitlines())
@@ -1464,6 +1464,7 @@ class Smoke:
         checked = run([sys.executable, ".harness/kit/scripts/check/check-all.py"], self.repo)
         self.check("own_rule_off", checked.returncode == 0 and not ran.exists() and "own-off" in self.read_json(PROJECT)["rules"])
         self.owner_answers.update({f"modules.{name}": "on" for name in EXTRA_MODULES})
+        self.write(GLOSSARY, "| Термин | Проверка |\n| --- | --- |\n| пользователь | `(?<![\\p{L}\\p{N}_])юзер\\p{L}*` |\n")
         if not self.answered("modules_on", self.change()):
             return
         written = self.read_json(PROJECT)["modules"]["agents"].get("settings") or {}

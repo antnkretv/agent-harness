@@ -9,7 +9,7 @@
 **Input**: User description: "$ARGUMENTS"
 
 <!--
-  Правила проекта (см. .specify/memory/constitution.md и .agents/rules/ah-specs.md):
+  Правила проекта (см. .specify/memory/constitution.md и .agents/rules/ah-spec-artifacts.md):
   - Язык спеки — РУССКИЙ.
   - Требования — в нотации EARS, с приоритетом MUST/SHOULD/COULD и статусом as-is (✅ есть / 🟡 частично / 🔴 нет).
     Статус as-is описывает состояние ДО трека и после реализации не пересматривается.

@@ -560,7 +560,7 @@ def check_task_folder() -> None:
         heard.write_text(json.dumps({"merge": "agent"}), encoding="utf-8")
         active = json.loads(pipeline_tool(repo, "task-worktree.py", "start", "--type", "chore", "--key", "probe-active", "--json"))
         state = repo / ".harness" / "worktrees" / active["branch"] / "session" / "state.json"
-        run_python(GATE, json.dumps({"cwd": active["path"], "prompt": "/ah-issue-dev"}), "claude", "prompt", root=repo, drop=OFFLINE)
+        run_python(GATE, json.dumps({"cwd": active["path"], "prompt": "/ah-develop-issue"}), "claude", "prompt", root=repo, drop=OFFLINE)
         kept = read_json(state)
         if kept.get("superseded") or kept.get("spoken") != {} or heard.exists():
             fail(f"a bare skill call without flags during an active task must continue the same task: {kept!r}")
@@ -571,7 +571,7 @@ def check_task_folder() -> None:
         record = repo / ".harness" / "worktrees" / readied["branch"]
         state = record / "session" / "state.json"
         state.write_text(json.dumps({**read_json(state), "readied": 1}), encoding="utf-8")
-        run_python(GATE, json.dumps({"cwd": str(repo), "prompt": "/ah-issue-dev 32"}), "claude", "prompt", root=repo, drop=OFFLINE)
+        run_python(GATE, json.dumps({"cwd": str(repo), "prompt": "/ah-develop-issue 32"}), "claude", "prompt", root=repo, drop=OFFLINE)
         superseded = bool(read_json(state).get("superseded")) and heard.is_file()
         following = json.loads(pipeline_tool(repo, "task-worktree.py", "start", "--type", "chore", "--key", "probe-next", "--json"))
         if not superseded or git("branch", "--show-current").stdout.strip() != following["branch"] or heard.exists():
@@ -1144,7 +1144,7 @@ def pipeline_modes() -> None:
         ah, entry = load_loader(root)
         (root / ".git").mkdir()
         (root / ".harness" / "kit" / "methodology.json").write_text(json.dumps(
-            {"entries": {"ah-issue-dev": {"kind": "skill", "default": True, "pipeline": "change", "workspace": "task",
+            {"entries": {"ah-develop-issue": {"kind": "skill", "default": True, "pipeline": "change", "workspace": "task",
                                           "flags": {}}},
              "tasks": {"root": ".harness/worktrees", "paths": {"tree": "tree", "session": "session"}}}), encoding="utf-8")
         lock = root / ".harness" / "project" / "lock.json"
@@ -1184,7 +1184,7 @@ def pipeline_modes() -> None:
                 fail(f"{agent}: loader must not place the layer outside the pipeline")
 
             refusal = entry.msg("hook_refused", "").split(":")[0]
-            denied(call("prompt", {**free, "prompt": "/ah-issue-dev task"}, "--fetch"), refusal,
+            denied(call("prompt", {**free, "prompt": "/ah-develop-issue task"}, "--fetch"), refusal,
                    "an entry prompt when the layer cannot be placed")
             denied(call("tool", {**status, **led}), refusal, "a pipeline session when the layer cannot be placed")
             denied(call("tool", {**status, "tool_input": {"command": NEXT_STEP}}), refusal,
