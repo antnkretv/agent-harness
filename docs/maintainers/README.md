@@ -17,7 +17,7 @@
 | [`environment.md`](environment.md) | сопровождающий | подготовка сессии агента и раннера |
 | [`prompts.md`](prompts.md) | сопровождающий | промпты исполнителей |
 | [`docs/reference/`](../reference/README.md) | команда проекта | справка в архиве и по тегу версии; файлы поставки называют ее меткой `{{harness.docs}}` |
-| [`ah-documentation.md`](../../payload/.agents/rules/ah-documentation.md#карта-ролей) | агент проекта | роли документов проекта |
+| [`ah-doc-structure.md`](../../payload/.agents/rules/ah-doc-structure.md#карта-ролей) | агент проекта | роли документов проекта |
 | [`harness-init`](../../skills/harness-init/SKILL.md), [`harness-sync`](../../skills/harness-sync/SKILL.md) | агент | установка и обновление проекта из архива |
 
 - **Факт живет в одном документе**, остальные ссылаются. Списки полей, лимиты и флаги живут в коде и
@@ -86,7 +86,7 @@ python3 tests/prompt-probes/run.py --before origin/develop --after HEAD
    после rc - новый rc и новая приемка; правка `tests/`, `tools/`, `docs/maintainers` rc не требует.
    - [ ] установка: ветку прошлой приемки обнови до rc `ah upgrade`; с нуля и донастройкой агентом по
      `harness-init` - если rc меняет `installer/` или `skills/harness-init`, и раз на финальном кандидате;
-   - [ ] `/ah-issue-dev` без подсказок агенту, параллельно в отдельных клонах: обычный, `--plan`,
+   - [ ] `/ah-develop-issue` без подсказок агенту, параллельно в отдельных клонах: обычный, `--plan`,
      `--worktree --rounds 2 --merge human`, задача с реальным вызовом функции в существующем коде;
    - [ ] ночной `check --matrix` зеленый; сценарий установщика проверяет smoke - непокрытый добавь туда.
    Чистая приемка - все прогоны до Ready без дефектов комплекта и вмешательств; выпуск - после двух чистых подряд.
