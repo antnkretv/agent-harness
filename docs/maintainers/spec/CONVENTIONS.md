@@ -48,7 +48,8 @@ docs/maintainers/spec/machine/         файл машины, локальный
 
 ## Типы
 
-- Типы пакета лежат в `types.py` в его корне: `core/api/types.py`, `modules/<m>/types.py`, `modules/<m>/extensions/<e>/types.py`. Функции - в модулях пакета, `core/api/<тема>.py`.
+- Типы пакета лежат в `types.py` в его корне: `core/api/types.py`, `modules/<m>/types.py`, `modules/<m>/extensions/<e>/<m>_<e>/types.py`. Функции - в модулях пакета, `core/api/<тема>.py`.
+- Код встроенного расширения - подпакет `<m>_<e>` в каталоге расширения, дефис заменяется подчеркиванием: `modules/agents/extensions/claude-code/agents_claude_code/`. Имя подпакета уникально в корне импорта, mypy проверяет `src/` одним вызовом, загрузчик импортирует подпакет под этим именем. Внутри подпакета импорты относительные.
 - `src/core/api/` - то, что модулям разрешено импортировать.
 - Вход и выход действий - `TypedDict`. Интерфейс расширения - `Protocol` с методом на каждое действие `by: extension` в `types.py` модуля: метод принимает тип `in` и возвращает `ActionResult[<тип out>]`. Необязательное действие - отдельный `Protocol`. Модуль без действий `by: extension` `Protocol` не объявляет.
 - Свое расширение с кодом получает тот же вход JSON через stdin и отдает выход JSON через stdout. Конверт - `ActionResult` из `core/api/types.py`.

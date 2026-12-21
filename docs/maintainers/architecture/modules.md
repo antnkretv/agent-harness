@@ -285,8 +285,8 @@ agent-harness/                     ветка v2
         extensions/
           <extension>/
             extension.json
-            types.py               свои типы расширения, если есть
-            <код реализации контракта>
+            <module>_<extension>/  код реализации контракта, подпакет Python; дефис в имени - подчеркивание
+              types.py             свои типы расширения, если есть
             gates/  hooks/  doctor/   свои гейты, правила хуков и проверки doctor
             files/                 файлы, которые расширение ставит в проект или пользователю
             prompts/  templates/  rules/  skills/
@@ -315,7 +315,7 @@ agent-harness/                     ветка v2
 
 ### Типы и язык исходника
 
-- Типы пакета лежат в `types.py` в его корне: `core/api/types.py`, `modules/<m>/types.py`, `modules/<m>/extensions/<e>/types.py`. В нем `TypedDict`, `Literal`, `Protocol` и исключения, функции - в модулях пакета.
+- Типы пакета лежат в `types.py` в его корне: `core/api/types.py`, `modules/<m>/types.py`, `modules/<m>/extensions/<e>/<m>_<e>/types.py`. В нем `TypedDict`, `Literal`, `Protocol` и исключения, функции - в модулях пакета.
 - Общие типы объявлены один раз в `core/api/types.py`.
 - Свой код типизирован в `.py`, `core/api/` помечен `py.typed`. Файлы `.pyi` - только для библиотек без типов в `core/lib/vendor/`.
 - Исходник на английском: код, docstring, тексты исключений и сообщений CLI, `description` в объявлениях, `workflow.yaml` и JSON Schema. Docstring называет один факт, без частных случаев. Короткие комментарии к полям допускаются на русском. Промпты, контракты шагов, правила, скиллы и шаблоны текстов - на русском.
