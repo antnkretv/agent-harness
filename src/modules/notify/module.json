@@ -1,0 +1,17 @@
+{
+  "id": "notify",
+  "description": "Journal event notification delivery",
+  "required": false,
+  "extensions": {"min": 0, "max": null},
+  "types": "types.py",
+  "settings": {
+    "*": {"type": "list[string]", "default": {"run.blocked": ["change-comment"]}, "description": "Notify extensions that deliver the event named by the key"}
+  },
+  "actions": {
+    "send": {"in": "SendIn", "out": "SendOut", "by": "extension", "description": "Deliver an event after it is journaled"}
+  },
+  "events": {
+    "notify.sent":   {"version": 1, "data": "NotifySent"},
+    "notify.failed": {"version": 1, "data": "NotifyFailed"}
+  }
+}

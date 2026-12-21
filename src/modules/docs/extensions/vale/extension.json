@@ -1,0 +1,17 @@
+{
+  "id": "docs.vale",
+  "implements": "docs",
+  "description": "Vale prose checks for Markdown files",
+  "settings": {
+    "packs":    {"type": "list[string]", "default": ["ru"], "description": "Extension style language packs"},
+    "glossary": {"type": "string", "description": "Project term table for the Vale vocabulary"}
+  },
+  "actions": [],
+  "gates": {
+    "prose": {"run": "docs_vale/gates/prose.py", "format": "sarif", "paths": ["**/*.md"], "description": "Vale over changed Markdown files"}
+  },
+  "tools": {
+    "vale": {"version": "3.13.0"}
+  },
+  "presets": {}
+}

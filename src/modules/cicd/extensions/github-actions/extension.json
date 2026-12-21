@@ -1,0 +1,26 @@
+{
+  "id": "cicd.github-actions",
+  "implements": "cicd",
+  "description": "GitHub Actions with the ah check step and a trusted ah-run.yml for triggers",
+  "detect": {"files": [".github/workflows/*.yml", ".github/workflows/*.yaml"]},
+  "settings": {
+    "runsOn":   {"type": "string", "default": "ubuntu-latest", "description": "Runner for ah-check.yml and ah-run.yml jobs"},
+    "schedule": {"type": "string", "default": "*/10 * * * *", "description": "Default cron for schedule triggers"}
+  },
+  "actions": ["init", "sync", "context", "annotate", "get-checks", "run-job", "dispatch", "logs"],
+  "files": [
+    {"path": ".github/workflows/ah-check.yml", "by": "init", "when": "project has no CI of its own"},
+    {"path": ".github/workflows/ah-run.yml", "by": "sync", "when": "config.cicd.triggers"}
+  ],
+  "gates": {
+    "ci-shell": {"run": "cicd_github_actions/gates/ci_shell.py", "format": "sarif", "presets": ["recommended"], "description": "CI run blocks do not interpolate untrusted input"},
+    "ci-names": {"run": "cicd_github_actions/gates/ci_names.py", "format": "sarif", "description": "CI job and step names"},
+    "action-pins":    {"run": "cicd_github_actions/gates/action_pins.py", "format": "sarif", "presets": ["recommended"], "description": "Third-party actions are pinned by hash"}
+  },
+  "doctor": {
+    "ci-step":         {"description": "The ah check step is in project CI or ah-check.yml exists"},
+    "run-drift":       {"description": "ah-run.yml matches triggers"},
+    "default-branch":  {"description": "Default branch is the base branch"},
+    "actions-workflows-token": {"description": "Write token has the Workflows permission when ah-run.yml is written via API"}
+  }
+}

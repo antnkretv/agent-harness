@@ -1,0 +1,76 @@
+# agent-harness: доверенные запуски строк triggers. Пишет ah sync, только если в конфиге есть triggers.
+# Итог генерации для строк, которые команда добавила в .ah/config.yaml после ah init:
+#   cicd:
+#     triggers:
+#       review:  {on: label, label: run-review}
+#       develop: {on: mention}
+# Задание берет .ah/ и lock.json из ветки по умолчанию (она же базовая) и код PR не исполняет.
+name: ah-run
+on:
+  pull_request_target:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+  issues:
+    types: [opened]
+permissions: {}
+jobs:
+  review:
+    if: github.event_name == 'pull_request_target' && github.event.label.name == 'run-review'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: ah-review-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}
+      cancel-in-progress: false       # один процесс движка на задачу
+    steps:
+      - uses: actions/checkout@<sha40>   # ветка по умолчанию, не голова PR
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@<sha40>
+      - run: uv tool install agent-harness
+      - run: ah install
+      - run: ah ci review             # исполняет строку, если событие ей подходит и у PR есть метка ah
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # agents.claude-code.apiKey
+          AH_GIT_COMMENT_TOKEN: ${{ secrets.AH_GIT_COMMENT_TOKEN }}   # git.github.commentToken: отзыв и комментарии, без токена записи
+      - if: always()
+        run: ah log                   # журнал запуска в лог задания
+      - if: always()
+        uses: actions/upload-artifact@<sha40>
+        with:
+          name: ah-review-${{ github.run_id }}
+          path: .ah/worktrees/*/run.db
+          if-no-files-found: ignore
+  develop:
+    if: (github.event_name == 'issue_comment' || github.event_name == 'issues') && contains(github.event.comment.body || github.event.issue.body, '@claude')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    concurrency:
+      group: ah-develop-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@<sha40>
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@<sha40>
+      - run: uv tool install agent-harness
+      - run: ah install
+      - run: ah ci develop
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}                     # токен записи: ветка, PR, задача
+      - if: always()
+        run: ah log
+      - if: always()
+        uses: actions/upload-artifact@<sha40>
+        with:
+          name: ah-develop-${{ github.run_id }}
+          path: .ah/worktrees/*/run.db
+          if-no-files-found: ignore

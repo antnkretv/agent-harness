@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-harness:schema:kit",
+  "title": "kit.json",
+  "description": "Kit release; the launcher reads it from the machine cache.",
+  "type": "object",
+  "required": ["version", "python", "schema"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {"$ref": "urn:agent-harness:schema:lock#/properties/kit"},
+    "python": {"type": "string", "pattern": "^>=\\d+\\.\\d+$"},
+    "schema": {"$ref": "urn:agent-harness:schema:lock#/properties/schema"}
+  }
+}
