@@ -13,9 +13,14 @@ class PlanSession(TypedDict):
     capture: str                      # откуда комплект забирает план: событие хука или файл
 
 
+class PlanHeadless(TypedDict):
+    args: list[str]                   # аргументы CLI режима планирования
+    capture: str                      # откуда комплект забирает план: транскрипт или файл
+
+
 class PlanCapability(TypedDict):
     session: NotRequired[PlanSession]
-    headless: NotRequired[list[str]]  # аргументы CLI
+    headless: NotRequired[PlanHeadless]
 
 
 class HooksCapability(TypedDict):
@@ -92,7 +97,7 @@ class Usage(TypedDict):  # вывод
 
 class RunOut(TypedDict):
     exitCode: int
-    session: str                      # идентификатор сессии для transcript
+    session: str                      # идентификатор сессии для transcript и capture-plan
     model: NotRequired[str]           # модель, ядро пишет ее в конверт события usage
     usage: NotRequired[Usage]         # расход режима headless для события usage
 

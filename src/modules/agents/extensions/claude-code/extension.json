@@ -15,7 +15,7 @@
   "capabilities": {
     "plan": {
       "session":  {"enter": "plan permission mode", "capture": "ExitPlanMode tool input in the tool.before event"},
-      "headless": ["--permission-mode", "plan"]
+      "headless": {"args": ["--permission-mode", "plan"], "capture": "last assistant message in the session transcript"}
     },
     "parallel": true,
     "hooks": {

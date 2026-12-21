@@ -15,7 +15,7 @@
   "capabilities": {
     "plan": {
       "session":  {"enter": "session Plan mode", "capture": "session plan file"},
-      "headless": ["--mode", "plan"]
+      "headless": {"args": ["--mode", "plan"], "capture": "<checked in stage 0>"}
     },
     "parallel": true,
     "hooks": {
