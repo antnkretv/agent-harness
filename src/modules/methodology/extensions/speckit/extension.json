@@ -1,0 +1,20 @@
+{
+  "id": "methodology.speckit",
+  "implements": "methodology",
+  "description": "Spec Kit constitution and the specify, clarify, plan, tasks, implement chain",
+  "detect": {"action": "detect"},
+  "actions": ["detect", "init"],
+  "tools": {
+    "specify": {"version": "<pinned Spec Kit version>"}
+  },
+  "procedures": {
+    "plan":      {"prompt": "prompts/plan.md"},
+    "implement": {"prompt": "prompts/implement.md", "requires": "plan"}
+  },
+  "gates": {
+    "spec-tracks": {"run": "gates/spec_tracks.py", "format": "sarif", "paths": ["specs/**"], "description": "Paths of closed specs exist"}
+  },
+  "capabilities": {
+    "writes": [".specify/**", "specs/**"]
+  }
+}

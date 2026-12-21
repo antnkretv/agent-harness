@@ -1,0 +1,517 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-harness:schema:workflow",
+  "title": "workflow.yaml",
+  "description": "Workflow: inputs and steps the engine runs in order.",
+  "type": "object",
+  "required": [
+    "name",
+    "steps"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "$ref": "#/$defs/id",
+      "description": "Workflow name, the argument of ah run."
+    },
+    "description": {
+      "type": "string"
+    },
+    "inputs": {
+      "type": "object",
+      "description": "Inputs set by a message or a triggers row; defaults come from workflows.<name>.inputs in the config.",
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/input"
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "description": "Output of a calling step uses: workflow, read as .steps.<id>.output.<name>; without it the output is that of the last step.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-zA-Z0-9]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/expr"
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    },
+    "settings": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/settings",
+      "description": "Workflow settings with defaults; the project sets them in workflows.<name>.settings, expressions read .workflow.settings.<name>."
+    },
+    "gates": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/gates",
+      "description": "Workflow acceptance gates with id <workflow>/<name>; they work without a checks entry."
+    },
+    "events": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/events"
+    },
+    "hooks": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/hooks",
+      "description": "Agent hook rules active within a workflow run."
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "expr": {
+      "type": "string",
+      "pattern": "^\\$\\{\\{.+\\}\\}$",
+      "description": "Expression over .inputs, .steps.<id>.outcome, .steps.<id>.output, .last, .settings, .workflow.settings.<name>, .run; the root type is ExprContext in core/api/types.py."
+    },
+    "duration": {
+      "type": "string",
+      "pattern": "^\\d+(s|m|h|d)$"
+    },
+    "input": {
+      "oneOf": [
+        {
+          "enum": [
+            "string",
+            "boolean"
+          ],
+          "description": "Short form: the type only."
+        },
+        {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "enum": [
+                "string",
+                "boolean"
+              ]
+            },
+            "default": {
+              "type": [
+                "string",
+                "boolean"
+              ]
+            },
+            "enum": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Allowed values; the prompt.submit handler rejects others."
+            },
+            "pattern": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "needs": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Maps an input value to the module it requires; a missing module fails ah run before the first step."
+            },
+            "session": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Values allowed only in a session; a CI run with them fails before the first step."
+            }
+          }
+        }
+      ]
+    },
+    "uses": {
+      "type": "string",
+      "pattern": "^(shell|gate|agent|emit|wait|workflow|[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*)$",
+      "description": "Built-in action or <module>.<action>."
+    },
+    "step": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id",
+          "description": "Step name, a public contract: transitions, inserts and checks.on refer to it."
+        },
+        "uses": {
+          "$ref": "#/$defs/uses"
+        },
+        "with": {
+          "type": "object",
+          "description": "Action parameters, checked against the action schema before the first step."
+        },
+        "report": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$",
+          "description": "Step contract <workflow>/<step>, the file contracts/<step>.md with a YAML header; agent steps only."
+        },
+        "acceptance": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^(checks|[a-z][a-z0-9.-]*/[a-z][a-z0-9-]*)$"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "gate"
+                ],
+                "additionalProperties": false,
+                "description": "Acceptance gate with a condition and parameters.",
+                "properties": {
+                  "gate": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9.-]*/[a-z][a-z0-9-]*$"
+                  },
+                  "if": {
+                    "$ref": "#/$defs/expr",
+                    "description": "The gate joins acceptance only when the condition is true."
+                  },
+                  "params": {
+                    "type": "object",
+                    "description": "Parameters checked by the gate params schema."
+                  }
+                }
+              }
+            ]
+          },
+          "description": "Gates that accept the step report; checks means the gates the config assigns to this step via on."
+        },
+        "if": {
+          "$ref": "#/$defs/expr"
+        },
+        "timeout": {
+          "$ref": "#/$defs/duration"
+        },
+        "retry": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "Retries on error status, then blocked."
+        },
+        "onFailure": {
+          "$ref": "#/$defs/id",
+          "description": "Step to go to on failure status; without it the run stops."
+        },
+        "next": {
+          "type": "string",
+          "pattern": "^([a-z][a-z0-9-]*|end)$",
+          "description": "Next step or end; defaults to the next step in the list."
+        },
+        "switch": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Conditional transitions instead of an action: the first match wins, an entry without if is the fallback.",
+          "items": {
+            "type": "object",
+            "required": [
+              "next"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "if": {
+                "$ref": "#/$defs/expr"
+              },
+              "next": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9-]*|end)$"
+              }
+            }
+          }
+        },
+        "maxIterations": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "$ref": "#/$defs/expr"
+            }
+          ],
+          "description": "How many times a run may enter the step; defaults to engine.limits.maxIterations."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "uses"
+          ]
+        },
+        {
+          "required": [
+            "switch"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "report": [
+          "acceptance"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "shell"
+              }
+            },
+            "required": [
+              "uses"
+            ]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "$ref": "#/$defs/withShell"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "gate"
+              }
+            },
+            "required": [
+              "uses"
+            ]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "$ref": "#/$defs/withGate"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "agent"
+              }
+            },
+            "required": [
+              "uses"
+            ]
+          },
+          "then": {
+            "required": [
+              "report",
+              "acceptance"
+            ],
+            "properties": {
+              "with": {
+                "$ref": "#/$defs/withAgent"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "emit"
+              }
+            },
+            "required": [
+              "uses"
+            ]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "$ref": "#/$defs/withEmit"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "wait"
+              }
+            },
+            "required": [
+              "uses"
+            ]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "$ref": "#/$defs/withWait"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "workflow"
+              }
+            },
+            "required": [
+              "uses"
+            ]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "$ref": "#/$defs/withWorkflow"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "withShell": {
+      "type": "object",
+      "required": [
+        "run"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "type": "string",
+          "description": "Command, run in its own process group."
+        },
+        "format": {
+          "enum": [
+            "exit-code",
+            "lines",
+            "pattern",
+            "sarif",
+            "junit"
+          ],
+          "default": "exit-code"
+        }
+      }
+    },
+    "withGate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Gate id; without it, all enabled gates whose paths match the changed files."
+        }
+      }
+    },
+    "withAgent": {
+      "type": "object",
+      "required": [
+        "role",
+        "prompt"
+      ],
+      "properties": {
+        "role": {
+          "type": "string",
+          "description": "Role whose mode comes from the config roles section."
+        },
+        "prompt": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9.-]*/[a-z][a-z0-9-]*$",
+          "description": "Step contract <owner>/<name>."
+        },
+        "mode": {
+          "enum": [
+            "session",
+            "subagent",
+            "headless"
+          ],
+          "description": "Overrides the configured role mode for this step."
+        },
+        "reviewers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Reviewer names; a bare name is a prompt <workflow>/prompts/<name>.md of this workflow, <workflow>/<name> is a prompt of another workflow."
+        }
+      },
+      "additionalProperties": true,
+      "$comment": "Other keys are task data for the agent."
+    },
+    "withEmit": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "pattern": "^[a-z0-9.-]+/[a-z0-9.-]+$",
+          "description": "A declared event type."
+        },
+        "data": {
+          "type": "object",
+          "description": "Data checked by the event type schema."
+        }
+      }
+    },
+    "withWait": {
+      "type": "object",
+      "required": [
+        "event"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9.-]+/[a-z0-9.-]+$",
+          "description": "Event type that ends the wait."
+        },
+        "if": {
+          "$ref": "#/$defs/expr",
+          "description": "Condition on the event data."
+        },
+        "deadline": {
+          "$ref": "#/$defs/duration",
+          "description": "Wait limit; when it passes, the step fails."
+        }
+      },
+      "description": "Waits for an event; in CI (.run.ci) the run ends here and the event starts a new run."
+    },
+    "withWorkflow": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/id",
+          "description": "Nested workflow that shares the parent run, journal and database."
+        },
+        "inputs": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

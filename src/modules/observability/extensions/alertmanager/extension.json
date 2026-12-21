@@ -1,0 +1,10 @@
+{
+  "id": "observability.alertmanager",
+  "implements": "observability",
+  "description": "Alerts via Alertmanager API v2",
+  "settings": {
+    "url":   {"type": "string", "required": true, "description": "API URL or Grafana source proxy"},
+    "token": {"type": "string", "secret": true, "env": "OBSERVABILITY_TOKEN", "description": "API access token"}
+  },
+  "actions": ["alerts"]
+}

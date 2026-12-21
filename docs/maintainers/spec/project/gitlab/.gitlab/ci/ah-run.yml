@@ -1,0 +1,37 @@
+# agent-harness: доверенные запуски строк triggers. Пишет ah sync, только если в конфиге есть triggers.
+# Итог генерации для строк, которые команда добавила в .ah/config.yaml после ah init:
+#   cicd:
+#     triggers:
+#       review:  {on: label, label: run-review}
+#       develop: {on: mention}
+# Запуск - pipeline на защищенной ветке: переменные токенов Protected есть только там, .ah/ и lock.json берутся из нее,
+# код MR не исполняется. Метку и упоминание переводит в trigger вебхук, который заводит действие init расширения cicd.gitlab-ci.
+.ah-run:
+  image: ghcr.io/astral-sh/uv:python3.12-bookworm   # вывод: умолчание настройки image
+  variables:
+    GIT_DEPTH: 0
+  before_script:
+    - export PATH="$HOME/.local/bin:$PATH"
+    - uv tool install agent-harness
+    - ah install
+  after_script:
+    - ah log                          # журнал запуска в лог задания
+  artifacts:
+    when: always
+    paths: [.ah/worktrees/*/run.db]
+
+ah-review:
+  extends: .ah-run
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "trigger" && $CI_COMMIT_REF_PROTECTED == "true"
+  resource_group: ah-review
+  script:
+    - env -u GITLAB_TOKEN ah ci review   # исполняет строку, если событие ей подходит и у MR есть метка ah; из секретов git - только AH_GIT_COMMENT_TOKEN
+
+ah-develop:
+  extends: .ah-run
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "trigger" && $CI_COMMIT_REF_PROTECTED == "true"
+  resource_group: ah-develop
+  script:
+    - ah ci develop

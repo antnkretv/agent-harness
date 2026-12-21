@@ -1,0 +1,10 @@
+# ~/.config/agent-harness/config.yaml - файл машины: личное для всех проектов разработчика, права 0600.
+# Секретные значения пишет ah config set <ключ> скрытым вводом. Читать файл агенту запрещают хуки расширений агентов.
+schema: 2
+mirror: https://mirror.example.com/agent-harness   # зеркало загрузки выпусков и программ для ah install
+secrets:                                           # ключ - переменная env секретной настройки; переменная окружения сильнее
+  GH_TOKEN: <скрыто>                               # git.github.token
+  ANTHROPIC_API_KEY: <скрыто>                      # agents.claude-code.apiKey
+  projects:                                        # значения для одного проекта, ключ - корень репозитория
+    /home/dev/src/shop:
+      GH_TOKEN: <скрыто>

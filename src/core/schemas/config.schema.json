@@ -1,0 +1,508 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-harness:schema:config",
+  "title": "agent-harness config",
+  "description": "Layered config: .ah/config.yaml, ~/.config/agent-harness/config.yaml, .ah/config.local.yaml.",
+  "$comment": "x-layer names the layers that may set a key in project mode: any, project (.ah/config.yaml only), machine (machine file only), stricter (other layers may only tighten it).",
+  "type": "object",
+  "propertyNames": {
+    "pattern": "^[a-z][a-z0-9-]*$"
+  },
+  "properties": {
+    "schema": {
+      "const": 2
+    },
+    "language": {
+      "type": "string",
+      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]+)*$",
+      "description": "Language the agent uses with people; CLI and journal stay in English.",
+      "x-layer": "any"
+    },
+    "mirror": {
+      "type": "string",
+      "format": "uri",
+      "description": "Download mirror for releases and tools used by ah install.",
+      "x-layer": "machine"
+    },
+    "secrets": {
+      "$ref": "#/$defs/secrets"
+    },
+    "roles": {
+      "type": "object",
+      "description": "Execution mode per agent role.",
+      "x-layer": "any",
+      "default": {
+        "developer": {
+          "mode": "session"
+        },
+        "reviewer": {
+          "mode": "session"
+        },
+        "tester": {
+          "mode": "session"
+        }
+      },
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "session",
+              "subagent",
+              "headless"
+            ],
+            "description": "Who runs the task; headless is for CI only."
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "description": "Enabled gates keyed by full id; nothing is enabled implicitly.",
+      "x-layer": "stricter",
+      "patternProperties": {
+        "^project/[a-z0-9][a-z0-9-]*$": {
+          "$ref": "#/$defs/projectCheck"
+        },
+        "^(?!project/)[a-z][a-z0-9.-]*/[a-z0-9][a-z0-9-]*$": {
+          "$ref": "#/$defs/gateEntry"
+        }
+      },
+      "additionalProperties": false
+    },
+    "tests": {
+      "type": "object",
+      "description": "Test kinds; they run only with --tests on the verify step.",
+      "x-layer": "any",
+      "additionalProperties": false,
+      "properties": {
+        "kinds": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/testKind"
+          }
+        }
+      }
+    },
+    "workflows": {
+      "type": "object",
+      "description": "Built-in workflow settings: input defaults, step parameters, inserts.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/workflowSettings"
+      }
+    },
+    "engine": {
+      "type": "object",
+      "description": "Workflow engine settings.",
+      "x-layer": "stricter",
+      "additionalProperties": false,
+      "properties": {
+        "limits": {
+          "type": "object",
+          "description": "Loop protection limits; exceeding one blocks the run.",
+          "additionalProperties": false,
+          "properties": {
+            "maxIterations": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 3,
+              "description": "Visits to a step that has no maxIterations of its own."
+            },
+            "sameFinding": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 2,
+              "description": "Consecutive repeats of the same finding with unchanged diff and report."
+            },
+            "stopContinues": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 3,
+              "description": "Consecutive continue decisions of the stop hook without progress."
+            },
+            "sameDenial": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 3,
+              "description": "Consecutive repeats of the same tool.before hook denial."
+            }
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": {
+    "$ref": "#/$defs/moduleSection"
+  },
+  "$defs": {
+    "extName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "description": "Extension name without the module prefix."
+    },
+    "extObject": {
+      "type": "object",
+      "description": "Extension given by use or path, plus its settings.",
+      "properties": {
+        "use": {
+          "$ref": "#/$defs/extName"
+        },
+        "path": {
+          "type": "string",
+          "description": "Directory of a custom extension containing extension.json."
+        }
+      }
+    },
+    "moduleSection": {
+      "description": "Module section: an extension name, an object with use and settings, or a list; module and extension settings schemas check it.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/extName"
+        },
+        {
+          "type": "object"
+        },
+        {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/extName"
+              },
+              {
+                "$ref": "#/$defs/extObject"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "secrets": {
+      "type": "object",
+      "description": "Secret values keyed by environment variable name; projects holds values for a single project.",
+      "x-layer": "machine",
+      "patternProperties": {
+        "^[A-Z][A-Z0-9_]*$": {
+          "type": "string"
+        }
+      },
+      "properties": {
+        "projects": {
+          "type": "object",
+          "description": "Keys are project repository roots.",
+          "additionalProperties": {
+            "type": "object",
+            "patternProperties": {
+              "^[A-Z][A-Z0-9_]*$": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "steps": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "gateEntry": {
+      "oneOf": [
+        {
+          "const": "off"
+        },
+        {
+          "type": "object",
+          "description": "Enabled gate; other keys are parameters checked by the gate params schema.",
+          "not": {
+            "required": [
+              "run"
+            ]
+          },
+          "properties": {
+            "on": {
+              "$ref": "#/$defs/steps",
+              "description": "Acceptance step; without it the gate runs only on the ready step."
+            },
+            "ci": {
+              "type": "boolean",
+              "default": false,
+              "description": "Includes the gate in gates.run(ci=True), the PR check run by the CI module."
+            },
+            "baseline": {
+              "type": "boolean",
+              "default": false,
+              "description": "A failure also present on the base branch is a pre-existing finding, not a blocker."
+            },
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Globs that replace the gate default scope."
+            }
+          }
+        }
+      ]
+    },
+    "projectCheck": {
+      "type": "object",
+      "description": "Project check with id project/<name>.",
+      "required": [
+        "run",
+        "format"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "type": "string",
+          "description": "Command; exit codes 126 and 127 mean error."
+        },
+        "format": {
+          "enum": [
+            "exit-code",
+            "lines",
+            "pattern",
+            "sarif",
+            "junit"
+          ]
+        },
+        "pattern": {
+          "type": "string",
+          "description": "Regex with named groups file, line, message."
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "File globs the check covers."
+        },
+        "on": {
+          "$ref": "#/$defs/steps",
+          "description": "Acceptance step; without it the check runs only on the ready step."
+        },
+        "ci": {
+          "type": "boolean",
+          "default": false,
+          "description": "Includes the check in gates.run(ci=True), the PR check run by the CI module."
+        },
+        "baseline": {
+          "type": "boolean",
+          "default": false,
+          "description": "A failure also present on the base branch is a pre-existing finding, not a blocker."
+        }
+      },
+      "if": {
+        "properties": {
+          "format": {
+            "const": "pattern"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "required": [
+          "pattern"
+        ]
+      }
+    },
+    "testKind": {
+      "type": "object",
+      "description": "Test kind: either run with format, or agent.",
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "type": "string",
+          "description": "Command run the same way as a gate."
+        },
+        "format": {
+          "enum": [
+            "junit",
+            "sarif",
+            "exit-code"
+          ]
+        },
+        "agent": {
+          "type": "object",
+          "required": [
+            "scenarios"
+          ],
+          "additionalProperties": false,
+          "description": "Runs the tester role on scenarios.",
+          "properties": {
+            "scenarios": {
+              "type": "string",
+              "description": "Scenario directory: a repository path or an external source."
+            },
+            "tools": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Entries of the config tools section that the tester role gets on the step."
+            }
+          }
+        },
+        "env": {
+          "type": "string",
+          "description": "Environment key from the environments section; its address arrives in an environment variable."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "run",
+            "format"
+          ],
+          "not": {
+            "required": [
+              "agent"
+            ]
+          }
+        },
+        {
+          "required": [
+            "agent"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "run"
+                ]
+              },
+              {
+                "required": [
+                  "format"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "workflowSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inputs": {
+          "type": "object",
+          "description": "Input defaults; rounds, review, checks and merge control merging and may be set only in the project.",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "boolean"
+            ]
+          },
+          "x-layer": "any"
+        },
+        "steps": {
+          "type": "object",
+          "description": "Built-in step parameters by step id.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/stepSettings"
+          }
+        },
+        "before": {
+          "$ref": "#/$defs/inserts",
+          "description": "Custom steps inserted before the named step."
+        },
+        "after": {
+          "$ref": "#/$defs/inserts",
+          "description": "Custom steps inserted after the named step."
+        },
+        "settings": {
+          "type": "object",
+          "description": "Values for the settings declared in the workflow.yaml settings section.",
+          "additionalProperties": true
+        }
+      }
+    },
+    "inserts": {
+      "type": "object",
+      "x-layer": "project",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9-]*$"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "$ref": "urn:agent-harness:schema:workflow#/$defs/step"
+        }
+      }
+    },
+    "stepSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Turns the plan, simplify or review step on or off."
+        },
+        "reviewers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Reviewer names; each is a prompt <workflow>/prompts/<name>.md.",
+          "x-layer": "project"
+        },
+        "with": {
+          "type": "object",
+          "description": "Action parameters applied over with from the workflow."
+        },
+        "maxIterations": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "timeout": {
+          "type": "string",
+          "pattern": "^\\d+(s|m|h|d)$"
+        },
+        "retry": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

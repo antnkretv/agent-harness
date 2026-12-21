@@ -1,0 +1,36 @@
+{
+  "id": "stack.node",
+  "implements": "stack",
+  "description": "Node.js apps found by package.json",
+  "detect": {"files": ["package.json"]},
+  "settings": {
+    "build":        {"type": "string", "default": "npm run build", "description": "Build"},
+    "test":         {"type": "string", "default": "npm test", "description": "Tests"},
+    "lint":         {"type": "string", "default": "npm run lint", "description": "Linter"},
+    "format":       {"type": "string", "description": "Format check"},
+    "analyze":      {"type": "string", "description": "Analysis"},
+    "architecture": {"type": "string", "description": "Layer boundaries"}
+  },
+  "actions": ["find-apps", "init", "prepare", "facts"],
+  "gates": {
+    "build":                {"run": "settings.build", "format": "exit-code", "presets": ["recommended", "minimal"], "description": "Build"},
+    "test":                 {"run": "settings.test", "format": "junit", "presets": ["recommended"], "description": "Tests with a JUnit XML report"},
+    "lint":                 {"run": "settings.lint", "format": "exit-code", "description": "Linter"},
+    "format":               {"run": "settings.format", "format": "exit-code", "description": "Code format"},
+    "analyze":              {"run": "settings.analyze", "format": "exit-code", "description": "Analysis"},
+    "architecture":         {"run": "gates/boundaries.py", "format": "sarif", "description": "Layer boundaries via eslint-boundaries"},
+    "diagnostic-integrity": {"run": "gates/diagnostic_integrity.py", "format": "sarif", "presets": ["recommended"], "description": "No disable directives in code and no ESLint config weakening against the base"},
+    "tool-pins":            {"run": "gates/tool_pins.py", "format": "sarif", "description": "Node and npm versions are pinned"}
+  },
+  "hooks": {
+    "eslint-file": {"event": "tool.after", "description": "Run ESLint with autofix on the changed file"}
+  },
+  "capabilities": {
+    "servers": {
+      "typescript-language-server": {"kind": "lsp", "run": "typescript-language-server --stdio", "paths": ["**/*.ts", "**/*.tsx", "**/*.js"]}
+    }
+  },
+  "tools": {
+    "typescript-language-server": {"version": "6.0.2"}
+  }
+}

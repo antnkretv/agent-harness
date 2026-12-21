@@ -1,0 +1,568 @@
+<mxfile host="drawio" agent="agent-harness diagrams" version="24.7.17">
+  <diagram id="layers-and-modules" name="Слои и модули">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2700" pageHeight="1700" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="Слои и модули agent-harness 2.0" style="text;html=1;whiteSpace=wrap;fontSize=24;align=left;verticalAlign=middle;fontColor=#333333;spacing=2;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="Workflow зовут действия модулей. Встроенные модули и расширения импортируют только &lt;font face=&quot;Courier New&quot;&gt;core.api&lt;/font&gt;, свое расширение - процесс с JSON. Проект хранит конфиг, lock-файл и реестр правил и скиллов проекта." style="text;html=1;whiteSpace=wrap;fontSize=13;align=left;verticalAlign=middle;fontColor=#333333;spacing=2;" vertex="1" parent="1">
+          <mxGeometry x="40" y="60" width="1600" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="pipes" value="Workflows: данные YAML, встроены в комплект" style="swimlane;html=1;whiteSpace=wrap;startSize=30;fontSize=14;fontStyle=1;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#fffbec;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="1">
+          <mxGeometry x="40" y="110" width="1800" height="280" as="geometry" />
+        </mxCell>
+        <mxCell id="p_develop" value="&lt;b&gt;&lt;font face=&quot;Courier New&quot;&gt;develop&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;задача трекера до PR, готового к мержу&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#fff2cc;strokeColor=#d6b656;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="pipes">
+          <mxGeometry x="20" y="50" width="230" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p_plan" value="&lt;b&gt;&lt;font face=&quot;Courier New&quot;&gt;plan&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;только планирование по параметру &lt;font face=&quot;Courier New&quot;&gt;plan&lt;/font&gt;&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#fff2cc;strokeColor=#d6b656;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="pipes">
+          <mxGeometry x="270" y="50" width="230" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p_review" value="&lt;b&gt;&lt;font face=&quot;Courier New&quot;&gt;review&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;ревью изменения проверяющими, вердикт&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#fff2cc;strokeColor=#d6b656;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="pipes">
+          <mxGeometry x="520" y="50" width="230" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p_reply" value="&lt;b&gt;&lt;font face=&quot;Courier New&quot;&gt;reply&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;ответ на обращение в комментарии, код не правит&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#fff2cc;strokeColor=#d6b656;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="pipes">
+          <mxGeometry x="770" y="50" width="230" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p_release" value="&lt;b&gt;&lt;font face=&quot;Courier New&quot;&gt;release&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;выпуск по gitflow&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#fff2cc;strokeColor=#d6b656;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="pipes">
+          <mxGeometry x="1020" y="50" width="230" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p_deploy" value="&lt;b&gt;&lt;font face=&quot;Courier New&quot;&gt;deploy&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;деплой в окружение и откат&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#fff2cc;strokeColor=#d6b656;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="pipes">
+          <mxGeometry x="1270" y="50" width="230" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p_diagnose" value="&lt;b&gt;&lt;font face=&quot;Courier New&quot;&gt;diagnose&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;разбор сработавших алертов&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#fff2cc;strokeColor=#d6b656;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="pipes">
+          <mxGeometry x="1520" y="50" width="230" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p_dev_gates" value="&lt;b&gt;гейты workflow develop&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;develop/requirements-traced&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;develop/requirements-covered&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;develop/requirements-reported&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;develop/findings-resolved&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;develop/definition-of-done&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;develop/conflicts-traced&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="pipes">
+          <mxGeometry x="20" y="130" width="230" height="135" as="geometry" />
+        </mxCell>
+        <mxCell id="proj" value="Проект: &lt;font face=&quot;Courier New&quot;&gt;.ah/&lt;/font&gt; в git только в режиме &lt;font face=&quot;Courier New&quot;&gt;project&lt;/font&gt;" style="swimlane;html=1;whiteSpace=wrap;startSize=30;fontSize=14;fontStyle=1;fillColor=#d5e8d4;strokeColor=#82b366;swimlaneFillColor=#f1f8f0;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="1">
+          <mxGeometry x="1870" y="110" width="700" height="280" as="geometry" />
+        </mxCell>
+        <mxCell id="f_files" value="&lt;b&gt;Файлы правил и скиллов проекта&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;&lt;font face=&quot;Courier New&quot;&gt;.cursor/rules&lt;/font&gt;, скиллы, &lt;font face=&quot;Courier New&quot;&gt;AGENTS.md&lt;/font&gt;, документы. Комплект их не правит&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#d5e8d4;strokeColor=#82b366;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="proj">
+          <mxGeometry x="20" y="50" width="370" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="f_manifest" value="&lt;b&gt;&lt;font face=&quot;Courier New&quot;&gt;.ah/config.yaml&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;модули, &lt;font face=&quot;Courier New&quot;&gt;checks&lt;/font&gt;, &lt;font face=&quot;Courier New&quot;&gt;workflows&lt;/font&gt;&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#d5e8d4;strokeColor=#82b366;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="proj">
+          <mxGeometry x="430" y="50" width="250" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="f_registry" value="&lt;b&gt;&lt;font face=&quot;Courier New&quot;&gt;.ah/registry.yaml&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;реестр правил и скиллов проекта, строит скилл реестра&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="proj">
+          <mxGeometry x="20" y="180" width="370" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="f_lock" value="&lt;b&gt;&lt;font face=&quot;Courier New&quot;&gt;.ah/lock.json&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;версия комплекта и хеш выпуска&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#d5e8d4;strokeColor=#82b366;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="proj">
+          <mxGeometry x="430" y="180" width="250" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="mods" value="Модули: контракт и общий код модуля; расширение - один продукт" style="swimlane;html=1;whiteSpace=wrap;startSize=30;fontSize=14;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#f2f7fd;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="1">
+          <mxGeometry x="40" y="480" width="2530" height="490" as="geometry" />
+        </mxCell>
+        <mxCell id="m_git" value="&lt;font face=&quot;Courier New&quot;&gt;git&lt;/font&gt;" style="swimlane;html=1;whiteSpace=wrap;startSize=30;fontSize=13;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#f2f7fd;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="mods">
+          <mxGeometry x="20" y="40" width="180" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="m_git_desc" value="ветка, коммит, PR, комментарий, метка" style="text;html=1;whiteSpace=wrap;fontSize=10;align=left;verticalAlign=top;fontColor=#444444;spacing=2;" vertex="1" parent="m_git">
+          <mxGeometry x="10" y="40" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m_git_contract" value="&lt;b&gt;контракт&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;git&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#b9d3f0;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_git">
+          <mxGeometry x="10" y="380" width="160" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="x_git_github" value="&lt;font face=&quot;Courier New&quot;&gt;git.github&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_git">
+          <mxGeometry x="30" y="130" width="140" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="x_git_gitlab" value="&lt;font face=&quot;Courier New&quot;&gt;git.gitlab&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_git">
+          <mxGeometry x="30" y="170" width="140" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="m_git_gates" value="&lt;b&gt;гейты модуля&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;git/evidence-diff&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;git/commit-format&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;git/pr-size&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_git">
+          <mxGeometry x="30" y="280" width="140" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m_tracker" value="&lt;font face=&quot;Courier New&quot;&gt;tracker&lt;/font&gt;" style="swimlane;html=1;whiteSpace=wrap;startSize=30;fontSize=13;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#f2f7fd;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="mods">
+          <mxGeometry x="210" y="40" width="210" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="m_tracker_desc" value="задача трекера: читать, комментировать, статус" style="text;html=1;whiteSpace=wrap;fontSize=10;align=left;verticalAlign=top;fontColor=#444444;spacing=2;" vertex="1" parent="m_tracker">
+          <mxGeometry x="10" y="40" width="190" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m_tracker_contract" value="&lt;b&gt;контракт&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;tracker&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#b9d3f0;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_tracker">
+          <mxGeometry x="10" y="380" width="190" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="x_tracker_github_issues" value="&lt;font face=&quot;Courier New&quot;&gt;tracker.github-issues&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_tracker">
+          <mxGeometry x="30" y="130" width="170" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="x_tracker_gitlab_issues" value="&lt;font face=&quot;Courier New&quot;&gt;tracker.gitlab-issues&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_tracker">
+          <mxGeometry x="30" y="170" width="170" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="x_tracker_jira" value="&lt;font face=&quot;Courier New&quot;&gt;tracker.jira&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_tracker">
+          <mxGeometry x="30" y="210" width="170" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="m_agents" value="&lt;font face=&quot;Courier New&quot;&gt;agents&lt;/font&gt;" style="swimlane;html=1;whiteSpace=wrap;startSize=30;fontSize=13;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#f2f7fd;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="mods">
+          <mxGeometry x="430" y="40" width="230" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="m_agents_desc" value="хуки, задание агенту, отчет шага, возможности &lt;font face=&quot;Courier New&quot;&gt;parallel&lt;/font&gt; и &lt;font face=&quot;Courier New&quot;&gt;plan&lt;/font&gt;, режим &lt;font face=&quot;Courier New&quot;&gt;headless&lt;/font&gt; в CI; команда &lt;font face=&quot;Courier New&quot;&gt;ah hook&lt;/font&gt;" style="text;html=1;whiteSpace=wrap;fontSize=10;align=left;verticalAlign=top;fontColor=#444444;spacing=2;" vertex="1" parent="m_agents">
+          <mxGeometry x="10" y="40" width="210" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m_agents_contract" value="&lt;b&gt;контракт&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;agents&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#b9d3f0;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_agents">
+          <mxGeometry x="10" y="380" width="210" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="x_agents_cursor" value="&lt;font face=&quot;Courier New&quot;&gt;agents.cursor&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_agents">
+          <mxGeometry x="30" y="130" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="x_agents_claude_code" value="&lt;font face=&quot;Courier New&quot;&gt;agents.claude-code&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_agents">
+          <mxGeometry x="30" y="170" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="x_agents_codex" value="&lt;font face=&quot;Courier New&quot;&gt;agents.codex&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_agents">
+          <mxGeometry x="30" y="210" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="m_agents_gates" value="&lt;b&gt;гейты модуля&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;agents/evidence-commands&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;agents/evidence-read&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;agents/parallel&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_agents">
+          <mxGeometry x="30" y="280" width="190" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m_stack" value="&lt;font face=&quot;Courier New&quot;&gt;stack&lt;/font&gt;" style="swimlane;html=1;whiteSpace=wrap;startSize=30;fontSize=13;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#f2f7fd;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="mods">
+          <mxGeometry x="670" y="40" width="150" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="m_stack_desc" value="возможности и факты стека: сборка, тесты, линтер" style="text;html=1;whiteSpace=wrap;fontSize=10;align=left;verticalAlign=top;fontColor=#444444;spacing=2;" vertex="1" parent="m_stack">
+          <mxGeometry x="10" y="40" width="130" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m_stack_contract" value="&lt;b&gt;контракт&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;stack&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#b9d3f0;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_stack">
+          <mxGeometry x="10" y="380" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="x_stack_dotnet" value="&lt;font face=&quot;Courier New&quot;&gt;stack.dotnet&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_stack">
+          <mxGeometry x="30" y="130" width="110" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="x_stack_node" value="&lt;font face=&quot;Courier New&quot;&gt;stack.node&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_stack">
+          <mxGeometry x="30" y="170" width="110" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="m_cicd" value="&lt;font face=&quot;Courier New&quot;&gt;cicd&lt;/font&gt;" style="swimlane;html=1;whiteSpace=wrap;startSize=30;fontSize=13;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#f2f7fd;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="mods">
+          <mxGeometry x="830" y="40" width="190" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="m_cicd_desc" value="только режим &lt;font face=&quot;Courier New&quot;&gt;project&lt;/font&gt;: &lt;font face=&quot;Courier New&quot;&gt;ah check&lt;/font&gt;, &lt;font face=&quot;Courier New&quot;&gt;ah ci&lt;/font&gt;, &lt;font face=&quot;Courier New&quot;&gt;triggers&lt;/font&gt;, &lt;font face=&quot;Courier New&quot;&gt;ah-run.yml&lt;/font&gt;" style="text;html=1;whiteSpace=wrap;fontSize=10;align=left;verticalAlign=top;fontColor=#444444;spacing=2;" vertex="1" parent="m_cicd">
+          <mxGeometry x="10" y="40" width="170" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m_cicd_contract" value="&lt;b&gt;контракт&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;cicd&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#b9d3f0;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_cicd">
+          <mxGeometry x="10" y="380" width="170" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="x_cicd_github_actions" value="&lt;font face=&quot;Courier New&quot;&gt;cicd.github-actions&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_cicd">
+          <mxGeometry x="30" y="130" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="x_cicd_gitlab_ci" value="&lt;font face=&quot;Courier New&quot;&gt;cicd.gitlab-ci&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_cicd">
+          <mxGeometry x="30" y="170" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="m_environments" value="&lt;font face=&quot;Courier New&quot;&gt;environments&lt;/font&gt;" style="swimlane;html=1;whiteSpace=wrap;startSize=30;fontSize=13;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#f2f7fd;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="mods">
+          <mxGeometry x="1030" y="40" width="200" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="m_environments_desc" value="окружение: журналы, состояние, деплой; сервер MCP только на чтение" style="text;html=1;whiteSpace=wrap;fontSize=10;align=left;verticalAlign=top;fontColor=#444444;spacing=2;" vertex="1" parent="m_environments">
+          <mxGeometry x="10" y="40" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m_environments_contract" value="&lt;b&gt;контракт&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;environments&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#b9d3f0;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_environments">
+          <mxGeometry x="10" y="380" width="180" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="x_environments_linux" value="&lt;font face=&quot;Courier New&quot;&gt;environments.linux&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_environments">
+          <mxGeometry x="30" y="130" width="160" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="x_environments_windows" value="&lt;font face=&quot;Courier New&quot;&gt;environments.windows&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;после 2.0.0&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;dashed=1;" vertex="1" parent="m_environments">
+          <mxGeometry x="30" y="170" width="160" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="m_notify" value="&lt;font face=&quot;Courier New&quot;&gt;notify&lt;/font&gt;" style="swimlane;html=1;whiteSpace=wrap;startSize=30;fontSize=13;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#f2f7fd;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="mods">
+          <mxGeometry x="1240" y="40" width="150" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="m_notify_desc" value="доставка уведомлений о событиях" style="text;html=1;whiteSpace=wrap;fontSize=10;align=left;verticalAlign=top;fontColor=#444444;spacing=2;" vertex="1" parent="m_notify">
+          <mxGeometry x="10" y="40" width="130" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m_notify_contract" value="&lt;b&gt;контракт&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;notify&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#b9d3f0;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_notify">
+          <mxGeometry x="10" y="380" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="x_notify_slack" value="&lt;font face=&quot;Courier New&quot;&gt;notify.slack&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_notify">
+          <mxGeometry x="30" y="130" width="110" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="x_notify_change_comment" value="&lt;font face=&quot;Courier New&quot;&gt;notify.change-comment&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_notify">
+          <mxGeometry x="30" y="170" width="110" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="m_tools" value="&lt;font face=&quot;Courier New&quot;&gt;tools&lt;/font&gt;" style="swimlane;html=1;whiteSpace=wrap;startSize=30;fontSize=13;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#f2f7fd;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="mods">
+          <mxGeometry x="1400" y="40" width="150" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="m_tools_desc" value="серверы MCP и мост LSP без общего шлюза: &lt;font face=&quot;Courier New&quot;&gt;ah mcp add&lt;/font&gt; регистрирует сервер, вызовы идут через прокси &lt;font face=&quot;Courier New&quot;&gt;ah mcp serve&lt;/font&gt;" style="text;html=1;whiteSpace=wrap;fontSize=10;align=left;verticalAlign=top;fontColor=#444444;spacing=2;" vertex="1" parent="m_tools">
+          <mxGeometry x="10" y="40" width="130" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m_tools_contract" value="&lt;b&gt;контракт&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;tools&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#b9d3f0;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_tools">
+          <mxGeometry x="10" y="380" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="m_docs" value="&lt;font face=&quot;Courier New&quot;&gt;docs&lt;/font&gt;" style="swimlane;html=1;whiteSpace=wrap;startSize=30;fontSize=13;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#f2f7fd;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="mods">
+          <mxGeometry x="1560" y="40" width="150" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="m_docs_desc" value="проверка текстов" style="text;html=1;whiteSpace=wrap;fontSize=10;align=left;verticalAlign=top;fontColor=#444444;spacing=2;" vertex="1" parent="m_docs">
+          <mxGeometry x="10" y="40" width="130" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m_docs_contract" value="&lt;b&gt;контракт&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;docs&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#b9d3f0;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_docs">
+          <mxGeometry x="10" y="380" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="m_security" value="&lt;font face=&quot;Courier New&quot;&gt;security&lt;/font&gt;" style="swimlane;html=1;whiteSpace=wrap;startSize=30;fontSize=13;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#f2f7fd;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="mods">
+          <mxGeometry x="1720" y="40" width="150" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="m_security_desc" value="сканы секретов и зависимостей" style="text;html=1;whiteSpace=wrap;fontSize=10;align=left;verticalAlign=top;fontColor=#444444;spacing=2;" vertex="1" parent="m_security">
+          <mxGeometry x="10" y="40" width="130" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m_security_contract" value="&lt;b&gt;контракт&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;security&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#b9d3f0;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_security">
+          <mxGeometry x="10" y="380" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="m_observability" value="&lt;font face=&quot;Courier New&quot;&gt;observability&lt;/font&gt;" style="swimlane;html=1;whiteSpace=wrap;startSize=30;fontSize=13;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#f2f7fd;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="mods">
+          <mxGeometry x="1880" y="40" width="180" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="m_observability_desc" value="алерты, телеметрия, выгрузка журнала" style="text;html=1;whiteSpace=wrap;fontSize=10;align=left;verticalAlign=top;fontColor=#444444;spacing=2;" vertex="1" parent="m_observability">
+          <mxGeometry x="10" y="40" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m_observability_contract" value="&lt;b&gt;контракт&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;observability&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#b9d3f0;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_observability">
+          <mxGeometry x="10" y="380" width="160" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="m_methodology" value="&lt;font face=&quot;Courier New&quot;&gt;methodology&lt;/font&gt;" style="swimlane;html=1;whiteSpace=wrap;startSize=30;fontSize=13;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#f2f7fd;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="mods">
+          <mxGeometry x="2070" y="40" width="420" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="m_methodology_desc" value="процессы разработки вендоров: действие &lt;font face=&quot;Courier New&quot;&gt;detect&lt;/font&gt;, процедуры шагов &lt;font face=&quot;Courier New&quot;&gt;plan&lt;/font&gt; и &lt;font face=&quot;Courier New&quot;&gt;implement&lt;/font&gt;. Ядро о вендоре не знает" style="text;html=1;whiteSpace=wrap;fontSize=10;align=left;verticalAlign=top;fontColor=#444444;spacing=2;" vertex="1" parent="m_methodology">
+          <mxGeometry x="10" y="40" width="400" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m_methodology_contract" value="&lt;b&gt;контракт&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;methodology&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#b9d3f0;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_methodology">
+          <mxGeometry x="10" y="380" width="400" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="x_methodology_speckit" value="&lt;font face=&quot;Courier New&quot;&gt;methodology.speckit&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_methodology">
+          <mxGeometry x="30" y="130" width="220" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="x_methodology_superpowers" value="&lt;font face=&quot;Courier New&quot;&gt;methodology.superpowers&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_methodology">
+          <mxGeometry x="30" y="170" width="220" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="x_methodology_openspec" value="&lt;font face=&quot;Courier New&quot;&gt;methodology.openspec&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;после 2.0.0&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;dashed=1;" vertex="1" parent="m_methodology">
+          <mxGeometry x="30" y="210" width="220" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="core" value="Ядро: механизм без правил поведения, не знает имен модулей" style="swimlane;html=1;whiteSpace=wrap;startSize=30;fontSize=14;fontStyle=1;fillColor=#e1d5e7;strokeColor=#9673a6;swimlaneFillColor=#f6f0f9;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1050" width="2530" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="core_api" value="&lt;b&gt;&lt;font face=&quot;Courier New&quot;&gt;core.api&lt;/font&gt;&lt;/b&gt; - единственный импорт встроенных модулей и расширений" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d4bfdf;strokeColor=#9673a6;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="core">
+          <mxGeometry x="20" y="40" width="2490" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="c_0" value="&lt;b&gt;Исполнитель workflow&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;шаги, переходы, статусы шага, лимит итераций, возобновление; контракт шага, контекст шага из реестра проекта&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#e1d5e7;strokeColor=#9673a6;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="core">
+          <mxGeometry x="20" y="120" width="290" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="c_1" value="&lt;b&gt;Механизм приемки и гейтов&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;вид гейта, вызов API гейтов модуля, приемка шага, лимиты&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#e1d5e7;strokeColor=#9673a6;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="core">
+          <mxGeometry x="330" y="120" width="290" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="c_2" value="&lt;b&gt;Журнал и адаптер событий&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;база задачи SQLite: события и длинные тексты; подписчики&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#e1d5e7;strokeColor=#9673a6;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="core">
+          <mxGeometry x="640" y="120" width="290" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="c_3" value="&lt;b&gt;Диспетчер хуков&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;общие события хуков, правила хуков модулей; вне запуска молчит&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#e1d5e7;strokeColor=#9673a6;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="core">
+          <mxGeometry x="950" y="120" width="290" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="c_4" value="&lt;b&gt;Загрузчик модулей&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;обходит каталоги и читает &lt;font face=&quot;Courier New&quot;&gt;module.json&lt;/font&gt;, &lt;font face=&quot;Courier New&quot;&gt;extension.json&lt;/font&gt;&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#e1d5e7;strokeColor=#9673a6;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="core">
+          <mxGeometry x="1260" y="120" width="290" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="c_5" value="&lt;b&gt;CLI&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;разбор команд и общие команды: &lt;font face=&quot;Courier New&quot;&gt;run&lt;/font&gt;, &lt;font face=&quot;Courier New&quot;&gt;config&lt;/font&gt;, &lt;font face=&quot;Courier New&quot;&gt;report&lt;/font&gt;, &lt;font face=&quot;Courier New&quot;&gt;next&lt;/font&gt;, &lt;font face=&quot;Courier New&quot;&gt;resume&lt;/font&gt;, &lt;font face=&quot;Courier New&quot;&gt;doctor&lt;/font&gt;, &lt;font face=&quot;Courier New&quot;&gt;sync&lt;/font&gt;, &lt;font face=&quot;Courier New&quot;&gt;log&lt;/font&gt;; регистрирует команды, которые объявили модули&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#e1d5e7;strokeColor=#9673a6;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="core">
+          <mxGeometry x="1570" y="120" width="290" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="c_6" value="&lt;b&gt;Конфиг&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;слои: проект, машина, локальный; схема, &lt;font face=&quot;Courier New&quot;&gt;checks&lt;/font&gt;, &lt;font face=&quot;Courier New&quot;&gt;workflows&lt;/font&gt;&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#e1d5e7;strokeColor=#9673a6;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="core">
+          <mxGeometry x="1880" y="120" width="290" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="c_7" value="&lt;b&gt;Лаунчер и кеш выпусков&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;&lt;font face=&quot;Courier New&quot;&gt;ah&lt;/font&gt; в &lt;font face=&quot;Courier New&quot;&gt;PATH&lt;/font&gt;, выпуск из &lt;font face=&quot;Courier New&quot;&gt;.ah/lock.json&lt;/font&gt; в кеше машины&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#e1d5e7;strokeColor=#9673a6;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="core">
+          <mxGeometry x="2190" y="120" width="290" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="caption" value="&lt;b&gt;Ядро не знает имен модулей&lt;/b&gt;: загрузчик находит модули и расширения по каталогам, новый модуль - новый каталог.&lt;br&gt;&lt;b&gt;Workflow зовет действие модуля, а не расширение&lt;/b&gt;: замена GitHub на GitLab или Cursor на Claude Code не трогает ни ядро, ни workflows.&lt;br&gt;&lt;b&gt;Гейты принадлежат модулям, расширениям и workflow&lt;/b&gt;: ядро дает механизм приемки, модуль запускает гейты своих расширений. Правил поведения в ядре нет: правила - собственность проекта, методология - процесс вендора.&lt;br&gt;&lt;b&gt;Команды CLI модулей объявляет модуль&lt;/b&gt; (&lt;font face=&quot;Courier New&quot;&gt;ah hook&lt;/font&gt;, &lt;font face=&quot;Courier New&quot;&gt;ah mcp&lt;/font&gt;, &lt;font face=&quot;Courier New&quot;&gt;ah check&lt;/font&gt;, &lt;font face=&quot;Courier New&quot;&gt;ah ci&lt;/font&gt;), ядро их регистрирует. &lt;font face=&quot;Courier New&quot;&gt;ah sync&lt;/font&gt; - команда ядра: вызывает действие &lt;font face=&quot;Courier New&quot;&gt;sync&lt;/font&gt; каждого подключенного модуля." style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#ffffff;strokeColor=#666666;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1370" width="1300" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="legend" value="Обозначения" style="swimlane;html=1;whiteSpace=wrap;startSize=26;fontSize=12;fontStyle=1;fillColor=#f5f5f5;strokeColor=#666666;swimlaneFillColor=#fafafa;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="1">
+          <mxGeometry x="1380" y="1370" width="900" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_a0" value="" style="ellipse;fillColor=#333333;strokeColor=none;" vertex="1" parent="legend">
+          <mxGeometry x="20" y="50" width="10" height="10" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_b0" value="" style="ellipse;fillColor=none;strokeColor=none;" vertex="1" parent="legend">
+          <mxGeometry x="110" y="50" width="10" height="10" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_t0" value="импорт кода: расширение, контракт модуля, &lt;font face=&quot;Courier New&quot;&gt;core.api&lt;/font&gt;" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=middle;fontColor=#333333;spacing=2;" vertex="1" parent="legend">
+          <mxGeometry x="130" y="40" width="380" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_a1" value="" style="ellipse;fillColor=#333333;strokeColor=none;" vertex="1" parent="legend">
+          <mxGeometry x="20" y="80" width="10" height="10" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_b1" value="" style="ellipse;fillColor=none;strokeColor=none;" vertex="1" parent="legend">
+          <mxGeometry x="110" y="80" width="10" height="10" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_t1" value="шаг workflow зовет действие модуля" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=middle;fontColor=#333333;spacing=2;" vertex="1" parent="legend">
+          <mxGeometry x="130" y="70" width="380" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_a2" value="" style="ellipse;fillColor=#333333;strokeColor=none;" vertex="1" parent="legend">
+          <mxGeometry x="20" y="110" width="10" height="10" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_b2" value="" style="ellipse;fillColor=none;strokeColor=none;" vertex="1" parent="legend">
+          <mxGeometry x="110" y="110" width="10" height="10" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_t2" value="ядро исполняет workflow" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=middle;fontColor=#333333;spacing=2;" vertex="1" parent="legend">
+          <mxGeometry x="130" y="100" width="380" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_a3" value="" style="ellipse;fillColor=#333333;strokeColor=none;" vertex="1" parent="legend">
+          <mxGeometry x="20" y="140" width="10" height="10" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_b3" value="" style="ellipse;fillColor=none;strokeColor=none;" vertex="1" parent="legend">
+          <mxGeometry x="110" y="140" width="10" height="10" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_t3" value="чтение файла проекта" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=middle;fontColor=#333333;spacing=2;" vertex="1" parent="legend">
+          <mxGeometry x="130" y="130" width="380" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_0" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#e1d5e7;strokeColor=#9673a6;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="legend">
+          <mxGeometry x="540" y="40" width="30" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_t0" value="ядро" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=middle;fontColor=#333333;spacing=2;" vertex="1" parent="legend">
+          <mxGeometry x="580" y="40" width="300" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_1" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fff2cc;strokeColor=#d6b656;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="legend">
+          <mxGeometry x="540" y="70" width="30" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_t1" value="workflow" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=middle;fontColor=#333333;spacing=2;" vertex="1" parent="legend">
+          <mxGeometry x="580" y="70" width="300" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_2" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="legend">
+          <mxGeometry x="540" y="100" width="30" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_t2" value="модуль и контракт" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=middle;fontColor=#333333;spacing=2;" vertex="1" parent="legend">
+          <mxGeometry x="580" y="100" width="300" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_3" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffe6cc;strokeColor=#d79b00;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="legend">
+          <mxGeometry x="540" y="130" width="30" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_t3" value="гейт" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=middle;fontColor=#333333;spacing=2;" vertex="1" parent="legend">
+          <mxGeometry x="580" y="130" width="300" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_4" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#d5e8d4;strokeColor=#82b366;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="legend">
+          <mxGeometry x="540" y="160" width="30" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_t4" value="файл проекта" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=middle;fontColor=#333333;spacing=2;" vertex="1" parent="legend">
+          <mxGeometry x="580" y="160" width="300" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_x" value="&lt;font face=&quot;Courier New&quot;&gt;ext.name&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=10;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="legend">
+          <mxGeometry x="540" y="190" width="100" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_xt" value="расширение" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=middle;fontColor=#333333;spacing=2;" vertex="1" parent="legend">
+          <mxGeometry x="650" y="190" width="200" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_x2" value="&lt;font face=&quot;Courier New&quot;&gt;ext.name&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=10;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;dashed=1;" vertex="1" parent="legend">
+          <mxGeometry x="540" y="220" width="100" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_xt2" value="расширение после 2.0.0" style="text;html=1;whiteSpace=wrap;fontSize=11;align=left;verticalAlign=middle;fontColor=#333333;spacing=2;" vertex="1" parent="legend">
+          <mxGeometry x="650" y="220" width="200" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="e_reg_files" value="указатель: путь, маски, категория, хеш" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#82b366;dashed=1;dashPattern=2 3;strokeWidth=1.5;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="f_registry" target="f_files">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="i_x_git_github" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0625;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="x_git_github" target="m_git_contract">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="80" y="665.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="i_x_git_gitlab" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0625;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="x_git_gitlab" target="m_git_contract">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="80" y="705.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="i_x_tracker_github_issues" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0526;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="x_tracker_github_issues" target="m_tracker_contract">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="270" y="665.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="i_x_tracker_gitlab_issues" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0526;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="x_tracker_gitlab_issues" target="m_tracker_contract">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="270" y="705.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="i_x_tracker_jira" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0526;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="x_tracker_jira" target="m_tracker_contract">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="270" y="745.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="i_x_agents_cursor" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0476;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="x_agents_cursor" target="m_agents_contract">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="490" y="665.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="i_x_agents_claude_code" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0476;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="x_agents_claude_code" target="m_agents_contract">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="490" y="705.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="i_x_agents_codex" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0476;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="x_agents_codex" target="m_agents_contract">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="490" y="745.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="i_x_stack_dotnet" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0769;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="x_stack_dotnet" target="m_stack_contract">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="730" y="665.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="i_x_stack_node" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0769;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="x_stack_node" target="m_stack_contract">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="730" y="705.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="i_x_cicd_github_actions" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0588;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="x_cicd_github_actions" target="m_cicd_contract">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="890" y="665.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="i_x_cicd_gitlab_ci" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0588;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="x_cicd_gitlab_ci" target="m_cicd_contract">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="890" y="705.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="i_x_environments_linux" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0556;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="x_environments_linux" target="m_environments_contract">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1090" y="665.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="i_x_environments_windows" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0556;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="x_environments_windows" target="m_environments_contract">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1090" y="715.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="i_x_notify_slack" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0769;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="x_notify_slack" target="m_notify_contract">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1300" y="665.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="i_x_notify_change_comment" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0769;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="x_notify_change_comment" target="m_notify_contract">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1300" y="710.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="i_x_methodology_speckit" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0417;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="x_methodology_speckit" target="m_methodology_contract">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2290" y="665.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="i_x_methodology_superpowers" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0417;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="x_methodology_superpowers" target="m_methodology_contract">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2290" y="715.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="i_x_methodology_openspec" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0417;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="x_methodology_openspec" target="m_methodology_contract">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2290" y="765.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="i_m_git_contract" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.0361;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="m_git_contract" target="core_api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="i_m_tracker_contract" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.1185;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="m_tracker_contract" target="core_api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="i_m_agents_contract" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.2108;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="m_agents_contract" target="core_api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="i_m_stack_contract" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.2912;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="m_stack_contract" target="core_api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="i_m_cicd_contract" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.3635;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="m_cicd_contract" target="core_api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="i_m_environments_contract" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.4458;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="m_environments_contract" target="core_api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="i_m_notify_contract" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5201;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="m_notify_contract" target="core_api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="i_m_tools_contract" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.6486;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="m_tools_contract" target="core_api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="i_m_docs_contract" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.7129;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="m_docs_contract" target="core_api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="i_m_security_contract" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.7771;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="m_security_contract" target="core_api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="i_m_observability_contract" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.8474;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="m_observability_contract" target="core_api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="i_m_methodology_contract" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.9398;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="m_methodology_contract" target="core_api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_call" value="шаг зовет действие модуля (&lt;font face=&quot;Courier New&quot;&gt;git.open-change&lt;/font&gt;), а не расширение" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;dashed=1;dashPattern=8 4;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.251;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="p_review" target="mods">
+          <mxGeometry relative="1" as="geometry" x="0.62" y="0" />
+        </mxCell>
+        <mxCell id="e_exec" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#9673a6;dashed=1;dashPattern=8 4;strokeWidth=1.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="c_0" target="pipes">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="20" y="1225.0" />
+              <mxPoint x="20" y="250.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_registry" value="ядро читает реестр" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#82b366;dashed=1;dashPattern=2 3;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="f_registry" target="c_0">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2075.0" y="430" />
+              <mxPoint x="2550" y="430" />
+              <mxPoint x="2550" y="665.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_lock" value="читает" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#82b366;dashed=1;dashPattern=2 3;strokeWidth=1.5;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="f_lock" target="c_7">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2600" y="325.0" />
+              <mxPoint x="2600" y="1225.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_manifest" value="читает" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#82b366;dashed=1;dashPattern=2 3;strokeWidth=1.5;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="f_manifest" target="c_6">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2425.0" y="100" />
+              <mxPoint x="2630" y="100" />
+              <mxPoint x="2630" y="1330" />
+              <mxPoint x="2065.0" y="1330" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="lg_e0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;strokeWidth=1.5;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="lg_a0" target="lg_b0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#333333;dashed=1;dashPattern=8 4;strokeWidth=1.5;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="lg_a1" target="lg_b1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#9673a6;dashed=1;dashPattern=8 4;strokeWidth=1.5;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="lg_a2" target="lg_b2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#333333;strokeColor=#82b366;dashed=1;dashPattern=2 3;strokeWidth=1.5;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="lg_a3" target="lg_b3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

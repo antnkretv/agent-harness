@@ -1,0 +1,26 @@
+{
+  "id": "cicd.gitlab-ci",
+  "implements": "cicd",
+  "description": "GitLab CI with the ah check job and a trusted .gitlab/ci/ah-run.yml for triggers",
+  "detect": {"files": [".gitlab-ci.yml"]},
+  "settings": {
+    "image":    {"type": "string", "description": "Kit job image with uv and git"},
+    "schedule": {"type": "string", "default": "*/10 * * * *", "description": "Cron for schedule triggers"}
+  },
+  "actions": ["init", "sync", "context", "annotate", "get-checks", "run-job", "dispatch", "logs"],
+  "files": [
+    {"path": ".gitlab-ci.yml", "by": "init", "when": "project has no CI of its own"},
+    {"path": ".gitlab/ci/ah-run.yml", "by": "sync", "when": "config.cicd.triggers"}
+  ],
+  "gates": {
+    "ci-shell": {"run": "gates/ci_shell.py", "format": "sarif", "presets": ["recommended"], "description": "CI script blocks do not interpolate untrusted input"},
+    "ci-names": {"run": "gates/ci_names.py", "format": "sarif", "description": "CI job names"}
+  },
+  "doctor": {
+    "ci-step":            {"description": "The ah check job is in the project .gitlab-ci.yml"},
+    "include":            {"description": ".gitlab-ci.yml includes .gitlab/ci/ah-run.yml when triggers are set"},
+    "run-drift":          {"description": ".gitlab/ci/ah-run.yml matches triggers"},
+    "protected-branches": {"description": "Branches matching git release-branch and hotfix-branch are protected"},
+    "schedule":           {"description": "Schedule for schedule triggers exists"}
+  }
+}
