@@ -1,0 +1,14 @@
+{
+  "id": "methodology.superpowers",
+  "implements": "methodology",
+  "description": "Superpowers agent plugin development process",
+  "detect": {"action": "detect"},
+  "actions": ["detect"],
+  "procedures": {
+    "plan":      {"prompt": "prompts/plan.md"},
+    "implement": {"prompt": "prompts/implement.md", "requires": "plan"}
+  },
+  "capabilities": {
+    "writes": []
+  }
+}

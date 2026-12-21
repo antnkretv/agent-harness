@@ -1,0 +1,66 @@
+{
+  "id": "agents.cursor",
+  "implements": "agents",
+  "description": "Cursor for IDE and CI",
+  "detect": {},
+  "settings": {
+    "apiKey": {"type": "string", "secret": true, "env": "CURSOR_API_KEY", "description": "Agent key for headless mode in CI"},
+    "model":  {"type": "string", "description": "Headless mode model"}
+  },
+  "actions": ["parse-hook", "render-hook", "run", "transcript", "permissions", "capture-plan"],
+  "tools": {
+    "cursor-agent": {"version": "<pin>"}
+  },
+  "versions": "<checked in stage 0>",
+  "capabilities": {
+    "plan": {
+      "session":  {"enter": "session Plan mode", "capture": "session plan file"},
+      "headless": ["--mode", "plan"]
+    },
+    "parallel": true,
+    "hooks": {
+      "userFile": "~/.cursor/hooks.json",
+      "sessionField": "conversation_id",
+      "events": {
+        "session.start":  ["sessionStart"],
+        "session.end":    ["sessionEnd"],
+        "prompt.submit":  ["beforeSubmitPrompt"],
+        "tool.before":    ["beforeShellExecution", "beforeMCPExecution"],
+        "tool.after":     ["afterShellExecution", "afterMCPExecution", "afterFileEdit"],
+        "file.read":      ["beforeReadFile"],
+        "stop":           ["stop"],
+        "subagent.start": ["subagentStart"],
+        "subagent.stop":  ["subagentStop"],
+        "compact.before": ["preCompact"]
+      },
+      "decisions": {
+        "prompt.submit": ["allow", "deny"],
+        "tool.before":   ["allow", "deny"],
+        "file.read":     ["allow", "deny"],
+        "stop":          ["allow", "continue"]
+      }
+    },
+    "dirs": {
+      "native": ".cursor/",
+      "skills": ".cursor/skills/",
+      "subagents": ".cursor/agents/",
+      "rules": ".cursor/rules/",
+      "readsAgentsDir": false
+    },
+    "formats": {
+      "rule":  {"file": "*.mdc", "frontMatter": ["description", "globs", "alwaysApply"]},
+      "skill": {"file": "SKILL.md", "frontMatter": ["name", "description"]}
+    },
+    "cli": "cursor-agent",
+    "mention": "@cursor"
+  },
+  "files": [
+    {"path": "~/.cursor/hooks.json", "by": "sync"}
+  ],
+  "hooks": {
+    "no-machine-file": {"event": "file.read", "description": "Deny reading the machine file ~/.config/agent-harness/config.yaml"}
+  },
+  "doctor": {
+    "version": {"description": "Cursor version is supported"}
+  }
+}

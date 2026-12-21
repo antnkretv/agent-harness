@@ -1,0 +1,33 @@
+{
+  "id": "stack.dotnet",
+  "implements": "stack",
+  "description": ".NET solutions (.sln and .slnx)",
+  "detect": {"files": ["*.sln", "*.slnx"]},
+  "settings": {
+    "build":        {"type": "string", "default": "dotnet build", "description": "Build"},
+    "test":         {"type": "string", "default": "dotnet test", "description": "Tests"},
+    "format":       {"type": "string", "default": "dotnet format --verify-no-changes", "description": "Format check"},
+    "lint":         {"type": "string", "description": "Linter"},
+    "analyze":      {"type": "string", "description": "Analysis"},
+    "architecture": {"type": "string", "description": "Architecture tests"}
+  },
+  "actions": ["find-apps", "init", "prepare", "facts"],
+  "gates": {
+    "build":                {"run": "settings.build", "format": "sarif", "presets": ["recommended", "minimal"], "description": "Build without diagnostics of any level"},
+    "test":                 {"run": "settings.test", "format": "junit", "presets": ["recommended"], "description": "Tests"},
+    "format":               {"run": "settings.format", "format": "exit-code", "description": "Code format"},
+    "lint":                 {"run": "settings.lint", "format": "sarif", "description": "Linter"},
+    "analyze":              {"run": "settings.analyze", "format": "sarif", "description": "Analysis"},
+    "architecture":         {"run": "settings.architecture", "format": "junit", "description": "Architecture tests"},
+    "diagnostic-integrity": {"run": "gates/diagnostic_integrity.py", "format": "sarif", "presets": ["recommended"], "description": "No diagnostic bypass in MSBuild and no .editorconfig weakening against the base"},
+    "tool-pins":            {"run": "gates/tool_pins.py", "format": "sarif", "description": ".NET SDK version in global.json and central package versions"}
+  },
+  "capabilities": {
+    "servers": {
+      "csharp-ls": {"kind": "lsp", "run": "csharp-ls", "paths": ["**/*.cs"]}
+    }
+  },
+  "tools": {
+    "csharp-ls": {"version": "0.28.0"}
+  }
+}

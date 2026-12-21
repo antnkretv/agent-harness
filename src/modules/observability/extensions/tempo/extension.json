@@ -1,0 +1,11 @@
+{
+  "id": "observability.tempo",
+  "implements": "observability",
+  "description": "Traces via the Tempo HTTP query API",
+  "settings": {
+    "url":   {"type": "string", "required": true, "description": "API URL or Grafana source proxy"},
+    "token": {"type": "string", "secret": true, "env": "OBSERVABILITY_TOKEN", "description": "API access token"}
+  },
+  "actions": ["query"],
+  "capabilities": {"signal": "traces"}
+}

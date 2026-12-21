@@ -1,0 +1,87 @@
+# ah show config в проекте project/github с файлом машины machine/config.yaml и локальным конфигом machine/.ah/config.local.yaml.
+# Источник каждого значения - комментарий: default (умолчание владельца в settings или inputs), project, machine, local.
+# Значения секретов не печатаются, только источник.
+schema: 2                                     # project
+language: ru                                  # project
+mirror: https://mirror.example.com/agent-harness   # machine
+git:
+  use: github                                 # project
+  repo: acme/shop                             # default: git.github, из origin
+  base: develop                               # project
+  url: https://github.com                     # default: git.github
+  token: "***"                                # machine: secrets.projects./home/dev/src/shop.GH_TOKEN
+  commitTitleMax: 72                          # default: git
+  commitBodyWords: 100                        # default: git
+  label: ah                                   # default: git
+  issueTypes: {Bug: fix, Feature: feat}       # default: git
+  commit-title: "${Type}(${Scope})${Breaking}: ${IssueKey} ${Summary}"   # default: git
+  commit-types: [feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert]   # default: git
+  branch-name: "${Flow}/${IssueKeyLower}-${Slug}"   # default: git
+  branch-flows: [feature, bugfix, hotfix, release, chore]   # default: git
+  type-flows: {feat: feature, fix: bugfix}    # default: git
+  release-branch: "release/${Version}"        # default: git
+  hotfix-branch: "hotfix/${Version}"          # default: git
+  back-merge-branch: "back-merge/${Tag}"      # default: git
+tracker:
+  use: github-issues                          # project
+  title: "${Summary}"                         # default: tracker
+agents:
+  - use: claude-code                          # project
+    apiKey: "***"                             # machine: secrets.ANTHROPIC_API_KEY
+  - use: cursor                               # local
+cicd:
+  use: github-actions                         # project
+  runsOn: ubuntu-latest                       # default: cicd.github-actions
+  schedule: "*/10 * * * *"                    # default: cicd.github-actions
+  agent: claude-code                          # default: единственный агент слоя project; CI читает только .ah/config.yaml базовой ветки
+  triggers:
+    review: {"on": label, label: run-review}  # project
+    develop: {"on": mention}                  # project
+security: {use: gitleaks}                     # project
+docs: {use: vale}                             # local
+stack:
+  - path: .                                   # project
+    use: node                                 # project
+    build: npm run build                      # default: stack.node
+    test: npm test                            # default: stack.node
+    lint: npm run lint                        # default: stack.node
+roles:
+  developer: {mode: session}                  # default
+  reviewer: {mode: subagent}                  # local
+  tester: {mode: session}                     # default
+checks:
+  git/commit-format: {ci: true}                           # project
+  git/pr-size: {ci: true, files: 50, lines: 1500}          # project; files, lines - default: git
+  stack.node/build: {ci: true}                             # project
+  stack.node/test: {ci: true}                              # project
+  stack.node/diagnostic-integrity: {on: implement, ci: true}   # project
+  security.gitleaks/secrets: {on: implement, ci: true}     # project
+  cicd.github-actions/ci-shell: {ci: true}                 # project
+  cicd.github-actions/action-pins: {ci: true}              # project
+  docs.vale/prose: {on: implement}                         # local
+tests: {kinds: {}}                            # default: видов нет, тестов по умолчанию нет
+workflows:
+  develop:
+    inputs:                                   # default: workflow develop
+      plan: agent
+      tests: ""
+      worktree: false
+      rounds: "5"
+      parallel: "0"
+      review: local
+      checks: local
+      merge: human
+      link: Closes
+    settings: {findings: same-pr, mergeMethod: squash}   # default: workflow develop
+  release:
+    settings:
+      versionFile: package.json               # project
+      versionField: version                   # default: workflow release
+      main: main                              # default: workflow release
+      mergeMethods: {task: squash, release: merge, back-merge: merge}   # default: workflow release
+engine:
+  limits:
+    maxIterations: 2                          # local, строже default 3
+    sameFinding: 2                            # default: ядро
+    stopContinues: 3                          # default: ядро
+    sameDenial: 3                             # default: ядро
