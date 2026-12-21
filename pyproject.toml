@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agent-harness"
+description = "Agent workflows with acceptance gates for software projects"
+readme = "README.md"
+dynamic = ["version", "requires-python"]
+
+[project.scripts]
+ah = "agent_harness.ah:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "mypy>=1.13"]
+
+[tool.hatch.metadata.hooks.custom]
+
+[tool.hatch.build.targets.wheel]
+only-include = ["src"]
+
+[tool.hatch.build.targets.wheel.sources]
+"src" = "agent_harness"
+
+[tool.hatch.build.targets.sdist]
+only-include = ["src", "hatch_build.py", "README.md"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src"]
+mypy_path = "src"
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = ["--import-mode=importlib"]

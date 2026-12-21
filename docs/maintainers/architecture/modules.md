@@ -305,7 +305,8 @@ agent-harness/                     ветка v2
       adr/                         ADR
       spec/                        соглашения пакета и примеры файлов проекта и машины 2.0.0
   tools/                           сборка выпуска, гейт text-registry для текстов комплекта
-  pyproject.toml                   пакет для PyPI
+  pyproject.toml                   пакет для PyPI: дерево src/ в каталоге agent_harness/, вход ah
+  hatch_build.py                   версия и требование к Python пакета из src/kit.json
   README.md  AGENTS.md  CLAUDE.md  LICENSE
   .github/workflows/               CI самого комплекта: только сборка
 ```
