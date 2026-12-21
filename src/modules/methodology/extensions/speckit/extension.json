@@ -12,7 +12,7 @@
     "implement": {"prompt": "prompts/implement.md", "requires": "plan"}
   },
   "gates": {
-    "spec-tracks": {"run": "gates/spec_tracks.py", "format": "sarif", "paths": ["specs/**"], "description": "Paths of closed specs exist"}
+    "spec-tracks": {"run": "methodology_speckit/gates/spec_tracks.py", "format": "sarif", "paths": ["specs/**"], "description": "Paths of closed specs exist"}
   },
   "capabilities": {
     "writes": [".specify/**", "specs/**"]

@@ -8,7 +8,7 @@
   },
   "actions": [],
   "gates": {
-    "prose": {"run": "gates/prose.py", "format": "sarif", "paths": ["**/*.md"], "description": "Vale over changed Markdown files"}
+    "prose": {"run": "docs_vale/gates/prose.py", "format": "sarif", "paths": ["**/*.md"], "description": "Vale over changed Markdown files"}
   },
   "tools": {
     "vale": {"version": "3.13.0"}

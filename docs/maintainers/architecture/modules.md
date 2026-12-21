@@ -285,9 +285,10 @@ agent-harness/                     ветка v2
         extensions/
           <extension>/
             extension.json
-            <module>_<extension>/  код реализации контракта, подпакет Python; дефис в имени - подчеркивание
+            <module>_<extension>/  весь код расширения, подпакет Python; дефис в имени - подчеркивание
               types.py             свои типы расширения, если есть
-            gates/  hooks/  doctor/   свои гейты, правила хуков и проверки doctor
+              <код реализации контракта>
+              gates/  hooks/  doctor/   свои гейты, правила хуков и проверки doctor
             files/                 файлы, которые расширение ставит в проект или пользователю
             prompts/  templates/  rules/  skills/
   tests/                           тесты нашего кода, дерево как у src/

@@ -19,8 +19,8 @@
     "lint":                 {"run": "settings.lint", "format": "sarif", "description": "Linter"},
     "analyze":              {"run": "settings.analyze", "format": "sarif", "description": "Analysis"},
     "architecture":         {"run": "settings.architecture", "format": "junit", "description": "Architecture tests"},
-    "diagnostic-integrity": {"run": "gates/diagnostic_integrity.py", "format": "sarif", "presets": ["recommended"], "description": "No diagnostic bypass in MSBuild and no .editorconfig weakening against the base"},
-    "tool-pins":            {"run": "gates/tool_pins.py", "format": "sarif", "description": ".NET SDK version in global.json and central package versions"}
+    "diagnostic-integrity": {"run": "stack_dotnet/gates/diagnostic_integrity.py", "format": "sarif", "presets": ["recommended"], "description": "No diagnostic bypass in MSBuild and no .editorconfig weakening against the base"},
+    "tool-pins":            {"run": "stack_dotnet/gates/tool_pins.py", "format": "sarif", "description": ".NET SDK version in global.json and central package versions"}
   },
   "capabilities": {
     "servers": {

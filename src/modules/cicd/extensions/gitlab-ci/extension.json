@@ -13,8 +13,8 @@
     {"path": ".gitlab/ci/ah-run.yml", "by": "sync", "when": "config.cicd.triggers"}
   ],
   "gates": {
-    "ci-shell": {"run": "gates/ci_shell.py", "format": "sarif", "presets": ["recommended"], "description": "CI script blocks do not interpolate untrusted input"},
-    "ci-names": {"run": "gates/ci_names.py", "format": "sarif", "description": "CI job names"}
+    "ci-shell": {"run": "cicd_gitlab_ci/gates/ci_shell.py", "format": "sarif", "presets": ["recommended"], "description": "CI script blocks do not interpolate untrusted input"},
+    "ci-names": {"run": "cicd_gitlab_ci/gates/ci_names.py", "format": "sarif", "description": "CI job names"}
   },
   "doctor": {
     "ci-step":            {"description": "The ah check job is in the project .gitlab-ci.yml"},

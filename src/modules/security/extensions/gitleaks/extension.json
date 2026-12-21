@@ -7,7 +7,7 @@
   },
   "actions": [],
   "gates": {
-    "secrets": {"run": "gates/secrets.py", "format": "sarif", "description": "gitleaks over branch commits and the working tree"}
+    "secrets": {"run": "security_gitleaks/gates/secrets.py", "format": "sarif", "description": "gitleaks over branch commits and the working tree"}
   },
   "tools": {
     "gitleaks": {"version": "8.30.1"}

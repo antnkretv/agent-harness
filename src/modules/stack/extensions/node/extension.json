@@ -18,9 +18,9 @@
     "lint":                 {"run": "settings.lint", "format": "exit-code", "description": "Linter"},
     "format":               {"run": "settings.format", "format": "exit-code", "description": "Code format"},
     "analyze":              {"run": "settings.analyze", "format": "exit-code", "description": "Analysis"},
-    "architecture":         {"run": "gates/boundaries.py", "format": "sarif", "description": "Layer boundaries via eslint-boundaries"},
-    "diagnostic-integrity": {"run": "gates/diagnostic_integrity.py", "format": "sarif", "presets": ["recommended"], "description": "No disable directives in code and no ESLint config weakening against the base"},
-    "tool-pins":            {"run": "gates/tool_pins.py", "format": "sarif", "description": "Node and npm versions are pinned"}
+    "architecture":         {"run": "stack_node/gates/boundaries.py", "format": "sarif", "description": "Layer boundaries via eslint-boundaries"},
+    "diagnostic-integrity": {"run": "stack_node/gates/diagnostic_integrity.py", "format": "sarif", "presets": ["recommended"], "description": "No disable directives in code and no ESLint config weakening against the base"},
+    "tool-pins":            {"run": "stack_node/gates/tool_pins.py", "format": "sarif", "description": "Node and npm versions are pinned"}
   },
   "hooks": {
     "eslint-file": {"event": "tool.after", "description": "Run ESLint with autofix on the changed file"}

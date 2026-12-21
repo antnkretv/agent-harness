@@ -13,9 +13,9 @@
     {"path": ".github/workflows/ah-run.yml", "by": "sync", "when": "config.cicd.triggers"}
   ],
   "gates": {
-    "ci-shell": {"run": "gates/ci_shell.py", "format": "sarif", "presets": ["recommended"], "description": "CI run blocks do not interpolate untrusted input"},
-    "ci-names": {"run": "gates/ci_names.py", "format": "sarif", "description": "CI job and step names"},
-    "action-pins":    {"run": "gates/action_pins.py", "format": "sarif", "presets": ["recommended"], "description": "Third-party actions are pinned by hash"}
+    "ci-shell": {"run": "cicd_github_actions/gates/ci_shell.py", "format": "sarif", "presets": ["recommended"], "description": "CI run blocks do not interpolate untrusted input"},
+    "ci-names": {"run": "cicd_github_actions/gates/ci_names.py", "format": "sarif", "description": "CI job and step names"},
+    "action-pins":    {"run": "cicd_github_actions/gates/action_pins.py", "format": "sarif", "presets": ["recommended"], "description": "Third-party actions are pinned by hash"}
   },
   "doctor": {
     "ci-step":         {"description": "The ah check step is in project CI or ah-check.yml exists"},
