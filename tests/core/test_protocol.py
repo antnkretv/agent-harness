@@ -140,8 +140,8 @@ def test_workflows_start_in_ci_runs_agent_headless(flow, in_project):
     [request] = flow.requests("agents.fake", "run")
     assert request["input"]["role"] == "developer"
     assert request["context"]["source"] == "ci:develop"
-    assert all(e["source"] == "ci:develop" for e in journal.read())
-    assert next(iter(journal.read(types=["core/agent.task.assigned"])))["data"]["mode"] == "headless"
+    assert all(e["source"] == "ci:develop" for e in flow.events())
+    assert flow.data("core/agent.task.assigned")[0]["mode"] == "headless"
 
 
 @pytest.mark.parametrize("change", [

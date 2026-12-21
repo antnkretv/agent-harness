@@ -1,5 +1,5 @@
 {
-  "version":          {"description": "The lock.json release is cached and matches its checksum; no other ah is in PATH"},
+  "version":          {"description": "The lock.json release is cached and its kit/<version>/.sha256 matches lock.json; no other ah is in PATH"},
   "lock":             {"description": "lock.json exists and passes the schema"},
   "config":           {"description": "Every config layer passes the schema and everything it references exists"},
   "layers":           {"description": "Every setting is in a layer allowed to set it"},

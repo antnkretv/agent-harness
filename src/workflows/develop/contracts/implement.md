@@ -4,6 +4,7 @@ id: develop/implement
 report:
   common: [requirements, conflicts, commit]   # общие поля step-report: статус и свидетельство каждого требования, новые расхождения правил, поля коммита
   commands: {type: "list[string]", description: "Выполненные команды проверки, их сверяет agents/evidence-commands, если гейт включен"}
+  registry: {type: list, items: {id: string, file: string, change: "enum[added, changed, removed]"}, description: "Строки реестра требований, которые задевает дифф шага; пусто без методологии с реестром, их сверяет гейт methodology/requirements-registry, если он включен"}
 ---
 
 ## Цель

@@ -4,6 +4,7 @@ id: develop/fix
 report:
   common: [requirements, conflicts, commit]
   findings: {type: list, items: {id: string, resolution: "enum[fixed, rejected]", reason: string, evidence: "list[Evidence]", thread: string, body: string}, description: "Ответ на каждую находку; thread и body - id треда и текст ответа в него, пусто у находки без треда"}   # вывод: поля thread и body
+  registry: {type: list, items: {id: string, file: string, change: "enum[added, changed, removed]"}, description: "Строки реестра требований, которые задевает дифф шага; пусто без методологии с реестром, их сверяет гейт methodology/requirements-registry, если он включен"}
 ---
 
 ## Цель

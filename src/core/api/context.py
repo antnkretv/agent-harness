@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from .types import StepContext
 
 
+# вне запуска - NoRun
 def current() -> StepContext:
     """Returns the context of the current run step."""
     raise NotImplementedError
@@ -16,7 +17,7 @@ def diff(base: str | None = None) -> list[str]:
     raise NotImplementedError
 
 
-# name - <владелец>/<имя>; порядок поиска: проект, методология, расширение, модуль, workflow, ядро
+# name - <владелец>/<имя>; порядок поиска: проект, методология, расширение, модуль, workflow, ядро; нет - TemplateMissing
 def render(name: str, values: Mapping[str, str]) -> str:
     """Renders a template with ${Name} substitution."""
     raise NotImplementedError

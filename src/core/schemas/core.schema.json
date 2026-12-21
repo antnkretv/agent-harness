@@ -27,13 +27,31 @@
         "usage": {"type": "string"},
         "description": {"type": "string"},
         "runner": {"enum": ["launcher", "latest", "lock"], "description": "Who runs the command: the launcher itself, the latest cached release or the lock.json release."},
+        "taskLock": {"type": "boolean", "default": false, "description": "Takes the task lock: waits up to engine.limits.lockWait seconds, then refuses with 3; commands without it do not take the lock."},
         "human": {"type": "boolean", "default": false, "description": "Human command: the prompt.submit handler runs it from a message; agents do not call it."},
         "args": {
           "type": "object",
           "propertyNames": {"pattern": "^(--)?([a-z][a-z0-9-]*|<[a-z][a-z0-9-]*>)$"},
           "additionalProperties": {"$ref": "#/$defs/arg"}
         },
+        "questions": {
+          "type": "object",
+          "description": "Core questions of ah init by id; settings with ask come as <owner>.<name>, module questions from their init action as <module>.<question>.",
+          "propertyNames": {"pattern": "^[a-z][a-z0-9-]*$"},
+          "additionalProperties": {"$ref": "#/$defs/question"}
+        },
         "exit": {"type": "array", "items": {"type": "integer", "minimum": 0}, "uniqueItems": true, "minItems": 1, "description": "Codes from exitCodes the command may return."}
+      }
+    },
+    "question": {
+      "type": "object",
+      "required": ["text"],
+      "additionalProperties": false,
+      "properties": {
+        "text": {"type": "string"},
+        "options": {"type": "array", "items": {"type": "string"}, "minItems": 1, "uniqueItems": true},
+        "module": {"type": "string", "description": "The answer is an extension name of this module; none is allowed only when the default is none."},
+        "default": {"type": "string", "description": "Answer without a terminal and without --answer; no default means the answer is required."}
       }
     },
     "arg": {

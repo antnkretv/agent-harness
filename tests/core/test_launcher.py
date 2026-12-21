@@ -1,8 +1,12 @@
 """Launcher: release from lock.json in the machine cache, kit.json and lock.json schemas, ah install."""
 
 import json
+import shutil
+import sys
 
 import pytest
+
+SYSTEM = {"linux": "linux", "darwin": "macos", "win32": "windows"}.get(sys.platform, sys.platform)
 
 
 def test_lock_is_found_from_a_subdirectory(project, kit):
@@ -34,14 +38,17 @@ def test_lock_outside_schema_is_invalid_configuration(project, lock):
 
 
 @pytest.mark.parametrize("kit_json", [
-    {"version": "7.7.7", "python": ">=99.0", "schema": 2},
-    {"version": "7.7.7", "python": "3.11", "schema": 2},
-    {"version": "7.7.7", "schema": 2},
+    {"python": ">=99.0"},
+    {"python": "3.11"},
+    {"python": None},
+    {"platforms": None},
+    {"platforms": sorted({"linux", "macos", "windows"} - {SYSTEM})},
 ])
-def test_cached_release_with_unusable_kit_json_cannot_run(project, kit_json):
+def test_cached_release_with_unusable_kit_json_cannot_run(project, kit, kit_json):
     release = project.machine.cache / "kit" / "7.7.7"
-    release.mkdir(parents=True)
-    (release / "kit.json").write_text(json.dumps(kit_json), encoding="utf-8")
+    shutil.copytree(project.machine.cache / "kit" / kit["version"], release)
+    fields = {**kit, "version": "7.7.7", **kit_json}
+    (release / "kit.json").write_text(json.dumps({k: v for k, v in fields.items() if v is not None}), encoding="utf-8")
     project.lock(kit="7.7.7")
     assert project.ah("next").refused(3)
 

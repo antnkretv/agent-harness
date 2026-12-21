@@ -112,7 +112,7 @@
       "properties": {
         "limits": {
           "type": "object",
-          "description": "Loop protection limits; exceeding one blocks the run.",
+          "description": "Engine limits: exceeding a loop protection limit blocks the run; lockWait bounds the wait for the task lock.",
           "additionalProperties": false,
           "properties": {
             "maxIterations": {
@@ -138,6 +138,12 @@
               "minimum": 1,
               "default": 3,
               "description": "Consecutive repeats of the same tool.before hook denial."
+            },
+            "lockWait": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 60,
+              "description": "Seconds a taskLock command waits for the task lock before refusing with 3."
             }
           }
         }

@@ -35,12 +35,12 @@ cicd:
   schedule: "*/10 * * * *"                    # default: cicd.github-actions
   agent: claude-code                          # default: единственный агент слоя project; CI читает только .ah/config.yaml базовой ветки
   triggers:
-    review: {"on": label, label: run-review}  # project
-    develop: {"on": mention}                  # project
+    review: {on: label, label: run-review}    # project
+    develop: {on: mention}                    # project
 security: {use: gitleaks}                     # project
 docs: {use: vale}                             # local
 stack:
-  - path: .                                   # project
+  - dir: .                                    # project
     use: node                                 # project
     build: npm run build                      # default: stack.node
     test: npm test                            # default: stack.node
@@ -85,3 +85,4 @@ engine:
     sameFinding: 2                            # default: ядро
     stopContinues: 3                          # default: ядро
     sameDenial: 3                             # default: ядро
+    lockWait: 60                              # default: ядро

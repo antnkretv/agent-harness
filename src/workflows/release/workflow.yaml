@@ -10,12 +10,12 @@ inputs:
   rc:          {type: boolean, default: false, description: Prerelease vX.Y.Z-rc.N at the head of the current release or hotfix branch}
   environment: {type: string, default: "", description: Environment for the deploy step}   # пусто - без деплоя
 
-# вывод: разделы settings и events в workflow.yaml; ah init спрашивает versionFile и versionField
+# вывод: разделы settings и events в workflow.yaml; ah init спрашивает настройки с ask: release.versionFile и release.versionField
 settings:
   main:         {type: string, default: main, description: gitflow main branch}   # вывод: имя и умолчание
-  versionFile:  {type: string, default: "", description: Version file}   # пусто - версия только в тегах
+  versionFile:  {type: string, default: "", ask: true, description: Version file}   # пусто - версия только в тегах
   # путь через точки в .json, иначе regex с одной группой
-  versionField: {type: string, default: version, description: Version field}   # вывод: умолчание
+  versionField: {type: string, default: version, ask: true, description: Version field}   # вывод: умолчание
   mergeMethods: {type: map, default: {task: squash, release: merge, back-merge: merge}, description: Merge method by branch role}
 
 events:

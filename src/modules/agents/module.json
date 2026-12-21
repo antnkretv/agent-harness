@@ -18,19 +18,14 @@
     }
   },
 
-  "commands": {
-    "hook": {"usage": "ah hook <agent> <event>", "action": "hook", "description": "Agent hook entry point"}
-  },
-
   "actions": {
-    "hook":         {"in": "HookCall", "out": "HookReply", "by": "module", "description": "Translate a hook call to a common event, dispatch it and return the reply in the agent format"},
     "parse-hook":   {"in": "HookCall", "out": "HookIn", "by": "extension", "description": "Convert the agent format to a common event"},
     "render-hook":  {"in": "RenderHookIn", "out": "HookReply", "by": "extension", "description": "Convert a common decision to the agent format and exit code"},
     "run":          {"in": "RunIn", "out": "RunOut", "by": "extension", "description": "Run the agent CLI in headless mode"},
     "transcript":   {"in": "TranscriptIn", "out": "TranscriptOut", "by": "extension", "description": "Return session tool and subagent calls in a common form with model usage"},
     "permissions":  {"in": "PermissionsIn", "out": "PermissionsOut", "by": "extension", "description": "Translate role permissions into an agent file or CLI arguments"},
     "capture-plan": {"in": "CapturePlanIn", "out": "CapturePlanOut", "by": "extension", "description": "Capture the plan from the native planning mode"},
-    "sync":         {"in": "SyncIn", "out": "SyncOut", "by": "module", "description": "Lay out ah-* files and hook entries in the user hooks file"}
+    "sync":         {"in": "SyncIn", "out": "SyncOut", "by": "module", "description": "Lay out ah-* files, a run skill ah-<workflow> from a template for each kit and project workflow with skill: true, and hook entries in the user hooks file"}
   },
 
   "events": {

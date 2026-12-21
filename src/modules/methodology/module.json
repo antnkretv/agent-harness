@@ -10,6 +10,9 @@
     "detect": {"in": "DetectIn", "out": "DetectOut", "by": "extension", "description": "Report whether the methodology is available for the step agent and why not"},
     "init":   {"in": "InitIn", "out": "InitOut", "by": "extension", "description": "Return questions, files and findings for ah init"}
   },
+  "gates": {
+    "requirements-registry": {"run": "gates/requirements_registry.py", "format": "sarif", "description": "Requirements registry rows the step diff touches are named in the registry field of the step report"}
+  },
   "doctor": {
     "local-writes-git": {"description": "Methodology of a local-layer step does not write to git"}
   }

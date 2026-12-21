@@ -13,7 +13,7 @@
 ```text
 src/core/schemas/                      JSON Schema форматов файлов
 src/core/api/                          core.api: types.py и функции по темам
-src/kit.json                           версия выпуска, Python, схемы
+src/kit.json                           версия выпуска, Python, системы, схемы
 src/core/                              commands.json, events.json, hooks.json, doctor.json
 src/modules/<m>/                       module.json, types.py, templates/, extensions/<e>/extension.json и files/
 src/workflows/<w>/                     workflow.yaml, contracts/<шаг>.md и templates/<имя>.md
@@ -50,6 +50,7 @@ docs/maintainers/spec/machine/         файл машины, локальный
 
 - Типы пакета лежат в `types.py` в его корне: `core/api/types.py`, `modules/<m>/types.py`, `modules/<m>/extensions/<e>/<m>_<e>/types.py`. Функции - в модулях пакета, `core/api/<тема>.py`.
 - Весь код встроенного расширения, включая `gates/`, `hooks/` и `doctor/`, - подпакет `<m>_<e>` в каталоге расширения, дефис заменяется подчеркиванием: `modules/agents/extensions/claude-code/agents_claude_code/`. Пути `run` гейтов расширения идут от его каталога: `cicd_gitlab_ci/gates/ci_shell.py`. Имя подпакета уникально среди имен верхнего уровня, поэтому mypy проверяет `src/` одним вызовом.
+- Файл гейта на Python экспортирует функцию `gate`, правило хука - файл `hooks/<имя>.py` с функцией `rule`, дефис в имени заменяется подчеркиванием. Сигнатуры - `Gate` и `HookRule` в `core/api/types.py`. Каталог кода владельца: у ядра `core/`, у модуля `modules/<m>/`, у встроенного расширения подпакет `<m>_<e>/`, у своего расширения и workflow - их каталог. Правило хука своего расширения - файл Python при любом языке его `run`, ядро загружает его в своем процессе.
 - Внутри подпакета импорты относительные, снаружи - `core.api` и `modules.<m>.types`. По имени подпакет импортирует только загрузчик ядра: по пути файла, без каталога расширения в `sys.path`. Тесты расширения получают код через загрузчик ядра.
 - `src/core/api/` - то, что модулям разрешено импортировать.
 - Вход и выход действий - `TypedDict`. Интерфейс расширения - `Protocol` с методом на каждое действие `by: extension` в `types.py` модуля: метод принимает тип `in` и возвращает `ActionResult[<тип out>]`. Необязательное действие - отдельный `Protocol`. Модуль без действий `by: extension` `Protocol` не объявляет.

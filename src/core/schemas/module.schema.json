@@ -165,6 +165,11 @@
         "default": {
           "description": "The only source of the default; ah init writes only differences to the config."
         },
+        "ask": {
+          "type": "boolean",
+          "default": false,
+          "description": "ah init asks the setting as <owner>.<name>, its default comes from default; workflows use it, modules ask through their init action."
+        },
         "required": {
           "type": "boolean",
           "default": false
@@ -368,7 +373,7 @@
     },
     "hooks": {
       "type": "object",
-      "description": "Agent hook rules, active only within a run.",
+      "description": "Agent hook rules, active only within a run. Code: hooks/<name>.py with function rule, see spec/CONVENTIONS.md.",
       "propertyNames": {
         "$ref": "#/$defs/name"
       },

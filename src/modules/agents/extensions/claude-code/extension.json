@@ -53,7 +53,8 @@
       "skill": {"file": "SKILL.md", "frontMatter": ["name", "description"]}
     },
     "cli": "claude",
-    "mention": "@claude"
+    "mention": "@claude",
+    "skillPrefix": "/"
   },
   "files": [
     {"path": "~/.claude/settings.json", "by": "sync"}

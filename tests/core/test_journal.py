@@ -125,9 +125,15 @@ def test_read_other_run_by_id(flow, in_project):
 ])
 def test_emit_checks_declared_type_and_data(flow, in_project, type_, data):
     flow.start()
-    with pytest.raises(Exception) as raised:
+    with pytest.raises(api_types.EventError):
         journal.emit(type_, data)
-    assert not isinstance(raised.value, NotImplementedError)
+
+
+def test_emit_and_read_outside_run_raise_no_run(flow, in_project):
+    with pytest.raises(api_types.NoRun):
+        journal.emit("t-flow/noted", {"text": "x"})
+    with pytest.raises(api_types.NoRun):
+        list(journal.read())
 
 
 def test_emit_masks_secrets(flow, in_project, monkeypatch):

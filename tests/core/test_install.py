@@ -1,9 +1,7 @@
-"""ah init, ah sync, ah doctor and its core checks, scenario.schema.json."""
+"""ah init, ah doctor and its core checks, scenario.schema.json. ah sync is tested with the agents module, stage 5."""
 
 import json
 
-# The cached test release is a copy of src/ without the archive checksum lock.json pins, so core/version may fire.
-CLEAN = {"core/version"}
 E2E = {"tests": {"kinds": {"e2e": {"agent": {"scenarios": "scenarios"}}}}}
 
 
@@ -20,27 +18,47 @@ def test_init_in_set_up_project_keeps_config_and_runs_doctor(project):
     assert result.code in (0, 1)
     assert (project.root / ".ah" / "config.yaml").read_text(encoding="utf-8") == before
     assert result.lines()
-    assert result.findings() <= CLEAN
+    assert not result.findings()
 
 
-def test_sync_agent_adds_extension_to_local_config(project, other_agent):
-    assert project.ah("sync", "--agent", "other").code == 0
-    local = project.root / ".ah" / "config.local.yaml"
-    assert local.exists() and "other" in local.read_text(encoding="utf-8")
-    assert "other" not in (project.root / ".ah" / "config.yaml").read_text(encoding="utf-8")
+ANSWERS = {"mode": "project", "agents": "fake", "tracker": "none", "language": "en", "preset": "minimal",
+           "methodology": "none"}
 
 
-def test_sync_remove_takes_back_what_sync_wrote(project, other_agent):
-    assert project.ah("sync", "--agent", "other").code == 0
-    assert project.ah("sync", "--remove").code == 0
-    local = project.root / ".ah" / "config.local.yaml"
-    assert not local.exists() or "other" not in local.read_text(encoding="utf-8")
+def answers(**extra):
+    return [arg for key, value in {**ANSWERS, **extra}.items() for arg in ("--answer", f"{key}={value}")]
+
+
+def fakes_by_name(bare):
+    """Fake extensions in .ah/extensions/ and an origin on the host git.fake detects: init sees only them."""
+    bare.manifest("git.fake", detect={"remote": "git.example.com"})
+    for name in ("agents.fake", "git.fake"):
+        target = bare.root / ".ah" / "extensions" / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        (bare.root / ".fake-ext" / name).rename(target)
+    bare.git("remote", "add", "origin", "https://git.example.com/x.git")
+
+
+def test_init_with_answers_sets_up_the_project(bare, kit):
+    fakes_by_name(bare)
+    result = bare.ah("init", *answers())
+    assert result.code in (0, 1), result.err
+    ah = bare.root / ".ah"
+    assert (ah / ".gitignore").exists()
+    assert json.loads((ah / "lock.json").read_text(encoding="utf-8"))["kit"] == kit["version"]
+    assert "fake" in (ah / "config.yaml").read_text(encoding="utf-8")
+
+
+def test_init_with_unknown_question_is_invalid_invocation(bare):
+    fakes_by_name(bare)
+    assert bare.ah("init", *answers(**{"no-such-question": "1"})).refused(2)
+    assert not (bare.root / ".ah" / "lock.json").exists()
 
 
 def test_doctor_on_clean_project_has_no_core_findings(project):
     result = project.ah("doctor")
     assert result.lines()
-    assert result.findings() <= CLEAN
+    assert not result.findings()
 
 
 def test_doctor_prints_one_line_per_finding(project):
@@ -52,6 +70,11 @@ def test_doctor_prints_one_line_per_finding(project):
     assert result.code == 1
     assert {"core/gate-coverage", "core/gate-tools"} <= result.findings()
     assert all(sum(w.startswith("core/") for w in line.split()) <= 1 for line in result.lines())
+
+
+def test_cached_release_sum_differing_from_lock_is_version_finding(project, kit):
+    (project.machine.cache / "kit" / kit["version"] / ".sha256").write_text("f" * 64, encoding="utf-8")
+    assert "core/version" in project.ah("doctor").findings()
 
 
 def test_baseline_on_exit_code_format_is_finding(project):

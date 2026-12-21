@@ -22,6 +22,8 @@ import pytest
 
 SRC = Path(__file__).resolve().parents[2] / "src"
 KIT = json.loads((SRC / "kit.json").read_text(encoding="utf-8"))
+# Archive sum of the cached release: kit/<version>/.sha256 and lock.json agree on it.
+SHA256 = "0" * 64
 VERSION: str = KIT["version"]
 LAUNCHER = "import sys; sys.path.insert(0, {src!r}); from ah import main; sys.exit(main())"
 
@@ -81,6 +83,7 @@ AGENTS_FAKE: dict[str, Any] = {
         "dirs": {"native": ".fake-agent/", "skills": ".fake-agent/skills/", "readsAgentsDir": False},
         "formats": {"rule": {"file": "*.md", "frontMatter": []}, "skill": {"file": "SKILL.md", "frontMatter": ["name"]}},
         "cli": "fake-agent",
+        "skillPrefix": "/",
         "mention": "@fake",
     },
 }
@@ -162,6 +165,13 @@ class Machine:
 
     def env(self) -> dict[str, str]:
         env = {k: v for k, v in os.environ.items() if not k.startswith(("AH_", "XDG_", "GIT_"))}
+        # Only python3, git and system programs: an ah from the host or a venv would be core/version "other ah in PATH".
+        bin_dir = self.home / "bin"
+        if not bin_dir.exists():
+            bin_dir.mkdir(parents=True)
+            (bin_dir / "python3").symlink_to(sys.executable)
+            (bin_dir / "git").symlink_to(shutil.which("git") or "/usr/bin/git")
+        env["PATH"] = os.pathsep.join([str(bin_dir), os.defpath])
         env.update(HOME=str(self.home), USERPROFILE=str(self.home), GIT_CONFIG_NOSYSTEM="1",
                    GIT_AUTHOR_NAME="Test", GIT_AUTHOR_EMAIL="test@example.com",
                    GIT_COMMITTER_NAME="Test", GIT_COMMITTER_EMAIL="test@example.com")
@@ -218,7 +228,7 @@ class Project:
         self.write(".ah/config.local.yaml", json.dumps({"schema": KIT["schema"], **data}))
 
     def lock(self, kit: str = VERSION, **fields: Any) -> None:
-        self.write(".ah/lock.json", json.dumps({"kit": kit, "sha256": "0" * 64, "schema": KIT["schema"], **fields}))
+        self.write(".ah/lock.json", json.dumps({"kit": kit, "sha256": SHA256, "schema": KIT["schema"], **fields}))
 
     def workflow(self, name: str, data: Mapping[str, Any], contracts: Iterable[str] = (), commit: bool = True) -> None:
         """Writes a project workflow .ah/workflows/<name>/ with a report contract of common fields per named step."""
@@ -306,17 +316,10 @@ def second_git(bare: Project) -> Path:
 
 
 @pytest.fixture
-def other_agent(bare: Project) -> Path:
-    """Project agent extension agents.other in .ah/extensions/, enabled by name."""
-    path = bare.root / ".ah" / "extensions" / "agents.other"
-    write_extension(path, {**AGENTS_FAKE, "id": "agents.other"})
-    return path
-
-
-@pytest.fixture
 def machine(tmp_path: Path, release: Path) -> Machine:
     m = Machine(tmp_path / "home")
     shutil.copytree(release, m.cache / "kit" / VERSION)
+    (m.cache / "kit" / VERSION / ".sha256").write_text(SHA256, encoding="utf-8")
     return m
 
 
@@ -403,3 +406,32 @@ def reads_gate(project: Project) -> Project:
                    "with": {"role": "developer", "prompt": "t-reads/work"}}],
     }, ["work"])
     return project
+
+
+DENY_SECRET = """\
+def rule(event, run):
+    if event["event"] == "tool.before" and event["input"].get("path") == "secret.txt":
+        return {"decision": "deny", "reason": "secret file"}
+    return None
+"""
+
+REWRITE_OLD = """\
+def rule(event, run):
+    if event["event"] == "tool.before" and event["input"].get("path") == "old.txt":
+        return {"decision": "rewrite", "input": {**event["input"], "path": "new.txt"}}
+    return None
+"""
+
+
+@pytest.fixture
+def ruled(flow: Project) -> Project:
+    """t-flow project whose agents.fake declares hook rules deny-secret and rewrite-old."""
+    path = flow.root / ".fake-ext" / "agents.fake"
+    write_extension(path, {**AGENTS_FAKE, "hooks": {
+        "deny-secret": {"event": "tool.before", "description": "Deny reading secret.txt"},
+        "rewrite-old": {"event": "tool.before", "description": "Point old.txt to new.txt"},
+    }})
+    (path / "hooks").mkdir()
+    (path / "hooks" / "deny_secret.py").write_text(DENY_SECRET, encoding="utf-8")
+    (path / "hooks" / "rewrite_old.py").write_text(REWRITE_OLD, encoding="utf-8")
+    return flow

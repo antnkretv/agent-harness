@@ -40,7 +40,8 @@
       "skill": {"file": "SKILL.md", "frontMatter": ["name", "description"]}
     },
     "cli": "codex",
-    "mention": "@codex"
+    "mention": "@codex",
+    "skillPrefix": "$"
   },
   "files": [
     {"path": "~/.codex/hooks.json", "by": "sync"}

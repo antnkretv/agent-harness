@@ -5,7 +5,7 @@ from core.api.types import ActionResult, InitIn, InitOut
 
 
 class App(TypedDict):
-    path: str                         # каталог приложения от корня репозитория
+    dir: str                          # каталог приложения от корня репозитория
     use: str                          # расширение стека без модуля
     entry: NotRequired[str]           # файл, по которому расширение нашло приложение
 

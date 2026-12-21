@@ -8,7 +8,7 @@
   "additionalProperties": false,
   "properties": {
     "kit": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$"},
-    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Checksum of the release archive."},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Checksum of the release archive; ah install checks it before unpacking and writes it to kit/<version>/.sha256."},
     "schema": {"type": "integer", "minimum": 2, "description": "Project config schema version."}
   }
 }

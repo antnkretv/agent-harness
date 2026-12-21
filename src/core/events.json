@@ -1,5 +1,6 @@
 {
   "run.started":             {"version": 1, "data": "RunStarted", "description": "Run started"},
+  "session.bound":           {"version": 1, "data": "SessionBound", "description": "Agent session bound to the run by its first tool.after"},
   "run.resumed":             {"version": 1, "data": "RunResumed", "description": "Run resumed by a new process"},
   "run.blocked":             {"version": 1, "data": "RunBlocked", "description": "Run is blocked and waits for a human command"},
   "run.unblocked":           {"version": 1, "data": "RunUnblocked", "description": "A human unblocked the run"},

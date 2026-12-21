@@ -216,6 +216,7 @@ GateInput: TypeAlias = AdHocGateInput | StepGateInput
 """Input of a gate written in Python."""
 
 
+# файл гейта из run экспортирует функцию gate с этой сигнатурой
 class Gate(Protocol):
     """Gate written in Python."""
 
@@ -235,14 +236,34 @@ class Sourced(TypedDict):
     file: NotRequired[str]     # файл слоя
 
 
+# предок исключений core.api; комментарий над функцией называет ее исключения
+class ApiError(Exception):
+    """Refusal of a core API call."""
+
+
 # конфиг не проходит схему или слой задает то, что можно только в проекте; код выхода 2
-class ConfigError(Exception):
+class ConfigError(ApiError):
     """Invalid configuration."""
 
 
 # секрета нет ни в окружении, ни в разделе secrets файла машины; отказ с подсказкой ah config set
-class SecretMissing(Exception):
+class SecretMissing(ApiError):
     """Required secret is not set."""
+
+
+# тип события не объявлен или data не проходит схему типа
+class EventError(ApiError):
+    """Event outside its declaration."""
+
+
+# шаблона <владелец>/<имя> нет ни у одного владельца
+class TemplateMissing(ApiError):
+    """Template not found."""
+
+
+# текущий запуск - незаконченный запуск задачи рабочей копии процесса; его нет
+class NoRun(ApiError):
+    """No current run."""
 
 
 # --- context ---
@@ -277,6 +298,7 @@ class StepContext(TypedDict):
     base: str                             # базовая ветка
     branch: str                           # ветка задачи
     workdir: str                          # основной клон или tree/
+    session: NotRequired[str]             # сессия агента, привязанная к запуску
     taskDir: str                          # .ah/worktrees/<ветка>/
     paths: list[str]                      # пути задачи: до implement - из отчета plan, после - из диффа
     prompts: list[str]                    # файлы текста шага: общая часть, контракт, процедура, проверяющие
@@ -359,11 +381,14 @@ class RunStarted(TypedDict):
     issue: NotRequired[str]             # задача трекера
     inputs: dict[str, Any]              # входные параметры
     sources: dict[str, InputsSource]    # источник каждого параметра
-    session: NotRequired[str]           # идентификатор сессии агента
+
+
+class SessionBound(TypedDict):
+    session: str  # идентификатор сессии агента
 
 
 class RunResumed(TypedDict):
-    by: Literal["next", "report", "resume"]  # вызов, который продолжил запуск
+    by: Literal["run", "next", "report", "resume"]  # вызов, который продолжил запуск
 
 
 class RunBlocked(TypedDict):
@@ -503,6 +528,8 @@ class AgentSubagent(TypedDict):
 
 # Расширение agents.* переводит формат агента в эти типы.
 # Правила хуков действуют только внутри запуска: вне его ah hook завершается с кодом 0 и пустым выводом.
+# Исключение - вход в запуск: run-inputs разбирает сообщение со скиллом запуска до ah run, session-bind
+# привязывает сессию ее первым tool.after после core/run.started или core/run.resumed от ah run.
 
 HookEvent = Literal[
     "session.start", "session.end", "prompt.submit", "tool.before", "tool.after",
@@ -603,11 +630,11 @@ class RunView(TypedDict):
 
 # None - правило молчит, итоговое решение сводит диспетчер ядра.
 # Отказ только по структурным полям события - prompt, session, subagent, путь файла;
-# текст команды оболочки в input правило не разбирает.
+# текст команды оболочки в input правило не разбирает. Файл правила и его функция rule - spec/CONVENTIONS.md.
 class HookRule(Protocol):
     """Hook rule of an owner."""
 
-    def __call__(self, event: HookIn, run: RunView) -> HookOut | None: ...
+    def __call__(self, event: HookIn, run: RunView | None) -> HookOut | None: ...  # None - только у run-inputs и session-bind
 
 
 # --- process ---
@@ -711,7 +738,7 @@ class DetectOut(TypedDict):
 # init: вопросы, файлы и находки для ah init.
 
 class Question(TypedDict):
-    id: str                        # ключ ответа в InitIn.answers и ah init --answer
+    id: str                        # ключ без префикса, так он лежит в InitIn.answers; в ah init --answer - <модуль>.<id>
     text: str                      # вопрос человеку
     options: NotRequired[list[str]]  # варианты
     default: NotRequired[str]      # умолчание владельца

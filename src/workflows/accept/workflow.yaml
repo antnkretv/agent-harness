@@ -4,6 +4,7 @@
 # На выходе git.squash: без PR все коммиты ветки схлопываются в один коммит разработки, при открытом PR - коммиты приемки в один коммит приемки. Историю PR до приемки схлопывание не трогает.
 name: accept
 description: Lets a human accept a change and squashes the acceptance commits
+skill: false                                   # зовет только шаг accept workflow develop
 
 inputs:
   branch: {type: string, description: Task branch}

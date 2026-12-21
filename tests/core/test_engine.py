@@ -261,6 +261,7 @@ def test_run_resumes_unfinished_run_of_task(flow):
     assert flow.ah("run", "t-flow").code == 0
     assert len(flow.events("core/run.started")) == started
     assert flow.attempt() == attempt
+    assert flow.data("core/run.resumed")[-1] == {"by": "run"}
 
 
 def test_accept_answers_waiting_step(accepting):
@@ -318,6 +319,18 @@ def test_one_engine_process_per_task_for_next(flow):
     finally:
         run.wait(timeout=60)
     assert (flow.root / "runs").read_text(encoding="utf-8") == "x"
+    assert steps(flow, "core/step.started").count("a") == 1
+
+
+def test_lock_wait_timeout_cannot_check_now(flow):
+    flow.config({"engine": {"limits": {"lockWait": 1}}})
+    flow.shell_workflow("t-long", "python3 -c \"import time; open('runs', 'a').write('x'); time.sleep(6)\"")
+    run = subprocess.Popen(flow.machine.command("run", "t-long"), cwd=flow.root, env=flow.machine.env())
+    try:
+        wait_for(flow.root / "runs")
+        assert flow.ah("next").refused(3)
+    finally:
+        run.wait(timeout=60)
     assert steps(flow, "core/step.started").count("a") == 1
 
 

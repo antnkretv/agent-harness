@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from core.api import context
+from core.api.types import NoRun, TemplateMissing
 
 
 def sha(text):
@@ -121,9 +122,13 @@ def test_render_append_file_extends_kit_template(in_project):
 
 
 def test_render_unknown_template_raises(in_project):
-    with pytest.raises(Exception) as raised:
+    with pytest.raises(TemplateMissing):
         context.render("t-owner/none", {})
-    assert not isinstance(raised.value, NotImplementedError)
+
+
+def test_current_outside_run_raises_no_run(flow, in_project):
+    with pytest.raises(NoRun):
+        context.current()
 
 
 def test_show_rules_lists_registry_entries(project):

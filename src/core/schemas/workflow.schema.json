@@ -12,10 +12,16 @@
   "properties": {
     "name": {
       "$ref": "#/$defs/id",
-      "description": "Workflow name, the argument of ah run."
+      "not": {"const": "registry"},
+      "description": "Workflow name, the argument of ah run; registry is taken by the skill ah-registry."
     },
     "description": {
       "type": "string"
+    },
+    "skill": {
+      "type": "boolean",
+      "default": true,
+      "description": "ah sync lays out the run skill ah-<name>; false for a workflow started only by another workflow."
     },
     "inputs": {
       "type": "object",

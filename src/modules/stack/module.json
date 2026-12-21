@@ -7,7 +7,7 @@
   "capabilities": "StackCapabilities",
 
   "settings": {
-    "path": {"type": "string", "required": true, "description": "App directory relative to the repository root"}
+    "dir": {"type": "string", "required": true, "description": "App directory relative to the repository root; path stays the directory of a custom extension"}
   },
 
   "actions": {

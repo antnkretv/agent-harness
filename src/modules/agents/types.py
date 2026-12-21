@@ -57,13 +57,14 @@ class Capabilities(TypedDict):
     formats: FormatsCapability
     cli: str                          # имя CLI режима headless
     mention: str                      # обращение в задаче или комментарии, например @name
+    skillPrefix: str                  # слово вызова скилла перед его именем: / или $
 
 
 # --- действия ---
 
 class HookCall(TypedDict):
     agent: str                        # имя расширения без модуля
-    event: str                        # событие агента из аргумента ah hook
+    event: str                        # событие агента из аргумента команды ядра ah hook
     payload: dict[str, Any]           # JSON входа хука как его дал агент
 
 
