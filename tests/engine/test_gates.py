@@ -14,7 +14,8 @@ def test_off_entry_removes_workflow_gate_from_acceptance(flow):
 
 
 def test_gate_step_runs_gates_and_records_results(flow):
-    checks(flow)
+    flow.config({"checks": {"project/md": {"run": "true", "format": "exit-code", "paths": ["*.md"]}}})
+    flow.commit("checks")
     flow.workflow("t-gate", {"steps": [{"id": "g", "uses": "gate", "with": {"id": "project/md"}}]})
     assert flow.ah("workflow", "run", "t-gate").code == 0
     assert flow.data("engine/gate.finished")[-1]["gate"] == "project/md"

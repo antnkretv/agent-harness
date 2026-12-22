@@ -1,7 +1,5 @@
 """CLI contract of commands.json of every part: registered commands, exit codes and output form."""
 
-import json
-
 import pytest
 
 from tests.conftest import COMMANDS, MODULE_CLI

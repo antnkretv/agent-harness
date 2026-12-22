@@ -1,7 +1,5 @@
 """Action protocol of code extensions, core.api.call, module and extension loading."""
 
-import json
-
 import pytest
 
 from core.api import call
