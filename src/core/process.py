@@ -6,10 +6,12 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from .api.types import TextRef
+from .names import CALLER_ENV
 
 TAIL = 2000
 """Characters of a long output that are kept inline."""
@@ -30,14 +32,31 @@ def reference(text: str) -> TextRef:
     return {"sha256": hashlib.sha256(text.encode()).hexdigest(), "tail": text[-TAIL:]}
 
 
+def _signal(process: subprocess.Popen[bytes], number: int) -> bool:
+    """Signals the group of a command; False when the group is gone."""
+    try:
+        os.killpg(process.pid, number)
+    except (ProcessLookupError, PermissionError):
+        return False
+    return True
+
+
 def _kill(process: subprocess.Popen[bytes]) -> None:
     if sys.platform == "win32":
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True, check=False)
     else:
+        # Вложенный ah call держит свою команду в другой группе и завершает ее сам, поэтому ждет меньше внешнего.
+        deadline = time.monotonic() + (1 if CALLER_ENV in os.environ else 4)
+        left = True
         try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
+            left = _signal(process, signal.SIGTERM)
+            while left and time.monotonic() < deadline:
+                time.sleep(0.02)
+                process.poll()
+                left = _signal(process, 0)
+        finally:
+            if left:
+                _signal(process, signal.SIGKILL)
     process.wait()
 
 

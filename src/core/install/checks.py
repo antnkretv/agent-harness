@@ -316,12 +316,9 @@ def _ejected(config: Config) -> Iterator[Finding]:
         yield finding("core/ejected", msg("ejected_differs"), path=path)
 
 
-def _registry(config: Config) -> Iterator[str | Finding]:
-    try:
-        for path, text in rules.drift(config):
-            yield finding("core/registry", text, path=path)
-    except Refusal as refusal:
-        yield str(refusal)
+def _registry(config: Config) -> Iterator[Finding]:
+    for path, text in rules.drift(config):
+        yield finding("core/registry", text, path=path)
 
 
 def _secrets(config: Config) -> Iterator[Finding]:
