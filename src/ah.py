@@ -34,7 +34,7 @@ def _pinned(project: "Project | None") -> tuple[Path, str]:
 
     if project is None:
         raise Refusal(INVALID, msg("no_project"))
-    lock = read_lock(project, OWN / "core" / "schemas")
+    lock = read_lock(project, OWN)
     return release.cached(lock["kit"]), lock["sha256"]
 
 

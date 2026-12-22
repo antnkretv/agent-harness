@@ -6,6 +6,8 @@ from typing import Any
 
 from ..api.types import Finding, GateResult
 from ..config import current
+from ..config.effective import Config
+from ..context.texts import Part
 from ..journal.mask import mask_json
 from ..messages import msg
 from ..refusal import NOT_CLEAN
@@ -47,6 +49,14 @@ def result_lines(result: GateResult) -> list[str]:
     if result["status"] == "error":
         return [msg("gate_error", result["gate"], _short(result["cause"]))]
     return [finding_line(finding) for finding in result["findings"]] if result["status"] == "failure" else []
+
+
+def print_parts(config: Config, parts: Sequence[Part]) -> None:
+    """Prints pieces of an effective text, each under the path of its file."""
+    root = config.project.root
+    for part in parts:
+        print(f"# {part.file.relative_to(root) if part.file.is_relative_to(root) else part.file}")
+        print(part.text.rstrip("\n"))
 
 
 def value_text(value: Any) -> str:

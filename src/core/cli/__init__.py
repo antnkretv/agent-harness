@@ -1,4 +1,4 @@
-"""Command dispatch of a release: declarations of the core and modules, exit codes and refusals."""
+"""Command dispatch of a release: declarations of parts and modules, exit codes and refusals."""
 
 import itertools
 import os
@@ -7,17 +7,15 @@ import sys
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-from ..api.cli import Command
 from ..api.types import ApiError, ConfigError, SecretMissing, TemplateMissing
 from ..messages import msg
 from ..refusal import INVALID, UNAVAILABLE, Refusal
 from ..registry.declarations import Release, running
-from . import commands, modules, workflow
+from . import commands, modules
 from .output import hide
 from .usage import parse
 
 _HELP = ("-h", "--help")
-_HANDLERS = {**commands.HANDLERS, **workflow.HANDLERS}
 
 
 def _print_usage(declarations: Iterable[Mapping[str, Any]]) -> None:
@@ -26,16 +24,12 @@ def _print_usage(declarations: Iterable[Mapping[str, Any]]) -> None:
 
 
 def _help(release: Release) -> int:
-    """Prints all commands by owner: the core, workflow runs, modules."""
-    runs = [data for name, data in release.commands.items() if name in workflow.HANDLERS]
-    kit = [data for name, data in release.commands.items() if name not in workflow.HANDLERS]
-    sections = [(msg("help_core"), kit), (msg("help_workflow"), runs),
-                *((msg("help_module", module.id), list(modules.declared(module).values()))
-                  for module in release.modules.values())]
-    for title, declarations in sections:
+    """Prints all commands by owner."""
+    for owner in (*release.parts.values(), *release.modules.values()):
+        declarations = modules.declared(owner)
         if declarations:
-            print(f"{title}:")
-            _print_usage(declarations)
+            print(f"{owner.data.get('title') or msg('help_module', owner.id)}:")
+            _print_usage(declarations.values())
     return 0
 
 
@@ -43,10 +37,8 @@ def _dispatch(args: Sequence[str]) -> int:
     release = running()
     if not args or args[0] in _HELP:
         return _help(release)
-    # Хук стартует на каждое событие агента: команда ядра находится без объявлений модулей.
-    module = None if args[0] in release.first_words else release.modules.get(args[0])
-    commands_of_owner = modules.declared(module) if module else release.commands
-    names = {tuple(name.split()): data for name, data in commands_of_owner.items()}
+    owner = release.commanded(args[0]) or release.core
+    names = {tuple(name.split()): data for name, data in modules.declared(owner).items()}
     name = max((name for name in names if name == tuple(args[:len(name)])), key=len, default=None)
     asks_help = any(arg in _HELP for arg in args)
     if name is None:
@@ -61,9 +53,9 @@ def _dispatch(args: Sequence[str]) -> int:
         print(names[name]["usage"])
         return 0
     rest = args[len(name):]
-    if module:
-        return modules.run(module, name[1:], Command(names[name]["usage"], tuple(rest)))
-    return _HANDLERS[" ".join(name)](parse(names[name], rest))
+    if owner is release.core:
+        return commands.HANDLERS[" ".join(name)](parse(names[name], rest))
+    return modules.run(owner, name, names[name], rest)
 
 
 def main(args: Sequence[str]) -> int:

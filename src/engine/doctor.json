@@ -1,0 +1,5 @@
+{
+  "config":      {"description": "Sections of workflows in the config refer to existing steps, inputs, settings and prompts"},
+  "input-needs": {"description": "Workflow input values do not need modules that are missing or off in the install mode"},
+  "registry":    {"description": "Registry matches the files"}
+}

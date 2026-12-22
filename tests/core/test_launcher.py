@@ -53,7 +53,7 @@ def test_cached_release_with_unusable_kit_json_cannot_run(project, kit, kit_json
     assert project.ah("workflow", "next").refused(3)
 
 
-@pytest.mark.parametrize("declaration", ["core/commands.json", "core/events.json", "modules/git/module.json"])
+@pytest.mark.parametrize("declaration", ["core/commands.json", "engine/events.json", "modules/git/module.json"])
 def test_cached_release_with_declaration_outside_schema_cannot_run(project, kit, declaration):
     path = project.machine.cache / "kit" / kit["version"] / declaration
     path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), "unknown-key": 1}), encoding="utf-8")

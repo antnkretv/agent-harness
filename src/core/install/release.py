@@ -18,7 +18,7 @@ from ..config import machine
 from ..lib import yaml
 from ..lib.json_schema import Schemas, describe
 from ..messages import msg
-from ..refusal import INVALID, UNAVAILABLE, Refusal
+from ..refusal import INVALID, UNAVAILABLE, Refusal, damaged
 
 SOURCE = "https://github.com/antnkretv/agent-harness/releases"
 SUM_FILE = "agent-harness.sha256"
@@ -105,11 +105,11 @@ def usable(release: Path) -> None:
         raise Refusal(UNAVAILABLE, msg("release_missing", version))
     try:
         kit = yaml.load((release / "kit.json").read_text(encoding="utf-8"))
-        problems = Schemas(release / "core" / "schemas").check(kit, "kit")
+        problems = Schemas(release).check(kit, "kit")
     except (OSError, ValueError) as error:
-        raise Refusal(UNAVAILABLE, msg("release_damaged", version, error, release)) from None
+        raise damaged(release, "kit.json", error) from None
     if problems:
-        raise Refusal(UNAVAILABLE, msg("release_damaged", version, f'kit.json: {describe(problems)}', release))
+        raise damaged(release, "kit.json", describe(problems))
     needed = kit["python"].removeprefix(">=")
     if sys.version_info[:2] < tuple(map(int, needed.split("."))):
         raise Refusal(UNAVAILABLE, msg("release_needs_python", version, needed))

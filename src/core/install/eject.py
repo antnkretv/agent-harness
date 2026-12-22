@@ -9,56 +9,60 @@ from ..config.effective import Config
 from ..context.texts import KINDS, built_in
 from ..messages import msg
 from ..refusal import INVALID, Refusal
-from ..registry.declarations import Release
+from ..registry.declarations import Owner
 
 
 def eject(config: Config, kind: str, name: str) -> Path:
-    """Copies a kit workflow, prompt or template into .ah/ and returns the copy."""
-    release = config.registry.release
-    if kind == "workflow":
-        source = release.dir / "workflows" / name
-        found = (source / "workflow.yaml").is_file() and "/" not in name
-        target = config.project.ah / "workflows" / name
-    else:
-        path = built_in(release, kind, name)
-        found = path is not None
-        source = path or release.dir
-        target = config.project.ah / KINDS[kind][0] / f"{name}.md"
-    if not found:
+    """Copies a kit prompt or template into .ah/ and returns the copy."""
+    source = built_in(config.registry, kind, name)
+    if source is None:
         raise Refusal(INVALID, msg("kit_has_no", kind, name))
+    return copy_of(config, kind, source, config.project.ah / KINDS[kind][0] / f"{name}.md")
+
+
+def copy_of(config: Config, kind: str, source: Path, target: Path) -> Path:
+    """Copies a kit file or directory to a target that is not there yet."""
     if target.exists():
-        copy = target.relative_to(config.project.root)
-        raise Refusal(INVALID, msg("copy_exists", copy, kind))
+        raise Refusal(INVALID, msg("copy_exists", target.relative_to(config.project.root), kind))
     target.parent.mkdir(parents=True, exist_ok=True)
-    if kind == "workflow":
+    if source.is_dir():
         shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__"))
     else:
         shutil.copyfile(source, target)
     return target
 
 
-def _pairs(ah: Path, release: Release) -> Iterator[tuple[Path, Path]]:
+def ejected_owners(config: Config) -> Iterator[tuple[Owner, Owner]]:
+    """Returns owners of parts that replace a built-in one, with the original."""
+    for name, original in config.registry.built_in.items():
+        if config.owners[name].dir != original.dir:
+            yield config.owners[name], original
+
+
+def owner_files(*directories: Path) -> list[Path]:
+    """Returns relative paths of files in any of the directories."""
+    return sorted({path.relative_to(base) for base in directories for path in base.rglob("*")
+                   if path.is_file() and "__pycache__" not in path.parts})
+
+
+def _pairs(config: Config) -> Iterator[tuple[Path, Path]]:
     """Returns project copies with their kit originals."""
-    for workflow in sorted((ah / "workflows").glob("*/workflow.yaml")):
-        original = release.dir / "workflows" / workflow.parent.name
-        if original.is_dir():
-            files = {path.relative_to(base) for base in (original, workflow.parent) for path in base.rglob("*")
-                     if path.is_file() and "__pycache__" not in path.parts}
-            yield from ((workflow.parent / file, original / file) for file in sorted(files))
+    for copy, original in ejected_owners(config):
+        yield from ((copy.dir / file, original.dir / file) for file in owner_files(copy.dir, original.dir))
     for kind, (directory, _) in KINDS.items():
-        for copy in sorted((ah / directory).glob("*/*.md")):
-            text = built_in(release, kind, f"{copy.parent.name}/{copy.stem}")
-            if text:
-                yield copy, text
+        for text in sorted((config.project.ah / directory).glob("*/*.md")):
+            kit = built_in(config.registry, kind, f"{text.parent.name}/{text.stem}")
+            if kit:
+                yield text, kit
 
 
 def _lines(path: Path) -> list[str]:
     return path.read_text(encoding="utf-8", errors="replace").splitlines() if path.is_file() else []
 
 
-def differing(ah: Path, release: Release) -> Iterator[tuple[Path, Path]]:
+def differing(config: Config) -> Iterator[tuple[Path, Path]]:
     """Returns copies that differ from the kit text."""
-    yield from ((copy, original) for copy, original in _pairs(ah, release) if _lines(copy) != _lines(original))
+    yield from ((copy, original) for copy, original in _pairs(config) if _lines(copy) != _lines(original))
 
 
 def diff(old: Path, new: Path, name: str) -> list[str]:

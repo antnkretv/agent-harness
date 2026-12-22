@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 from ..api.types import FileWrite, Finding, InitIn, InstallMode, Question
 from ..config import current, machine
 from ..config.edit import write_whole
+from ..config.effective import Values
 from ..config.project import Project, write_lock
 from ..context.git import files, git
 from ..context.masks import matching
@@ -24,7 +25,7 @@ from . import release
 from .checks import preset_gates
 
 NONE = "none"
-GITIGNORE = "# agent-harness: run state and the personal config stay out of git\nconfig.local.yaml\nworktrees/\n"
+GITIGNORE = "# agent-harness: the personal config stays out of git\nconfig.local.yaml\n"
 
 
 @dataclass
@@ -210,7 +211,7 @@ def set_up(project: Project, registry: Registry, given: dict[str, str]) -> list[
 def _collect(project: Project, registry: Registry, answers: _Answers) \
         -> tuple[InstallMode, dict[str, Any], list[FileWrite], list[Finding]]:
     modules = registry.release.modules
-    questions: Mapping[str, Any] = registry.release.commands["init"]["questions"]
+    questions: Mapping[str, Any] = registry.release.core.data["commands"]["init"]["questions"]
     replies: dict[str, str] = {}
     chosen: list[Extension] = []
     for key, question in questions.items():
@@ -225,7 +226,7 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
     if mode == "project" and project.is_local():
         raise Refusal(INVALID, msg("init_mode_local", project.exclude_file))
     draft: dict[str, Any] = {"schema": machine.kit()["schema"], "language": replies["language"]}
-    settings = _workflow_settings(registry, answers)
+    settings = _owner_settings(registry, answers)
     # Опечатка в имени вопроса видна до вызова кода модулей; ответы модулей названы <модуль>.<вопрос>.
     answers.refuse([key for key in answers.given
                     if key not in answers.used and key.partition(".")[0] not in modules])
@@ -247,21 +248,20 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
               for gate, spec in preset_gates(owners).get(replies["preset"], {}).items()}
     if checks:
         draft["checks"] = checks
-    if settings:
-        draft["workflows"] = settings
+    draft |= settings
     answers.refuse(sorted(answers.given.keys() - answers.used))
     return mode, draft, writes, findings
 
 
-def _workflow_settings(registry: Registry, answers: _Answers) -> dict[str, Any]:
-    """Asks workflow settings marked ask; returns the ones that differ from defaults."""
-    found: dict[str, Any] = {}
-    for workflow in registry.workflows():
-        for name, setting in workflow.settings.items():
+def _owner_settings(registry: Registry, answers: _Answers) -> dict[str, Any]:
+    """Asks settings of owners of parts marked ask; returns the ones that differ from defaults."""
+    found = Values()
+    for owner in registry.owners({}).values():
+        for key, setting in owner.data["config"].items():
             if setting.get("ask"):
-                default = setting.get("default")
-                value = answers.ask(f"{workflow.id}.{name}", setting.get("description", name),
+                name, default = key.rpartition(".")[2], setting.get("default")
+                value = answers.ask(f"{owner.id}.{name}", setting.get("description", name),
                                     default=None if default is None else str(default))
                 if value != str(default):
-                    found.setdefault(workflow.id, {"settings": {}})["settings"][name] = value
-    return found
+                    found.put(tuple(key.split(".")), value, "project")
+    return found.tree

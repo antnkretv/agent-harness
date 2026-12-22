@@ -64,4 +64,4 @@ def effective() -> Mapping[str, Sourced]:
     from ..config import current
 
     with raised_as(ConfigError):
-        return current.valid().with_workflows().effective()
+        return current.valid().with_owners().effective()

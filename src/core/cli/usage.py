@@ -23,12 +23,12 @@ class _Option:
 class _Syntax:
     positionals: list[tuple[str, bool]] = field(default_factory=list)  # имя, обязателен
     options: dict[str, _Option] = field(default_factory=dict)
-    wildcard: bool = False  # --<input> <value>: имя ключа задает workflow
+    wildcard: bool = False  # --<name> <value>: имя ключа задает объявление владельца
 
 
 @dataclass
 class Invocation:
-    """Parsed arguments by name without dashes; free holds options whose names the workflow declares."""
+    """Parsed arguments by name without dashes; free holds options whose names the usage does not fix."""
 
     values: dict[str, Any] = field(default_factory=dict)
     free: list[tuple[str, str]] = field(default_factory=list)
@@ -52,7 +52,7 @@ def _syntax(declaration: Mapping[str, Any]) -> _Syntax:
         optional, repeat = token.startswith("["), token.endswith("...")
         for form in token.removesuffix("...").strip("[]").split(" | "):
             name, _, value = form.partition(" ")
-            if name == "--<input>":
+            if name.startswith("--<"):
                 syntax.wildcard = True
             elif name.startswith("--"):
                 literal = [value] if value and not value.startswith("<") else None

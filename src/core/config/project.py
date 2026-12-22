@@ -64,7 +64,7 @@ def find(start: Path) -> Project | None:
     return None
 
 
-def read_lock(project: Project, schemas: Path) -> dict[str, Any]:
+def read_lock(project: Project, release: Path) -> dict[str, Any]:
     """Returns lock.json that passes its schema."""
     try:
         lock = json.loads(project.lock_file.read_text(encoding="utf-8"))
@@ -72,7 +72,7 @@ def read_lock(project: Project, schemas: Path) -> dict[str, Any]:
         raise Refusal(INVALID, msg("not_set_up")) from None
     except ValueError as error:
         raise Refusal(INVALID, msg("lock_not_json", error)) from None
-    problems = Schemas(schemas).check(lock, "lock")
+    problems = Schemas(release).check(lock, "lock")
     if problems:
         raise Refusal(INVALID, msg("lock_invalid", describe(problems)))
     data: dict[str, Any] = lock

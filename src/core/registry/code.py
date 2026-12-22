@@ -1,4 +1,4 @@
-"""Import of owner code: modules by name, extensions and workflows by file path."""
+"""Import of owner code: parts and modules by name, other owners by file path."""
 
 import importlib
 import importlib.util
@@ -42,8 +42,8 @@ def file(owner: Owner, path: Path) -> ModuleType:
         assert isinstance(owner, Extension)
         package(owner)
         return importlib.import_module(".".join((owner.package, *path.relative_to(owner.code).with_suffix("").parts)))
-    if owner.kind in ("core", "module"):
-        prefix = ("core",) if owner.kind == "core" else ("modules", owner.id)
+    if owner.kind in ("part", "module"):
+        prefix = ("modules", owner.id) if owner.kind == "module" else (owner.id,)
         return importlib.import_module(".".join((*prefix, *path.relative_to(owner.dir).with_suffix("").parts)))
     return _by_path(f"_ah_{owner.kind}_{owner.id}_{'_'.join(path.relative_to(owner.dir).with_suffix('').parts)}", path)
 

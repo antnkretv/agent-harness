@@ -43,7 +43,7 @@ class EngineProject(Project):
 
     def attempt(self) -> str:
         """Attempt of the last assigned agent task."""
-        assigned = self.data("core/agent.task.assigned")
+        assigned = self.data("engine/agent.task.assigned")
         assert assigned, "no agent task assigned"
         attempt: str = assigned[-1]["attempt"]
         return attempt
@@ -87,7 +87,7 @@ FLOW: dict[str, Any] = {
 
 ACCEPT: dict[str, Any] = {
     "steps": [
-        {"id": "confirm", "uses": "wait", "with": {"event": "core/human.reply"}},
+        {"id": "confirm", "uses": "wait", "with": {"event": "engine/human.reply"}},
         {"id": "route", "switch": [{"if": "${{ .steps.confirm.output.accepted }}", "next": "end"},
                                    {"next": "confirm"}]},
     ],
@@ -103,7 +103,7 @@ def flow(project: EngineProject) -> EngineProject:
 
 @pytest.fixture
 def accepting(flow: EngineProject) -> EngineProject:
-    """Project with t-flow and t-accept, a workflow that waits for core/human.reply."""
+    """Project with t-flow and t-accept, a workflow that waits for engine/human.reply."""
     flow.workflow("t-accept", ACCEPT)
     return flow
 

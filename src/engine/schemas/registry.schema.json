@@ -26,7 +26,7 @@
     "entryId": {"type": "string", "pattern": "^[a-z][a-z0-9.-]*$"},
     "hash": {"type": "string", "pattern": "^[0-9a-f]{12,64}$", "description": "sha256 of the file on the base branch, at least 12 leading hex digits."},
     "globs": {"type": "array", "items": {"type": "string"}, "minItems": 1},
-    "category": {"type": "array", "items": {"type": "string"}, "description": "Hints for the registry skill and humans; the core does not filter by them."},
+    "category": {"type": "array", "items": {"type": "string"}, "description": "Hints for the registry skill and humans; the engine does not filter by them."},
     "rule": {
       "type": "object",
       "required": ["id", "path", "paths", "hash"],
@@ -63,10 +63,10 @@
         "path": {"type": "string", "description": "Path to SKILL.md."},
         "hash": {"$ref": "#/$defs/hash"},
         "step": {"type": "string", "description": "Step where the skill runs with --skill."},
-        "as": {"enum": ["reviewer"], "description": "The skill runs as a reviewer of the review step."},
-        "writeScope": {"$ref": "#/$defs/globs", "description": "Write scope, a parameter of the git/evidence-diff gate."},
-        "proposeWhen": {"$ref": "#/$defs/globs", "description": "Path globs that make the agent propose the skill in the plan step."},
-        "requiresTools": {"type": "array", "items": {"type": "string"}, "description": "tools module servers the skill needs."}
+        "as": {"enum": ["reviewer"], "description": "The skill runs as a reviewer."},
+        "writeScope": {"$ref": "#/$defs/globs", "description": "Files the skill may change."},
+        "proposeWhen": {"$ref": "#/$defs/globs", "description": "Path globs that make the agent propose the skill."},
+        "requiresTools": {"type": "array", "items": {"type": "string"}, "description": "Names of servers the skill needs."}
       }
     },
     "override": {

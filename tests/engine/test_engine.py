@@ -57,17 +57,17 @@ def test_run_to_end_writes_core_events_in_order(flow):
     attempt = flow.start()
     flow.done()
     assert flow.report(attempt).code == 0
-    seen = [t for t in types(flow) if t.startswith(("core/run.", "core/step.")) or t == "t-flow/noted"]
-    assert seen[0] == "core/run.started"
-    assert seen[-1] == "core/run.finished"
+    seen = [t for t in types(flow) if t.startswith(("engine/run.", "engine/step.")) or t == "t-flow/noted"]
+    assert seen[0] == "engine/run.started"
+    assert seen[-1] == "engine/run.finished"
     assert "t-flow/noted" in seen
-    assert [d["uses"] for d in flow.data("core/step.started")] == ["shell", "agent", "emit"]
-    assert steps(flow, "core/step.finished") == ["prepare", "work", "announce"]
+    assert [d["uses"] for d in flow.data("engine/step.started")] == ["shell", "agent", "emit"]
+    assert steps(flow, "engine/step.finished") == ["prepare", "work", "announce"]
 
 
 def test_run_started_records_inputs_and_their_sources(flow):
     assert flow.ah("workflow", "run", "t-flow", "--note", "hello").code == 0
-    data = flow.data("core/run.started")[0]
+    data = flow.data("engine/run.started")[0]
     assert data["workflow"] == "t-flow"
     assert (data["inputs"]["note"], data["sources"]["note"]) == ("hello", "shell")
 
@@ -76,7 +76,7 @@ def test_input_default_comes_from_config(flow):
     flow.config({"workflows": {"t-flow": {"inputs": {"note": "preset"}}}})
     flow.commit("preset")
     assert flow.ah("workflow", "run", "t-flow").code == 0
-    data = flow.data("core/run.started")[0]
+    data = flow.data("engine/run.started")[0]
     assert (data["inputs"]["note"], data["sources"]["note"]) == ("preset", "config")
 
 
@@ -91,31 +91,31 @@ def test_next_prints_only_the_agent_task_with_attempt(flow):
 
 def test_agent_step_assigns_task_and_waits(flow):
     attempt = flow.start()
-    assert flow.data("core/agent.task.assigned")[-1] == {
+    assert flow.data("engine/agent.task.assigned")[-1] == {
         "attempt": attempt, "role": "developer", "mode": "session", "prompt": "t-flow/work"}
-    assert flow.data("core/step.waiting")[-1]["attempt"] == attempt
+    assert flow.data("engine/step.waiting")[-1]["attempt"] == attempt
 
 
 def test_failed_acceptance_returns_task(flow):
     attempt = flow.start()
     assert flow.report(attempt).code == 1
-    assert flow.data("core/agent.report.rejected")[-1]["gate"] == "t-flow/done-file"
-    assert flow.data("core/gate.finished")[-1]["status"] == "failure"
-    assert "core/run.finished" not in types(flow)
+    assert flow.data("engine/agent.report.rejected")[-1]["gate"] == "t-flow/done-file"
+    assert flow.data("engine/gate.finished")[-1]["status"] == "failure"
+    assert "engine/run.finished" not in types(flow)
 
 
 def test_accepted_report_moves_on(flow):
     attempt = flow.start()
     flow.done()
     assert flow.report(attempt).code == 0
-    assert flow.data("core/agent.report.accepted")[-1] == {"attempt": attempt}
+    assert flow.data("engine/agent.report.accepted")[-1] == {"attempt": attempt}
 
 
 def test_report_from_stdin(flow):
     attempt = flow.start()
     flow.done()
     assert flow.ah("workflow", "report", attempt, input=json.dumps({"attempt": attempt})).code == 0
-    assert flow.data("core/agent.report.accepted")
+    assert flow.data("engine/agent.report.accepted")
 
 
 @pytest.mark.parametrize("fields", [
@@ -130,7 +130,7 @@ def test_report_outside_step_report_schema_is_refused(flow, fields):
     attempt = flow.start()
     flow.done()
     assert flow.report(attempt, **fields).refused(2)
-    assert "core/agent.report.accepted" not in types(flow)
+    assert "engine/agent.report.accepted" not in types(flow)
 
 
 def test_report_without_attempt_is_refused(flow):
@@ -160,7 +160,7 @@ def test_report_data_follows_contract_form(flow):
     attempt = flow.start("t-form")
     assert flow.report(attempt, data={"verdict": "maybe"}).refused(2)
     assert flow.report(attempt, data={"verdict": "go"}).code == 0
-    assert flow.events("core/run.finished")
+    assert flow.events("engine/run.finished")
 
 
 def test_unknown_workflow_is_refused(flow):
@@ -179,14 +179,14 @@ def test_unknown_workflow_is_refused(flow):
 def test_workflow_outside_schema_fails_before_first_step(flow, bad):
     flow.workflow("t-bad", {"steps": bad})
     assert flow.ah("workflow", "run", "t-bad").refused(2)
-    assert "core/step.started" not in types(flow)
+    assert "engine/step.started" not in types(flow)
 
 
 def test_shell_failure_without_on_failure_fails_run(flow):
     flow.shell_workflow("t-fail", FAIL)
     assert flow.ah("workflow", "run", "t-fail").code == 1
-    assert flow.data("core/step.failed")[-1]["status"] == "failure"
-    assert flow.events("core/run.failed")
+    assert flow.data("engine/step.failed")[-1]["status"] == "failure"
+    assert flow.events("engine/run.failed")
 
 
 def test_on_failure_branches(flow):
@@ -196,16 +196,16 @@ def test_on_failure_branches(flow):
         {"id": "b", "uses": "shell", "with": {"run": "true"}},
     ]})
     assert flow.ah("workflow", "run", "t-branch").code == 0
-    assert {"to": "b", "via": "onFailure"} in flow.data("core/step.branched")
-    assert "skipped" not in steps(flow, "core/step.started")
-    assert flow.events("core/run.finished")
+    assert {"to": "b", "via": "onFailure"} in flow.data("engine/step.branched")
+    assert "skipped" not in steps(flow, "engine/step.started")
+    assert flow.events("engine/run.finished")
 
 
 def test_error_is_retried_then_blocks(flow):
     flow.shell_workflow("t-retry", "no-such-program-xyz", retry=1)
     assert flow.ah("workflow", "run", "t-retry").code == 3
-    assert flow.data("core/step.retried")[0]["retry"] == 1
-    blocked = flow.data("core/run.blocked")[-1]
+    assert flow.data("engine/step.retried")[0]["retry"] == 1
+    blocked = flow.data("engine/run.blocked")[-1]
     assert blocked["cause"] == "error"
     assert "ah workflow resume" in blocked["resume"]
     nxt = flow.ah("workflow", "next")
@@ -214,13 +214,13 @@ def test_error_is_retried_then_blocks(flow):
 
 def test_iteration_limit_blocks_and_only_human_commands_leave(flow):
     attempt = block(flow, limit=2)
-    assert flow.data("core/run.blocked")[-1]["cause"] == "maxIterations"
+    assert flow.data("engine/run.blocked")[-1]["cause"] == "maxIterations"
     nxt = flow.ah("workflow", "next")
     assert nxt.code == 1
     assert len(nxt.lines()) == 1 and "ah workflow resume" in nxt.out
     flow.done()
     assert flow.report(attempt).code != 0
-    assert "core/agent.report.accepted" not in types(flow)
+    assert "engine/agent.report.accepted" not in types(flow)
 
 
 def test_same_finding_blocks_before_iteration_limit(flow):
@@ -228,14 +228,14 @@ def test_same_finding_blocks_before_iteration_limit(flow):
     flow.commit("limit")
     flow.report(flow.start())
     flow.report(flow.attempt())
-    assert flow.data("core/run.blocked")[-1]["cause"] == "sameFinding"
+    assert flow.data("engine/run.blocked")[-1]["cause"] == "sameFinding"
 
 
 def test_resume_unblocks(flow):
     block(flow)
     assert flow.ah("workflow", "resume").code == 0
-    assert flow.data("core/run.unblocked")[-1] == {"command": "resume"}
-    assert flow.data("core/run.resumed")[-1] == {"by": "resume"}
+    assert flow.data("engine/run.unblocked")[-1] == {"command": "resume"}
+    assert flow.data("engine/run.resumed")[-1] == {"by": "resume"}
 
 
 def test_skip_needs_blocked_run_and_records_reason(flow):
@@ -244,35 +244,35 @@ def test_skip_needs_blocked_run_and_records_reason(flow):
     flow.ah("workflow", "cancel", "--reason", "restart")
     block(flow)
     assert flow.ah("workflow", "skip", "work", "--reason", "manual check").code == 0
-    assert flow.data("core/step.skipped")[-1] == {"reason": "manual check"}
-    assert flow.data("core/run.unblocked")[-1] == {"command": "skip"}
+    assert flow.data("engine/step.skipped")[-1] == {"reason": "manual check"}
+    assert flow.data("engine/run.unblocked")[-1] == {"command": "skip"}
 
 
 def test_cancel_ends_run(flow):
     flow.start()
     assert flow.ah("workflow", "cancel", "--reason", "not needed").code == 0
-    assert flow.data("core/run.cancelled")[-1] == {"reason": "not needed"}
+    assert flow.data("engine/run.cancelled")[-1] == {"reason": "not needed"}
     assert flow.ah("workflow", "next").code != 0
 
 
 def test_run_resumes_unfinished_run_of_task(flow):
     attempt = flow.start()
-    started = len(flow.events("core/run.started"))
+    started = len(flow.events("engine/run.started"))
     assert flow.ah("workflow", "run", "t-flow").code == 0
-    assert len(flow.events("core/run.started")) == started
+    assert len(flow.events("engine/run.started")) == started
     assert flow.attempt() == attempt
-    assert flow.data("core/run.resumed")[-1] == {"by": "run"}
+    assert flow.data("engine/run.resumed")[-1] == {"by": "run"}
 
 
 def test_accept_answers_waiting_step(accepting):
     assert accepting.ah("workflow", "run", "t-accept").code == 0
-    assert accepting.data("core/step.waiting")[-1]["event"] == "core/human.reply"
+    assert accepting.data("engine/step.waiting")[-1]["event"] == "engine/human.reply"
     assert accepting.ah("workflow", "accept", "--changes", "rename the file").code == 0
-    assert accepting.data("core/human.reply")[-1] == {"accepted": False, "text": "rename the file", "source": "shell"}
-    assert {"to": "confirm", "via": "switch"} in accepting.data("core/step.branched")
+    assert accepting.data("engine/human.reply")[-1] == {"accepted": False, "text": "rename the file", "source": "shell"}
+    assert {"to": "confirm", "via": "switch"} in accepting.data("engine/step.branched")
     assert accepting.ah("workflow", "accept").code == 0
-    assert accepting.data("core/human.reply")[-1] == {"accepted": True, "source": "shell"}
-    assert accepting.events("core/run.finished")
+    assert accepting.data("engine/human.reply")[-1] == {"accepted": True, "source": "shell"}
+    assert accepting.events("engine/run.finished")
 
 
 def test_accept_without_waiting_step_is_refused(flow):
@@ -307,7 +307,7 @@ def test_one_engine_process_per_task_for_reports(flow):
     flow.done()
     results = concurrently(lambda: flow.report(attempt), lambda: flow.report(attempt))
     assert min(r.code for r in results) == 0
-    assert len(flow.events("core/agent.report.accepted")) == 1
+    assert len(flow.events("engine/agent.report.accepted")) == 1
 
 
 def test_one_engine_process_per_task_for_next(flow):
@@ -319,7 +319,7 @@ def test_one_engine_process_per_task_for_next(flow):
     finally:
         run.wait(timeout=60)
     assert (flow.root / "runs").read_text(encoding="utf-8") == "x"
-    assert steps(flow, "core/step.started").count("a") == 1
+    assert steps(flow, "engine/step.started").count("a") == 1
 
 
 def test_lock_wait_timeout_cannot_check_now(flow):
@@ -331,7 +331,7 @@ def test_lock_wait_timeout_cannot_check_now(flow):
         assert flow.ah("workflow", "next").refused(3)
     finally:
         run.wait(timeout=60)
-    assert steps(flow, "core/step.started").count("a") == 1
+    assert steps(flow, "engine/step.started").count("a") == 1
 
 
 def test_killed_step_is_repeated_by_next_call(flow):
@@ -354,8 +354,8 @@ def test_killed_step_is_repeated_by_next_call(flow):
         if pid.exists():
             subprocess.run(["kill", "-9", pid.read_text(encoding="utf-8")], check=False, capture_output=True)
     assert flow.ah("workflow", "next").code == 0
-    assert steps(flow, "core/step.started").count("a") == 2
-    assert flow.events("core/run.finished")
+    assert steps(flow, "engine/step.started").count("a") == 2
+    assert flow.events("engine/run.finished")
 
 
 def test_nested_workflow_shares_run_and_journal(flow):
@@ -363,8 +363,8 @@ def test_nested_workflow_shares_run_and_journal(flow):
     flow.workflow("t-outer", {"steps": [{"id": "call", "uses": "workflow", "with": {"name": "t-inner"}}]})
     assert flow.ah("workflow", "run", "t-outer").code == 0
     assert len({e["run"] for e in flow.events()}) == 1
-    assert any(e.get("workflow") == "t-inner" for e in flow.events("core/step.started"))
-    assert flow.events("core/run.finished")
+    assert any(e.get("workflow") == "t-inner" for e in flow.events("engine/step.started"))
+    assert flow.events("engine/run.finished")
 
 
 def test_emit_of_undeclared_event_fails_before_first_step(flow):
@@ -378,13 +378,13 @@ def test_wait_ends_on_matching_event(flow, in_project):
         "steps": [{"id": "hold", "uses": "wait", "with": {"event": "t-wait/ping", "if": "${{ .last.output.n > 1 }}"}}],
     })
     assert flow.ah("workflow", "run", "t-wait").code == 0
-    assert flow.data("core/step.waiting")[-1]["event"] == "t-wait/ping"
+    assert flow.data("engine/step.waiting")[-1]["event"] == "t-wait/ping"
     journal.emit("t-wait/ping", {"n": 1})
     assert flow.ah("workflow", "next").code == 0
-    assert not flow.events("core/run.finished")
+    assert not flow.events("engine/run.finished")
     journal.emit("t-wait/ping", {"n": 2})
     assert flow.ah("workflow", "next").code == 0
-    assert flow.events("core/run.finished")
+    assert flow.events("engine/run.finished")
 
 
 def test_headless_role_outside_ci_is_refused(flow):

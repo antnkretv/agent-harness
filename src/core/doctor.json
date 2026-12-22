@@ -5,14 +5,12 @@
   "layers":           {"description": "Every setting is in a layer allowed to set it"},
   "mode":             {"description": "Enabled modules work in the install mode from .git/info/exclude"},
   "required-modules": {"description": "Required slots are filled and extension counts are within limits"},
-  "capabilities":     {"description": "Extensions have the capabilities workflows and enabled gates need"},
+  "capabilities":     {"description": "Agent extensions have the capabilities enabled gates need"},
   "requires":         {"description": "Every action in requires of enabled modules and extensions is available"},
   "preset-gates":     {"description": "Preset gates added by a kit upgrade are offered for enabling"},
   "gate-coverage":    {"description": "Every gate covers some files"},
   "baseline-format":  {"description": "No baseline on gates or checks with the exit-code format"},
-  "input-needs":      {"description": "Workflow input values do not need modules that are missing or off in the install mode"},
   "gate-tools":       {"description": "Commands of enabled gates and test kinds are in PATH or in the tools/ cache"},
-  "ejected":          {"description": "Ejected copy differs from the built-in workflow, prompt or template"},
-  "registry":         {"description": "Registry matches the files"},
+  "ejected":          {"description": "Ejected copy differs from the built-in text"},
   "secrets":          {"description": "Every secret setting has a source"}
 }

@@ -10,7 +10,7 @@ from typing import Any
 
 from ..api.types import Finding
 from ..config import current, edit
-from ..context import rules, texts
+from ..context import texts
 from ..gates import gates
 from ..install import setup, sync
 from ..install.doctor import diagnose
@@ -20,7 +20,7 @@ from ..names import CALLER_ENV
 from ..refusal import INVALID, NOT_CLEAN, UNAVAILABLE, Refusal
 from ..registry import calls
 from ..registry.declarations import Registry, running
-from .output import hide, print_findings, result_lines, value_text
+from .output import hide, print_findings, print_parts, result_lines, value_text
 from .usage import Invocation
 
 
@@ -57,42 +57,25 @@ def _call(invocation: Invocation) -> int:
 
 
 def _show_config() -> None:
-    config = current.valid().with_workflows()
+    config = current.valid().with_owners()
     for key, sourced in config.effective().items():
         print(f"{key} {value_text(sourced['value'])} {sourced['source']}")
 
 
-def _show_rules() -> None:
-    registry = rules.read(current.valid())
-    if registry is None:
-        raise Refusal(INVALID, msg("rules_no_registry"))
-    for entry in registry.get("rules", []):
-        print(f"{entry['id']} {entry['path']} {', '.join(entry['paths'])}")
-    for override in registry.get("overrides", []):
-        print(f"{override['id']} override {override['status']}")
-
-
 def _show(invocation: Invocation) -> int:
     kind, name = invocation.text("kind") or "", invocation.text("id")
-    if kind in ("config", "rules"):
+    if kind == "config":
         if name:
             raise Refusal(INVALID, msg("show_takes_no_id", kind))
-        _show_config() if kind == "config" else _show_rules()
+        _show_config()
         return 0
     if not name:
         raise Refusal(INVALID, msg("show_needs_id", kind))
     config = current.valid()
-    if kind == "workflow":
-        file = config.registry.workflow(name).dir / "workflow.yaml"
-        parts = [texts.Part(file, file.read_text(encoding="utf-8"))]
-    else:
-        parts = texts.find(config, kind, name)
+    parts = texts.find(config, kind, name)
     if not parts:
         raise Refusal(INVALID, msg("text_unknown", kind, name))
-    for part in parts:
-        root = config.project.root
-        print(f"# {part.file.relative_to(root) if part.file.is_relative_to(root) else part.file}")
-        print(part.text.rstrip("\n"))
+    print_parts(config, parts)
     return 0
 
 

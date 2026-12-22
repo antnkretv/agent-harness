@@ -9,7 +9,7 @@
     "description",
     "extensions"
   ],
-  "additionalProperties": false,
+  "$comment": "Keys outside the list belong to parts of the kit; the part that knows them all closes the object with additionalProperties.",
   "properties": {
     "id": {
       "$ref": "#/$defs/name",
@@ -130,9 +130,6 @@
     },
     "gates": {
       "$ref": "#/$defs/gates"
-    },
-    "hooks": {
-      "$ref": "#/$defs/hooks"
     },
     "doctor": {
       "$ref": "#/$defs/doctor"
@@ -297,7 +294,7 @@
         "run",
         "format"
       ],
-      "additionalProperties": false,
+      "$comment": "Keys outside the list belong to parts of the kit; the part that knows them all closes the object with additionalProperties.",
       "properties": {
         "run": {
           "type": "string",
@@ -333,24 +330,6 @@
           },
           "description": "ah init presets that include the gate."
         },
-        "requires": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Hook events the gate uses to verify the step; agents without them use fallback."
-        },
-        "fallback": {
-          "type": "array",
-          "items": {
-            "enum": [
-              "tool.after",
-              "transcript"
-            ]
-          },
-          "uniqueItems": true,
-          "description": "Sources tried in order when the agent lacks requires events; with none available the gate is skipped with core/gate.skipped."
-        },
         "params": {
           "type": "object",
           "description": "JSON Schema for gate parameters in the checks entry."
@@ -369,42 +348,6 @@
       "additionalProperties": {
         "$ref": "#/$defs/gate"
       }
-    },
-    "hooks": {
-      "type": "object",
-      "description": "Agent hook rules, active only within a run. Code: hooks/<name>.py with function rule, see spec/CONVENTIONS.md.",
-      "propertyNames": {
-        "$ref": "#/$defs/name"
-      },
-      "additionalProperties": {
-        "type": "object",
-        "required": [
-          "event"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "event": {
-            "$ref": "#/$defs/hookEvent"
-          },
-          "description": {
-            "type": "string"
-          }
-        }
-      }
-    },
-    "hookEvent": {
-      "enum": [
-        "session.start",
-        "session.end",
-        "prompt.submit",
-        "tool.before",
-        "tool.after",
-        "file.read",
-        "stop",
-        "subagent.start",
-        "subagent.stop",
-        "compact.before"
-      ]
     },
     "doctor": {
       "type": "object",

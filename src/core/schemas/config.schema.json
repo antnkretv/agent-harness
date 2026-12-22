@@ -27,42 +27,6 @@
     "secrets": {
       "$ref": "#/$defs/secrets"
     },
-    "roles": {
-      "type": "object",
-      "description": "Execution mode per agent role.",
-      "x-layer": "any",
-      "default": {
-        "developer": {
-          "mode": "session"
-        },
-        "reviewer": {
-          "mode": "session"
-        },
-        "tester": {
-          "mode": "session"
-        }
-      },
-      "propertyNames": {
-        "pattern": "^[a-z][a-z0-9-]*$"
-      },
-      "additionalProperties": {
-        "type": "object",
-        "required": [
-          "mode"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "mode": {
-            "enum": [
-              "session",
-              "subagent",
-              "headless"
-            ],
-            "description": "Who runs the task; headless is for CI only."
-          }
-        }
-      }
-    },
     "checks": {
       "type": "object",
       "description": "Enabled gates keyed by full id; nothing is enabled implicitly.",
@@ -90,61 +54,6 @@
           },
           "additionalProperties": {
             "$ref": "#/$defs/testKind"
-          }
-        }
-      }
-    },
-    "workflows": {
-      "type": "object",
-      "description": "Built-in workflow settings: input defaults, step parameters, inserts.",
-      "propertyNames": {
-        "pattern": "^[a-z][a-z0-9-]*$"
-      },
-      "additionalProperties": {
-        "$ref": "#/$defs/workflowSettings"
-      }
-    },
-    "engine": {
-      "type": "object",
-      "description": "Workflow engine settings.",
-      "x-layer": "stricter",
-      "additionalProperties": false,
-      "properties": {
-        "limits": {
-          "type": "object",
-          "description": "Engine limits: exceeding a loop protection limit blocks the run; lockWait bounds the wait for the task lock.",
-          "additionalProperties": false,
-          "properties": {
-            "maxIterations": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 3,
-              "description": "Visits to a step that has no maxIterations of its own."
-            },
-            "sameFinding": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 2,
-              "description": "Consecutive repeats of the same finding with unchanged diff and report."
-            },
-            "stopContinues": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 3,
-              "description": "Consecutive continue decisions of the stop hook without progress."
-            },
-            "sameDenial": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 3,
-              "description": "Consecutive repeats of the same tool.before hook denial."
-            },
-            "lockWait": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 60,
-              "description": "Seconds a taskLock command waits for the task lock before refusing with 3."
-            }
           }
         }
       }
@@ -413,102 +322,6 @@
           }
         }
       ]
-    },
-    "workflowSettings": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "inputs": {
-          "type": "object",
-          "description": "Input defaults; rounds, review, checks and merge control merging and may be set only in the project.",
-          "additionalProperties": {
-            "type": [
-              "string",
-              "boolean"
-            ]
-          },
-          "x-layer": "any"
-        },
-        "steps": {
-          "type": "object",
-          "description": "Built-in step parameters by step id.",
-          "propertyNames": {
-            "pattern": "^[a-z][a-z0-9-]*$"
-          },
-          "additionalProperties": {
-            "$ref": "#/$defs/stepSettings"
-          }
-        },
-        "before": {
-          "$ref": "#/$defs/inserts",
-          "description": "Custom steps inserted before the named step."
-        },
-        "after": {
-          "$ref": "#/$defs/inserts",
-          "description": "Custom steps inserted after the named step."
-        },
-        "settings": {
-          "type": "object",
-          "description": "Values for the settings declared in the workflow.yaml settings section.",
-          "additionalProperties": true
-        }
-      }
-    },
-    "inserts": {
-      "type": "object",
-      "x-layer": "project",
-      "propertyNames": {
-        "pattern": "^[a-z][a-z0-9-]*$"
-      },
-      "additionalProperties": {
-        "type": "array",
-        "minItems": 1,
-        "items": {
-          "$ref": "urn:agent-harness:schema:workflow#/$defs/step"
-        }
-      }
-    },
-    "stepSettings": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "enabled": {
-          "type": "boolean",
-          "default": true,
-          "description": "Turns the plan, simplify or review step on or off."
-        },
-        "reviewers": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Reviewer names; each is a prompt <workflow>/prompts/<name>.md.",
-          "x-layer": "project"
-        },
-        "with": {
-          "type": "object",
-          "description": "Action parameters applied over with from the workflow."
-        },
-        "maxIterations": {
-          "oneOf": [
-            {
-              "type": "integer",
-              "minimum": 1
-            },
-            {
-              "type": "string"
-            }
-          ]
-        },
-        "timeout": {
-          "type": "string",
-          "pattern": "^\\d+(s|m|h|d)$"
-        },
-        "retry": {
-          "type": "integer",
-          "minimum": 0
-        }
-      }
     }
   }
 }

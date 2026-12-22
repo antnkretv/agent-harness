@@ -2,8 +2,9 @@
 
 import copy
 import os
-from collections.abc import Iterator, Mapping
+from collections.abc import Container, Iterator, Mapping
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -21,9 +22,6 @@ from .project import Project
 Path_ = tuple[str, ...]
 
 HIDDEN = "***"
-
-# Их задает только проект: описание workflows.<имя>.inputs в config.schema.json.
-_MERGE_INPUTS = {"rounds", "review", "checks", "merge"}
 
 
 class Layer(NamedTuple):
@@ -91,12 +89,7 @@ class Values:
         return walk(self.tree, key, ())
 
     def at(self, path: Path_) -> Any:
-        node: Any = self.tree
-        for name in path:
-            if not isinstance(node, dict) or name not in node:
-                return None
-            node = node[name]
-        return node
+        return _at(self.tree, path)
 
     def sourced(self, path: Path_) -> Sourced:
         """Returns the value; the source of an object is the last layer that set something in it."""
@@ -124,6 +117,14 @@ def _strings(value: Any) -> Iterator[str]:
             yield from _strings(item)
 
 
+def _at(tree: Any, path: Path_) -> Any:
+    for name in path:
+        if not isinstance(tree, dict) or name not in tree:
+            return None
+        tree = tree[name]
+    return tree
+
+
 class Config:
     """Layers of one project merged over the defaults of enabled owners."""
 
@@ -141,7 +142,7 @@ class Config:
         self._texts = texts or {}
         self._schemas = registry.release.schemas
         self._schema = self._schemas.resolve(":config", "config")[0]
-        self._core = [name for name in self._schema["properties"] if name != "secrets"]
+        self._own = [name for name in self._schema["properties"] if name != "secrets"]
         files: list[tuple[ValueSource, Path]] = [
             ("project", project.config_file), ("machine", machine.config_file()), ("local", project.local_file)]
         self.layers = [Layer(source, file, self._read(file)) for source, file in files]
@@ -151,7 +152,7 @@ class Config:
             self.values.put(path, value, "default")
         for layer in self.layers:
             self._check_layer(layer)
-            for name in self._core:
+            for name in self._own:
                 if name in layer.data:
                     self.values.put((name,), layer.data[name], layer.source, str(layer.file))
             if layer.source == "project":
@@ -196,7 +197,7 @@ class Config:
                     yield from self._marks(item, sub, (*path, key))
 
     def _check_layer(self, layer: Layer) -> None:
-        core = {name: value for name, value in layer.data.items() if name in self._core or name == "secrets"}
+        core = {name: value for name, value in layer.data.items() if name in self._own or name == "secrets"}
         for path, value, mark in self._marks(core, self._schema):
             if mark == "machine" and layer.source != "machine":
                 self._violation(layer, path, msg("only_machine", machine.config_file()))
@@ -208,20 +209,13 @@ class Config:
                 self._check_gates(layer, value)
             elif mark == "stricter":
                 self._check_limits(layer, path, value)
-        for name, settings in layer.data.get("workflows", {}).items():
-            if not self._restricted(layer):
-                break
-            for key in _MERGE_INPUTS & settings.get("inputs", {}).keys():
-                self._violation(layer, ("workflows", name, "inputs", key), msg("only_project"))
-            if "settings" in settings and name in self.registry.workflow_dirs:
-                try:
-                    declared = self.registry.workflow(name).settings
-                except Refusal:
-                    continue  # непригодный workflow называет проверка doctor core/config
-                for key in settings["settings"]:
-                    if declared.get(key, {}).get("layer") == "project":
-                        self._violation(layer, ("workflows", name, "settings", key),
-                                        msg("only_project"))
+        if self._restricted(layer):
+            named = {name for section in core.values() if isinstance(section, dict) for name in section}
+            for owner in self.sound_owners(named):
+                for key, setting in owner.data["config"].items():
+                    path = tuple(key.split("."))
+                    if setting.get("layer") == "project" and _at(layer.data, path) is not None:
+                        self._violation(layer, path, msg("only_project"))
 
     def _check_limits(self, layer: Layer, path: Path_, value: Any) -> None:
         if isinstance(value, dict):
@@ -241,30 +235,36 @@ class Config:
                 self._violation(layer, ("checks", gate), msg("off_only_project"))
             elif gate in set_before:
                 self._violation(layer, ("checks", gate), msg("set_by_project"))
-            elif (owner := gate.partition("/")[0]) in self.registry.workflow_dirs or \
-                    owner != "project" and gate in self.acceptance_gates():
-                self._violation(layer, ("checks", gate), msg("acceptance_only_project"))
+            elif (owner := gate.partition("/")[0]) in self.owners or \
+                    owner != "project" and gate in self.always():
+                self._violation(layer, ("checks", gate), msg("always_only_project"))
 
-    def steps(self) -> Iterator[Mapping[str, Any]]:
-        """Iterates over steps of valid workflows and steps the project inserts into them."""
-        for workflow in self.registry.valid_workflows():
-            yield from workflow.data["steps"]
-        for section in (self.values.at(("workflows",)) or {}).values():
-            for part in ("before", "after"):
-                for inserted in section.get(part, {}).values():
-                    yield from inserted
+    # --- владельцы частей ---
 
-    def acceptance_gates(self) -> list[str]:
-        """Returns ids of gates that accept agent steps."""
-        names = [item if isinstance(item, str) else item["gate"] for step in self.steps()
-                 for item in step.get("acceptance", [])]
-        return [name for name in dict.fromkeys(names) if name != "checks"]
+    @cached_property
+    def owners(self) -> dict[str, Owner]:
+        """Owners that parts of the kit find themselves, by id."""
+        return self.registry.owners(self.values.tree)
+
+    def sound_owners(self, names: Container[str] | None = None) -> Iterator[Owner]:
+        """Iterates over owners of parts with a usable declaration; the others are findings of core/config."""
+        for name, owner in self.owners.items():
+            if names is None or name in names:
+                try:
+                    owner.data
+                except Refusal:
+                    continue
+                yield owner
+
+    def always(self) -> list[str]:
+        """Returns ids of gates that work without a checks entry."""
+        return list(dict.fromkeys(gate for owner in self.sound_owners() for gate in owner.data["always"]))
 
     # --- модули и расширения ---
 
     def _add_modules(self) -> None:
         for name in dict.fromkeys(name for layer in self.layers for name in layer.data):
-            if name in self._core or name == "secrets":
+            if name in self._own or name == "secrets":
                 continue
             module = self.registry.release.modules.get(name)
             if module is None:
@@ -466,14 +466,12 @@ class Config:
         found = self.enabled.get(module)
         return found if found and found.works_in(self.mode) else None
 
-    def with_workflows(self) -> "Config":
-        """Adds declared defaults of workflow inputs and settings below the values of the layers."""
-        for owner in self.registry.workflows():
-            for name, declared in owner.data.get("inputs", {}).items():
-                if isinstance(declared, dict):
-                    self._fill(("workflows", owner.id, "inputs", name), declared.get("default"))
-            for name, setting in owner.settings.items():
-                self._fill(("workflows", owner.id, "settings", name), setting.get("default"))
+    def with_owners(self, names: Container[str] | None = None) -> "Config":
+        """Adds defaults that owners of parts declare below the values of the layers."""
+        for name, owner in self.owners.items():
+            if names is None or name in names:
+                for key, setting in owner.data["config"].items():
+                    self._fill(tuple(key.split(".")), setting.get("default"))
         return self
 
     def _fill(self, path: Path_, default: Any) -> None:
@@ -504,7 +502,7 @@ class Config:
         return owner.id in self.enabled or self.entry(owner.id) is not None
 
     def settings(self, owner: str) -> dict[str, Any]:
-        """Returns the settings of an enabled module, extension or workflow; secrets only for their extension."""
+        """Returns the settings of an enabled module or extension; secrets only for their extension."""
         entry = self.entry(owner)
         if entry:
             found: dict[str, Any] = {name: value for name, value in self.values.at(entry.prefix).items()
@@ -512,8 +510,6 @@ class Config:
             return found
         if owner in self.enabled:
             return self._module_settings(self.enabled[owner])
-        if owner in self.registry.workflow_dirs:
-            return self.with_workflows().values.at(("workflows", owner, "settings")) or {}
         raise Refusal(INVALID, msg("owner_not_enabled", owner))
 
     def _module_settings(self, module: Module) -> dict[str, Any]:
@@ -539,9 +535,11 @@ class Config:
 
     def sourced(self, key: str) -> Sourced:
         """Returns the value at a dotted key with its source; an unset key gives null. Secrets are hidden."""
-        if key.split(".")[0] == "workflows":
-            self.with_workflows()
         path = self.values.find(key)
+        section, *names = key.split(".")
+        # Объявления владельцев частей разбираются долго, готовому значению настройки они не нужны.
+        if section in self._own and (path is None or isinstance(self.values.at(path), dict)):
+            path = self.with_owners(names[:1] or None).values.find(key)
         return self._shown(path) if path else Sourced(value=None, source="default")
 
     def effective(self) -> dict[str, Sourced]:

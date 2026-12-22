@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import sys
 import textwrap
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -21,6 +21,10 @@ import pytest
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 KIT = json.loads((SRC / "kit.json").read_text(encoding="utf-8"))
+PARTS = tuple(f"{part}/" for part in ("core", *KIT["parts"]))
+# Commands of every part by name.
+COMMANDS: dict[str, Any] = {name: data for part in PARTS for name, data in json.loads(
+    (SRC / part / "commands.json").read_text(encoding="utf-8"))["commands"].items()}
 # Archive sum of the cached release: kit/<version>/.sha256 and lock.json agree on it.
 SHA256 = "0" * 64
 VERSION: str = KIT["version"]
@@ -99,6 +103,22 @@ GIT_FAKE: dict[str, Any] = {
     },
 }
 
+MODULE_CLI = """\
+from core.api import cli
+
+
+def show_link(command):
+    args = cli.parse(command)
+    result = cli.invoke("file-url", {"path": args["path"]})
+    cli.write(f"link={result['data']['url']} token={args['token']}")
+    return cli.NOT_CLEAN
+
+
+def echo(command):
+    cli.write("|".join(command.args))
+    return 0
+"""
+
 
 def merge(base: Mapping[str, Any], extra: Mapping[str, Any]) -> dict[str, Any]:
     """Deep merge of dicts; None removes a key."""
@@ -136,8 +156,8 @@ class Result:
         return self.code == code and self.out == "" and len(self.err.strip().splitlines()) == 1
 
     def findings(self) -> set[str]:
-        """Check ids core/<name> named in ah doctor output lines."""
-        return {word.strip(":,") for line in self.lines() for word in line.split() if word.startswith("core/")}
+        """Check ids <part>/<name> of kit parts named in ah doctor output lines."""
+        return {word.strip(":,") for line in self.lines() for word in line.split() if word.startswith(PARTS)}
 
 
 @dataclass
@@ -295,7 +315,7 @@ def project(bare: Project) -> Project:
     """Project in project mode: .ah/ in git, lock.json pinned to the cached release."""
     bare.config()
     bare.lock()
-    bare.write(".ah/.gitignore", "config.local.yaml\nworktrees/\n")
+    bare.write(".ah/.gitignore", "config.local.yaml\n")
     bare.commit("ah")
     return bare
 
@@ -309,3 +329,14 @@ def in_project(project: Project, monkeypatch: pytest.MonkeyPatch) -> Project:
         monkeypatch.setenv(key, value)
     monkeypatch.chdir(project.root)
     return project
+
+
+@pytest.fixture
+def module_cli(project: Project, kit: dict[str, Any]) -> Callable[[str], int]:
+    """The git module of the cached release gets commands show link and echo; returns a writer of its cli.py."""
+    module = project.machine.cache / "kit" / kit["version"] / "modules" / "git"
+    declaration = json.loads((module / "module.json").read_text(encoding="utf-8"))
+    declaration["commands"] = {"show link": {"usage": "show link <path> --token <text>", "description": "Show a link"},
+                               "echo": {"usage": "echo [-n] key=value...", "description": "Print the arguments"}}
+    (module / "module.json").write_text(json.dumps(declaration), encoding="utf-8")
+    return lambda text: (module / "cli.py").write_text(text, encoding="utf-8")

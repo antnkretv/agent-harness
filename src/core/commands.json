@@ -1,19 +1,18 @@
 {
+  "title": "Core commands",
+
   "exitCodes": {
     "0": "Success, no violations",
     "1": "Findings or a substantive refusal",
     "2": "Invalid invocation or configuration",
-    "3": "Cannot check now: no tool, baseline, release or result, busy task, unsupported system"
+    "3": "Cannot check now: no tool, baseline, release or result, unsupported system"
   },
 
   "output": {
     "success": "One line or nothing",
-    "task": "Step task only: contract, context files, requirements, report form, attempt",
     "refusal": "One stderr line with the problem and the fix command",
     "doctor": "One line per finding, or ok",
-    "blocked": "One line with the reason and the resume command",
-    "hook": "ah hook prints the render-hook reply and exits with its exit code; outside a run it prints nothing and exits 0, except a run-inputs denial; it never refuses with 1-3, a busy task is a deny with the reason",
-    "busy": "One stderr line: the task is busy, retry later"
+    "hook": "ah hook prints the render-hook reply and exits with its exit code, 0 without a reply; it never refuses with 1-3"
   },
 
   "commands": {
@@ -74,106 +73,9 @@
       "exit": [0, 1, 2, 3]
     },
 
-    "workflow run": {
-      "usage": "ah workflow run <workflow> [--issue <key>] [--<input> <value>]...",
-      "description": "Start a run or continue the unfinished run of the task",
-      "runner": "lock",
-      "taskLock": true,
-      "args": {
-        "workflow":  {"positional": true, "description": "Workflow name"},
-        "--issue":   {"description": "Tracker issue key"},
-        "--<input>": {"repeat": true, "description": "Workflow input"}
-      },
-      "exit": [0, 1, 2, 3]
-    },
-
-    "workflow next": {
-      "usage": "ah workflow next",
-      "description": "Execute steps up to pending and print the current agent task",
-      "runner": "lock",
-      "taskLock": true,
-      "exit": [0, 1, 2, 3]
-    },
-
-    "workflow report": {
-      "usage": "ah workflow report <attempt> [--file <path>]",
-      "description": "Accept an agent report, run acceptance and advance the workflow to the next task",
-      "runner": "lock",
-      "taskLock": true,
-      "args": {
-        "attempt": {"positional": true, "description": "Attempt from the task"},
-        "--file":  {"description": "Report file"}
-      },
-      "exit": [0, 1, 2, 3]
-    },
-
-    "workflow resume": {
-      "usage": "ah workflow resume",
-      "description": "Resume a blocked run after its cause is fixed",
-      "runner": "lock",
-      "taskLock": true,
-      "human": true,
-      "exit": [0, 1, 2, 3]
-    },
-
-    "workflow skip": {
-      "usage": "ah workflow skip <step> --reason <text>",
-      "description": "Skip a step of a blocked run",
-      "runner": "lock",
-      "taskLock": true,
-      "human": true,
-      "args": {
-        "step":     {"positional": true, "description": "Step"},
-        "--reason": {"required": true, "description": "Reason"}
-      },
-      "exit": [0, 1, 2, 3]
-    },
-
-    "workflow cancel": {
-      "usage": "ah workflow cancel [--reason <text>]",
-      "description": "Cancel the run",
-      "runner": "lock",
-      "taskLock": true,
-      "human": true,
-      "exit": [0, 2, 3]
-    },
-
-    "workflow accept": {
-      "usage": "ah workflow accept [--changes <text>]",
-      "description": "Answer a step waiting for a human: accept the change or send findings",
-      "runner": "lock",
-      "taskLock": true,
-      "human": true,
-      "args": {
-        "--changes": {"description": "Findings instead of acceptance"}
-      },
-      "exit": [0, 1, 2, 3]
-    },
-
-    "workflow requirement defer": {
-      "usage": "ah workflow requirement defer <number> [--reason <text>]",
-      "description": "Defer a requirement to the next PR",
-      "runner": "lock",
-      "taskLock": true,
-      "human": true,
-      "exit": [0, 1, 2, 3]
-    },
-
-    "workflow requirement drop": {
-      "usage": "ah workflow requirement drop <number> --reason <text>",
-      "description": "Drop a requirement with a reason",
-      "runner": "lock",
-      "taskLock": true,
-      "human": true,
-      "args": {
-        "--reason": {"required": true, "description": "Reason"}
-      },
-      "exit": [0, 1, 2, 3]
-    },
-
     "gate": {
       "usage": "ah gate [<id>]",
-      "description": "Run gates outside a workflow",
+      "description": "Run enabled gates, or one gate",
       "runner": "lock",
       "exit": [0, 1, 2, 3]
     },
@@ -187,7 +89,7 @@
 
     "hook": {
       "usage": "ah hook <agent> <event>",
-      "description": "Agent hook entry point: parse the call with the agent extension, dispatch hook rules of the core, modules, extensions and workflows, render the reply",
+      "description": "Agent hook entry point: parse the call with the agent extension, render the reply",
       "runner": "lock",
       "args": {
         "agent": {"positional": true, "required": true, "description": "Agent extension name without the module"},
@@ -196,34 +98,22 @@
       "exit": [0]
     },
 
-    "workflow log": {
-      "usage": "ah workflow log [--json | --format jsonl] [--summary]",
-      "description": "Show the task journal from run.db and remote journals",
-      "runner": "lock",
-      "args": {
-        "--json":    {"description": "Output for the agent"},
-        "--format":  {"values": ["jsonl"], "description": "Export events line by line"},
-        "--summary": {"description": "Analyze the run from journals only"}
-      },
-      "exit": [0, 2, 3]
-    },
-
     "show": {
       "usage": "ah show <kind> [<id>]",
       "description": "Print the effective text and the source of each part",
       "runner": "lock",
       "args": {
-        "kind": {"positional": true, "values": ["workflow", "prompt", "template", "rules", "config"], "description": "Kind"}
+        "kind": {"positional": true, "values": ["prompt", "template", "config"], "description": "Kind"}
       },
       "exit": [0, 2]
     },
 
     "eject": {
       "usage": "ah eject <kind> <id>",
-      "description": "Copy a kit workflow, prompt or template into .ah/",
+      "description": "Copy a kit prompt or template into .ah/",
       "runner": "lock",
       "args": {
-        "kind": {"positional": true, "values": ["workflow", "prompt", "template"], "description": "Kind"}
+        "kind": {"positional": true, "values": ["prompt", "template"], "description": "Kind"}
       },
       "exit": [0, 2]
     },

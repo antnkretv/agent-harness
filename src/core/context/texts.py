@@ -1,4 +1,4 @@
-"""Workflows, prompts and templates in effect: the project text replaces the kit one or is appended to it."""
+"""Prompts and templates in effect: the project text replaces the kit one or is appended to it."""
 
 import re
 from collections.abc import Mapping, Sequence
@@ -7,7 +7,7 @@ from typing import NamedTuple
 
 from ..config.effective import Config
 from ..refusal import INVALID, Refusal
-from ..registry.declarations import Owner, Release
+from ..registry.declarations import Owner, Registry
 
 KINDS = {"prompt": ("prompts", ("contracts", "prompts")), "template": ("templates", ("templates",))}
 """Directory in .ah/ and directories of an owner by kind of text."""
@@ -28,19 +28,19 @@ def _owner_dirs(config: Config, name: str) -> list[Path]:
     release = config.registry.release
     found = [entry.extension.dir] if entry else []
     found += [release.modules[name].dir] if name in release.modules else []
-    found += [config.registry.workflow_dirs[name]] if name in config.registry.workflow_dirs else []
-    return found + ([release.core.dir] if name == release.core.id else [])
+    found += [config.owners[name].dir] if name in config.owners else []
+    return found + ([release.parts[name].dir] if name in release.parts else [])
 
 
-def built_in(release: Release, kind: str, name: str) -> Path | None:
+def built_in(registry: Registry, kind: str, name: str) -> Path | None:
     """Returns the kit file of a text <owner>/<name>."""
     if not _NAME.fullmatch(name):
         return None
     owner, _, file = name.partition("/")
-    owners: list[Owner] = [release.core, *release.modules.values(), *release.extensions.values()]
-    dirs = [item.dir for item in owners if item.id == owner] + [release.dir / "workflows" / owner]
-    return next((path for base in dirs for directory in KINDS[kind][1]
-                 if (path := base / directory / f"{file}.md").is_file()), None)
+    release = registry.release
+    owners: list[Mapping[str, Owner]] = [release.parts, release.modules, release.extensions, registry.built_in]
+    return next((path for found in owners if owner in found for directory in KINDS[kind][1]
+                 if (path := found[owner].dir / directory / f"{file}.md").is_file()), None)
 
 
 def find(config: Config, kind: str, name: str) -> list[Part]:

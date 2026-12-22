@@ -1,6 +1,7 @@
-"""ah doctor: checks of the core, enabled modules and extensions."""
+"""ah doctor: checks of parts, enabled modules and extensions."""
 
 from collections.abc import Iterator
+from typing import Any
 
 from ..api.types import ApiError, Finding
 from ..config.effective import Config
@@ -24,12 +25,12 @@ def _core(config: Config) -> Iterator[Finding]:
             yield finding(rule, str(error))
 
 
-def _of(owner: Owner) -> Iterator[Finding]:
+def _of(owner: Owner, *given: Any) -> Iterator[Finding]:
     for name in owner.data.get("doctor", {}):
         rule = f"{owner.id}/{name}"
         try:
             with acting_as(owner.id):
-                found = list(code.function(owner, "doctor", name, "check")())
+                found = list(code.function(owner, "doctor", name, "check")(*given))
         except (ApiError, Refusal) as error:
             yield finding(rule, str(error))
             continue
@@ -43,7 +44,11 @@ def _of(owner: Owner) -> Iterator[Finding]:
 def diagnose(config: Config) -> list[Finding]:
     """Runs every doctor check; with a broken config only the ones that do not need it."""
     found = list(_core(config))
+    if not config.problems:
+        for part in config.registry.release.parts.values():
+            if part is not config.registry.release.core:
+                found += _of(part, config)
     if not config.problems and not config.violations:
-        for owner in owners(config):
+        for owner in (*config.sound_owners(), *owners(config)):
             found += _of(owner)
     return found

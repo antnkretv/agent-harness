@@ -1,17 +1,21 @@
-"""Texts of the core for people: refusals, findings and command output from messages.env."""
+"""Texts for people from messages.env: refusals, findings and command output."""
 
 import re
+from collections.abc import Callable
 from functools import cache
 from pathlib import Path
 
 _LINE = re.compile(r"^MSG_([a-z][a-z0-9_]*)='([^']*)'$", re.MULTILINE)
 
 
-@cache
-def _texts() -> dict[str, str]:
-    return dict(_LINE.findall((Path(__file__).parent / "messages.env").read_text(encoding="utf-8")))
+def reader(directory: Path) -> Callable[..., str]:
+    """Returns msg(key, *values) over messages.env of a directory."""
+    @cache
+    def texts() -> dict[str, str]:
+        return dict(_LINE.findall((directory / "messages.env").read_text(encoding="utf-8")))
+
+    return lambda key, *values: texts()[key] % values
 
 
-def msg(key: str, *values: object) -> str:
-    """Returns the text of a key with its values."""
-    return _texts()[key] % values
+msg = reader(Path(__file__).parent)
+"""Returns the text of a key of the core with its values."""

@@ -1,4 +1,4 @@
-"""Check of JSON values against types.py of the core and modules."""
+"""Check of JSON values against types.py of parts and modules."""
 
 import importlib
 import re
@@ -6,8 +6,8 @@ import types
 import typing
 from typing import Any, Literal, Union, get_args, get_origin
 
-from ..api import types as api_types
 from ..messages import msg
+from .declarations import running
 
 _NAMES: dict[str, Any] = {"string": str, "int": int, "bool": bool, "map": dict[str, Any], "Any": Any}
 
@@ -82,12 +82,14 @@ def _union_problem(value: Any, variants: tuple[Any, ...], path: str) -> str | No
 
 
 def named(name: str, module: str | None) -> Any:
-    """Returns a type by its name from types.py of the module or of core.api."""
-    if module is not None:
-        own = importlib.import_module(f"modules.{module}.types")
-        if hasattr(own, name):
-            return getattr(own, name)
-    return getattr(api_types, name)
+    """Returns a type by its name from types.py of the module or from the API of a part."""
+    places = [f"modules.{module}.types"] if module is not None else []
+    places += [f"{part.id}.api.types" for part in running().parts.values() if (part.dir / "api" / "types.py").is_file()]
+    for place in places:
+        found = importlib.import_module(place)
+        if hasattr(found, name):
+            return getattr(found, name)
+    raise AttributeError(name)
 
 
 def short(spec: str, module: str | None = None) -> Any:

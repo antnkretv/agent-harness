@@ -15,7 +15,7 @@ from ..registry.calls import invoke, providers
 from ..registry.declarations import Owner
 from . import release
 from .checks import finding
-from .eject import diff
+from .eject import diff, ejected_owners, owner_files
 
 
 def add_agent(config: Config, name: str) -> None:
@@ -89,9 +89,9 @@ def sync(config: Config, *, remove: bool = False) -> list[Finding]:
 
 
 def upgrade(config: Config) -> tuple[str, list[str]]:
-    """Pins the running release; returns its version and diffs of kit workflows the project has ejected."""
+    """Pins the running release; returns its version and diffs of kit files the project has ejected."""
     new = config.registry.release.dir
-    pinned = read_lock(config.project, new / "core" / "schemas")["kit"]
+    pinned = read_lock(config.project, new)["kit"]
     if release.order(new.name) <= release.order(pinned):
         return pinned, []
     checksum = release.checksum(new)
@@ -100,8 +100,9 @@ def upgrade(config: Config) -> tuple[str, list[str]]:
     write_lock(config.project, new.name, checksum, machine.kit()["schema"])
     old = release.cached(pinned)
     diffs = []
-    for copy in sorted((config.project.ah / "workflows").glob("*/workflow.yaml")):
-        name = f"workflows/{copy.parent.name}/workflow.yaml"
-        if (old / name).is_file() and (new / name).is_file():
-            diffs += diff(old / name, new / name, name)
+    for _, original in ejected_owners(config):
+        directory = original.dir.relative_to(new)
+        if (old / directory).is_dir():
+            for file in owner_files(old / directory, original.dir):
+                diffs += diff(old / directory / file, original.dir / file, (directory / file).as_posix())
     return new.name, diffs

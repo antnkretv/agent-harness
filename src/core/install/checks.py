@@ -13,7 +13,7 @@ from ..api.types import Finding
 from ..config import machine
 from ..config.effective import Config
 from ..config.project import read_lock
-from ..context import git, rules, texts
+from ..context import git
 from ..context.masks import matching
 from ..gates import gates
 from ..lib import yaml
@@ -23,7 +23,6 @@ from ..names import AGENTS, ENVIRONMENTS, TOOLS
 from ..refusal import Refusal
 from ..registry import calls
 from ..registry.declarations import Owner
-from ..registry.typecheck import problem, short
 from . import release
 from .eject import differing
 
@@ -42,7 +41,7 @@ def finding(rule: str, text: str, *, fix: str | None = None, path: str | None = 
 
 def _version(config: Config) -> Iterator[str | Finding]:
     running = config.registry.release.dir
-    if release.checksum(running) != read_lock(config.project, running / "core" / "schemas")["sha256"]:
+    if release.checksum(running) != read_lock(config.project, running)["sha256"]:
         yield finding("core/version", msg("release_sum_differs", running.name),
                       fix="ah install")
     own = Path(sys.argv[0]).resolve()
@@ -54,7 +53,7 @@ def _version(config: Config) -> Iterator[str | Finding]:
 
 def _lock(config: Config) -> Iterator[str]:
     try:
-        lock = read_lock(config.project, config.registry.release.dir / "core" / "schemas")
+        lock = read_lock(config.project, config.registry.release.dir)
     except Refusal as refusal:
         yield str(refusal)
         return
@@ -92,48 +91,18 @@ def _test_kinds(config: Config) -> Iterator[str]:
             yield from (msg("scenario_name_unknown", kind, section, name) for name in names if name not in known)
 
 
-def _workflow_section(config: Config, workflow: Owner, section: Mapping[str, Any]) -> Iterator[str]:
-    key = f"workflows.{workflow.id}"
-    steps = {step["id"]: step for step in workflow.data["steps"]}
-    for part in ("steps", "before", "after"):
-        yield from (msg("step_unknown", key, part, name) for name in section.get(part, {})
-                    if name not in steps)
-    for step, settings in section.get("steps", {}).items():
-        for reviewer in settings.get("reviewers", []):
-            name = reviewer if "/" in reviewer else f"{workflow.id}/{reviewer}"
-            try:
-                if not texts.find(config, "prompt", name):
-                    yield msg("reviewer_no_prompt", key, step, name)
-            except Refusal as refusal:
-                yield str(refusal)
-    declared = workflow.data.get("inputs", {})
-    for name, value in section.get("inputs", {}).items():
-        spec = declared.get(name)
-        allowed = spec.get("enum") if isinstance(spec, dict) else None
-        if spec is None:
-            yield msg("input_unknown", key, name)
-        elif allowed and value not in allowed:
-            yield f"{key}.inputs.{name} {msg('must_be_one_of', ', '.join(allowed))}"
-    for name, value in section.get("settings", {}).items():
-        setting = workflow.settings.get(name)
-        text = problem(value, short(setting["type"]), f"{key}.settings.{name}") if setting else \
-            msg("workflow_setting_unknown", key, name)
-        if text:
-            yield text
-
-
 def _config(config: Config) -> Iterator[str]:
     yield from config.problems
     if config.problems:
         return
-    workflows = {}
-    for name in config.registry.workflow_dirs:
+    labels: set[str] = set()
+    broken = set()
+    for owner in config.owners.values():
         try:
-            workflows[name] = config.registry.workflow(name)
+            labels.update(owner.data["labels"])
         except Refusal as refusal:
+            broken.add(owner.id)
             yield str(refusal)
-    broken = config.registry.workflow_dirs.keys() - workflows.keys()
-    steps = {step["id"] for step in config.steps()}
     for name, entry in config.checks().items():
         if name.partition("/")[0] in broken:
             continue
@@ -143,15 +112,9 @@ def _config(config: Config) -> Iterator[str]:
         if gate and (text := gate.problem()):
             yield text
         on = entry.get("on", []) if isinstance(entry, dict) else []
-        yield from (msg("check_no_step", name, step) for step in ([on] if isinstance(on, str) else on)
-                    if step not in steps)
+        yield from (msg("check_no_label", name, label) for label in ([on] if isinstance(on, str) else on)
+                    if label not in labels)
     yield from _test_kinds(config)
-    for layer in config.layers:
-        for name, section in layer.data.get("workflows", {}).items():
-            if name in workflows:
-                yield from _workflow_section(config, workflows[name], section)
-            elif name not in broken:
-                yield msg("workflow_section_unknown", name)
 
 
 def _layers(config: Config) -> Iterable[str]:
@@ -177,17 +140,6 @@ def required_modules(config: Config) -> Iterator[str]:
             yield msg("module_extension_limit", module.id, count, module.limit)
 
 
-def input_needs(config: Config, workflow: Owner, given: Mapping[str, Any] | None = None) -> Iterator[str]:
-    """Names workflow input values that need a module which is missing or off in the install mode."""
-    configured = config.values.at(("workflows", workflow.id, "inputs")) or {}
-    for name, spec in workflow.data.get("inputs", {}).items():
-        if isinstance(spec, dict):
-            value = {**configured, **(given or {})}.get(name, spec.get("default"))
-            module = spec.get("needs", {}).get(value)
-            if module and not config.active(module):
-                yield msg("input_needs_module", name, value, workflow.id, module)
-
-
 def owners(config: Config) -> list[Owner]:
     """Returns enabled modules that work in the install mode and their extensions."""
     return [owner for module in config.enabled.values() if module.works_in(config.mode)
@@ -205,13 +157,9 @@ def _requires(config: Config) -> Iterator[str]:
                 yield msg("requires_action", owner.id, action)
 
 
-def _broken_workflows(config: Config) -> set[str]:
-    return config.registry.workflow_dirs.keys() - {workflow.id for workflow in config.registry.valid_workflows()}
-
-
 def _sound(config: Config, names: Iterable[str]) -> list[gates.Gate]:
-    """Returns gates by id; a broken workflow and a wrong checks entry are findings of core/config."""
-    broken = _broken_workflows(config)
+    """Returns gates by id; a broken owner and a wrong checks entry are findings of core/config."""
+    broken = config.owners.keys() - {owner.id for owner in config.sound_owners()}
     return [gate for name in names if name.partition("/")[0] not in broken
             and (gate := gates.find(config, name)) and not gate.problem()]
 
@@ -221,9 +169,9 @@ def _enabled(config: Config) -> list[gates.Gate]:
 
 
 def _accepted(config: Config) -> Iterable[gates.Gate]:
-    """Returns gates of workflow acceptance and gates turned on in the config."""
+    """Returns gates that work without a checks entry and gates turned on in the config."""
     turned_off = {name for name, entry in config.checks().items() if entry == "off"}
-    found = _sound(config, (name for name in config.acceptance_gates() if name not in turned_off))
+    found = _sound(config, (name for name in config.always() if name not in turned_off))
     return {gate.id: gate for gate in [*found, *_enabled(config)]}.values()
 
 
@@ -311,14 +259,9 @@ def _gate_tools(config: Config) -> Iterator[str]:
 # --- файлы проекта ---
 
 def _ejected(config: Config) -> Iterator[Finding]:
-    for copy, _ in differing(config.project.ah, config.registry.release):
+    for copy, _ in differing(config):
         path = copy.relative_to(config.project.root).as_posix()
         yield finding("core/ejected", msg("ejected_differs"), path=path)
-
-
-def _registry(config: Config) -> Iterator[Finding]:
-    for path, text in rules.drift(config):
-        yield finding("core/registry", text, path=path)
 
 
 def _secrets(config: Config) -> Iterator[Finding]:
@@ -336,9 +279,7 @@ CHECKS: dict[str, Check] = {
     "version": _version, "lock": _lock, "config": _config, "layers": _layers, "mode": _mode,
     "required-modules": required_modules, "capabilities": _capabilities, "requires": _requires,
     "preset-gates": _preset_gates, "gate-coverage": _gate_coverage, "baseline-format": _baseline_format,
-    "input-needs": lambda config: (text for workflow in config.registry.valid_workflows()
-                                   for text in input_needs(config, workflow)),
-    "gate-tools": _gate_tools, "ejected": _ejected, "registry": _registry, "secrets": _secrets,
+    "gate-tools": _gate_tools, "ejected": _ejected, "secrets": _secrets,
 }
 
 WITHOUT_CONFIG = ("version", "lock", "config")

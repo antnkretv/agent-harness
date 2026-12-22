@@ -9,7 +9,7 @@ from contextvars import ContextVar
 from typing import Any
 
 from ..api.protocol import PROTOCOL
-from ..api.types import ActionResult, ApiError, OutOfRunContext
+from ..api.types import ActionContext, ActionResult, ApiError
 from ..config.effective import Config
 from ..journal.mask import mask, mask_json
 from ..messages import msg
@@ -54,7 +54,7 @@ def provider(config: Config, module: Module, action: str) -> Owner | None:
     return next(iter(providers(config, module, action)), None)
 
 
-def _context(config: Config, owner: Owner) -> OutOfRunContext:
+def _context(config: Config, owner: Owner) -> ActionContext:
     return {"root": str(config.project.root), "workdir": str(config.project.workdir), "mode": config.mode,
             "source": "local", "settings": config.settings(owner.id) if config.has(owner) else {}}
 
@@ -112,8 +112,11 @@ def data_problem(data: Any, declared: str | Mapping[str, str], module: str | Non
     return None
 
 
-def invoke(config: Config, owner: Owner, action: str, data: Mapping[str, Any]) -> ActionResult[Any]:
-    """Executes an action of its implementer and checks both sides against the module types."""
+def invoke(config: Config, owner: Owner, action: str, data: Mapping[str, Any], *,
+           context: Mapping[str, Any] | None = None) -> ActionResult[Any]:
+    """Executes an action of its implementer and checks both sides against the module types.
+
+    The caller adds its own fields to the context that a custom extension gets."""
     module = owner.module if isinstance(owner, Extension) else config.registry.release.modules[owner.id]
     contract = module.actions[action]
     wrong = problem(data, named(contract["in"], module.id))
@@ -126,7 +129,7 @@ def invoke(config: Config, owner: Owner, action: str, data: Mapping[str, Any]) -
             return _error(msg("setting_required", owner.id, missing[0]))
         if isinstance(owner, Extension) and owner.custom:
             request = {"protocol": PROTOCOL, "action": action, "input": data,
-                       "context": _context(config, owner)}
+                       "context": {**_context(config, owner), **(context or {})}}
             result = _run_process(config, owner, request)
         else:
             with acting_as(owner.id):

@@ -1,4 +1,4 @@
-"""core.api.journal, ah workflow log, event envelope schema and data of core event types."""
+"""core.api.journal, ah workflow log, event envelope schema and data of engine event types."""
 
 import hashlib
 import json
@@ -14,7 +14,7 @@ import pytest
 from core.api import journal, process
 from core.api import types as api_types
 
-EVENTS = json.loads((Path(__file__).resolve().parents[2] / "src" / "core" / "events.json").read_text(encoding="utf-8"))
+EVENTS = json.loads((Path(__file__).resolve().parents[2] / "src" / "engine" / "events.json").read_text(encoding="utf-8"))
 ENVELOPE = {"time", "run", "type", "version", "source", "data"}
 OPTIONAL = {"workflow", "step", "agent", "model"}
 
@@ -70,8 +70,8 @@ def test_log_jsonl_lines_follow_event_schema(flow):
 def test_core_event_data_follows_declared_types(flow):
     finished_run(flow)
     for event in flow.events():
-        if event["type"].startswith("core/"):
-            declared = EVENTS[event["type"].removeprefix("core/")]
+        if event["type"].startswith("engine/"):
+            declared = EVENTS[event["type"].removeprefix("engine/")]
             assert event["version"] == declared["version"]
             assert matches(event["data"], getattr(api_types, declared["data"])), event
 

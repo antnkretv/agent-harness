@@ -1,4 +1,4 @@
-"""Step context, registry.schema.json, texts and copies of workflows."""
+"""Step context, registry.schema.json, workflow show, rules and eject."""
 
 import hashlib
 import textwrap
@@ -87,13 +87,13 @@ def test_current_outside_run_raises_no_run(flow, in_project):
 
 def test_show_rules_lists_registry_entries(project):
     registry(project)
-    result = project.ah("show", "rules")
+    result = project.ah("workflow", "rules")
     assert result.code == 0
     assert "python" in result.out and "rules/python.md" in result.out
 
 
 def test_show_workflow_prints_effective_text_with_source(flow):
-    result = flow.ah("show", "workflow", "t-flow")
+    result = flow.ah("workflow", "show", "t-flow")
     assert result.code == 0
     assert "t-flow" in result.out and ".ah/workflows/t-flow" in result.out
 
@@ -105,7 +105,7 @@ def test_show_prompt_prints_contract_with_source(flow):
 
 
 def test_eject_copies_kit_workflow_and_doctor_reports_difference(project):
-    result = project.ah("eject", "workflow", "review")
+    result = project.ah("workflow", "eject", "review")
     assert result.code == 0
     copy = project.root / ".ah" / "workflows" / "review" / "workflow.yaml"
     assert copy.exists()
@@ -114,14 +114,14 @@ def test_eject_copies_kit_workflow_and_doctor_reports_difference(project):
 
 
 def test_eject_unknown_id_is_invalid(project):
-    assert project.ah("eject", "workflow", "no-such-workflow").refused(2)
+    assert project.ah("workflow", "eject", "no-such-workflow").refused(2)
 
 
 def test_registry_hash_mismatch_is_doctor_finding(project):
     registry(project, rule_hash="0" * 64)
     doctor = project.ah("doctor")
     assert doctor.code == 1
-    assert "core/registry" in doctor.findings()
+    assert "engine/registry" in doctor.findings()
 
 
 @pytest.mark.parametrize("extra", ["unknown: 1\n", "skills:\n  - id: s\n    path: skills/s/SKILL.md\n"])
@@ -129,4 +129,4 @@ def test_registry_outside_schema_is_doctor_finding(project, extra):
     registry(project, extra=extra)
     doctor = project.ah("doctor")
     assert doctor.code == 1
-    assert "core/registry" in doctor.findings()
+    assert "engine/registry" in doctor.findings()

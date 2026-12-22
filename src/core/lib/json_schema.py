@@ -1,14 +1,15 @@
-"""JSON Schema 2020-12 validation for the keywords used in core/schemas."""
+"""JSON Schema 2020-12 validation for the keywords used in schemas/ of the kit."""
 
 import json
 import re
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 from ..messages import msg
+from ..refusal import damaged
 
 Problem = tuple[str, str]
 """Dotted path of the value and what is wrong with it."""
@@ -53,15 +54,42 @@ def _same(left: Any, right: Any) -> bool:
     return bool(left == right) and isinstance(left, bool) == isinstance(right, bool)
 
 
-class Schemas:
-    """Schemas of one release directory, addressed by $id."""
+def _extended(base: dict[str, Any], extra: Any, path: tuple[str, ...] = ()) -> dict[str, Any]:
+    """Adds keys to a schema; a key of properties and a keyword that are already there may not be repeated."""
+    if not isinstance(extra, dict):
+        raise ValueError(msg("must_be", "object"))
+    result = dict(base)
+    for key, value in extra.items():
+        old = result.get(key)
+        if key not in result:
+            result[key] = value
+        elif isinstance(old, dict) and isinstance(value, dict) and path[-1:] != ("properties",):
+            result[key] = _extended(old, value, (*path, key))
+        else:
+            raise ValueError(msg("schema_key_twice", ".".join((*path, key))))
+    return result
 
-    def __init__(self, directory: Path) -> None:
-        self._directory = directory
+
+class Schemas:
+    """Schemas of one release, addressed by $id; a part adds its own schemas and keys to schemas of the same name."""
+
+    def __init__(self, release: Path, parts: Iterable[str] = ()) -> None:
+        self._release = release
+        self._parts = ("core", *parts)
         self._load = lru_cache(maxsize=None)(self._read)
 
     def _read(self, name: str) -> dict[str, Any]:
-        schema: dict[str, Any] = json.loads((self._directory / f"{name}.schema.json").read_text(encoding="utf-8"))
+        schema: dict[str, Any] = {}
+        for part in self._parts:
+            file = f"{part}/schemas/{name}.schema.json"
+            try:
+                schema = _extended(schema, json.loads((self._release / file).read_text(encoding="utf-8")))
+            except FileNotFoundError:
+                continue
+            except (OSError, ValueError) as error:
+                raise damaged(self._release, file, error) from None
+        if not schema:
+            raise damaged(self._release, "core/schemas", msg("file_missing", f"{name}.schema.json"))
         return schema
 
     def resolve(self, ref: str, root: str) -> tuple[dict[str, Any], str]:

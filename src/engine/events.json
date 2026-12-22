@@ -20,7 +20,6 @@
   "gate.skipped":            {"version": 1, "data": "GateSkipped", "description": "Acceptance gate skipped"},
 
   "hook.denied":             {"version": 1, "data": "HookDenied", "description": "Hook rule denied an action"},
-  "hook.rewritten":          {"version": 1, "data": "HookRewritten", "description": "Hook rule rewrote the tool input"},
   "hook.continued":          {"version": 1, "data": "HookContinued", "description": "Stop hook kept the session from ending"},
 
   "agent.task.assigned":     {"version": 1, "data": "AgentTaskAssigned", "description": "Agent task assigned"},

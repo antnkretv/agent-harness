@@ -9,7 +9,7 @@
     "implements",
     "description"
   ],
-  "additionalProperties": false,
+  "$comment": "Keys outside the list belong to parts of the kit; the part that knows them all closes the object with additionalProperties.",
   "properties": {
     "id": {
       "type": "string",
@@ -72,9 +72,6 @@
     "gates": {
       "$ref": "urn:agent-harness:schema:module#/$defs/gates"
     },
-    "hooks": {
-      "$ref": "urn:agent-harness:schema:module#/$defs/hooks"
-    },
     "doctor": {
       "$ref": "urn:agent-harness:schema:module#/$defs/doctor"
     },
@@ -125,48 +122,6 @@
     "capabilities": {
       "type": "object",
       "description": "What the extension offers others; the module contract defines the keys."
-    },
-    "procedures": {
-      "type": "object",
-      "propertyNames": {
-        "enum": [
-          "plan",
-          "implement"
-        ]
-      },
-      "additionalProperties": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "prompt": {
-            "type": "string",
-            "description": "Procedure prompt in the extension directory."
-          },
-          "steps": {
-            "type": "array",
-            "items": {
-              "$ref": "urn:agent-harness:schema:workflow#/$defs/step"
-            },
-            "description": "Workflow fragment instead of a prompt."
-          },
-          "requires": {
-            "const": "plan",
-            "description": "implement is used only if the same methodology built the plan."
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "prompt"
-            ]
-          },
-          {
-            "required": [
-              "steps"
-            ]
-          }
-        ]
-      }
     },
     "presets": {
       "type": "object",

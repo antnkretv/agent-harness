@@ -1,15 +1,15 @@
-"""CLI contract of core/commands.json: registered commands, exit codes and output form."""
+"""CLI contract of commands.json of every part: registered commands, exit codes and output form."""
 
 import json
-from pathlib import Path
 
 import pytest
 
+from tests.conftest import COMMANDS, MODULE_CLI
+
 # ah hook never refuses (output.hook), so it is left out of the invalid invocation tests.
-COMMANDS = json.loads((Path(__file__).resolve().parents[2] / "src" / "core" / "commands.json").read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("command", sorted(c for c in COMMANDS["commands"] if c != "hook"))
+@pytest.mark.parametrize("command", sorted(c for c in COMMANDS if c != "hook"))
 def test_unknown_option_is_invalid_invocation(project, command):
     assert project.ah(*command.split(), "--no-such-option").refused(2)
 
@@ -20,7 +20,7 @@ def test_unknown_command_is_invalid_invocation(project, command):
     assert project.ah(*command.split()).refused(2)
 
 
-@pytest.mark.parametrize("command", sorted(c for c, d in COMMANDS["commands"].items() if c != "hook"
+@pytest.mark.parametrize("command", sorted(c for c, d in COMMANDS.items() if c != "hook"
                                            and any(a.get("required") for a in d.get("args", {}).values())))
 def test_missing_required_argument_is_invalid_invocation(project, command):
     assert project.ah(*command.split(), *(["1"] if command.startswith("workflow requirement") else [])).refused(2)
@@ -37,34 +37,6 @@ def test_command_outside_project_refuses_with_init_hint(bare):
     result = bare.ah("doctor")
     assert result.refused(2)
     assert "ah init" in result.err
-
-
-MODULE_CLI = """\
-from core.api import cli
-
-
-def show_link(command):
-    args = cli.parse(command)
-    result = cli.invoke("file-url", {"path": args["path"]})
-    cli.write(f"link={result['data']['url']} token={args['token']}")
-    return cli.NOT_CLEAN
-
-
-def echo(command):
-    cli.write("|".join(command.args))
-    return 0
-"""
-
-
-@pytest.fixture
-def module_cli(project, kit):
-    """The git module of the cached release gets commands show link and echo; returns a writer of its cli.py."""
-    module = project.machine.cache / "kit" / kit["version"] / "modules" / "git"
-    declaration = json.loads((module / "module.json").read_text(encoding="utf-8"))
-    declaration["commands"] = {"show link": {"usage": "show link <path> --token <text>", "description": "Show a link"},
-                               "echo": {"usage": "echo [-n] key=value...", "description": "Print the arguments"}}
-    (module / "module.json").write_text(json.dumps(declaration), encoding="utf-8")
-    return lambda text: (module / "cli.py").write_text(text, encoding="utf-8")
 
 
 def test_module_command_runs_its_cli_and_hides_secrets(project, module_cli):

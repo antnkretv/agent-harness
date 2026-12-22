@@ -1,4 +1,4 @@
-"""Selection and runs of gates outside a workflow run."""
+"""Selection and runs of gates."""
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -70,13 +70,13 @@ class Gate:
 
 
 def owner_of(config: Config, prefix: str) -> Owner | None:
-    """Returns the enabled module or extension, or the workflow, with this id."""
+    """Returns the enabled module or extension, or the owner of a part, with this id."""
     entry = config.entry(prefix)
     if entry:
         return entry.extension
     if prefix in config.enabled:
         return config.enabled[prefix]
-    return config.registry.workflow(prefix) if prefix in config.registry.workflow_dirs else None
+    return config.owners.get(prefix)
 
 
 def find(config: Config, gate: str) -> Gate | None:

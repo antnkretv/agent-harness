@@ -16,7 +16,7 @@ def url_run(project, **kwargs):
 
 
 def output(project, step):
-    return [d["output"] for e in project.events("core/step.finished") if e["step"] == step for d in [e["data"]]]
+    return [d["output"] for e in project.events("engine/step.finished") if e["step"] == step for d in [e["data"]]]
 
 
 def test_step_sends_action_request_to_extension(project):
@@ -44,7 +44,7 @@ def test_secret_reaches_only_its_owner(project):
 def test_output_outside_action_type_is_error(project):
     project.reply("git.fake", "file-url", {"status": "success", "data": {"wrong": 1}})
     assert url_run(project).code == 3
-    assert project.data("core/step.failed")[-1]["status"] == "error"
+    assert project.data("engine/step.failed")[-1]["status"] == "error"
 
 
 def test_with_outside_action_schema_fails_before_first_step(project):
@@ -56,7 +56,7 @@ def test_failure_result_gives_step_failure_with_findings(project):
     finding = {"ruleId": "git.fake/x", "message": {"text": "no file"}}
     project.reply("git.fake", "file-url", {"status": "failure", "findings": [finding]})
     assert url_run(project).code == 1
-    assert project.data("core/step.failed")[-1] == {"status": "failure", "findings": [finding]}
+    assert project.data("engine/step.failed")[-1] == {"status": "failure", "findings": [finding]}
 
 
 def test_error_result_is_exit_3(project):
@@ -67,8 +67,8 @@ def test_error_result_is_exit_3(project):
 def test_pending_result_waits(project):
     project.reply("git.fake", "file-url", {"status": "pending"})
     assert url_run(project).code == 0
-    assert project.events("core/step.waiting")
-    assert not project.events("core/run.finished")
+    assert project.events("engine/step.waiting")
+    assert not project.events("engine/run.finished")
 
 
 def test_extension_events_go_to_journal(project):
@@ -82,7 +82,7 @@ def test_undeclared_extension_event_is_error(project):
     project.reply("git.fake", "file-url", {**URL_OK, "events": [{"type": "git.fake/undeclared", "data": {}}]})
     assert url_run(project).code == 3
     assert not project.events("git.fake/undeclared")
-    assert project.data("core/step.failed")[-1]["status"] == "error"
+    assert project.data("engine/step.failed")[-1]["status"] == "error"
 
 
 def test_broken_extension_output_is_error(project):
@@ -117,7 +117,7 @@ def test_ah_call_outside_requires_is_refused(project):
 def test_workflows_start_runs_to_agent_task_and_resumes(flow, in_project):
     assert workflows.start("t-flow", {"note": "x"}) == "waiting"
     assert workflows.start("t-flow", {"note": "x"}) == "waiting"
-    started = list(journal.read(types=["core/run.started"]))
+    started = list(journal.read(types=["engine/run.started"]))
     assert len(started) == 1
     assert started[0]["data"]["sources"]["note"] == "triggers"
 
@@ -129,7 +129,7 @@ def test_workflows_start_in_ci_runs_agent_headless(flow, in_project):
     assert request["input"]["role"] == "developer"
     assert request["context"]["source"] == "ci:develop"
     assert all(e["source"] == "ci:develop" for e in flow.events())
-    assert flow.data("core/agent.task.assigned")[0]["mode"] == "headless"
+    assert flow.data("engine/agent.task.assigned")[0]["mode"] == "headless"
 
 
 def test_project_extension_is_loaded_by_name(project):

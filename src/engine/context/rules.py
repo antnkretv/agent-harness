@@ -5,14 +5,15 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from ..config.effective import Config
-from ..lib import yaml
-from ..lib.json_schema import describe
+from core.config.effective import Config
+from core.context import git
+from core.context.masks import matching
+from core.lib import yaml
+from core.lib.json_schema import describe
+from core.names import AGENTS
+from core.refusal import INVALID, Refusal
+
 from ..messages import msg
-from ..names import AGENTS
-from ..refusal import INVALID, Refusal
-from . import git
-from .masks import matching
 
 OWN_PREFIX = "ah-"
 """Prefix of files the kit itself puts into agent directories."""

@@ -1,0 +1,67 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "hooks": {
+      "$ref": "#/$defs/hooks"
+    }
+  },
+  "$defs": {
+    "hooks": {
+      "type": "object",
+      "description": "Agent hook rules, active only within a run. Code: hooks/<name>.py with function rule, see spec/CONVENTIONS.md.",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "event"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "event": {
+            "$ref": "#/$defs/hookEvent"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "hookEvent": {
+      "enum": [
+        "session.start",
+        "prompt.submit",
+        "tool.before",
+        "tool.after",
+        "file.read",
+        "stop",
+        "subagent.start",
+        "subagent.stop"
+      ]
+    },
+    "gate": {
+      "additionalProperties": false,
+      "properties": {
+        "requires": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Hook events the gate uses to verify the step; agents without them use fallback."
+        },
+        "fallback": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "tool.after",
+              "transcript"
+            ]
+          },
+          "uniqueItems": true,
+          "description": "Sources tried in order when the agent lacks requires events; with none available the gate is skipped with engine/gate.skipped."
+        }
+      }
+    }
+  }
+}

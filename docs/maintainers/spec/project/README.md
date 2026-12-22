@@ -6,7 +6,8 @@
 | --- | --- | --- | --- | --- |
 | `.ah/config.yaml` | вне git, личный | git | git | `ah init` - только отличия от умолчаний и записи `checks` пресета; дальше человек или агент в PR; `ah upgrade` переносит схему с порядком ключей |
 | `.ah/lock.json` | вне git | git | git | только `ah`: `ah init`, `ah upgrade` |
-| `.ah/.gitignore` | вне git | git | git | `ah init`: исключает `config.local.yaml` и `worktrees/` |
+| `.ah/.gitignore` | вне git | git | git | `ah init`: исключает `config.local.yaml` |
+| `.ah/worktrees/.gitignore` | вне git | вне git | вне git | движок: исключает состояние запусков |
 | `.ah/registry.yaml` | вне git | git | git | агент скиллом реестра `ah-registry`; в project человек принимает его PR |
 | `.ah/workflows/<имя>/`, `.ah/prompts/<владелец>/`, `.ah/templates/<владелец>/` | вне git | git | git | `ah eject`, `ah workflow eject` или человек; дальше файлом владеет проект |
 | `.ah/extensions/<модуль>.<имя>/` | вне git | git | git | человек |
