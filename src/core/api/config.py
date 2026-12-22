@@ -12,8 +12,12 @@ from .types import ConfigError, InstallMode, SecretMissing, Sourced
 def mode() -> InstallMode:  # вывод: признак режима
     """Returns the installation mode."""
     from ..config import current
+    from ..refusal import Refusal
 
-    return "local" if current.project().is_local() else "project"
+    try:
+        return "local" if current.project().is_local() else "project"
+    except Refusal as refusal:
+        raise ConfigError(str(refusal)) from None
 
 
 # конфиг не проходит схему - ConfigError из .types

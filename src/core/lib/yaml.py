@@ -67,7 +67,7 @@ def _describe(error: _yaml.YAMLError) -> str:
         place = f"line {error.problem_mark.line + 1}: " if error.problem_mark else ""
         text = " ".join((error.problem or "invalid YAML").split())
         # Значение без кавычек, которое начинается с ! или *, читается тегом или ссылкой: это бывает секрет.
-        if text.startswith(("could not determine a constructor", "found undefined alias")):
+        if text.startswith(("could not determine a constructor", "found undefined")):
             text = "a value that starts with ! or * needs quotes"
         return place + text
     return " ".join(str(error).split())

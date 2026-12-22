@@ -115,6 +115,14 @@ def _defaults(schema: Mapping[str, Any], path: Path_ = ()) -> Iterator[tuple[Pat
         yield from _defaults(sub, (*path, name))
 
 
+def _strings(value: Any) -> Iterator[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, (dict, list)):
+        for item in value.values() if isinstance(value, dict) else value:
+            yield from _strings(item)
+
+
 class Config:
     """Layers of one project merged over the defaults of enabled owners."""
 
@@ -438,10 +446,8 @@ class Config:
                 for name, setting in entry.extension.settings.items() if setting.get("secret")}
 
     def secret_values(self) -> set[str]:
-        """Returns every secret value known on the machine."""
-        stored = self._machine_secrets()
-        groups = [stored, *stored.get("projects", {}).values()]
-        found = {value for group in groups for value in group.values() if isinstance(value, str)}
+        """Returns every secret value known on the machine, also from a section that fails the schema."""
+        found = set(_strings(self.layer("machine").get("secrets")))
         found |= {str(value) for path in self.secret_paths() if (value := self.values.at(path))}
         return found - {""}
 

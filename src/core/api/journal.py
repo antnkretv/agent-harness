@@ -36,5 +36,10 @@ def mask(text: str) -> str:
     """Masks values of settings marked secret."""
     from ..config import current
     from ..journal.mask import mask as hide
+    from ..refusal import Refusal
+    from .types import ApiError
 
-    return hide(text, current.load().secret_values())
+    try:
+        return hide(text, current.load().secret_values())
+    except Refusal as refusal:
+        raise ApiError(str(refusal)) from None

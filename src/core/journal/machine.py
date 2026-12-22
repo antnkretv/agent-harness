@@ -3,7 +3,7 @@
 import json
 import sqlite3
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 from ..api.types import SyncRecord
@@ -15,16 +15,13 @@ from ..refusal import UNAVAILABLE, Refusal
 def _database() -> Iterator[sqlite3.Connection]:
     file = machine.state_file()
     file.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(file, timeout=30)
     try:
-        with connection:
+        with closing(sqlite3.connect(file, timeout=30)) as connection, connection:
             connection.execute("CREATE TABLE IF NOT EXISTS sync (project TEXT, owner TEXT, records TEXT, "
                                "PRIMARY KEY (project, owner))")
             yield connection
     except sqlite3.Error as error:
         raise Refusal(UNAVAILABLE, f"{file}: {error}") from None
-    finally:
-        connection.close()
 
 
 def synced(project: Path) -> dict[str, list[SyncRecord]]:

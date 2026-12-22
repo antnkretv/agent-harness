@@ -1,6 +1,7 @@
 """Writing of settings: ah config set and entries the kit adds itself."""
 
 import os
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -63,10 +64,23 @@ def set_secret(config: Config, setting: Mapping[str, Any], value: str) -> None:
     save(machine.config_file(), config.secret_path(setting["env"]), value)
 
 
+def _new_path(config: Config, key: str) -> tuple[str, ...]:
+    """Splits the key of a setting without a value; gate ids and event names have dots themselves."""
+    gate = re.fullmatch(r"checks\.([^/]+/[^./]+)(?:\.(.+))?", key)
+    if gate:
+        return "checks", gate[1], *(gate[2].split(".") if gate[2] else ())
+    section, _, name = key.partition(".")
+    module = config.registry.release.modules.get(section)
+    if module and module.is_map and module.settings["*"]["type"] == "list[string]" and \
+            name.partition(".")[0] not in config.registry.available(module):
+        return section, name
+    return tuple(key.split("."))
+
+
 def set_value(config: Config, key: str, text: str, *, to_machine: bool) -> None:
     """Writes a non-secret setting to the local layer or to the machine file."""
     file = machine.config_file() if to_machine else config.project.local_file
-    path = config.values.find(key) or tuple(key.split("."))
+    path = config.values.find(key) or _new_path(config, key)
     try:
         value = yaml.load(text)
     except yaml.YamlError:
