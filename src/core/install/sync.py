@@ -10,7 +10,7 @@ from ..journal.machine import save_sync, synced
 from ..messages import msg
 from ..names import AGENTS
 from ..refusal import UNAVAILABLE, Refusal
-from ..registry.calls import invoke
+from ..registry.calls import invoke, providers
 from ..registry.declarations import Owner
 from . import release
 from .checks import finding
@@ -29,10 +29,7 @@ def add_agent(config: Config, name: str) -> None:
 def _implementers(config: Config, action: str) -> Iterator[Owner]:
     for module in config.enabled.values():
         if action in module.actions and module.works_in(config.mode):
-            if module.actions[action]["by"] == "module":
-                yield module
-            else:
-                yield from (extension for extension in config.of(module.id) if action in extension.actions)
+            yield from providers(config, module, action)
 
 
 def sync(config: Config, *, remove: bool = False) -> list[Finding]:

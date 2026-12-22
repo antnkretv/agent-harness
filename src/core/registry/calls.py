@@ -43,11 +43,16 @@ def _error(cause: str) -> ActionResult[Any]:
     return {"status": "error", "cause": cause}
 
 
-def provider(config: Config, module: Module, action: str) -> Owner | None:
-    """Returns who implements an action: the module or its first enabled extension that has it."""
+def providers(config: Config, module: Module, action: str) -> list[Owner]:
+    """Returns who implements an action: the module or its enabled extensions that have it."""
     if module.actions[action]["by"] == "module":
-        return module
-    return next((extension for extension in config.of(module.id) if action in extension.actions), None)
+        return [module]
+    return [extension for extension in config.of(module.id) if action in extension.actions]
+
+
+def provider(config: Config, module: Module, action: str) -> Owner | None:
+    """Returns who executes a call of an action: its first implementer."""
+    return next(iter(providers(config, module, action)), None)
 
 
 def _context(config: Config, owner: Owner) -> OutOfRunContext:

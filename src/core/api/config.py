@@ -5,6 +5,7 @@ from typing import Any
 
 from .types import ConfigError, InstallMode, SecretMissing, Sourced
 from ..messages import msg
+from ..refusal import raised_as
 
 # Пакеты ядра импортируют core.api.types, поэтому функции core.api импортируют их при вызове.
 
@@ -13,12 +14,9 @@ from ..messages import msg
 def mode() -> InstallMode:  # вывод: признак режима
     """Returns the installation mode."""
     from ..config import current
-    from ..refusal import Refusal
 
-    try:
+    with raised_as(ConfigError):
         return "local" if current.project().is_local() else "project"
-    except Refusal as refusal:
-        raise ConfigError(str(refusal)) from None
 
 
 # конфиг не проходит схему - ConfigError из .types
@@ -31,28 +29,21 @@ def get(key: str) -> Any:
 def source(key: str) -> Sourced:
     """Returns the value and its source."""
     from ..config import current
-    from ..refusal import Refusal
 
-    try:
-        config = current.valid()
-        return config.sourced(key)
-    except Refusal as refusal:
-        raise ConfigError(str(refusal)) from None
+    with raised_as(ConfigError):
+        return current.valid().sourced(key)
 
 
 # ядро отдает их только владельцу; обязательного секрета нет - SecretMissing, конфиг не проходит схему - ConfigError
 def settings(owner: str) -> Mapping[str, Any]:
     """Returns the effective settings of a module or extension, secrets included."""
     from ..config import current
-    from ..refusal import Refusal
     from ..registry import calls
 
-    try:
+    with raised_as(ConfigError):
         config = current.valid()
         values = config.settings(owner)
         entry = config.entry(owner)
-    except Refusal as refusal:
-        raise ConfigError(str(refusal)) from None
     if entry is None:
         return values
     declared = entry.extension.settings
@@ -71,9 +62,6 @@ def settings(owner: str) -> Mapping[str, Any]:
 def effective() -> Mapping[str, Sourced]:
     """Returns the whole effective config with sources."""
     from ..config import current
-    from ..refusal import Refusal
 
-    try:
+    with raised_as(ConfigError):
         return current.valid().with_workflows().effective()
-    except Refusal as refusal:
-        raise ConfigError(str(refusal)) from None

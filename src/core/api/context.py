@@ -2,8 +2,9 @@
 
 from collections.abc import Mapping
 
-from .types import StepContext
+from .types import ApiError, ConfigError, StepContext, TemplateMissing
 from ..messages import msg
+from ..refusal import raised_as
 
 
 # вне запуска - NoRun
@@ -17,18 +18,12 @@ def diff(base: str | None = None) -> list[str]:
     """Returns files changed since the branch point with the base."""
     from ..config import current
     from ..context import git
-    from ..refusal import Refusal
-    from .types import ApiError, ConfigError
 
-    try:
+    with raised_as(ConfigError):
         base = base or git.base_branch(current.valid())
-    except Refusal as refusal:
-        raise ConfigError(str(refusal)) from None
-    try:
+    with raised_as(ApiError):
         workdir = current.project().workdir
         return git.changed(workdir, git.branch_point(workdir, base))
-    except Refusal as refusal:
-        raise ApiError(str(refusal)) from None
 
 
 # name - <владелец>/<имя>; порядок поиска: проект, методология, расширение, модуль, workflow, ядро; нет - TemplateMissing
@@ -36,13 +31,9 @@ def render(name: str, values: Mapping[str, str]) -> str:
     """Renders a template with ${Name} substitution."""
     from ..config import current
     from ..context import texts
-    from ..refusal import Refusal
-    from .types import ConfigError, TemplateMissing
 
-    try:
+    with raised_as(ConfigError):
         parts = texts.find(current.valid(), "template", name)
-    except Refusal as refusal:
-        raise ConfigError(str(refusal)) from None
     if not parts:
         raise TemplateMissing(msg("text_unknown", "template", name))
     return texts.substitute(texts.joined(parts), values)

@@ -9,8 +9,6 @@ from ..refusal import INVALID, UNAVAILABLE, Refusal
 from ..registry.declarations import running
 from .usage import Invocation
 
-PREFIX = "workflow"
-
 
 def _run(invocation: Invocation) -> int:
     config = current.valid()
@@ -25,9 +23,7 @@ def _no_engine(invocation: Invocation) -> int:
 
 
 HANDLERS: Mapping[str, Callable[[Invocation], int]] = {
-    f"{PREFIX} {name}": handler for name, handler in {
-        "run": _run,
-        **dict.fromkeys(("next", "report", "resume", "skip", "cancel", "accept", "requirement defer",
-                         "requirement drop", "log"), _no_engine),
-    }.items()
+    "workflow run": _run,
+    **{f"workflow {name}": _no_engine for name in ("next", "report", "resume", "skip", "cancel", "accept",
+                                                   "requirement defer", "requirement drop", "log")},
 }

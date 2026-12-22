@@ -21,7 +21,6 @@ class _Option:
 
 @dataclass
 class _Syntax:
-    words: tuple[str, ...]
     positionals: list[tuple[str, bool]] = field(default_factory=list)  # имя, обязателен
     options: dict[str, _Option] = field(default_factory=dict)
     wildcard: bool = False  # --<input> <value>: имя ключа задает workflow
@@ -44,16 +43,12 @@ class Invocation:
         return bool(self.values.get(name))
 
 
-def words(usage: str) -> tuple[str, ...]:
-    """Returns the words that name the command, without ah."""
-    return tuple(re.findall(r"[^\s<\[-][^\s<\[]*", re.split(r" (?:<|\[|--)", usage)[0]))[1:]
-
-
 def _syntax(declaration: Mapping[str, Any]) -> _Syntax:
     usage: str = declaration["usage"]
     args: Mapping[str, Any] = declaration.get("args", {})
-    syntax = _Syntax(words(usage))
-    for token in _TOKEN.findall(usage)[len(syntax.words) + 1:]:
+    syntax = _Syntax()
+    command = re.split(r" (?:<|\[|--)", usage)[0]
+    for token in _TOKEN.findall(usage.removeprefix(command)):
         optional, repeat = token.startswith("["), token.endswith("...")
         for form in token.removesuffix("...").strip("[]").split(" | "):
             name, _, value = form.partition(" ")

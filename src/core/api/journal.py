@@ -3,7 +3,8 @@
 from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
-from .types import Event, TextRef
+from .types import ApiError, Event, TextRef
+from ..refusal import raised_as
 
 # Модули работают с объектами, JSON и SQL не трогают.
 
@@ -36,10 +37,6 @@ def mask(text: str) -> str:
     """Masks values of settings marked secret."""
     from ..config import current
     from ..journal.mask import mask as hide
-    from ..refusal import Refusal
-    from .types import ApiError
 
-    try:
+    with raised_as(ApiError):
         return hide(text, current.load().secret_values())
-    except Refusal as refusal:
-        raise ApiError(str(refusal)) from None
