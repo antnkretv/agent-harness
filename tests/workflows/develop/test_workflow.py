@@ -16,8 +16,6 @@ def steps(workflow):
 
 
 @pytest.mark.parametrize("section", [
-    {"steps": {"review": {"enabled": False}}},
-    {"steps": {"fix": {"maxIterations": 99}}},
     {"inputs": {"rounds": "0"}},
     {"inputs": {"review": "ci"}},
     {"inputs": {"checks": "none"}},

@@ -20,7 +20,7 @@ from ..names import CALLER_ENV
 from ..refusal import INVALID, NOT_CLEAN, UNAVAILABLE, Refusal
 from ..registry import calls
 from ..registry.declarations import Registry, running
-from .output import hide, print_findings, print_parts, result_lines, value_text
+from .output import hide, print_copied, print_findings, print_parts, result_lines, value_text
 from .usage import Invocation
 
 
@@ -82,7 +82,7 @@ def _show(invocation: Invocation) -> int:
 def _eject(invocation: Invocation) -> int:
     config = current.valid()
     copy = eject(config, invocation.text("kind") or "", invocation.text("id") or "")
-    print(msg("copied_to", copy.relative_to(config.project.root)))
+    print_copied(config, copy)
     return 0
 
 

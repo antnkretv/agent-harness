@@ -3,14 +3,13 @@
 from collections.abc import Iterator, Mapping
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from core.lib import yaml
 from core.lib.json_schema import describe
 from core.refusal import INVALID, UNAVAILABLE, Refusal
 from core.registry.declarations import Owner, Registry
-
-from .messages import msg
+from core.registry.typecheck import problem
 
 
 def _read(registry: Registry, name: str, directory: Path) -> dict[str, Any]:
@@ -18,7 +17,7 @@ def _read(registry: Registry, name: str, directory: Path) -> dict[str, Any]:
     try:
         data: dict[str, Any] = yaml.load(path.read_text(encoding="utf-8"))
         problems = registry.release.schemas.check(data, "workflow")
-        text = describe(problems) if problems else "" if data["name"] == name else msg("workflow_name", name)
+        text = describe(problems) if problems else problem(data["name"], Literal[name], "name")
     except (OSError, ValueError) as error:
         text = str(error)
     if text:

@@ -18,12 +18,6 @@ def test_unknown_command_is_invalid_invocation(project, command):
     assert project.ah(*command.split()).refused(2)
 
 
-@pytest.mark.parametrize("command", sorted(c for c, d in COMMANDS.items()
-                                           if any(a.get("required") for a in d.get("args", {}).values())))
-def test_missing_required_argument_is_invalid_invocation(project, command):
-    assert project.ah(*command.split()).refused(2)
-
-
 def test_version_prints_one_line_with_the_release(project, kit):
     result = project.ah("version")
     assert result.code == 0

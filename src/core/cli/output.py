@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 from ..api.types import Finding, GateResult
@@ -57,6 +58,11 @@ def print_parts(config: Config, parts: Sequence[Part]) -> None:
     for part in parts:
         print(f"# {part.file.relative_to(root) if part.file.is_relative_to(root) else part.file}")
         print(part.text.rstrip("\n"))
+
+
+def print_copied(config: Config, copy: Path) -> None:
+    """Prints where the project copy of a kit text is."""
+    print(msg("copied_to", copy.relative_to(config.project.root)))
 
 
 def value_text(value: Any) -> str:

@@ -181,6 +181,7 @@ def test_imports_go_down():
 
 def test_third_party_library_is_imported_only_by_its_wrapper():
     known = {"core", *PARTS, "modules", "workflows", *sys.stdlib_module_names}
+    # Модуль импортирует <часть>.api и тогда, когда самой части в дереве нет.
     found = {path.relative_to(SRC).as_posix() for path in SRC.rglob("*.py") for name in imports(path)
-             if name.partition(".")[0] not in known}
+             if name.partition(".")[0] not in known and ".api." not in name}
     assert found == {"core/lib/yaml.py"}

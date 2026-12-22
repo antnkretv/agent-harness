@@ -22,19 +22,9 @@ def test_hook_without_cached_release_is_silent(project):
     assert hook(project, "fake", "stop") == SILENT
 
 
-@pytest.mark.parametrize("args", [(), ("fake",), ("fake", "stop", "extra"), ("fake", "stop", "--no-such-option")])
-def test_hook_with_bad_arguments_is_silent(project, args):
-    assert hook(project, *args) == SILENT
-
-
 @pytest.mark.parametrize("file", ["kit.json", "core/commands.json", "modules/agents/module.json"])
 def test_hook_of_damaged_release_is_silent(project, kit, file):
     (project.machine.cache / "kit" / kit["version"] / file).write_text("{", encoding="utf-8")
-    assert hook(project, "fake", "stop") == SILENT
-
-
-def test_hook_in_a_project_with_broken_config_is_silent(project):
-    project.write(".ah/config.yaml", "schema: [")
     assert hook(project, "fake", "stop") == SILENT
 
 

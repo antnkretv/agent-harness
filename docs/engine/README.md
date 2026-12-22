@@ -19,7 +19,7 @@
 | `requirement defer`, `requirement drop` | Откладывает или снимает требование |
 | `log` | Показывает журнал задачи |
 | `show`, `eject` | Печатает workflow, копирует его в `.ah/workflows/` |
-| `rules` | Печатает правила проекта из `.ah/registry.yaml` |
+| `rules` | Печатает правила проекта из `.ah/registry.yaml`: id, путь, маски и роли, если они заданы |
 
 ## Разделы конфига
 

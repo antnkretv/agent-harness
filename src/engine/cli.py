@@ -1,6 +1,6 @@
 """Commands ah workflow <command>."""
 
-from core.cli.output import print_parts
+from core.cli.output import print_copied, print_parts
 from core.cli.usage import Invocation
 from core.config import current
 from core.context.texts import Part
@@ -62,7 +62,8 @@ def workflow_rules(invocation: Invocation) -> int:
     if registry is None:
         raise Refusal(INVALID, msg("rules_no_registry"))
     for entry in registry.get("rules", []):
-        print(f"{entry['id']} {entry['path']} {', '.join(entry['paths'])}")
+        roles = f" roles: {', '.join(entry['roles'])}" if "roles" in entry else ""
+        print(f"{entry['id']} {entry['path']} {', '.join(entry['paths'])}{roles}")
     for override in registry.get("overrides", []):
         print(f"{override['id']} override {override['status']}")
     return 0
@@ -73,5 +74,5 @@ def workflow_eject(invocation: Invocation) -> int:
     config = current.valid()
     workflow = _workflow(config.registry.built_in, invocation)
     copy = copy_of(config, "workflow", workflow.dir, config.project.ah / "workflows" / workflow.id)
-    print(msg("workflow_ejected", copy.relative_to(config.project.root)))
+    print_copied(config, copy)
     return 0
