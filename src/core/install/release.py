@@ -7,7 +7,6 @@ import shutil
 import sys
 import tarfile
 import tempfile
-import urllib.request
 from pathlib import Path, PurePosixPath
 from typing import IO, Any
 from urllib.parse import urlsplit
@@ -35,6 +34,9 @@ def _source() -> str:
 
 
 def _open(url: str) -> IO[bytes]:
+    # Импорт HTTP занимает десятую часть времени ah hook, а нужен только загрузке.
+    import urllib.request
+
     try:
         response: IO[bytes] = urllib.request.urlopen(url, timeout=_TIMEOUT)
         return response

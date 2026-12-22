@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 
+from ..api.protocol import PROTOCOL
 from ..api.types import ActionContext, ActionResult, ApiError, OutOfRunContext
 from ..config.effective import Config
 from ..journal.mask import mask
@@ -18,8 +19,6 @@ from ..refusal import Refusal
 from . import code
 from .declarations import Extension, Module, Owner
 from .typecheck import named, problem, short
-
-PROTOCOL = 1
 
 _caller: ContextVar[str | None] = ContextVar("caller", default=None)
 
@@ -117,7 +116,8 @@ def invoke(config: Config, owner: Owner, action: str, data: Mapping[str, Any],
         if missing:
             return _error(f"{owner.id}: setting {missing[0]} is required")
         if isinstance(owner, Extension) and owner.custom:
-            request = {"protocol": PROTOCOL, "action": action, "context": context or _context(config, owner), "input": data}
+            request = {"protocol": PROTOCOL, "action": action, "input": data,
+                       "context": context or _context(config, owner)}
             result = _run_process(owner, request, config.secret_values())
         else:
             with acting_as(owner.id):

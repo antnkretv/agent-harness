@@ -26,7 +26,8 @@ def eject(config: Config, kind: str, name: str) -> Path:
     if not found:
         raise Refusal(INVALID, f"the kit has no {kind} {name}")
     if target.exists():
-        raise Refusal(INVALID, f"{target.relative_to(config.project.root)} exists. Delete it to copy the kit {kind} again")
+        copy = target.relative_to(config.project.root)
+        raise Refusal(INVALID, f"{copy} exists. Delete it to copy the kit {kind} again")
     target.parent.mkdir(parents=True, exist_ok=True)
     if kind == "workflow":
         shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__"))

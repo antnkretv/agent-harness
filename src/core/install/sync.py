@@ -1,0 +1,79 @@
+"""ah sync and ah upgrade: files modules keep outside .ah/ and the move to a new release."""
+
+from collections.abc import Iterator
+
+from ..api.types import Finding, SyncIn
+from ..config import edit, machine
+from ..config.effective import Config
+from ..config.project import read_lock, write_lock
+from ..journal.machine import save_sync, synced
+from ..names import AGENTS
+from ..refusal import UNAVAILABLE, Refusal
+from ..registry.calls import invoke
+from ..registry.declarations import Owner
+from . import release
+from .checks import finding
+from .eject import diff
+
+
+def add_agent(config: Config, name: str) -> None:
+    """Adds an agent extension to the local layer."""
+    config.registry.extension(config.registry.release.modules[AGENTS], name)
+    if any(extension.name == name for extension in config.of(AGENTS)):
+        return
+    section = next(layer.data for layer in config.layers if layer.source == "local").get(AGENTS, [])
+    edit.save(config.project.local_file, [AGENTS], [*(section if isinstance(section, list) else [section]), name])
+
+
+def _implementers(config: Config, action: str) -> Iterator[Owner]:
+    for module in config.enabled.values():
+        if action in module.actions and module.works_in(config.mode):
+            if module.actions[action]["by"] == "module":
+                yield module
+            else:
+                yield from (extension for extension in config.of(module.id) if action in extension.actions)
+
+
+def sync(config: Config, *, remove: bool = False) -> list[Finding]:
+    """Runs sync of enabled modules and remembers what each one wrote."""
+    root = config.project.root
+    before = synced(root)
+    findings: list[Finding] = []
+    failed = []
+    for owner in _implementers(config, "sync"):
+        data: SyncIn = {"remove": remove, "previous": before.pop(owner.id, [])}
+        result = invoke(config, owner, "sync", data)
+        if result["status"] == "error":
+            failed.append(result["cause"])
+        elif result["status"] == "failure":
+            findings += result["findings"]
+        elif result["status"] == "success":
+            findings += result["data"]["findings"]
+            save_sync(root, owner.id, [] if remove else result["data"]["records"])
+    for owner_id, records in before.items():
+        files = ", ".join(sorted({record["path"] for record in records}))
+        findings.append(finding(f"{owner_id}/sync", f"{owner_id} is not enabled, files it wrote stay: {files}"))
+    if failed:
+        raise Refusal(UNAVAILABLE, failed[0])
+    return findings
+
+
+def upgrade(config: Config) -> tuple[str, list[str]]:
+    """Pins the running release; returns its version and diffs of kit workflows the project has ejected."""
+    new = config.registry.release.dir
+    pinned = read_lock(config.project, new / "core" / "schemas")["kit"]
+    if release.order(new.name) <= release.order(pinned):
+        return pinned, []
+    checksum = release.checksum(new)
+    if not checksum:
+        raise Refusal(UNAVAILABLE, f"cached kit {new.name} has no archive sum. Delete {new} and run: ah upgrade")
+    config.require_valid()
+    write_lock(config.project, new.name, checksum, machine.kit()["schema"])
+    old = release.cached(pinned)
+    diffs = []
+    for copy in sorted((config.project.ah / "workflows").glob("*/workflow.yaml")):
+        name = f"workflows/{copy.parent.name}/workflow.yaml"
+        if (old / name).is_file() and (new / name).is_file():
+            diffs += diff(old / name, new / name, name)
+    return new.name, diffs
+

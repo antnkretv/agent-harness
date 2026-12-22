@@ -9,7 +9,7 @@ from ..refusal import UNAVAILABLE, Refusal
 def git(workdir: Path, *args: str) -> str | None:
     """Returns the output of a git command; None when it fails."""
     try:
-        done = subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=workdir, capture_output=True, check=False)
+        done = subprocess.run(["git", *args], cwd=workdir, capture_output=True, check=False)
     except FileNotFoundError:
         raise Refusal(UNAVAILABLE, "git is not in PATH") from None
     return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None

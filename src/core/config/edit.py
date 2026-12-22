@@ -38,7 +38,7 @@ def _text(file: Path) -> str:
     return text
 
 
-def _save(file: Path, path: Sequence[str], value: Any) -> None:
+def save(file: Path, path: Sequence[str], value: Any) -> None:
     """Writes a value after the whole config with it is checked."""
     before = current.load()
     text = yaml.set_value(_text(file), path, value)
@@ -60,7 +60,7 @@ def secret_setting(config: Config, key: str) -> Mapping[str, Any] | None:
 
 def set_secret(setting: Mapping[str, Any], value: str) -> None:
     """Writes a secret value to the machine file."""
-    _save(machine.config_file(), ["secrets", setting["env"]], value)
+    save(machine.config_file(), ["secrets", setting["env"]], value)
 
 
 def set_value(config: Config, key: str, text: str, *, to_machine: bool) -> None:
@@ -77,7 +77,7 @@ def set_value(config: Config, key: str, text: str, *, to_machine: bool) -> None:
     entry = next((entry for entry in config.entries if entry.prefix == path[:-1]), None)
     if entry is not None and not entry.extension.module.single:
         path, value = _entry_value(config, file, entry, path[-1], value)
-    _save(file, path, value)
+    save(file, path, value)
 
 
 def _entry_value(config: Config, file: Path, entry: Entry, name: str, value: Any) -> tuple[tuple[str, ...], Any]:

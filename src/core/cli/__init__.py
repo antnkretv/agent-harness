@@ -1,5 +1,6 @@
 """Command dispatch of a release: declarations of the core and enabled modules, exit codes and refusals."""
 
+import os
 import sys
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -48,7 +49,13 @@ def _dispatch(args: Sequence[str]) -> int:
 def main(args: Sequence[str]) -> int:
     """Runs a command and returns its exit code; a refusal is one stderr line."""
     try:
-        return _dispatch(args)
+        code = _dispatch(args)
+        sys.stdout.flush()
+        return code
+    except BrokenPipeError:
+        # Читатель вывода закрылся раньше, например head; иначе Python допишет трассировку при выходе.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 0
     except Refusal as refusal:
         code, text = refusal.code, str(refusal)
     except (ConfigError, SecretMissing, TemplateMissing) as error:

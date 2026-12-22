@@ -51,7 +51,8 @@ class Values:
     def put(self, path: Path_, value: Any, source: ValueSource, file: str | None = None) -> None:
         """Sets a value; an object is merged key by key, anything else replaces the previous value."""
         node = self.tree
-        for name in path[:-1]:
+        for depth, name in enumerate(path[:-1]):
+            self.origin.pop(path[:depth + 1], None)
             child = node.get(name)
             node[name] = node = child if isinstance(child, dict) else {}
         old = node.get(path[-1])
@@ -203,7 +204,8 @@ class Config:
                 declared = self.registry.workflow(name).settings
                 for key in settings["settings"]:
                     if declared.get(key, {}).get("layer") == "project":
-                        self._violation(layer, ("workflows", name, "settings", key), "may be set only in .ah/config.yaml")
+                        self._violation(layer, ("workflows", name, "settings", key),
+                                        "may be set only in .ah/config.yaml")
 
     def _check_limits(self, layer: Layer, path: Path_, value: Any) -> None:
         if isinstance(value, dict):
@@ -212,10 +214,10 @@ class Config:
             return
         base = self.values.at(path)
         if isinstance(base, int) and isinstance(value, int) and value > base:
-            self._violation(layer, path, f"is weaker than {base} of the project")
+            self._violation(layer, path, f"is weaker than {base}")
 
     def _check_gates(self, layer: Layer, checks: Mapping[str, Any]) -> None:
-        set_before = self.values.at(("checks",)) or {}
+        set_before = self.layers[0].data.get("checks", {})
         for gate, entry in checks.items():
             if entry == "off":
                 self._violation(layer, ("checks", gate), "may be turned off only in .ah/config.yaml")
@@ -302,7 +304,8 @@ class Config:
                 self._set(head, section, layer, [module], module.id)
         if not entries or not module.single:
             self.values.put(head, self.values.at(head) or {}, "default")
-            self._put_defaults(head, module)
+            if not entries:
+                self._put_defaults(head, module)
         for index, entry in enumerate(entries):
             if not entry.prefix:
                 twins = sum(e.extension.name == entry.extension.name for e in entries[:index])
@@ -410,19 +413,22 @@ class Config:
 
     def with_workflows(self) -> "Config":
         """Adds declared defaults of workflow inputs and settings below the values of the layers."""
-        chosen = Values()
         for owner in self.registry.workflows():
             for name, declared in owner.data.get("inputs", {}).items():
-                default = declared.get("default") if isinstance(declared, dict) else None
-                if default is not None:
-                    chosen.put(("workflows", owner.id, "inputs", name), default, "default")
+                if isinstance(declared, dict):
+                    self._fill(("workflows", owner.id, "inputs", name), declared.get("default"))
             for name, setting in owner.settings.items():
-                if setting.get("default") is not None:
-                    chosen.put(("workflows", owner.id, "settings", name), setting["default"], "default")
-        for path, (source, file) in self.values.origin.items():
-            chosen.put(path, self.values.at(path), source, file)
-        self.values = chosen
+                self._fill(("workflows", owner.id, "settings", name), setting.get("default"))
         return self
+
+    def _fill(self, path: Path_, default: Any) -> None:
+        """Puts a default below the values that are already set."""
+        value = self.values.at(path)
+        if isinstance(default, dict) and default and (value is None or isinstance(value, dict)):
+            for name, item in default.items():
+                self._fill((*path, name), item)
+        elif value is None and default is not None:
+            self.values.put(path, default, "default")
 
     def require_valid(self) -> "Config":
         """Refuses a config with problems or with values in a wrong layer."""
@@ -455,7 +461,8 @@ class Config:
         section: dict[str, Any] = self.values.at((module.id,)) or {}
         if module.is_map:
             return {name: value for name, value in section.items() if name not in {e.name for e in self.of(module.id)}}
-        found = {name: value for name, value in section.items() if name in module.settings}
+        found = {name: setting["default"] for name, setting in module.settings.items() if "default" in setting}
+        found |= {name: value for name, value in section.items() if name in module.settings}
         if not module.single:
             for entry in self.entries:
                 if entry.extension.module is module:

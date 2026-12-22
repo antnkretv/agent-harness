@@ -4,18 +4,22 @@ import getpass
 import json
 import os
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from ..acceptance import gates
+from ..api.types import Finding
 from ..config import current, edit
 from ..context import rules, texts
+from ..install import setup, sync
+from ..install.checks import input_needs, required_modules
+from ..install.doctor import diagnose
 from ..install.eject import eject
 from ..names import CALLER_ENV
 from ..refusal import INVALID, NOT_CLEAN, UNAVAILABLE, Refusal
 from ..registry import calls
-from ..registry.declarations import Module
+from ..registry.declarations import Module, Registry, running
 from .output import finding_line, result_lines, value_text
 from .usage import Invocation
 
@@ -55,7 +59,8 @@ def module_command(module: Module, declaration: Mapping[str, Any], invocation: I
     """Runs a command of a module: its action gets the arguments as input."""
     config = current.valid()
     if module.id not in config.enabled:
-        raise Refusal(INVALID, f"{declaration['usage']} needs module {module.id}. Add section {module.id} to .ah/config.yaml")
+        raise Refusal(INVALID, f"{declaration['usage']} needs module {module.id}. "
+                               f"Add section {module.id} to .ah/config.yaml")
     if not module.works_in(config.mode):
         raise Refusal(INVALID, f"module {module.id} does not work in install mode {config.mode}")
     owner = calls.provider(config, module, declaration["action"])
@@ -64,12 +69,11 @@ def module_command(module: Module, declaration: Mapping[str, Any], invocation: I
     result = calls.invoke(config, owner, declaration["action"], invocation.values)
     if result["status"] == "error":
         raise Refusal(UNAVAILABLE, result["cause"])
-    findings = result["findings"] if result["status"] == "failure" else []
-    for finding in findings:
-        print(finding_line(finding))
+    if result["status"] == "failure":
+        return _print_findings(result["findings"])
     if result["status"] == "success" and result["data"]:
         print(json.dumps(result["data"], ensure_ascii=False))
-    return NOT_CLEAN if findings else 0
+    return 0
 
 
 def _show_config() -> None:
@@ -137,13 +141,56 @@ def _config_set(invocation: Invocation) -> int:
     return 0
 
 
+def _print_findings(findings: Sequence[Finding]) -> int:
+    for finding in findings:
+        print(finding_line(finding))
+    return NOT_CLEAN if findings else 0
+
+
+def _doctor(invocation: Invocation) -> int:
+    findings = diagnose(current.load())
+    if not findings:
+        print("ok")
+    return _print_findings(findings)
+
+
+def _init(invocation: Invocation) -> int:
+    project = current.project()
+    answers = setup.parse_answers(invocation.values.get("answer", []))
+    findings = [] if project.lock_file.exists() else setup.set_up(project, Registry(running(), project.ah), answers)
+    return max(_print_findings(findings), _doctor(invocation))
+
+
+def _sync(invocation: Invocation) -> int:
+    agent = invocation.text("agent")
+    if agent:
+        sync.add_agent(current.valid(), agent)
+    return _print_findings(sync.sync(current.valid(), remove=invocation.flag("remove")))
+
+
+def _upgrade(invocation: Invocation) -> int:
+    version, diffs = sync.upgrade(current.valid())
+    for line in (f"kit {version} is pinned", *diffs):
+        print(line)
+    return _print_findings(sync.sync(current.valid()))
+
+
+def _run(invocation: Invocation) -> int:
+    config = current.valid()
+    workflow = config.registry.workflow(invocation.text("workflow") or "")
+    for problem in (*required_modules(config), *input_needs(config, workflow, dict(invocation.free))):
+        raise Refusal(INVALID, problem)
+    return _no_engine(invocation)
+
+
 def _no_engine(invocation: Invocation) -> int:
-    raise Refusal(UNAVAILABLE, f"kit {current.load().registry.release.dir.name} has no workflow engine yet")
+    raise Refusal(UNAVAILABLE, f"kit {running().dir.name} cannot run workflows: the release has no engine")
 
 
 HANDLERS: dict[str, Callable[[Invocation], int]] = {
     "gate": _gate, "call": _call, "show": _show, "eject": _eject, "config set": _config_set,
     "hook": lambda invocation: 0,
-    **dict.fromkeys(("run", "next", "report", "resume", "skip", "cancel", "accept", "requirement defer",
+    "doctor": _doctor, "init": _init, "sync": _sync, "upgrade": _upgrade, "run": _run,
+    **dict.fromkeys(("next", "report", "resume", "skip", "cancel", "accept", "requirement defer",
                      "requirement drop", "log"), _no_engine),
 }

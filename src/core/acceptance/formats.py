@@ -38,7 +38,8 @@ def _pattern(gate: str, output: str, pattern: str) -> Iterator[Finding]:
     for match in re.finditer(pattern, output, re.MULTILINE):
         groups = match.groupdict()
         line = groups.get("line")
-        yield _finding(gate, (groups.get("message") or match[0]).strip(), groups.get("file"), int(line) if line else None)
+        text = (groups.get("message") or match[0]).strip()
+        yield _finding(gate, text, groups.get("file"), int(line) if line else None)
 
 
 def _sarif(gate: str, output: str) -> Iterator[Finding]:
@@ -55,7 +56,8 @@ def _sarif(gate: str, output: str) -> Iterator[Finding]:
                      for place in places if "uri" in place.get("artifactLocation", {})]
         if locations:
             finding["locations"] = locations
-        known: Any = {key: result["properties"][key] for key in ("severity", "fix") if key in result.get("properties", {})}
+        properties = result.get("properties", {})
+        known: Any = {key: properties[key] for key in ("severity", "fix") if key in properties}
         if known:
             finding["properties"] = known
         yield finding

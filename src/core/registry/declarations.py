@@ -110,7 +110,8 @@ class Release:
             for name in ("events", "hooks", "doctor")})
         self.commands: dict[str, Any] = self._declaration("core/commands.json", "core#/$defs/commands")["commands"]
         self.modules = {path.parent.name: Module(path.parent.name, "module", path.parent, self._declaration(
-            path.relative_to(directory).as_posix(), "module")) for path in sorted(directory.glob("modules/*/module.json"))}
+            path.relative_to(directory).as_posix(), "module"))
+            for path in sorted(directory.glob("modules/*/module.json"))}
 
     def _declaration(self, path: str, ref: str) -> dict[str, Any]:
         try:

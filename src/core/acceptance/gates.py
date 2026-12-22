@@ -14,7 +14,7 @@ from ..process import execute
 from ..refusal import INVALID, Refusal
 from ..registry import code
 from ..registry.calls import acting_as
-from ..registry.declarations import Extension, Owner
+from ..registry.declarations import Owner
 from ..registry.typecheck import problem, short
 from .formats import parse
 
@@ -93,7 +93,7 @@ def enabled(config: Config) -> list[Gate]:
     return [gate for name, entry in entries.items() if entry != "off" and (gate := find(config, name))]
 
 
-def _command(config: Config, gate: Gate) -> list[tuple[str, Path]]:
+def commands(config: Config, gate: Gate) -> list[tuple[str, Path]]:
     """Returns the commands of a gate with their directories: one per enabled app of a settings command."""
     workdir = config.project.workdir
     name = gate.spec["run"].removeprefix("settings.")
@@ -115,12 +115,12 @@ def _run_python(config: Config, gate: Gate, files: list[str], base: str) -> Gate
 
 def _run_command(config: Config, gate: Gate) -> GateResult:
     format_: GateFormat = gate.spec["format"]
-    commands = _command(config, gate)
-    if not commands:
+    found = commands(config, gate)
+    if not found:
         name = gate.spec["run"].removeprefix("settings.")
         return {"gate": gate.id, "status": "error", "cause": f"setting {name} with the gate command is not set"}
     results = []
-    for command, directory in commands:
+    for command, directory in found:
         done = execute(command, cwd=str(directory))
         results.append(parse(gate.id, format_, done.output, done.code, gate.spec.get("pattern")))
     errored = next((result for result in results if result["status"] == "error"), None)

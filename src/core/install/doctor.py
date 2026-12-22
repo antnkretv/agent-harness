@@ -1,0 +1,45 @@
+"""ah doctor: checks of the core, enabled modules and extensions."""
+
+from collections.abc import Iterator
+
+from ..api.types import ApiError, Finding
+from ..config.effective import Config
+from ..refusal import Refusal
+from ..registry import code
+from ..registry.calls import acting_as
+from ..registry.declarations import Owner
+from ..registry.typecheck import problem
+from .checks import CHECKS, WITHOUT_CONFIG, finding, owners
+
+
+def _core(config: Config) -> Iterator[Finding]:
+    for name in config.registry.release.core.data["doctor"]:
+        if config.problems and name not in WITHOUT_CONFIG:
+            continue
+        rule = f"core/{name}"
+        yield from (finding(rule, item) if isinstance(item, str) else item for item in CHECKS[name](config))
+
+
+def _of(owner: Owner) -> Iterator[Finding]:
+    for name in owner.data.get("doctor", {}):
+        rule = f"{owner.id}/{name}"
+        try:
+            with acting_as(owner.id):
+                found = list(code.function(owner, "doctor", name, "check")())
+        except (ImportError, OSError, AttributeError) as error:
+            yield finding(rule, f"the check cannot run: {error}")
+            continue
+        except (ApiError, Refusal) as error:
+            yield finding(rule, str(error))
+            continue
+        wrong = problem(found, list[Finding])
+        yield from [finding(rule, f"the check returned an invalid finding: {wrong}")] if wrong else found
+
+
+def diagnose(config: Config) -> list[Finding]:
+    """Runs every doctor check; with a broken config only the ones that do not need it."""
+    found = list(_core(config))
+    if not config.problems and not config.violations:
+        for owner in owners(config):
+            found += _of(owner)
+    return found
