@@ -1,0 +1,406 @@
+"""Action types and git hosting extension interface of the git module."""
+from typing import Literal, NotRequired, Protocol, TypeAlias, TypedDict
+
+from core.api.types import ActionResult, CommitFields, Empty, Finding, InitIn, InitOut
+
+Flow = str                            # значение из настройки branch-flows
+CommitType = str                      # значение из настройки commit-types
+RefTemplate = Literal["commit-title", "branch-name", "release-branch", "hotfix-branch", "back-merge-branch"]
+"""Template setting by which parse-ref parses and render-ref builds a name."""
+IssueLink = Literal["Closes", "Refs"]
+MergeMethod = Literal["squash", "merge", "rebase"]
+Verdict = Literal["approve", "changes"]
+
+
+class ChangeRef(TypedDict):
+    number: int                       # номер PR или MR
+
+
+# --- общий код модуля ---
+
+# start: чужая ветка или PR из форка - отказ; тип коммита без записи в type-flows дает flow chore
+class StartIn(TypedDict):
+    issue: NotRequired[str]           # ключ задачи; без трекера - нет, ветка без ключа по шаблону branch-name
+    type: NotRequired[CommitType]     # тип работы, из него flow ветки по type-flows; сильнее issueType
+    issueType: NotRequired[str]       # тип задачи трекера; тип коммита по настройке issueTypes, иначе chore  # вывод
+    summary: str                      # заголовок задачи или текст задачи без трекера, из него slug
+    base: str                         # база ветки задачи
+    worktree: bool                    # отдельная рабочая копия tree/
+
+
+class StartOut(TypedDict):
+    branch: str                       # имя ветки по шаблону branch-name
+    taskDir: str                      # .ah/worktrees/<ветка>/
+    tree: NotRequired[str]            # путь tree/ при worktree
+
+
+# parse-ref зовут start и гейт git/commit-format
+class ParseRefIn(TypedDict):
+    kind: Literal["commit-title", "branch"]   # branch - по шаблонам branch-name, release-branch, hotfix-branch, back-merge-branch
+    text: str
+
+
+# Итог разбора; вариант задает valid и шаблон, который подошел (template).
+
+class InvalidRef(TypedDict):
+    valid: Literal[False]
+    errors: list[str]                 # что расходится с шаблоном и списками commit-types, branch-flows
+
+
+class CommitTitleRef(TypedDict):
+    valid: Literal[True]
+    template: Literal["commit-title"]
+    type: CommitType
+    summary: str                      # описание
+    scope: NotRequired[str]
+    breaking: NotRequired[bool]
+    key: NotRequired[str]             # ключ задачи в регистре трекера
+
+
+class TaskBranchRef(TypedDict):
+    valid: Literal[True]
+    template: Literal["branch-name"]
+    flow: Flow
+    summary: str                      # slug
+    key: NotRequired[str]             # ключ задачи в регистре трекера
+
+
+class VersionBranchRef(TypedDict):
+    valid: Literal[True]
+    template: Literal["release-branch", "hotfix-branch"]
+    version: str
+
+
+class BackMergeBranchRef(TypedDict):
+    valid: Literal[True]
+    template: Literal["back-merge-branch"]
+    tag: str
+
+
+ParseRefOut: TypeAlias = InvalidRef | CommitTitleRef | TaskBranchRef | VersionBranchRef | BackMergeBranchRef
+"""Parsed commit title or branch name."""
+
+
+# render-ref: пустая переменная выпадает вместе со своими скобками и разделителем; им берет имена веток workflow release
+class RenderRefIn(TypedDict):
+    kind: RefTemplate
+    vars: dict[str, str]              # переменные шаблона: Type, Scope, Breaking, IssueKey, IssueKeyLower, Summary, Flow, Slug, Version, Tag
+
+
+class RenderRefOut(TypedDict):
+    name: str                         # имя ветки или заголовок коммита
+
+
+# CommitFields - поля коммита отчета шага, core/api/types.py
+
+class CommitIn(TypedDict):
+    branch: str                       # ветка задачи; HEAD рабочей копии должен быть на ней, иначе error
+    issue: NotRequired[str]           # ключ задачи, переменная IssueKey; без трекера - нет
+    message: CommitFields             # из отчета шага: .steps.<шаг>.output.commit
+
+
+class CommitOut(TypedDict):
+    commit: str                       # sha; пусто - диффа нет, коммита нет  # вывод
+    title: str                        # заголовок по шаблону commit-title
+    files: list[str]                  # файлы коммита
+
+
+class SyncBaseIn(TypedDict):
+    branch: str
+    base: str
+
+
+class SyncBaseOut(TypedDict):
+    head: str                         # голова после синхронизации
+    conflicts: list[str]              # файлы с конфликтом
+
+
+# push: force в базу и ветку выпуска запрещен
+class PushIn(TypedDict):
+    branch: str
+
+
+class PushOut(TypedDict):
+    head: str
+
+
+class HeadIn(TypedDict):
+    branch: str
+
+
+class HeadOut(TypedDict):
+    head: str
+
+
+# squash - error: база или ветка выпуска, since не предок HEAD, since пуст при открытом PR ветки, PR ветки влит или закрыт
+# push - с lease на голову origin, которую последней запушил комплект; чужой push в ветку - error
+class SquashIn(TypedDict):
+    branch: str
+    issue: NotRequired[str]           # ключ задачи в заголовке, как у CommitIn
+    base: NotRequired[str]            # пусто - настройка base
+    since: NotRequired[str]           # sha: схлопнуть коммиты после него; пусто - все коммиты ветки от базы
+    message: CommitFields
+    push: bool
+
+
+class SquashOut(TypedDict):
+    commit: str
+    head: str
+
+
+class NextVersionIn(TypedDict):
+    versionFile: NotRequired[str]     # пусто - версия только в тегах
+    versionField: NotRequired[str]    # путь через точки в .json, иначе regex с одной группой
+    kind: Literal["release", "hotfix", "prerelease"]
+    version: NotRequired[str]         # ручная версия, флаг --version
+
+
+class NextVersionOut(TypedDict):
+    version: str                      # X.Y.Z или X.Y.Z-rc.N
+    tag: str                          # vX.Y.Z...
+    fromSha: str                      # голова базы или выпускной ветки, от которой режется ветка или тег
+    content: NotRequired[str]         # файл версии с новой версией - вход write-file; нет без versionFile  # вывод
+
+
+class WriteVersionIn(TypedDict):
+    versionFile: str
+    versionField: str
+    version: str
+
+
+class WriteVersionOut(TypedDict):
+    commit: str
+
+
+class HandoffIn(TypedDict):
+    branch: str
+
+
+class HandoffOut(TypedDict):
+    takeCommand: str                  # обратная команда take
+
+
+class TakeIn(TypedDict):
+    branch: str
+
+
+class TakeOut(TypedDict):
+    taskDir: str
+
+
+# cleanup зовет ядро при старте запуска
+class CleanupIn(TypedDict):
+    merged: list[str]                 # ветки, влитые по данным хостинга
+
+
+class CleanupOut(TypedDict):
+    removed: list[str]
+    kept: list[str]                   # голова не сохранена в базе
+
+
+# --- git-хостинг ---
+
+class Comment(TypedDict):
+    id: str
+    author: str
+    body: str
+
+
+class Thread(TypedDict):
+    id: str
+    resolved: bool
+    path: NotRequired[str]
+    line: NotRequired[int]
+    comments: list[Comment]
+
+
+class Change(TypedDict):
+    number: int
+    url: str
+    state: Literal["open", "closed", "merged"]
+    draft: bool
+    labels: list[str]
+    base: str
+    head: str                         # ветка
+    headSha: str
+    files: list[str]
+    body: str
+    comments: list[Comment]
+    reviews: list[Comment]
+    threads: list[Thread]
+
+
+# Поиск PR: по номеру, по ветке или без них - PR ветки задачи.
+
+class GetChangeCurrent(TypedDict):
+    state: NotRequired[Literal["open"]]   # PR в другом состоянии - error
+
+
+class GetChangeByNumber(GetChangeCurrent):
+    number: int
+
+
+class GetChangeByBranch(GetChangeCurrent):
+    branch: str
+
+
+GetChangeIn: TypeAlias = GetChangeByNumber | GetChangeByBranch | GetChangeCurrent
+"""Input of get-change."""
+
+
+class OpenChangeIn(TypedDict):
+    branch: str
+    base: str
+    title: str                        # заголовок по шаблону commit-title
+    slots: dict[str, str]             # значения слотов шаблона change-body; готовый текст агент не передает
+    draft: bool
+    issue: NotRequired[str]
+    link: NotRequired[IssueLink]      # Refs - при требовании, которое отложил человек
+
+
+class OpenChangeOut(TypedDict):
+    number: int
+    url: str
+    created: bool                     # False - найден уже открытый PR (идемпотентность)
+    link: Literal["Closes", "Refs", ""]   # связь с задачей; пусто - без трекера
+
+
+class CloseChangeIn(TypedDict):
+    number: int
+    slots: dict[str, str]             # слоты шаблона close-change
+
+
+class MergeIn(TypedDict):
+    number: int
+    headSha: str                      # ожидаемая голова
+    method: MergeMethod
+
+
+class MergeOut(TypedDict):
+    sha: str
+
+
+class SetBaseIn(TypedDict):
+    number: int
+    base: str
+
+
+# ответ в тред ревью - действие reply-thread
+class CommentIn(TypedDict):
+    number: int
+    marker: NotRequired[str]          # обновить комментарий с этим маркером вместо нового
+    slots: dict[str, str]
+    template: str                     # id шаблона <владелец>/<имя>
+
+
+class CommentOut(TypedDict):
+    id: str
+    url: str
+
+
+class LabelIn(TypedDict):
+    number: int
+    add: list[str]
+    remove: list[str]
+
+
+class SubmitReviewIn(TypedDict):
+    number: int
+    headSha: str
+    verdict: Verdict
+    body: str
+    findings: list[Finding]           # находки проверяющих; в построчные комментарии переводит расширение
+
+
+class SubmitReviewOut(TypedDict):
+    id: str
+
+
+class ThreadAnswer(TypedDict):
+    thread: str
+    body: str
+
+
+class ReplyThreadIn(TypedDict):
+    number: int
+    answers: list[ThreadAnswer]       # ответы шага fix на треды одним вызовом
+
+
+class ResolveThreadIn(TypedDict):
+    number: int
+    thread: str
+
+
+class ReviewAuthorOut(TypedDict):
+    reviews: list[Comment]            # author - учетная запись; доверие решает workflow
+
+
+class CreateBranchIn(TypedDict):
+    name: str
+    sha: str
+
+
+class CreateTagIn(TypedDict):
+    name: str
+    sha: str
+    message: NotRequired[str]
+
+
+class WriteFileIn(TypedDict):
+    branch: str
+    path: str
+    content: str
+    message: str                      # заголовок по шаблону commit-title
+
+
+class WriteFileOut(TypedDict):
+    commit: str
+
+
+class FileUrlIn(TypedDict):
+    path: str
+    ref: NotRequired[str]
+    line: NotRequired[int]
+
+
+class FileUrlOut(TypedDict):
+    url: str
+
+
+class ChangeOpened(TypedDict):
+    """Data of the git/change.opened event."""
+    number: int
+    url: str
+    branch: str
+    draft: bool
+
+
+class ChangeMerged(TypedDict):
+    """Data of the git/change.merged event."""
+    number: int
+    sha: str                          # коммит мержа
+    base: str
+
+
+# метод на каждое действие by: extension
+class Hosting(Protocol):
+    """Interface of git.* extensions."""
+    def get_change(self, i: GetChangeIn, /) -> ActionResult[Change]: ...
+    def open_change(self, i: OpenChangeIn, /) -> ActionResult[OpenChangeOut]: ...
+    def mark_ready(self, i: ChangeRef, /) -> ActionResult[Empty]: ...
+    def mark_draft(self, i: ChangeRef, /) -> ActionResult[Empty]: ...
+    def close_change(self, i: CloseChangeIn, /) -> ActionResult[Empty]: ...
+    def merge(self, i: MergeIn, /) -> ActionResult[MergeOut]: ...
+    # после смены базы workflow зовет шаг sync-base
+    def set_base(self, i: SetBaseIn, /) -> ActionResult[Empty]: ...
+    def comment(self, i: CommentIn, /) -> ActionResult[CommentOut]: ...
+    def label(self, i: LabelIn, /) -> ActionResult[Empty]: ...
+    def submit_review(self, i: SubmitReviewIn, /) -> ActionResult[SubmitReviewOut]: ...
+    def reply_thread(self, i: ReplyThreadIn, /) -> ActionResult[CommentOut]: ...
+    def resolve_thread(self, i: ResolveThreadIn, /) -> ActionResult[Empty]: ...
+    def review_author(self, i: ChangeRef, /) -> ActionResult[ReviewAuthorOut]: ...
+    def create_branch(self, i: CreateBranchIn, /) -> ActionResult[Empty]: ...
+    def create_tag(self, i: CreateTagIn, /) -> ActionResult[Empty]: ...
+    def write_file(self, i: WriteFileIn, /) -> ActionResult[WriteFileOut]: ...
+    def file_url(self, i: FileUrlIn, /) -> ActionResult[FileUrlOut]: ...
+    def init(self, i: InitIn, /) -> ActionResult[InitOut]: ...

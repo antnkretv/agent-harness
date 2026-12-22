@@ -1,0 +1,76 @@
+{
+  "id": "agents",
+  "description": "Agent hooks, tasks, step reports, headless CI mode, ah-* file layout and parallel",
+  "required": true,
+  "extensions": {"min": 1},
+  "types": "types.py",
+  "capabilities": "Capabilities",
+
+  "settings": {
+    "permissions": {
+      "type": "map",
+      "description": "Role permissions in a generic form",
+      "default": {
+        "developer": {"allow": ["read", "search", "edit", "shell", "subagent"]},
+        "reviewer":  {"allow": ["read", "search"]},
+        "tester":    {"allow": ["read", "search", "shell"]}
+      }
+    }
+  },
+
+  "actions": {
+    "parse-hook":   {"in": "HookCall", "out": "HookIn", "by": "extension", "description": "Convert the agent format to a common event"},
+    "render-hook":  {"in": "RenderHookIn", "out": "HookReply", "by": "extension", "description": "Convert a common decision to the agent format and exit code"},
+    "run":          {"in": "RunIn", "out": "RunOut", "by": "extension", "description": "Run the agent CLI in headless mode"},
+    "transcript":   {"in": "TranscriptIn", "out": "TranscriptOut", "by": "extension", "description": "Return session tool and subagent calls in a common form with model usage"},
+    "permissions":  {"in": "PermissionsIn", "out": "PermissionsOut", "by": "extension", "description": "Translate role permissions into an agent file or CLI arguments"},
+    "capture-plan": {"in": "CapturePlanIn", "out": "CapturePlanOut", "by": "extension", "description": "Capture the plan from the native planning mode"},
+    "sync":         {"in": "SyncIn", "out": "SyncOut", "by": "module", "description": "Lay out ah-* files, a run skill ah-<workflow> from a template for each kit and project workflow with skill: true, and hook entries in the user hooks file"}
+  },
+
+  "events": {
+    "agent.command.finished": {"version": 1, "data": "CommandFinished"},
+    "agent.file.read":        {"version": 1, "data": "FileRead"},
+    "usage":                  {"version": 1, "data": "Usage", "description": "Model usage: tokens and cost; step, agent and model are envelope fields"}
+  },
+
+  "gates": {
+    "evidence-commands": {
+      "run": "gates/evidence_commands.py",
+      "format": "sarif",
+      "requires": ["tool.after"],
+      "fallback": ["transcript"],
+      "description": "Commands reported as run are in the journal with an exit code"
+    },
+    "evidence-read": {
+      "run": "gates/evidence_read.py",
+      "format": "sarif",
+      "requires": ["file.read"],
+      "fallback": ["tool.after", "transcript"],
+      "description": "Diff files and parameter files were read",
+      "params": {
+        "files": {"type": "list[string]", "description": "Extra files to check"},
+        "skill": {"type": "bool", "default": false, "description": "Add the project skill SKILL.md from the step context to files"}
+      }
+    },
+    "parallel": {
+      "run": "gates/parallel.py",
+      "format": "sarif",
+      "requires": ["subagent.start", "subagent.stop", "tool.before"],
+      "fallback": ["tool.after", "transcript"],
+      "description": "Implement and fix work matches the parallel parameter"
+    }
+  },
+
+  "hooks": {
+    "record-command": {"event": "tool.after", "description": "Record a command and its exit code as agent.command.finished"},
+    "record-read":    {"event": "file.read", "description": "Record a file read as agent.file.read"},
+    "parallel-edit":  {"event": "tool.before", "description": "Enforce the parallel parameter on edits and subagents"},
+    "parallel-limit": {"event": "subagent.start", "description": "Deny subagents beyond the parallel limit"}
+  },
+
+  "doctor": {
+    "machine":           {"description": "ah-* files and hook entries are installed and the agent version is supported"},
+    "rules-unreachable": {"description": "Project rules and skills are in a directory the selected agents read"}
+  }
+}

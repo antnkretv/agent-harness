@@ -1,0 +1,479 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-harness:schema:module",
+  "title": "module.json",
+  "description": "Module contract: a slot that extensions fill.",
+  "type": "object",
+  "required": [
+    "id",
+    "description",
+    "extensions"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "#/$defs/name",
+      "description": "Module name, also its config section key."
+    },
+    "description": {
+      "type": "string"
+    },
+    "required": {
+      "type": "boolean",
+      "default": false,
+      "description": "The slot is always filled: the extension can be replaced but not disabled."
+    },
+    "extensions": {
+      "type": "object",
+      "required": [
+        "min"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "null means no limit."
+        }
+      }
+    },
+    "layer": {
+      "enum": [
+        "any",
+        "project"
+      ],
+      "default": "any",
+      "description": "Where the module section may be set in project mode; project means .ah/config.yaml only."
+    },
+    "modes": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "local",
+          "project"
+        ]
+      },
+      "uniqueItems": true,
+      "default": [
+        "local",
+        "project"
+      ],
+      "description": "Install modes where the module works; its section in another mode is a doctor finding."
+    },
+    "since": {
+      "type": "string",
+      "description": "Release that introduces the module, if not 2.0.0."
+    },
+    "types": {
+      "type": "string"
+    },
+    "capabilities": {
+      "type": "string",
+      "description": "Type of the capabilities key of extension.json, from the module types.py."
+    },
+    "requires": {
+      "$ref": "#/$defs/requires"
+    },
+    "settings": {
+      "$ref": "#/$defs/settings"
+    },
+    "actions": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/action"
+      }
+    },
+    "facts": {
+      "type": "object",
+      "description": "Facts that extensions expose to others: commands and traits.",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "commands": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/command"
+      }
+    },
+    "events": {
+      "$ref": "#/$defs/events"
+    },
+    "gates": {
+      "$ref": "#/$defs/gates"
+    },
+    "hooks": {
+      "$ref": "#/$defs/hooks"
+    },
+    "doctor": {
+      "$ref": "#/$defs/doctor"
+    },
+    "servers": {
+      "$ref": "#/$defs/servers"
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "settingType": {
+      "type": "string",
+      "pattern": "^(string|int|bool|list\\[string\\]|map|enum\\[[a-z0-9_.-]+(, ?[a-z0-9_.-]+)*\\])$"
+    },
+    "setting": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/settingType"
+        },
+        "description": {
+          "type": "string"
+        },
+        "default": {
+          "description": "The only source of the default; ah init writes only differences to the config."
+        },
+        "ask": {
+          "type": "boolean",
+          "default": false,
+          "description": "ah init asks the setting as <owner>.<name>, its default comes from default; workflows use it, modules ask through their init action."
+        },
+        "required": {
+          "type": "boolean",
+          "default": false
+        },
+        "secret": {
+          "type": "boolean",
+          "default": false,
+          "description": "Value comes from the environment or the machine file secrets section; the journal masks it."
+        },
+        "env": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$"
+        },
+        "layer": {
+          "enum": [
+            "any",
+            "project"
+          ],
+          "default": "any",
+          "description": "project means it may be set only in .ah/config.yaml in project mode."
+        },
+        "schema": {
+          "type": "string",
+          "description": "Entry value type of a map section, from the module types.py."
+        }
+      },
+      "dependentRequired": {
+        "env": [
+          "secret"
+        ]
+      }
+    },
+    "settings": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^([a-z][A-Za-z0-9-]*|\\*)$",
+        "$comment": "* declares a map section whose keys the project sets."
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/setting"
+      }
+    },
+    "action": {
+      "type": "object",
+      "required": [
+        "in",
+        "out",
+        "by"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "in": {
+          "type": "string"
+        },
+        "out": {
+          "type": "string",
+          "description": "Output type, the shape of ActionResult.data."
+        },
+        "by": {
+          "enum": [
+            "extension",
+            "module"
+          ],
+          "description": "Implemented by the extension or by shared module code."
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "command": {
+      "type": "object",
+      "required": [
+        "usage",
+        "action"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "usage": {
+          "type": "string",
+          "description": "Usage line for --help."
+        },
+        "action": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "events": {
+      "type": "object",
+      "description": "Owner event types; keys have no prefix, the journal uses <owner>/<name>.",
+      "propertyNames": {
+        "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "version",
+          "data"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "A new data field requires a new version."
+          },
+          "data": {
+            "type": [
+              "string",
+              "object"
+            ],
+            "description": "Data type name from types.py, or a short map of fields to types."
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "required": [
+        "run",
+        "format"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "type": "string",
+          "description": "Gate file in the owner directory, or a command."
+        },
+        "format": {
+          "enum": [
+            "exit-code",
+            "lines",
+            "pattern",
+            "sarif",
+            "junit"
+          ]
+        },
+        "pattern": {
+          "type": "string",
+          "description": "Regex with named groups file, line, message for the pattern format."
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "step": {
+          "type": "string",
+          "description": "Step that ah init writes to the on field of the checks entry."
+        },
+        "presets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "ah init presets that include the gate."
+        },
+        "requires": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Hook events the gate uses to verify the step; agents without them use fallback."
+        },
+        "fallback": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "tool.after",
+              "transcript"
+            ]
+          },
+          "uniqueItems": true,
+          "description": "Sources tried in order when the agent lacks requires events; with none available the gate is skipped with core/gate.skipped."
+        },
+        "params": {
+          "type": "object",
+          "description": "JSON Schema for gate parameters in the checks entry."
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "gates": {
+      "type": "object",
+      "description": "Owner gates with id <owner>/<name>.",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/gate"
+      }
+    },
+    "hooks": {
+      "type": "object",
+      "description": "Agent hook rules, active only within a run. Code: hooks/<name>.py with function rule, see spec/CONVENTIONS.md.",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "event"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "event": {
+            "$ref": "#/$defs/hookEvent"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "hookEvent": {
+      "enum": [
+        "session.start",
+        "session.end",
+        "prompt.submit",
+        "tool.before",
+        "tool.after",
+        "file.read",
+        "stop",
+        "subagent.start",
+        "subagent.stop",
+        "compact.before"
+      ]
+    },
+    "doctor": {
+      "type": "object",
+      "description": "Owner doctor checks with id <owner>/<name>.",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "description"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "server": {
+      "type": "object",
+      "required": [
+        "kind",
+        "run"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "mcp",
+            "lsp"
+          ]
+        },
+        "run": {
+          "type": "string",
+          "description": "Server program: an owner file or a pinned tool."
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Step roles allowed to use the server."
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "servers": {
+      "type": "object",
+      "description": "Servers the owner declares; the tools module registers each with the agent as an ah mcp serve proxy.",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/server"
+      }
+    },
+    "requires": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$"
+      },
+      "uniqueItems": true,
+      "description": "Actions of other modules called via core.api.call; doctor core/requires checks that those modules are enabled."
+    }
+  }
+}

@@ -1,0 +1,27 @@
+# Workflow plan: только планирование по входному параметру plan, без implement.
+name: plan
+description: Builds a task plan with the procedure from the plan input and writes it to the issue
+
+inputs:
+  issue: {type: string, description: Tracker issue key}
+  plan:  {type: string, default: agent, description: Who builds the plan (agent or a methodology name)}
+
+steps:
+  - id: issue            # вывод: шаг
+    uses: tracker.get-issue
+    with: {key: "${{ .inputs.issue }}"}
+
+  - id: plan             # контракт и гейты приемки - как у develop/plan
+    uses: agent
+    with:
+      role: developer
+      prompt: plan/plan
+      procedure: plan                                 # вывод: ключ, как в develop
+      plan: "${{ .inputs.plan }}"
+      reviewers: [requirements, architecture, performance, complexity]
+    report: plan/plan
+    acceptance: [develop/requirements-traced, develop/requirements-covered]
+
+  - id: publish          # вывод: шаг; план и требования - комментарием в задачу
+    uses: tracker.comment
+    with: {key: "${{ .inputs.issue }}", template: plan/report, slots: "${{ .steps.plan.output }}", marker: ah-plan}

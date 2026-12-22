@@ -1,0 +1,77 @@
+# Соглашения пакета
+
+Соглашения контрактов agent-harness 2.0.0 в `src/` и примеров файлов проекта и машины.
+
+## Источники
+
+- Снимок архитектуры и ADR: [architecture/](../architecture/README.md) и [adr/](../adr/README.md). Других источников нет.
+
+## Раскладка пакета
+
+Контракты комплекта лежат в `src/` репозитория по путям выпуска, примеры файлов проекта и машины - в `docs/maintainers/spec/`. Пути ниже - от корня репозитория.
+
+```text
+src/core/schemas/                      JSON Schema форматов файлов
+src/core/api/                          core.api: types.py и функции по темам
+src/kit.json                           версия выпуска, Python, системы, схемы
+src/core/                              commands.json, events.json, hooks.json, doctor.json
+src/modules/<m>/                       module.json, types.py, templates/, extensions/<e>/extension.json и files/
+src/workflows/<w>/                     workflow.yaml, contracts/<шаг>.md и templates/<имя>.md
+docs/maintainers/spec/project/github/  файлы, которые уходят в git проекта на GitHub в режиме project
+docs/maintainers/spec/project/gitlab/  то же для GitLab
+docs/maintainers/spec/project/local/   что меняется в режиме local: ничего в git
+docs/maintainers/spec/machine/         файл машины, локальный конфиг, итог ah show config
+```
+
+## Язык
+
+Исходник на английском: ключи, id, имена, docstring, тексты исключений, `description` в JSON, YAML и JSON Schema. Docstring и описание - одна фраза о факте, без частных случаев. Короткие комментарии `#` к полям YAML допускаются на русском, в JSON комментариев нет ([ADR 0003](../adr/0003-workflow-format-and-runner.md)). Промпты, контракты шагов, правила, скиллы и шаблоны текстов - на русском. Без буквы "ё", " - " вместо длинного тире, кавычки прямые.
+
+## module.json
+
+Поля - [module.schema.json](../../../src/core/schemas/module.schema.json), пример - [git/module.json](../../../src/modules/git/module.json). Событие и гейт в журнале и в `checks` получают имя `<владелец>/<имя>`.
+
+- `by: extension` - действие реализует расширение. `by: module` - общий код модуля.
+- `requires: [<модуль>.<действие>]` - действия других модулей, которые код модуля или расширения зовет через `core.api.call`. Импортов между модулями нет, подключение модуля сверяет проверка doctor `core/requires`.
+- Общие действия `init`, `sync` и `logs` есть у каждого модуля, где они нужны. Ядро вызывает их по командам `ah init`, `ah sync` и `ah log`. `detect` - условие в `extension.json`, у методологии - действие, его ядро зовет перед запуском.
+- У расширений трекера `detect` нет: трекер задает человек ответом `ah init` или записью `tracker` в конфиге.
+- Правила хуков отклоняют только по структурным полям события.
+- Тип настройки: `string`, `int`, `bool`, `list[string]`, `map`, `enum[...]`. Секрет - `secret: true` и `env: <ИМЯ>`. Умолчание объявляет только владелец в `default`.
+
+## extension.json
+
+Поля - [extension.schema.json](../../../src/core/schemas/extension.schema.json), пример - [git.github](../../../src/modules/git/extensions/github/extension.json).
+
+- `actions` перечисляет действия контракта модуля, которые расширение реализует. `settings`, `gates`, `hooks`, `doctor` и `events` - как в `module.json`.
+- `tools` - внешние программы с закрепленной версией, `files` - файлы, которые расширение пишет в проект или пользователю, `presets` - пресеты `ah init` с гейтами расширения.
+- `capabilities` - что расширение дает другим, ключи задает тип, который называет поле `capabilities` в `module.json`. `procedures` - процедуры шагов у методологии.
+
+## Типы
+
+- Типы пакета лежат в `types.py` в его корне: `core/api/types.py`, `modules/<m>/types.py`, `modules/<m>/extensions/<e>/<m>_<e>/types.py`. Функции - в модулях пакета, `core/api/<тема>.py`.
+- Весь код встроенного расширения, включая `gates/`, `hooks/` и `doctor/`, - подпакет `<m>_<e>` в каталоге расширения, дефис заменяется подчеркиванием: `modules/agents/extensions/claude-code/agents_claude_code/`. Пути `run` гейтов расширения идут от его каталога: `cicd_gitlab_ci/gates/ci_shell.py`. Имя подпакета уникально среди имен верхнего уровня, поэтому mypy проверяет `src/` одним вызовом.
+- Файл гейта на Python экспортирует функцию `gate`, правило хука - файл `hooks/<имя>.py` с функцией `rule`, дефис в имени заменяется подчеркиванием. Сигнатуры - `Gate` и `HookRule` в `core/api/types.py`. Каталог кода владельца: у ядра `core/`, у модуля `modules/<m>/`, у встроенного расширения подпакет `<m>_<e>/`, у своего расширения и workflow - их каталог. Правило хука своего расширения - файл Python при любом языке его `run`, ядро загружает его в своем процессе.
+- Внутри подпакета импорты относительные, снаружи - `core.api` и `modules.<m>.types`. По имени подпакет импортирует только загрузчик ядра: по пути файла, без каталога расширения в `sys.path`. Тесты расширения получают код через загрузчик ядра.
+- `src/core/api/` - то, что модулям разрешено импортировать.
+- Вход и выход действий - `TypedDict`. Интерфейс расширения - `Protocol` с методом на каждое действие `by: extension` в `types.py` модуля: метод принимает тип `in` и возвращает `ActionResult[<тип out>]`. Необязательное действие - отдельный `Protocol`. Модуль без действий `by: extension` `Protocol` не объявляет.
+- Свое расширение с кодом получает тот же вход JSON через stdin и отдает выход JSON через stdout. Конверт - `ActionResult` из `core/api/types.py`.
+- Набор полей, который зависит от значения другого поля, - объединение `TypedDict` с тегом `Literal` (`status`, `kind`, `event`, `decision`, `on`, `op`), как `oneOf` и `if`/`then` в JSON Schema. Поля `NotRequired` - только для действительно необязательного.
+- Структура внутри типа - свой `TypedDict`, а не `dict[str, str]` с перечнем ключей в комментарии.
+- Общие типы (`Finding`, `GateResult`, `Event`, `StepReport`, `CommitFields`, `ActionResult`, `Empty`, `Severity`) объявлены один раз в `core/api/types.py` и импортируются, а не повторяются.
+
+## Workflow
+
+Поля шага - [workflow.schema.json](../../../src/core/schemas/workflow.schema.json). Действия `<модуль>.<действие>` в `uses` должны существовать в `module.json` этого модуля.
+
+Контракт шага агента - `contracts/<шаг>.md`, на него ссылается поле `report` шага. Пример - [develop/fix](../../../src/workflows/develop/contracts/fix.md). Разделы тела: "Цель", "Входы", "Вопросы человеку", "Как закончить".
+
+- В шапке только `id` и `report`. Тело - текст задания агенту; раздел "Вопросы человеку" - только если шагу есть что спросить.
+- `common` в `report` называет общие поля `step-report.schema.json`: `requirements`, `conflicts`, `commit`. Поле `commit` (type, scope, breaking, summary, body) сдает шаг, который правит файлы: агент не коммитит и git на запись не трогает, коммит делает следующий шаг `git.commit`.
+- Приемка (`acceptance`) - только у шага в `workflow.yaml`.
+
+## Общие имена (не менять)
+
+- События хуков: `session.start`, `session.end`, `prompt.submit`, `tool.before`, `tool.after`, `file.read`, `stop`, `subagent.start`, `subagent.stop`, `compact.before`. Ответы хука: `allow`, `deny`, `rewrite`, `context`, `continue` (раздел "Общие события хуков").
+- Режимы ролей: `session`, `subagent`, `headless`.
+- Статусы шага: `success`, `failure`, `error`, `pending`; состояние запуска `blocked`.
+- Severity находки: `blocker`, `major`, `minor`, `info`.

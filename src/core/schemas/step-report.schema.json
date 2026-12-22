@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-harness:schema:step-report",
+  "title": "Agent step report",
+  "description": "Agent step report submitted with ah report <attempt>.",
+  "type": "object",
+  "required": ["attempt"],
+  "additionalProperties": false,
+  "properties": {
+    "attempt": {"type": "string", "description": "Attempt id from the ah next task."},
+    "requirements": {
+      "type": "array",
+      "description": "One entry per requirement in the step scope.",
+      "items": {
+        "type": "object",
+        "required": ["id", "status", "evidence"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "integer", "minimum": 1, "description": "Requirement number from the plan step list."},
+          "status": {"enum": ["done", "partial", "none"]},
+          "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}, "description": "Evidence checked by acceptance gates."},
+          "propose": {
+            "type": "object",
+            "required": ["action", "reason"],
+            "additionalProperties": false,
+            "description": "Proposal the human decides with ah requirement.",
+            "properties": {
+              "action": {"enum": ["defer", "drop"], "description": "defer moves the requirement to the next PR, drop removes it."},
+              "reason": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "description": "New project rule conflicts quoted on both sides; develop/conflicts-traced checks them.",
+      "items": {
+        "type": "object",
+        "required": ["rule", "other"],
+        "additionalProperties": false,
+        "properties": {
+          "rule": {"$ref": "#/$defs/quote", "description": "The project rule that applies."},
+          "other": {"$ref": "#/$defs/quote", "description": "The opposing side: another rule or the step contract."}
+        }
+      }
+    },
+    "commit": {
+      "type": "object",
+      "required": ["type", "summary"],
+      "additionalProperties": false,
+      "description": "Commit fields (CommitFields in core/api/types.py) that git.commit renders; the agent does not commit.",
+      "properties": {
+        "type": {"type": "string", "description": "Type from the git commit-types setting."},
+        "scope": {"type": "string", "description": "Empty means no parentheses in the title."},
+        "breaking": {"type": "boolean", "default": false, "description": "Breaking change, shown as ! in the title."},
+        "summary": {"type": "string", "minLength": 1},
+        "body": {"type": "string", "description": "Word limit comes from the git commitBodyWords setting."}
+      }
+    },
+    "data": {"type": "object", "description": "Step fields defined by the report section of the contracts/<step>.md header."}
+  },
+  "$defs": {
+    "quote": {
+      "type": "object",
+      "required": ["path", "quote"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "description": "File on the base branch, or contract:<workflow>/<step>."},
+        "quote": {"type": "string", "minLength": 1, "description": "Verbatim quote."}
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"enum": ["file", "command", "read", "quote"], "description": "file in the diff, command in the journal, read of a file, quote from the task."},
+        "path": {"type": "string"},
+        "command": {"type": "string"},
+        "exitCode": {"type": "integer"},
+        "quote": {"type": "string"}
+      },
+      "allOf": [
+        {"if": {"properties": {"kind": {"enum": ["file", "read"]}}, "required": ["kind"]}, "then": {"required": ["path"]}},
+        {"if": {"properties": {"kind": {"const": "command"}}, "required": ["kind"]}, "then": {"required": ["command", "exitCode"]}},
+        {"if": {"properties": {"kind": {"const": "quote"}}, "required": ["kind"]}, "then": {"required": ["quote"]}}
+      ]
+    }
+  }
+}

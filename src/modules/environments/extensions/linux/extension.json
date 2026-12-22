@@ -1,0 +1,18 @@
+{
+  "id": "environments.linux",
+  "implements": "environments",
+  "description": "Linux host over SSH with a forced command",
+  "detect": {},
+  "settings": {
+    "user": {"type": "string", "required": true, "description": "SSH account on the host"},
+    "port": {"type": "int", "default": 22, "description": "SSH port"},
+    "key":  {"type": "string", "secret": true, "env": "AH_SSH_KEY", "description": "SSH private key"}
+  },
+  "actions": ["exec"],
+  "capabilities": {
+    "server": "ssh-${name}"
+  },
+  "doctor": {
+    "reachable": {"description": "Host answers over SSH with the forced command, sshd and sudo in place"}
+  }
+}

@@ -1,0 +1,109 @@
+# Workflow accept: приемка изменения человеком. Вызывается только шагом accept workflow develop: после simplify до PR или входом from: accept на открытом PR задачи.
+# Человек проверяет изменение и смотрит код. Его сообщение в сессии - событие core/human.reply с находками, команда ah accept - событие с accepted.
+# Правки приемки - обычные коммиты без круга ревью. Упрощение и самопроверка идут один раз на выходе, по диффу приемки.
+# На выходе git.squash: без PR все коммиты ветки схлопываются в один коммит разработки, при открытом PR - коммиты приемки в один коммит приемки. Историю PR до приемки схлопывание не трогает.
+name: accept
+description: Lets a human accept a change and squashes the acceptance commits
+skill: false                                   # зовет только шаг accept workflow develop
+
+inputs:
+  branch: {type: string, description: Task branch}
+  base:   {type: string, default: "", description: Base for the task branch}   # пусто - настройка git.base
+  issue:  {type: string, default: "", description: Tracker issue key}
+  change: {type: string, default: "", description: Open PR number of the task}   # пусто - PR еще нет
+  push:   {type: boolean, default: false, description: Push the task branch for testing on another machine}   # при открытом PR push идет всегда
+  replies: {type: string, default: max, pattern: "^([0-9]+|max)$", description: "Limit of human replies, the accepting reply included"}
+
+outputs:
+  change: ${{ .steps.finish.output.change }}   # заголовок и слоты тела PR по всем требованиям; их берут publish и relink workflow develop
+
+gates:
+  criteria-listed:   {run: gates/criteria_listed.py, format: sarif, description: Every open requirement has a check for the human}
+  feedback-resolved: {run: gates/feedback_resolved.py, format: sarif, description: Every finding of the human reply has a kind and a resolution}
+
+events:
+  requirement.added: {version: 1, data: {number: int, text: string, quote: string}, description: A requirement was added from a human acceptance reply}   # ядро пишет по полю added принятого отчета fix
+
+steps:
+  - id: entry            # голова ветки на входе: от нее считается дифф приемки
+    uses: git.head
+    with: {branch: "${{ .inputs.branch }}"}
+
+  - id: prepare          # открытый PR задачи; влитый или закрытый PR - error
+    if: ${{ .inputs.change != "" }}
+    uses: git.get-change
+    with: {number: "${{ .inputs.change }}", state: open}
+
+  - id: draft            # PR уходит в черновик на время приемки
+    if: ${{ .inputs.change != "" && !.steps.prepare.output.draft }}
+    uses: git.mark-draft
+    with: {number: "${{ .inputs.change }}"}
+
+  - id: entry-push       # ветка для проверки на другой машине или в облачной сессии
+    if: ${{ .inputs.push || .inputs.change != "" }}
+    uses: git.push
+    with: {branch: "${{ .inputs.branch }}"}
+
+  - id: brief            # что сделано, что проверить по каждому открытому требованию, как запустить
+    uses: agent
+    with: {role: developer, prompt: accept/brief}
+    report: accept/brief
+    acceptance: [accept/criteria-listed]
+
+  - id: reply            # ответ человека: сообщение в сессии или ah accept; срока нет, запуск ждет, ah cancel завершает его
+    uses: wait
+    with: {event: core/human.reply}
+    maxIterations: ${{ .inputs.replies }}
+
+  - id: reply-switch
+    switch:
+      - {if: "${{ .steps.reply.output.accepted }}", next: finish}
+      - {next: fix}
+    maxIterations: ${{ .inputs.replies }}
+
+  - id: fix              # пропущенный случай - сначала требование с цитатой ответа, затем правка; вопрос - ответ без правки
+    uses: agent
+    with: {role: developer, prompt: accept/fix, reply: "${{ .steps.reply.output.text }}"}
+    report: accept/fix
+    acceptance: [accept/feedback-resolved, develop/requirements-traced, develop/requirements-reported, git/evidence-diff, develop/conflicts-traced, checks]
+    maxIterations: ${{ .inputs.replies }}
+
+  - id: fix-commit       # пустой дифф - коммита нет
+    uses: git.commit
+    with: {branch: "${{ .inputs.branch }}", issue: "${{ .inputs.issue }}", message: "${{ .steps.fix.output.commit }}"}
+    maxIterations: ${{ .inputs.replies }}
+
+  - id: fix-push
+    if: ${{ .inputs.push || .inputs.change != "" }}
+    uses: git.push
+    with: {branch: "${{ .inputs.branch }}"}
+    maxIterations: ${{ .inputs.replies }}
+
+  - id: fix-loop         # безусловный возврат: у пропущенного fix-push next не действует
+    switch:
+      - {next: reply}
+    maxIterations: ${{ .inputs.replies }}
+
+  - id: finish           # проверяющие по диффу приемки, слоты PR и поля схлопнутого коммита - по всей ветке
+    uses: agent
+    with:
+      role: developer
+      prompt: accept/finish
+      since: "${{ .steps.entry.output.head }}"
+      reviewers: [develop/reuse, develop/simplification, develop/efficiency, develop/edit-level, develop/tests, develop/self-check]
+    report: accept/finish
+    acceptance: [agents/evidence-read, checks]
+
+  - id: finish-commit
+    uses: git.commit
+    with: {branch: "${{ .inputs.branch }}", issue: "${{ .inputs.issue }}", message: "${{ .steps.finish.output.commit }}"}
+
+  - id: squash           # без PR - все коммиты ветки от базы, при открытом PR - коммиты после головы на входе
+    uses: git.squash
+    with:
+      branch: "${{ .inputs.branch }}"
+      issue: "${{ .inputs.issue }}"
+      base: "${{ .inputs.base }}"
+      since: "${{ .inputs.change != \"\" ? .steps.entry.output.head : \"\" }}"
+      message: "${{ .steps.finish.output.squash }}"
+      push: "${{ .inputs.push || .inputs.change != \"\" }}"

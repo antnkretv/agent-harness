@@ -1,0 +1,5 @@
+# agent-harness: шаг ah check для задания CI проекта на событии pull_request.
+# Задание делает checkout с fetch-depth: 0. Секреты и токен записи шагу не нужны.
+# Плейсхолдер {{sha:<действие>}} - закрепленный хеш действия.
+- uses: astral-sh/setup-uv@{{sha:astral-sh/setup-uv}}
+- run: uv tool install agent-harness && ah install && ah check

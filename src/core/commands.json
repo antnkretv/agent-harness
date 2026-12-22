@@ -1,0 +1,241 @@
+{
+  "exitCodes": {
+    "0": "Success, no violations",
+    "1": "Findings or a substantive refusal",
+    "2": "Invalid invocation or configuration",
+    "3": "Cannot check now: no tool, baseline, release or result, busy task, unsupported system"
+  },
+
+  "output": {
+    "success": "One line or nothing",
+    "task": "Step task only: contract, context files, requirements, report form, attempt",
+    "refusal": "One stderr line with the problem and the fix command",
+    "doctor": "One line per finding, or ok",
+    "blocked": "One line with the reason and the resume command",
+    "hook": "ah hook prints the render-hook reply and exits with its exit code; outside a run it prints nothing and exits 0, except a run-inputs denial; it never refuses with 1-3, a busy task is a deny with the reason",
+    "busy": "One stderr line: the task is busy, retry later"
+  },
+
+  "commands": {
+    "version": {
+      "usage": "ah version",
+      "description": "Print the launcher and pinned release versions",
+      "runner": "launcher",
+      "exit": [0, 2]
+    },
+
+    "install": {
+      "usage": "ah install",
+      "description": "Cache the lock.json release, verify its checksum and install tools pinned by extensions",
+      "runner": "launcher",
+      "exit": [0, 2, 3]
+    },
+
+    "init": {
+      "usage": "ah init [--answer <question>=<answer>]...",
+      "description": "Set up the project: mode, config, lock.json, .ah/.gitignore, module init and doctor checks",
+      "runner": "latest",
+      "args": {
+        "--answer": {"repeat": true, "description": "Answer a question without a terminal"}
+      },
+      "questions": {
+        "mode":        {"text": "Install mode", "options": ["local", "project"], "default": "local"},
+        "agents":      {"text": "Agent extension", "module": "agents"},
+        "tracker":     {"text": "Tracker extension", "module": "tracker", "default": "none"},
+        "language":    {"text": "Language the agent uses with people", "default": "en"},
+        "preset":      {"text": "Gate preset", "options": ["recommended", "minimal"], "default": "recommended"},
+        "methodology": {"text": "Methodology extension", "module": "methodology", "default": "none"}
+      },
+      "exit": [0, 1, 2, 3]
+    },
+
+    "upgrade": {
+      "usage": "ah upgrade",
+      "description": "Move the project to a new release",
+      "runner": "latest",
+      "exit": [0, 1, 2, 3]
+    },
+
+    "sync": {
+      "usage": "ah sync [--agent <name>] [--remove]",
+      "description": "Run sync of enabled modules for files and entries outside .ah/",
+      "runner": "lock",
+      "args": {
+        "--agent":  {"description": "Add an agent extension to the local config"},
+        "--remove": {"description": "Remove everything sync wrote"}
+      },
+      "exit": [0, 1, 2, 3]
+    },
+
+    "doctor": {
+      "usage": "ah doctor",
+      "description": "Run core, module and extension doctor checks",
+      "runner": "lock",
+      "exit": [0, 1, 2, 3]
+    },
+
+    "run": {
+      "usage": "ah run <workflow> [--issue <key>] [--<input> <value>]...",
+      "description": "Start a run or continue the unfinished run of the task",
+      "runner": "lock",
+      "taskLock": true,
+      "args": {
+        "workflow":  {"positional": true, "description": "Workflow name"},
+        "--issue":   {"description": "Tracker issue key"},
+        "--<input>": {"repeat": true, "description": "Workflow input"}
+      },
+      "exit": [0, 1, 2, 3]
+    },
+
+    "next": {
+      "usage": "ah next",
+      "description": "Execute steps up to pending and print the current agent task",
+      "runner": "lock",
+      "taskLock": true,
+      "exit": [0, 1, 2, 3]
+    },
+
+    "report": {
+      "usage": "ah report <attempt> [--file <path>]",
+      "description": "Accept an agent report, run acceptance and advance the workflow to the next task",
+      "runner": "lock",
+      "taskLock": true,
+      "args": {
+        "attempt": {"positional": true, "description": "Attempt from the task"},
+        "--file":  {"description": "Report file"}
+      },
+      "exit": [0, 1, 2, 3]
+    },
+
+    "resume": {
+      "usage": "ah resume",
+      "description": "Resume a blocked run after its cause is fixed",
+      "runner": "lock",
+      "taskLock": true,
+      "human": true,
+      "exit": [0, 1, 2, 3]
+    },
+
+    "skip": {
+      "usage": "ah skip <step> --reason <text>",
+      "description": "Skip a step of a blocked run",
+      "runner": "lock",
+      "taskLock": true,
+      "human": true,
+      "args": {
+        "step":     {"positional": true, "description": "Step"},
+        "--reason": {"required": true, "description": "Reason"}
+      },
+      "exit": [0, 1, 2, 3]
+    },
+
+    "cancel": {
+      "usage": "ah cancel [--reason <text>]",
+      "description": "Cancel the run",
+      "runner": "lock",
+      "taskLock": true,
+      "human": true,
+      "exit": [0, 2, 3]
+    },
+
+    "accept": {
+      "usage": "ah accept [--changes <text>]",
+      "description": "Answer a step waiting for a human: accept the change or send findings",
+      "runner": "lock",
+      "taskLock": true,
+      "human": true,
+      "args": {
+        "--changes": {"description": "Findings instead of acceptance"}
+      },
+      "exit": [0, 1, 2, 3]
+    },
+
+    "requirement defer": {
+      "usage": "ah requirement defer <number> [--reason <text>]",
+      "description": "Defer a requirement to the next PR",
+      "runner": "lock",
+      "taskLock": true,
+      "human": true,
+      "exit": [0, 1, 2, 3]
+    },
+
+    "requirement drop": {
+      "usage": "ah requirement drop <number> --reason <text>",
+      "description": "Drop a requirement with a reason",
+      "runner": "lock",
+      "taskLock": true,
+      "human": true,
+      "args": {
+        "--reason": {"required": true, "description": "Reason"}
+      },
+      "exit": [0, 1, 2, 3]
+    },
+
+    "gate": {
+      "usage": "ah gate [<id>]",
+      "description": "Run gates outside a workflow",
+      "runner": "lock",
+      "exit": [0, 1, 2, 3]
+    },
+
+    "call": {
+      "usage": "ah call <module>.<action> [--file <input.json>]",
+      "description": "Execute an action from the calling extension's requires",
+      "runner": "lock",
+      "exit": [0, 1, 2, 3]
+    },
+
+    "hook": {
+      "usage": "ah hook <agent> <event>",
+      "description": "Agent hook entry point: parse the call with the agent extension, dispatch hook rules of the core, modules, extensions and workflows, render the reply",
+      "runner": "lock",
+      "args": {
+        "agent": {"positional": true, "required": true, "description": "Agent extension name without the module"},
+        "event": {"positional": true, "required": true, "description": "Agent hook event"}
+      },
+      "exit": [0]
+    },
+
+    "log": {
+      "usage": "ah log [--json | --format jsonl] [--summary]",
+      "description": "Show the task journal from run.db and remote journals",
+      "runner": "lock",
+      "args": {
+        "--json":    {"description": "Output for the agent"},
+        "--format":  {"values": ["jsonl"], "description": "Export events line by line"},
+        "--summary": {"description": "Analyze the run from journals only"}
+      },
+      "exit": [0, 2, 3]
+    },
+
+    "show": {
+      "usage": "ah show <kind> [<id>]",
+      "description": "Print the effective text and the source of each part",
+      "runner": "lock",
+      "args": {
+        "kind": {"positional": true, "values": ["workflow", "prompt", "template", "rules", "config"], "description": "Kind"}
+      },
+      "exit": [0, 2]
+    },
+
+    "eject": {
+      "usage": "ah eject <kind> <id>",
+      "description": "Copy a kit workflow, prompt or template into .ah/",
+      "runner": "lock",
+      "args": {
+        "kind": {"positional": true, "values": ["workflow", "prompt", "template"], "description": "Kind"}
+      },
+      "exit": [0, 2]
+    },
+
+    "config set": {
+      "usage": "ah config set <key> [<value>] [--machine]",
+      "description": "Write a setting",
+      "runner": "lock",
+      "args": {
+        "--machine": {"description": "Write a non-secret setting to the machine file ~/.config/agent-harness/config.yaml"}
+      },
+      "exit": [0, 2]
+    }
+  }
+}
