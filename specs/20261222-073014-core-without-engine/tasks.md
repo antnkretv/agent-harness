@@ -2,7 +2,7 @@
 
 **Input**: [spec.md](spec.md), [plan.md](plan.md)
 
-**Tests**: красные тесты уже в `tests/core/`. Тесты пишет только фаза 7: владелец разрешил их для разделения CLI.
+**Tests**: красные тесты уже в `tests/core/`. Тесты пишут фаза 7 и фазы 8-10: владелец разрешил их для разделения CLI и границы ядра.
 
 ## Phase 1: Основа
 
@@ -47,6 +47,50 @@
 - [X] T021 (S) [US6] Имена команд и сценарии CLI модуля, занятого и старого имени в `tests/core/` [FR-019] [FR-020] [FR-021]
 - [X] T022 (M) [P] [US6] Старые имена в `src/`, `docs/maintainers/` и диаграммах, решение в `docs/maintainers/adr/0001-parts-and-boundaries.md` и `docs/maintainers/adr/0002-module-contract.md`, команда модуля в `docs/core/README.md` [FR-019] [FR-020]
 
+## Phase 8: US7 - части комплекта и движок (P1)
+
+Второй этап #283. Код исполнителя, журнала и диспетчера хуков остается #280: здесь переезжают объявления, типы, схемы и то, что уже написано.
+
+- [ ] T023 ⭐ (L) [US7] Тесты движка из `tests/core/{test_engine,test_hooks,test_journal,test_protocol,test_process,test_gates,test_context,test_config,test_install,test_declarations,test_cli}.py` и `conftest.py` - в `tests/engine/`; сценарии загрузки части в `tests/core/` [FR-023] [FR-024]
+- [ ] T024 ⭐ (L) [US7] Загрузка частей по `parts`: `src/kit.json`, `src/core/schemas/kit.schema.json`, `src/core/registry/declarations.py`, схемы из нескольких каталогов в `src/core/lib/json_schema.py`, тексты части в `src/core/messages.py`, типы части в `src/core/registry/typecheck.py`, контекст действия от вызывающего в `src/core/registry/calls.py` [FR-023]
+- [ ] T025 ⭐ (L) [US7] Объявления движка `src/engine/{commands,events,hooks,doctor}.json`, `src/engine/messages.env`, `src/engine/schemas/`: события `engine/*`, разделы `roles`, `workflows`, `engine`, поля `hooks`, `requires`, `fallback`, `procedures`, `taskLock`, `human`; из `src/core/{commands,doctor}.json`, `src/core/messages.env` и `src/core/schemas/` они уходят. Без `hook.rewritten`, `rewrite`, `session.end`, `compact.before` [FR-024] [FR-035]
+- [ ] T026 ⭐ (L) [US7] Типы и функции запуска в `src/engine/api/`: запуск, журнал, хуки, отчет, контекст, `workflows.start` без слов CI и PR; в `src/core/api/{types,journal,context,workflows,__init__}.py` остается общее [FR-024]
+- [ ] T027 ⭐ (L) [US7] Владельцы части: `src/engine/owners.py`, вид владельца строкой в `src/core/registry/declarations.py`, обход владельцев в `src/core/config/effective.py`, `src/core/api/config.py`, `src/core/gates/gates.py`, `src/core/context/texts.py`, `src/core/install/{setup,eject,sync}.py` [FR-025]
+- [ ] T028 ⭐ (M) [US7] Проверки doctor движка `config`, `input-needs`, `registry` из `src/core/install/checks.py` - в `src/engine/doctor/`; общий исполнитель в `src/core/install/doctor.py` [FR-012] [FR-025]
+- [ ] T029 ⭐ (M) [US7] Команды части тем же путем, что у модуля: `src/core/cli/{__init__,usage,commands,modules}.py`, `src/engine/cli.py` вместо `src/core/cli/workflow.py`; `ah workflow show`, `rules`, `eject` [FR-004] [FR-016] [FR-019]
+- [ ] T030 (M) [US7] Реестр правил и его схема из `src/core/context/rules.py` и `src/core/schemas/registry.schema.json` - в `src/engine/context/` и `src/engine/schemas/`; роли и шаги в схеме - строки без имен workflow [FR-017]
+- [ ] T031 (S) [US7] `.gitignore` движка в `.ah/worktrees/`, строка о состоянии запуска убрана из `src/core/install/setup.py` [FR-024]
+- [ ] T032 (M) [US7] Импорт типов движка в `src/modules/*/types.py`, путь `src/engine/prompts/` в `src/workflows/*/contracts/*.md`, ссылки на переехавшие файлы в `docs/` [FR-024]
+- [ ] T033 (S) [US7] Слова о задаче, шаге и запуске в `src/core/commands.json`, `src/core/doctor.json`, `src/core/api/gates.py`, `src/core/journal/__init__.py`, `src/core/context/__init__.py` [FR-024]
+
+## Phase 9: US7 - знание модулей у модулей (P1)
+
+Третий этап #283, как и фаза 10.
+
+- [ ] T034 ⭐ (M) [US7] `extensions.layers`, `ask` и `labels` в `src/core/schemas/module.schema.json` и `src/core/schemas/core.schema.json`; `src/core/names.py`, `src/core/config/{effective,edit}.py`, `src/core/install/{setup,sync,checks}.py` и вопросы в `src/core/commands.json` без имен `agents`, `tracker`, `methodology` [FR-026]
+- [ ] T035 ⭐ (M) [US7] Поле `silent`: `src/ah.py`, `src/core/cli/__init__.py`, `src/core/cli/modules.py`, загрузка одного модуля; команды `ah agents hook` и `ah agents add` в `src/modules/agents/cli.py` вместо `ah hook` и `ah sync --agent` [FR-028]
+- [ ] T036 (L) [US7] `agents`: проверка возможностей и файлов правил вне реестра, раскладка и маски правил в `src/modules/agents/`; из `extension.json` агентов ушли `rewrite`, `session.end`, `compact.before`, имя поля Cursor - из типов движка [FR-032] [FR-035]
+- [ ] T037 (M) [US7] `base` в `src/core/schemas/config.schema.json`, `src/core/context/git.py` и `src/core/api/context.py` вместо `git.base`; `CommitFields` в `src/modules/git/types.py`, поле `commit` в `src/engine/schemas/step-report.schema.json` непрозрачное [FR-029] [FR-032]
+- [ ] T038 (M) [US7] `cwd` гейта в `src/core/schemas/module.schema.json`, `src/core/gates/gates.py`, `src/modules/stack/extensions/*/extension.json`; `facts` и `step` удалены из схемы; `init` модуля `stack` называет команды долгих тестов находкой [FR-029] [FR-035]
+- [ ] T039 (M) [US7] Метки `on` вместо `ci`: `src/core/api/gates.py`, `src/core/gates/gates.py`, `src/core/install/setup.py`, `src/core/schemas/config.schema.json`, `labels` в `src/modules/cicd/module.json`, проверка неизвестной метки в `src/core/install/checks.py` [FR-027]
+- [ ] T040 (M) [US7] `procedures` и действие `detect` в схеме движка без имен шагов, типы `detect` в `src/engine/api/types.py`, `src/modules/methodology/types.py`; приоритет методологии убран из `src/core/context/texts.py`, слово о трекере - из `src/core/schemas/extension.schema.json` [FR-032]
+- [ ] T041 (M) [US7] Общее действие `servers` вместо ключа `servers` схем ядра и `core.api.call_each`: `src/core/api/protocol.py`, `src/modules/{tools,observability,environments,stack}/`; действие ролей `tools` - `role-servers` [FR-031] [FR-032]
+- [ ] T042 (M) [US7] Общие действия `logs` и `event`: `Logs*` в `src/engine/api/types.py`, `src/modules/cicd/types.py`, `event` и полные имена событий в `src/modules/notify/` [FR-031]
+- [ ] T043 (S) [US7] `releases` в `src/kit.json` и `src/core/install/release.py`; комментарии и описания с чужими именами в `src/core/config/effective.py` и `src/core/api/types.py` [FR-032]
+
+## Phase 10: US7 - workflow и личный слой (P1)
+
+- [ ] T044 ⭐ (M) [US7] Настройка `tests` и ее проверка у `develop`: `src/workflows/develop/{workflow.yaml,types.py,doctor/}`, раздел `doctor` в `src/engine/schemas/workflow.schema.json`; `tests.kinds`, `scenario.schema.json`, имена `environments` и `tools` ушли из `src/core/` [FR-032]
+- [ ] T045 ⭐ (M) [US7] `layer: project` у входов `rounds`, `review`, `checks`, `merge` и настройки `tests` в `src/workflows/develop/workflow.yaml`, у раздела шагов в `src/engine/schemas/config.schema.json`; сверка по пометке в `src/core/config/effective.py` и `src/core/install/checks.py` [FR-030]
+- [ ] T046 ⭐ (S) [US7] Предел `rounds` у всех шагов цикла, включая `review`, в `src/workflows/develop/workflow.yaml` и шагов вложенного `src/workflows/review/workflow.yaml`; сценарий пяти кругов в `tests/engine/` [FR-033]
+- [ ] T047 (M) [US7] Список требований, события `engine/requirement.*` и поле отчета `added` у движка; объявления убраны из `src/workflows/{develop,accept}/workflow.yaml` [FR-024]
+- [ ] T048 ⭐ (L) [US7] Доработка в сессии: из `src/workflows/develop/workflow.yaml` ушли вход `from`, шаги `resume`, `resume-switch`, `state`, шаблон `src/workflows/develop/templates/state.md`; из `src/workflows/accept/workflow.yaml` - ветка открытого PR; из `src/modules/cicd/types.py` - событие `review`; из `src/modules/git/types.py` - `since` у `squash`; ожидание вердикта и мержа спрашивает действие `git` [FR-034]
+- [ ] T049 (S) [US7] `core/run.*`, `core/human.reply`, `.run.ci`, `git.base` и слова о ядре в `src/workflows/*/workflow.yaml` и их контрактах; уборка влитых задач - только шаг `cleanup` [FR-024] [FR-032]
+- [ ] T050 (S) [US7] Примеры `docs/maintainers/spec/project/{github,gitlab}/.ah/config.yaml` и `docs/maintainers/spec/machine/` по новой схеме [FR-027] [FR-029]
+- [ ] T051 ⭐ (M) [US7] Свои тестовые модули вместо настоящих `agents`, `git`, `cicd` и нейтральные имена в `tests/core/`; протокол действий проверяется вызовом действия, а не запуском workflow [FR-023] [FR-032]
+- [ ] T052 ⭐ (M) [US7] Тест границ `tests/core/test_boundaries.py`: в `src/core/` нет имен движка, модулей, расширений и workflow, в `src/engine/` - модулей и workflow, импорт идет вниз [FR-023] [FR-032]
+- [ ] T053 (S) [US7] Сверка `docs/core/README.md` с кодом, справка движка `docs/engine/README.md` [FR-024]
+
 ## Dependencies & Execution Order
 
-Phase 1 блокирует остальное. T009 ждет T007. T013-T015 ждут T008 и T009. Фаза 7 идет после остальных: T018 и T019 ждут T017, T020 и T021 ждут T019.
+Phase 1 блокирует остальное. T009 ждет T007. T013-T015 ждут T008 и T009. Фаза 7 идет после остальных: T018 и T019 ждут T017, T020 и T021 ждут T019. Фаза 8 ждет документов границы: T024 блокирует T025-T033, T027 ждет T025 и T026, T028 и T029 ждут T027. Фазы 9 и 10 ждут фазу 8. T045 ждет T044, T051 и T052 идут последними в коде: тест границ зеленый, когда закрыты T023-T050.
