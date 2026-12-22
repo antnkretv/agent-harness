@@ -41,7 +41,7 @@ class Project:
     def is_local(self) -> bool:
         """Tells whether .ah/ is listed in .git/info/exclude."""
         try:
-            lines = self.exclude_file.read_text(encoding="utf-8").splitlines()
+            lines = self.exclude_file.read_text(encoding="utf-8", errors="replace").splitlines()
         except FileNotFoundError:
             return False
         return any(line.strip().strip("/") == ".ah" for line in lines)

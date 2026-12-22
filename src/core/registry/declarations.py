@@ -154,7 +154,7 @@ def _contract_problem(data: Mapping[str, Any], module: Module | None, directory:
     if data.get("actions") and "run" not in data:
         return msg("declaration_no_run")
     if "run" in data and not (directory / data["run"]).is_file():
-        return msg("declaration_run", data["run"])
+        return msg("file_missing", data["run"])
     return None
 
 

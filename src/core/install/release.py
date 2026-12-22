@@ -31,7 +31,7 @@ def _source() -> str:
         data = yaml.load(machine.config_file().read_text(encoding="utf-8"))
     except FileNotFoundError:
         return SOURCE
-    except yaml.YamlError as error:
+    except (OSError, ValueError) as error:
         raise Refusal(INVALID, f"{machine.config_file()}: {error}") from None
     mirror = data.get("mirror") if isinstance(data, dict) else None
     return mirror.rstrip("/") if isinstance(mirror, str) and mirror else SOURCE
@@ -160,7 +160,12 @@ def install(version: str, expected: str) -> Path:
             raise Refusal(UNAVAILABLE, msg("archive_unpack", name, error)) from None
         (tree / ".sha256").write_text(expected, encoding="utf-8")
         usable(tree)
-        if release.exists():
-            release.rename(Path(temp) / "old")
-        os.rename(tree, release)
+        try:
+            if release.exists():
+                release.rename(Path(temp) / "old")
+            os.rename(tree, release)
+        except OSError:
+            # Тот же выпуск успел поставить соседний процесс, например задание CI с общим кешем.
+            if checksum(release) != expected:
+                raise
     return release

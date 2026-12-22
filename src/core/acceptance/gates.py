@@ -7,8 +7,7 @@ from typing import Any
 
 from ..api.types import AdHocGateInput, ApiError, GateFormat, GateResult
 from ..config.effective import Config
-from ..context import git
-from ..context.masks import matching
+from ..context import git, masks
 from ..journal.mask import mask
 from ..messages import msg
 from ..names import DIR
@@ -47,7 +46,7 @@ class Gate:
         return step in ([steps] if isinstance(steps, str) else steps)
 
     def scope(self, files: Iterable[str]) -> list[str]:
-        return list(files) if self.paths is None else matching(files, self.paths)
+        return list(files) if self.paths is None else masks.matching(files, self.paths)
 
     def params(self) -> dict[str, Any]:
         """Returns gate parameters: declared defaults under the values of the checks entry."""
@@ -56,7 +55,10 @@ class Gate:
         return {name: spec["default"] for name, spec in declared.items() if "default" in spec} | given
 
     def problem(self) -> str | None:
-        """Checks parameters of the checks entry against the declaration."""
+        """Checks globs and parameters of the checks entry."""
+        wrong = masks.problem(self.paths or [])
+        if wrong:
+            return f"checks.{self.id}.paths: {wrong}"
         declared = self.spec.get("params", {})
         for name, value in self.params().items():
             if name not in declared:
@@ -132,7 +134,7 @@ def _run_command(config: Config, gate: Gate) -> GateResult:
         done = execute(command, cwd=str(directory))
         # До разбора: находка хранит только хвост вывода, и обрезанное значение маска не узнает.
         output = mask(done.output, config.secret_values())
-        results.append(parse(gate.id, format_, output, done.code, gate.spec.get("pattern")))
+        results.append(parse(gate.id, format_, output, done.code, gate.spec.get("pattern"), config.project.workdir))
     errored = next((result for result in results if result["status"] == "error"), None)
     if errored:
         return errored

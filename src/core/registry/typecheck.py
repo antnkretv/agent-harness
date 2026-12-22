@@ -32,11 +32,11 @@ def problem(value: Any, hint: Any, path: str = "") -> str | None:
         return _dict_problem(value, hint, {}, path)
     if origin is list:
         if not isinstance(value, list):
-            return _at(path, msg("type_list"))
+            return _at(path, msg("must_be", "list"))
         return _first(problem(item, args[0], f"{path}.{i}" if path else str(i)) for i, item in enumerate(value))
     if origin is dict:
         if not isinstance(value, dict):
-            return _at(path, msg("type_object"))
+            return _at(path, msg("must_be", "object"))
         return _first(problem(item, args[1], f"{path}.{key}" if path else str(key)) for key, item in value.items())
     expected = type(None) if hint is None else hint
     fits = isinstance(value, (int, float) if expected is float else expected)
@@ -51,7 +51,7 @@ def _first(problems: typing.Iterable[str | None]) -> str | None:
 
 def _dict_problem(value: Any, hint: Any, variables: dict[Any, Any], path: str) -> str | None:
     if not isinstance(value, dict):
-        return _at(path, msg("type_object"))
+        return _at(path, msg("must_be", "object"))
     hints = typing.get_type_hints(hint)
     prefix = f"{path}." if path else ""
     for key in sorted(hint.__required_keys__):

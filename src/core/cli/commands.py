@@ -71,7 +71,9 @@ def module_command(module: Module, declaration: Mapping[str, Any], invocation: I
         raise Refusal(UNAVAILABLE, result["cause"])
     if result["status"] == "failure":
         return _print_findings(result["findings"])
-    if result["status"] == "success" and result["data"]:
+    if result["status"] != "success":
+        raise Refusal(UNAVAILABLE, msg("action_no_result", module.id, declaration["action"], result["status"]))
+    if result["data"]:
         print(json.dumps(hide(result["data"]), ensure_ascii=False))
     return 0
 
@@ -108,7 +110,7 @@ def _show(invocation: Invocation) -> int:
     else:
         parts = texts.find(config, kind, name)
     if not parts:
-        raise Refusal(INVALID, msg("show_unknown", kind, name))
+        raise Refusal(INVALID, msg("text_unknown", kind, name))
     for part in parts:
         root = config.project.root
         print(f"# {part.file.relative_to(root) if part.file.is_relative_to(root) else part.file}")
@@ -158,7 +160,12 @@ def _doctor(invocation: Invocation) -> int:
 def _init(invocation: Invocation) -> int:
     project = current.project()
     answers = setup.parse_answers(invocation.values.get("answer", []))
-    findings = [] if project.lock_file.exists() else setup.set_up(project, Registry(running(), project.ah), answers)
+    findings: list[Finding] = []
+    if not project.lock_file.exists():
+        findings = setup.set_up(project, Registry(running(), project.ah), answers)
+        print(msg("release_pinned", running().dir.name))
+    elif answers:
+        raise Refusal(INVALID, msg("init_done"))
     return max(_print_findings(findings), _doctor(invocation))
 
 

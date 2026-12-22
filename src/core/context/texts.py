@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from ..config.effective import Config
+from ..refusal import INVALID, Refusal
 from ..registry.declarations import Owner, Release
 
 KINDS = {"prompt": ("prompts", ("contracts", "prompts")), "template": ("templates", ("templates",))}
@@ -56,7 +57,14 @@ def find(config: Config, kind: str, name: str) -> list[Part]:
     main = next((path for place in places if (path := place / f"{file}.md").is_file()), None)
     extra = places[0] / f"{file}.append.md"
     files = [main, extra] if main and extra.is_file() else [main]
-    return [Part(path, path.read_text(encoding="utf-8")) for path in files if path]
+    return [Part(path, _read(path)) for path in files if path]
+
+
+def _read(file: Path) -> str:
+    try:
+        return file.read_text(encoding="utf-8")
+    except (OSError, ValueError) as error:
+        raise Refusal(INVALID, f"{file}: {error}") from None
 
 
 def joined(parts: Sequence[Part]) -> str:

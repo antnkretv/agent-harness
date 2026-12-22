@@ -1,7 +1,4 @@
-"""JSON Schema 2020-12 validation for the keywords used in core/schemas.
-
-Imports nothing from the kit: the launcher uses it before the release is known.
-"""
+"""JSON Schema 2020-12 validation for the keywords used in core/schemas."""
 
 import json
 import re

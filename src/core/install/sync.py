@@ -51,6 +51,8 @@ def sync(config: Config, *, remove: bool = False) -> list[Finding]:
         elif result["status"] == "success":
             findings += result["data"]["findings"]
             save_sync(root, owner.id, [] if remove else result["data"]["records"])
+        else:
+            failed.append(msg("action_no_result", owner.id, "sync", result["status"]))
     for owner_id, records in before.items():
         files = ", ".join(sorted({record["path"] for record in records}))
         findings.append(finding(f"{owner_id}/sync", msg("sync_orphan_files", owner_id, files)))

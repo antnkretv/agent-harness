@@ -75,6 +75,9 @@ def _run(args: list[str]) -> int:
     command = args[0] if args else ""
     runner = commands.get(command, {}).get("runner", "lock")
     if runner != "lock":
+        if "--help" in args or "-h" in args:
+            print(commands[command]["usage"])
+            return 0
         parse(commands[command], args)
     if runner == "launcher":
         return _version(project) if command == "version" else _install(project)
@@ -83,6 +86,9 @@ def _run(args: list[str]) -> int:
     # init ставит выпуск проекту без lock.json, upgrade - проекту с ним; остальное идет по закрепленному.
     if project and runner == "latest" and pinned == (command == "upgrade"):
         target = _latest(command)
+        if command == "upgrade":
+            # Зеркало бывает старше проекта, а sync исполняет только закрепленный или новый выпуск.
+            target = max(_pinned(project)[0], target, key=lambda path: release.order(path.name))
     else:
         target = _pinned(project)[0]
     release.usable(target)

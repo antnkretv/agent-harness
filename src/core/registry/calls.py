@@ -106,9 +106,9 @@ def data_problem(data: Any, declared: str | Mapping[str, str], module: str | Non
         return problem(data, named(declared, module))
     extra = next((name for name in data if name not in declared), None)
     if extra is not None:
-        return msg("key_unknown_named", extra)
+        return f"{extra} {msg('key_unknown')}"
     for name, spec in declared.items():
-        text = problem(data[name], short(spec, module), name) if name in data else msg("required", name)
+        text = problem(data[name], short(spec, module), name) if name in data else f"{name} {msg('is_required')}"
         if text:
             return text
     return None

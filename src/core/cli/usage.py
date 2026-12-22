@@ -80,7 +80,7 @@ def parse(declaration: Mapping[str, Any], args: Sequence[str]) -> Invocation:
 
     def check(name: str, value: str, allowed: Sequence[str] | None) -> None:
         if allowed and value not in allowed:
-            raise refuse(msg("one_of", name, ", ".join(allowed)))
+            raise refuse(f"{name} {msg('must_be_one_of', ', '.join(allowed))}")
 
     while rest:
         arg = rest.pop(0)
@@ -117,5 +117,5 @@ def parse(declaration: Mapping[str, Any], args: Sequence[str]) -> Invocation:
     missing = [f"<{name}>" for name, required in positionals if required]
     missing += [f"--{name}" for name, option in syntax.options.items() if option.required and name not in result.values]
     if missing:
-        raise refuse(msg("required", missing[0]))
+        raise refuse(f"{missing[0]} {msg('is_required')}")
     return result

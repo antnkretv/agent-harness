@@ -4,6 +4,9 @@ import re
 from collections.abc import Iterable
 from functools import lru_cache
 
+from ..messages import msg
+from ..refusal import INVALID, Refusal
+
 
 @lru_cache(maxsize=None)
 def _compiled(mask: str) -> re.Pattern[str]:
@@ -30,7 +33,19 @@ def _compiled(mask: str) -> re.Pattern[str]:
             result += "|"
         else:
             result += re.escape(token)
-    return re.compile(result)
+    try:
+        return re.compile(result)
+    except re.error:
+        raise Refusal(INVALID, msg("mask_invalid", mask)) from None
+
+
+def problem(masks: Iterable[str]) -> str | None:
+    """Returns what is wrong with the first invalid mask."""
+    try:
+        matching((), masks)
+    except Refusal as refusal:
+        return str(refusal)
+    return None
 
 
 def matching(files: Iterable[str], masks: Iterable[str]) -> list[str]:

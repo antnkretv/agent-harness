@@ -23,12 +23,19 @@ def _finding(gate: str, text: str, uri: str | None = None, line: int | None = No
 
 def _location(uri: str, region: Region) -> Location:
     if uri.startswith("file:"):
-        path = Path(unquote(urlsplit(uri).path))
-        uri = path.relative_to(Path.cwd()).as_posix() if path.is_relative_to(Path.cwd()) else path.as_posix()
+        uri = Path(unquote(urlsplit(uri).path)).as_posix()
     location: Location = {"physicalLocation": {"artifactLocation": {"uri": uri}}}
     if region:
         location["physicalLocation"]["region"] = region
     return location
+
+
+def _relate(finding: Finding, root: Path) -> None:
+    for location in finding.get("locations", []):
+        file = location["physicalLocation"]["artifactLocation"]
+        path = Path(file["uri"])
+        if path.is_absolute() and path.is_relative_to(root):
+            file["uri"] = path.relative_to(root).as_posix()
 
 
 def _lines(gate: str, output: str) -> Iterator[Finding]:
@@ -88,8 +95,9 @@ def _junit(gate: str, output: str) -> Iterator[Finding]:
                            int(line) if line.isdigit() else None)
 
 
-def parse(gate: str, format: GateFormat, output: str, exit_code: int, pattern: str | None = None) -> GateResult:
-    """Turns the output and the exit code of a command into a gate result."""
+def parse(gate: str, format: GateFormat, output: str, exit_code: int, pattern: str | None = None,
+          root: Path | None = None) -> GateResult:
+    """Turns the output and the exit code of a command into a gate result; absolute paths become relative to the root."""
     if exit_code in NOT_STARTED:
         return {"gate": gate, "status": "error", "cause": msg("tool_not_started", output.strip()[-TAIL:])}
     findings: list[Finding] = []
@@ -107,6 +115,8 @@ def parse(gate: str, format: GateFormat, output: str, exit_code: int, pattern: s
         return {"gate": gate, "status": "error", "cause": cause}
     if exit_code and not findings:
         findings = [_finding(gate, msg("gate_exit_code", exit_code, output.strip()[-TAIL:]))]
+    for finding in findings:
+        _relate(finding, root or Path.cwd())
     if findings:
         return {"gate": gate, "status": "failure", "findings": findings}
     return {"gate": gate, "status": "success"}

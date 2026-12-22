@@ -31,11 +31,10 @@ def write_private(file: Path, text: str) -> None:
 def _text(file: Path) -> str:
     try:
         text = file.read_text(encoding="utf-8")
+        yaml.load(text)
     except FileNotFoundError:
         return f"schema: {machine.kit()['schema']}\n"
-    try:
-        yaml.load(text)
-    except yaml.YamlError as error:
+    except (OSError, ValueError) as error:
         raise Refusal(INVALID, f"{file}: {error}") from None
     return text
 

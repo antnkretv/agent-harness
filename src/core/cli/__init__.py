@@ -70,7 +70,7 @@ def main(args: Sequence[str]) -> int:
     except (ApiError, OSError) as error:
         code, text = UNAVAILABLE, str(error)
     # Хук не мешает агенту: отказ ядра не блокирует его инструменты.
-    if args[0] == "hook":
+    if list(args[:1]) == ["hook"]:
         return 0
     try:
         text = hide(text)

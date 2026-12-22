@@ -101,8 +101,11 @@ def _workflow_section(config: Config, workflow: Owner, section: Mapping[str, Any
     for step, settings in section.get("steps", {}).items():
         for reviewer in settings.get("reviewers", []):
             name = reviewer if "/" in reviewer else f"{workflow.id}/{reviewer}"
-            if not texts.find(config, "prompt", name):
-                yield msg("reviewer_no_prompt", key, step, name)
+            try:
+                if not texts.find(config, "prompt", name):
+                    yield msg("reviewer_no_prompt", key, step, name)
+            except Refusal as refusal:
+                yield str(refusal)
     declared = workflow.data.get("inputs", {})
     for name, value in section.get("inputs", {}).items():
         spec = declared.get(name)
@@ -110,7 +113,7 @@ def _workflow_section(config: Config, workflow: Owner, section: Mapping[str, Any
         if spec is None:
             yield msg("input_unknown", key, name)
         elif allowed and value not in allowed:
-            yield msg("input_one_of", key, name, ", ".join(allowed))
+            yield f"{key}.inputs.{name} {msg('must_be_one_of', ', '.join(allowed))}"
     for name, value in section.get("settings", {}).items():
         setting = workflow.settings.get(name)
         text = problem(value, short(setting["type"]), f"{key}.settings.{name}") if setting else \
@@ -202,12 +205,26 @@ def _requires(config: Config) -> Iterator[str]:
                 yield msg("requires_action", owner.id, action)
 
 
-def _accepted(config: Config) -> Iterator[gates.Gate]:
+def _broken_workflows(config: Config) -> set[str]:
+    return config.registry.workflow_dirs.keys() - {workflow.id for workflow in config.registry.valid_workflows()}
+
+
+def _sound(config: Config, names: Iterable[str]) -> list[gates.Gate]:
+    """Returns gates by id; a broken workflow and a wrong checks entry are findings of core/config."""
+    broken = _broken_workflows(config)
+    return [gate for name in names if name.partition("/")[0] not in broken
+            and (gate := gates.find(config, name)) and not gate.problem()]
+
+
+def _enabled(config: Config) -> list[gates.Gate]:
+    return _sound(config, (name for name, entry in config.checks().items() if entry != "off"))
+
+
+def _accepted(config: Config) -> Iterable[gates.Gate]:
     """Returns gates of workflow acceptance and gates turned on in the config."""
     turned_off = {name for name, entry in config.checks().items() if entry == "off"}
-    found = [gate for name in config.acceptance_gates() if name not in turned_off
-             and (gate := gates.find(config, name))]
-    return iter({gate.id: gate for gate in [*found, *gates.enabled(config)]}.values())
+    found = _sound(config, (name for name in config.acceptance_gates() if name not in turned_off))
+    return {gate.id: gate for gate in [*found, *_enabled(config)]}.values()
 
 
 def _capabilities(config: Config) -> Iterator[str]:
@@ -251,14 +268,14 @@ def _preset_gates(config: Config) -> Iterator[Finding]:
 
 def _gate_coverage(config: Config) -> Iterator[str]:
     files = git.files(config.project.workdir)
-    for gate in gates.enabled(config):
+    for gate in _enabled(config):
         if gate.paths is not None and not matching(files, gate.paths):
             yield msg("gate_no_files", gate.id, ", ".join(gate.paths))
 
 
 def _baseline_format(config: Config) -> Iterator[str]:
     yield from (msg("baseline_exit_code", gate.id) for gate in
-                gates.enabled(config) if gate.entry.get("baseline") and gate.spec["format"] == "exit-code")
+                _enabled(config) if gate.entry.get("baseline") and gate.spec["format"] == "exit-code")
 
 
 def _program(command: str) -> str | None:
@@ -281,7 +298,7 @@ def _starts(program: str, directory: Path) -> bool:
 
 
 def _gate_tools(config: Config) -> Iterator[str]:
-    commands = [(f"gate {gate.id}", command, directory) for gate in gates.enabled(config) if not gate.is_python
+    commands = [(f"gate {gate.id}", command, directory) for gate in _enabled(config) if not gate.is_python
                 for command, directory in gates.commands(config, gate)]
     commands += [(f"tests.kinds.{kind}", data["run"], config.project.workdir) for kind, data in
                  (config.values.at(("tests", "kinds")) or {}).items() if "run" in data]
@@ -315,7 +332,7 @@ def _secrets(config: Config) -> Iterator[Finding]:
                 if owner.settings[name].get("secret"):
                     yield finding("core/secrets", msg("setting_unset", key), fix=f"ah config set {key}")
                 else:
-                    yield finding("core/config", msg("required", key))
+                    yield finding("core/config", f"{key} {msg('is_required')}")
 
 
 CHECKS: dict[str, Check] = {

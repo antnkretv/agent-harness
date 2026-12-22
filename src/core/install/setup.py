@@ -43,7 +43,7 @@ class _Answers:
         if value is None:
             raise Refusal(INVALID, msg("answer_missing", key, key, "|".join(options) or msg("answer_value")))
         if options and value not in options:
-            raise Refusal(INVALID, msg("answer_one_of", key, ", ".join(options)))
+            raise Refusal(INVALID, f"{key} {msg('must_be_one_of', ', '.join(options))}")
         return value
 
     @staticmethod
@@ -120,8 +120,8 @@ def _module_questions(project: Project, draft: dict[str, Any], chosen: Sequence[
             data: InitIn = {"mode": mode, "answers": replies, "detected": detected}
             result = invoke(config, extension, "init", data)
             if result["status"] != "success":
-                cause = result["cause"] if result["status"] == "error" else msg("init_status", result["status"])
-                raise Refusal(UNAVAILABLE, f"{extension.id}: {cause}")
+                raise Refusal(UNAVAILABLE, f"{extension.id}: {result['cause']}" if result["status"] == "error" else
+                              msg("action_no_result", extension.id, "init", result["status"]))
             questions: list[Question] = [item for item in result["data"]["questions"] if item["id"] not in replies]
             if not questions:
                 break
@@ -163,9 +163,9 @@ def _targets(project: Project, writes: Sequence[FileWrite]) -> list[tuple[Path, 
 def _exclude(project: Project) -> None:
     if not project.is_local():
         project.exclude_file.parent.mkdir(parents=True, exist_ok=True)
-        old = project.exclude_file.read_text(encoding="utf-8") if project.exclude_file.exists() else ""
-        gap = "\n" if old and not old.endswith("\n") else ""
-        project.exclude_file.write_text(f"{old}{gap}.ah/\n", encoding="utf-8")
+        old = project.exclude_file.read_bytes() if project.exclude_file.exists() else b""
+        gap = b"\n" if old and not old.endswith(b"\n") else b""
+        project.exclude_file.write_bytes(old + gap + b".ah/\n")
 
 
 def set_up(project: Project, registry: Registry, given: dict[str, str]) -> list[Finding]:
@@ -175,7 +175,6 @@ def set_up(project: Project, registry: Registry, given: dict[str, str]) -> list[
     if not checksum:
         raise Refusal(UNAVAILABLE, msg("release_no_sum", kit.name, kit, "init"))
     findings: list[Finding] = []
-    mode: InstallMode = "local" if project.is_local() else "project"
     if not project.config_file.exists():
         mode, draft, writes, findings = _collect(project, registry, _Answers(given))
         text = yaml.dump(draft)
@@ -184,7 +183,11 @@ def set_up(project: Project, registry: Registry, given: dict[str, str]) -> list[
         own = [problem for problem in config.violations if problem.startswith(f"{project.config_file}:")]
         for problem in (*config.problems, *own):
             raise Refusal(INVALID, problem)
-        for path, content in [*_targets(project, writes), (project.config_file, text)]:
+        targets = [*_targets(project, writes), (project.config_file, text)]
+        # Повтор прерванной установки узнает режим по этой записи, поэтому она появляется раньше конфига.
+        if mode == "local":
+            _exclude(project)
+        for path, content in targets:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
     elif given:
@@ -192,8 +195,6 @@ def set_up(project: Project, registry: Registry, given: dict[str, str]) -> list[
     ignore = project.ah / ".gitignore"
     if not ignore.exists():
         ignore.write_text(GITIGNORE, encoding="utf-8")
-    if mode == "local":
-        _exclude(project)
     write_lock(project, kit.name, checksum, machine.kit()["schema"])
     return findings
 
