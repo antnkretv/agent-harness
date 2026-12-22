@@ -2,7 +2,7 @@
   "run-inputs":      {"event": "prompt.submit", "description": "Parse workflow inputs of a message that starts with a run skill <skillPrefix>ah-<workflow>; the next ah workflow run of that workflow in the worktree takes them; works before the run"},
   "human-command":   {"event": "prompt.submit", "description": "Execute a human command sent as a separate message"},
   "human-reply":     {"event": "prompt.submit", "description": "Record a human message as core/human.reply while a step waits for it"},
-  "session-bind":    {"event": "tool.after", "description": "Bind the session of the first tool.after after core/run.started or core/run.resumed by run to the task run; emits core/session.bound"},
+  "session-bind":    {"event": "tool.after", "description": "Bind the session of the first tool.after after core/run.started or core/run.resumed by ah workflow run to the task run; emits core/session.bound"},
   "session-resume":  {"event": "session.start", "description": "Give the bound session the step task or the blocked reason as context"},
   "stop-continue":   {"event": "stop", "description": "Continue the session with the step task while the run awaits its report"},
   "blocked-release": {"event": "stop", "description": "Release the session of a blocked run with a message to hand over to a human"},
