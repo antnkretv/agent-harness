@@ -294,6 +294,10 @@ class Config:
 
     def _place(self, module: Module, entries: list[Entry], plain: list[tuple[Layer, dict[str, Any]]]) -> None:
         head = (module.id,)
+        if not entries or not module.single:
+            self.values.put(head, {}, "default")
+            if not entries:
+                self._put_defaults(head, module)
         if module.is_map:
             self._place_map(module, plain, entries)
         elif module.single and entries:
@@ -302,10 +306,6 @@ class Config:
         elif plain:
             for layer, section in plain:
                 self._set(head, section, layer, [module], module.id)
-        if not entries or not module.single:
-            self.values.put(head, self.values.at(head) or {}, "default")
-            if not entries:
-                self._put_defaults(head, module)
         for index, entry in enumerate(entries):
             if not entry.prefix:
                 twins = sum(e.extension.name == entry.extension.name for e in entries[:index])
