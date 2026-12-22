@@ -78,6 +78,8 @@ def main(args: Sequence[str]) -> int:
         # Читатель вывода закрылся раньше, например head; иначе Python допишет трассировку при выходе.
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return 0
+    except KeyboardInterrupt:
+        return 128 + signal.SIGINT
     except Refusal as refusal:
         code, text = refusal.code, str(refusal)
     except (ConfigError, SecretMissing, TemplateMissing) as error:
