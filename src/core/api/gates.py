@@ -1,6 +1,7 @@
 """Gate output parsing and gate runs."""
 
 from collections.abc import Iterable
+from pathlib import Path
 
 from .types import GateFormat, GateResult
 
@@ -18,8 +19,11 @@ NOT_STARTED: tuple[int, int] = (126, 127)
 def parse(gate: str, format: GateFormat, output: str, exit_code: int, *, pattern: str | None = None) -> GateResult:
     """Parses command output into findings."""
     from ..acceptance import formats
+    from ..config import project
 
-    return formats.parse(gate, format, output, exit_code, pattern)
+    found = project.find(Path.cwd())
+    root = found.workdir if found else Path.cwd()
+    return formats.parse(gate, format, output, exit_code, pattern, root=root, directory=root)
 
 
 # без ids - все включенные, чьи paths совпали с измененными файлами; ci=True - только гейты с полем ci

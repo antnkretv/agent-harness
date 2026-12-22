@@ -1,6 +1,7 @@
 """Parsing of gate output into findings."""
 
 import json
+import os
 import re
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator
@@ -30,12 +31,13 @@ def _location(uri: str, region: Region) -> Location:
     return location
 
 
-def _relate(finding: Finding, root: Path) -> None:
+def _relate(finding: Finding, root: Path, directory: Path) -> None:
+    """Turns paths of a finding from the directory of the command to the root."""
     for location in finding.get("locations", []):
         file = location["physicalLocation"]["artifactLocation"]
-        path = Path(file["uri"])
-        if path.is_absolute() and path.is_relative_to(root):
-            file["uri"] = path.relative_to(root).as_posix()
+        if "://" not in file["uri"]:
+            path = Path(os.path.normpath(directory / file["uri"]))
+            file["uri"] = (path.relative_to(root) if path.is_relative_to(root) else path).as_posix()
 
 
 def _lines(gate: str, output: str) -> Iterator[Finding]:
@@ -95,9 +97,9 @@ def _junit(gate: str, output: str) -> Iterator[Finding]:
                            int(line) if line.isdigit() else None)
 
 
-def parse(gate: str, format: GateFormat, output: str, exit_code: int, pattern: str | None = None,
-          root: Path | None = None) -> GateResult:
-    """Turns the output and the exit code of a command into a gate result; absolute paths become relative to the root."""
+def parse(gate: str, format: GateFormat, output: str, exit_code: int, pattern: str | None, *,
+          root: Path, directory: Path) -> GateResult:
+    """Turns the output and the exit code of a command run in the directory into a gate result with paths from the root."""
     if exit_code in NOT_STARTED:
         return {"gate": gate, "status": "error", "cause": msg("tool_not_started", output.strip()[-TAIL:])}
     findings: list[Finding] = []
@@ -116,7 +118,7 @@ def parse(gate: str, format: GateFormat, output: str, exit_code: int, pattern: s
     if exit_code and not findings:
         findings = [_finding(gate, msg("gate_exit_code", exit_code, output.strip()[-TAIL:]))]
     for finding in findings:
-        _relate(finding, root or Path.cwd())
+        _relate(finding, root, directory)
     if findings:
         return {"gate": gate, "status": "failure", "findings": findings}
     return {"gate": gate, "status": "success"}

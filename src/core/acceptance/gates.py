@@ -134,7 +134,8 @@ def _run_command(config: Config, gate: Gate) -> GateResult:
         done = execute(command, cwd=str(directory))
         # До разбора: находка хранит только хвост вывода, и обрезанное значение маска не узнает.
         output = mask(done.output, config.secret_values())
-        results.append(parse(gate.id, format_, output, done.code, gate.spec.get("pattern"), config.project.workdir))
+        results.append(parse(gate.id, format_, output, done.code, gate.spec.get("pattern"),
+                             root=config.project.workdir, directory=directory))
     errored = next((result for result in results if result["status"] == "error"), None)
     if errored:
         return errored
