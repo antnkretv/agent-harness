@@ -11,6 +11,8 @@ from ..registry.declarations import Owner, Release
 KINDS = {"prompt": ("prompts", ("contracts", "prompts")), "template": ("templates", ("templates",))}
 """Directory in .ah/ and directories of an owner by kind of text."""
 
+_NAME = re.compile(r"[a-z][a-z0-9.-]*/[a-z][a-z0-9-]*")
+
 
 class Part(NamedTuple):
     """Piece of an effective text."""
@@ -30,7 +32,9 @@ def _owner_dirs(config: Config, name: str) -> list[Path]:
 
 
 def built_in(release: Release, kind: str, name: str) -> Path | None:
-    """Returns the kit file of a text."""
+    """Returns the kit file of a text <owner>/<name>."""
+    if not _NAME.fullmatch(name):
+        return None
     owner, _, file = name.partition("/")
     owners: list[Owner] = [release.core, *release.modules.values(), *release.extensions.values()]
     dirs = [item.dir for item in owners if item.id == owner] + [release.dir / "workflows" / owner]
@@ -41,7 +45,7 @@ def built_in(release: Release, kind: str, name: str) -> Path | None:
 def find(config: Config, kind: str, name: str) -> list[Part]:
     """Returns parts of a prompt or template <owner>/<name>; empty when no owner has it."""
     owner, _, file = name.partition("/")
-    if not re.fullmatch(r"[a-z][a-z0-9.-]*/[a-z][a-z0-9-]*", name):
+    if not _NAME.fullmatch(name):
         return []
     project_dir, own_dirs = KINDS[kind]
     places = [config.project.ah / project_dir / owner]

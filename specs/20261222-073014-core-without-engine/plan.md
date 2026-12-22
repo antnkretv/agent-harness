@@ -20,7 +20,7 @@
 
 **Constraints**: [ADR 0001](../../docs/maintainers/adr/0001-parts-and-boundaries.md), [0011](../../docs/maintainers/adr/0011-workflow-customization.md), [0012](../../docs/maintainers/adr/0012-configuration-layers.md), [0016](../../docs/maintainers/adr/0016-cross-module-call.md); `ah hook` вне запуска быстрее 150 мс
 
-**Scale/Scope**: участок `core`, 17 команд, 16 проверок doctor
+**Scale/Scope**: участок `core`, 22 команды, 16 проверок doctor
 
 ## Constitution Check
 

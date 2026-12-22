@@ -27,12 +27,12 @@ def _hand_over(release: Path, args: list[str]) -> int:
 
 
 def _pinned(project: "Project | None") -> tuple[Path, str]:
-    from core.config.project import read_lock
+    from core.config.project import NO_PROJECT, read_lock
     from core.install import release
     from core.refusal import INVALID, Refusal
 
     if project is None:
-        raise Refusal(INVALID, "not in a git repository with agent-harness. Run in the project: ah init")
+        raise Refusal(INVALID, NO_PROJECT)
     lock = read_lock(project, OWN / "core" / "schemas")
     return release.cached(lock["kit"]), lock["sha256"]
 
@@ -89,16 +89,16 @@ def main() -> int:
     """Runs one ah command and returns its exit code."""
     args = sys.argv[1:]
     sys.path.insert(0, str(OWN))
-    from core.refusal import Refusal
+    from core.refusal import UNAVAILABLE, Refusal
 
     try:
         return _run(args)
-    except Refusal as refusal:
+    except (Refusal, OSError) as error:
         # Хук не мешает агенту, пока комплект не готов.
         if args[:1] == ["hook"]:
             return 0
-        print(f"ah: {refusal}", file=sys.stderr)
-        return refusal.code
+        print(f"ah: {error}", file=sys.stderr)
+        return error.code if isinstance(error, Refusal) else UNAVAILABLE
 
 
 if __name__ == "__main__":

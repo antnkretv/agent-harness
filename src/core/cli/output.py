@@ -4,8 +4,15 @@ import json
 from typing import Any
 
 from ..api.types import Finding, GateResult
+from ..config import current
+from ..journal.mask import mask_json
 
 _WIDTH = 300
+
+
+def hide(value: Any) -> Any:
+    """Masks secret values in what a command prints."""
+    return mask_json(value, current.load().secret_values())
 
 
 def _short(text: str) -> str:

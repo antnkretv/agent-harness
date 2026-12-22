@@ -12,7 +12,7 @@ from typing import Any
 from ..api.protocol import PROTOCOL
 from ..api.types import ActionContext, ActionResult, ApiError, OutOfRunContext
 from ..config.effective import Config
-from ..journal.mask import mask
+from ..journal.mask import mask, mask_json
 from ..names import CALLER_ENV
 from ..process import TAIL
 from ..refusal import Refusal
@@ -54,18 +54,28 @@ def _context(config: Config, owner: Owner) -> OutOfRunContext:
             "source": "local", "settings": config.settings(owner.id)}
 
 
-def _run_process(extension: Extension, request: Mapping[str, Any], secrets: set[str]) -> Any:
+def _environment(config: Config, extension: Extension) -> dict[str, str]:
+    """Returns the environment of an extension without secrets of other extensions."""
+    foreign: set[str] = set()
+    # ah call исполняет чужое действие в дочернем процессе, и его секрет приходит тем же окружением.
+    if not extension.data.get("requires"):
+        own = {setting.get("env") for setting in extension.settings.values()}
+        foreign = {setting["env"] for setting in config.secret_paths().values() if "env" in setting} - own
+    return {name: value for name, value in os.environ.items() if name not in foreign} | {CALLER_ENV: extension.id}
+
+
+def _run_process(config: Config, extension: Extension, request: Mapping[str, Any]) -> Any:
     program = extension.dir / extension.data["run"]
     command = [sys.executable, str(program)] if program.suffix == ".py" else [str(program)]
     try:
         done = subprocess.run(command, input=json.dumps(request).encode(), capture_output=True, check=False,
-                              cwd=request["context"]["workdir"], env={**os.environ, CALLER_ENV: extension.id})
+                              cwd=request["context"]["workdir"], env=_environment(config, extension))
     except OSError as error:
         return _error(f"{extension.id} did not start: {error}")
     try:
         return json.loads(done.stdout)
     except ValueError:
-        tail = mask((done.stderr or done.stdout).decode("utf-8", "replace"), secrets).strip()[-TAIL:]
+        tail = mask((done.stderr or done.stdout).decode("utf-8", "replace"), config.secret_values()).strip()[-TAIL:]
         return _error(f"{extension.id} exited with {done.returncode} and printed no ActionResult: {tail}")
 
 
@@ -79,7 +89,7 @@ def _run_code(owner: Owner, action: str, data: Mapping[str, Any]) -> Any:
     return run(data)
 
 
-def _event_problem(config: Config, owner: Owner, event: Mapping[str, Any]) -> str | None:
+def _event_problem(owner: Owner, event: Mapping[str, Any]) -> str | None:
     owners: list[Owner] = [owner, *([owner.module] if isinstance(owner, Extension) else [])]
     prefix, _, name = event["type"].partition("/")
     declared = next((o.data.get("events", {}).get(name) for o in owners if o.id == prefix), None)
@@ -112,13 +122,14 @@ def invoke(config: Config, owner: Owner, action: str, data: Mapping[str, Any],
     if wrong:
         return _error(f"input of {module.id}.{action}: {wrong}")
     try:
-        missing = config.missing(owner)
+        # Обязательные настройки спрашивает сам init, до его ответа их нет.
+        missing = config.missing(owner) if action != "init" else []
         if missing:
             return _error(f"{owner.id}: setting {missing[0]} is required")
         if isinstance(owner, Extension) and owner.custom:
             request = {"protocol": PROTOCOL, "action": action, "input": data,
                        "context": context or _context(config, owner)}
-            result = _run_process(owner, request, config.secret_values())
+            result = _run_process(config, owner, request)
         else:
             with acting_as(owner.id):
                 result = _run_code(owner, action, data)
@@ -127,7 +138,7 @@ def invoke(config: Config, owner: Owner, action: str, data: Mapping[str, Any],
     result_type: Any = ActionResult
     wrong = problem(result, result_type[named(contract["out"], module.id)])
     if wrong is None and "events" in result:
-        wrong = next(filter(None, (_event_problem(config, owner, event) for event in result["events"])), None)
+        wrong = next(filter(None, (_event_problem(owner, event) for event in result["events"])), None)
     if wrong:
         return _error(f"{owner.id}.{action} returned an invalid ActionResult: {wrong}")
     checked: ActionResult[Any] = result
@@ -151,4 +162,5 @@ def call(config: Config, who: str | None, action: str, data: Mapping[str, Any]) 
     implementer = provider(config, module, short_action)
     if implementer is None:
         return _error(f"no enabled extension of {name} has action {short_action}")
-    return invoke(config, implementer, short_action, data)
+    result: ActionResult[Any] = mask_json(invoke(config, implementer, short_action, data), config.secret_values())
+    return result

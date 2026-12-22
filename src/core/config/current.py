@@ -3,24 +3,25 @@
 from collections.abc import Mapping
 from pathlib import Path
 
+from ..api.types import InstallMode
 from ..refusal import INVALID, Refusal
 from ..registry.declarations import Registry, running
 from .effective import Config
-from .project import Project, find
+from .project import NO_PROJECT, Project, find
 
 
 def project() -> Project:
     """Returns the git repository of the current directory."""
     found = find(Path.cwd())
     if found is None:
-        raise Refusal(INVALID, "not in a git repository with agent-harness. Run in the project: ah init")
+        raise Refusal(INVALID, NO_PROJECT)
     return found
 
 
-def load(texts: Mapping[Path, str] | None = None) -> Config:
-    """Reads the config, valid or not; texts replace the content of layer files."""
+def load(texts: Mapping[Path, str] | None = None, mode: InstallMode | None = None) -> Config:
+    """Reads the config, valid or not; texts replace the content of layer files, mode - the one of the project."""
     here = project()
-    return Config(here, Registry(running(), here.ah), texts=texts)
+    return Config(here, Registry(running(), here.ah), texts=texts, mode=mode)
 
 
 def valid() -> Config:

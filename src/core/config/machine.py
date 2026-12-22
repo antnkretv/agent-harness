@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -33,3 +34,8 @@ def kit() -> dict[str, Any]:
     """Returns kit.json of the running release."""
     data: dict[str, Any] = json.loads((RELEASE / "kit.json").read_text(encoding="utf-8"))
     return data
+
+
+def without_login(address: str) -> str:
+    """Returns an address without the user name and password."""
+    return re.sub(r"^([^:/]+://)?.*@", r"\1", address)

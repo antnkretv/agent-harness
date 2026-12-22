@@ -1,5 +1,6 @@
 """Kit releases: the download source and the machine cache."""
 
+import base64
 import hashlib
 import os
 import re
@@ -7,9 +8,11 @@ import shutil
 import sys
 import tarfile
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from typing import IO, Any
-from urllib.parse import urlsplit
+from urllib.parse import unquote
 
 from ..config import machine
 from ..lib import yaml
@@ -33,18 +36,26 @@ def _source() -> str:
     return mirror.rstrip("/") if isinstance(mirror, str) and mirror else SOURCE
 
 
-def _open(url: str) -> IO[bytes]:
+@contextmanager
+def _open(url: str) -> Iterator[IO[bytes]]:
     # Импорт HTTP занимает десятую часть времени ah hook, а нужен только загрузке.
+    import http.client
     import urllib.request
 
+    # В адресе зеркала бывает пароль: urllib его не понимает, в сообщение и на другой хост он не попадает.
+    found = re.fullmatch(r"([^:/]+://)([^/]*)@(.*)", url)
+    address, login = (found[1] + found[3], unquote(found[2])) if found else (url, "")
     try:
-        response: IO[bytes] = urllib.request.urlopen(url, timeout=_TIMEOUT)
-        return response
-    except (OSError, ValueError) as error:
-        parts = urlsplit(url)
-        # В адресе зеркала бывает пароль, в сообщение он не попадает.
-        shown = parts._replace(netloc=parts.netloc.rpartition("@")[2]).geturl()
-        raise Refusal(UNAVAILABLE, f"cannot download {shown}: {getattr(error, 'reason', error)}") from None
+        request = urllib.request.Request(address)
+        if login:
+            request.add_unredirected_header("Authorization", f"Basic {base64.b64encode(login.encode()).decode()}")
+        with urllib.request.urlopen(request, timeout=_TIMEOUT) as response:
+            yield response
+    except (OSError, ValueError, http.client.HTTPException) as error:
+        # Отказ разбора адреса повторяет его кусками, в том числе пароль.
+        wrong = isinstance(error, (ValueError, http.client.InvalidURL))
+        cause = "the address is not valid" if wrong else getattr(error, "reason", error)
+        raise Refusal(UNAVAILABLE, f"cannot download {machine.without_login(address)}: {cause}") from None
 
 
 def latest() -> tuple[str, str]:

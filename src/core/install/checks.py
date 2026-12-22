@@ -129,7 +129,7 @@ def _config(config: Config) -> Iterator[str]:
         except Refusal as refusal:
             yield str(refusal)
     broken = config.registry.workflow_dirs.keys() - workflows.keys()
-    steps = {step["id"] for workflow in workflows.values() for step in workflow.data["steps"]}
+    steps = {step["id"] for step in config.steps()}
     for name, entry in config.checks().items():
         if name.partition("/")[0] in broken:
             continue
@@ -201,21 +201,10 @@ def _requires(config: Config) -> Iterator[str]:
                 yield f"{owner.id} requires {action}, no enabled extension has it"
 
 
-def _workflows(config: Config) -> Iterator[Owner]:
-    """Iterates over valid workflows; invalid ones are findings of the config check."""
-    for name in config.registry.workflow_dirs:
-        try:
-            yield config.registry.workflow(name)
-        except Refusal:
-            continue
-
-
 def _accepted(config: Config) -> Iterator[gates.Gate]:
     """Returns gates of workflow acceptance and gates turned on in the config."""
-    names = [item if isinstance(item, str) else item["gate"] for workflow in _workflows(config)
-             for step in workflow.data["steps"] for item in step.get("acceptance", [])]
     turned_off = {name for name, entry in config.checks().items() if entry == "off"}
-    found = [gate for name in names if name != "checks" and name not in turned_off
+    found = [gate for name in config.acceptance_gates() if name not in turned_off
              and (gate := gates.find(config, name))]
     return iter({gate.id: gate for gate in [*found, *gates.enabled(config)]}.values())
 
@@ -277,7 +266,7 @@ def _program(command: str) -> str | None:
         words = shlex.split(command)
     except ValueError:
         return None
-    return next((word for word in words if "=" not in word), None)
+    return next((word.lstrip("(") for word in words if "=" not in word), None)
 
 
 def _starts(program: str, directory: Path) -> bool:
@@ -319,19 +308,21 @@ def _registry(config: Config) -> Iterator[str | Finding]:
 
 def _secrets(config: Config) -> Iterator[Finding]:
     for entry in config.entries:
-        for name in config.missing(entry.extension):
-            key = ".".join((*entry.prefix, name))
-            if entry.extension.settings[name].get("secret"):
-                yield finding("core/secrets", f"{key} is not set", fix=f"ah config set {key}")
-            else:
-                yield finding("core/config", f"{key} is required")
+        for owner in (entry.extension, entry.extension.module):
+            for name in config.missing(owner, entry.prefix):
+                key = ".".join((*entry.prefix, name))
+                if owner.settings[name].get("secret"):
+                    yield finding("core/secrets", f"{key} is not set", fix=f"ah config set {key}")
+                else:
+                    yield finding("core/config", f"{key} is required")
 
 
 CHECKS: dict[str, Check] = {
     "version": _version, "lock": _lock, "config": _config, "layers": _layers, "mode": _mode,
     "required-modules": required_modules, "capabilities": _capabilities, "requires": _requires,
     "preset-gates": _preset_gates, "gate-coverage": _gate_coverage, "baseline-format": _baseline_format,
-    "input-needs": lambda config: (text for workflow in _workflows(config) for text in input_needs(config, workflow)),
+    "input-needs": lambda config: (text for workflow in config.registry.valid_workflows()
+                                   for text in input_needs(config, workflow)),
     "gate-tools": _gate_tools, "ejected": _ejected, "registry": _registry, "secrets": _secrets,
 }
 

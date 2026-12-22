@@ -109,7 +109,7 @@ def _module_questions(project: Project, draft: dict[str, Any], chosen: Sequence[
     """Runs init of chosen extensions until they have no questions; adds their settings to the draft."""
     writes: list[FileWrite] = []
     findings: list[Finding] = []
-    config = current.load({project.config_file: yaml.dump(draft)})
+    config = current.load({project.config_file: yaml.dump(draft)}, mode)
     for extension in chosen:
         module = extension.module
         if "init" not in module.actions or "init" not in extension.actions:
@@ -147,16 +147,16 @@ def _add_settings(draft: dict[str, Any], extension: Extension, settings: Mapping
 
 
 def _targets(project: Project, writes: Sequence[FileWrite]) -> list[tuple[Path, str]]:
-    """Resolves files of modules; a path outside of the project or an existing file is refused."""
-    found = []
+    """Resolves files of modules; a path outside of the project and a file that is already there are refused."""
+    found: dict[Path, str] = {}
     for item in writes:
         target = (project.workdir / item["path"]).resolve()
         if not target.is_relative_to(project.workdir.resolve()):
             raise Refusal(INVALID, f"init of a module asks to write outside of the project: {item['path']}")
-        if target.exists():
+        if target.exists() or target in found:
             raise Refusal(INVALID, f"{item['path']} exists, ah init does not overwrite it")
-        found.append((target, item["content"]))
-    return found
+        found[target] = item["content"]
+    return list(found.items())
 
 
 def _exclude(project: Project) -> None:
@@ -178,9 +178,11 @@ def set_up(project: Project, registry: Registry, given: dict[str, str]) -> list[
     if not project.config_file.exists():
         mode, draft, writes, findings = _collect(project, registry, _Answers(given))
         text = yaml.dump(draft)
-        problems = current.load({project.config_file: text}).problems
-        if problems:
-            raise Refusal(INVALID, problems[0])
+        config = current.load({project.config_file: text}, mode)
+        # Нарушения своих слоев разработчика видит doctor, а в новом файле их быть не может: там бывает секрет.
+        own = [problem for problem in config.violations if problem.startswith(f"{project.config_file}:")]
+        for problem in (*config.problems, *own):
+            raise Refusal(INVALID, problem)
         for path, content in [*_targets(project, writes), (project.config_file, text)]:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
@@ -210,6 +212,9 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
         if module and replies[key] != NONE:
             chosen.append(registry.extension(module, replies[key]))
     mode: InstallMode = "local" if replies["mode"] == "local" else "project"
+    if mode == "project" and project.is_local():
+        raise Refusal(INVALID, f".ah/ is listed in {project.exclude_file}, this is mode local. Delete the line for "
+                               "mode project")
     draft: dict[str, Any] = {"schema": machine.kit()["schema"], "language": replies["language"]}
     settings = _workflow_settings(registry, answers)
     # Опечатка в имени вопроса видна до вызова кода модулей; ответы модулей названы <модуль>.<вопрос>.
@@ -226,7 +231,7 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
         names.setdefault(extension.module.id, []).append(extension.name)
     draft |= {module: _section(found, modules[module]) for module, found in names.items()}
     # Пароль в адресе origin модулям не нужен, а свое расширение получает вход чужим процессом.
-    shown = re.sub(r"//[^/@]+@", "//", origin)
+    shown = re.sub(r"//[^/]*@", "//", origin)
     writes, findings = _module_questions(project, draft, chosen, answers, {"origin": shown, "extensions": names}, mode)
     owners = [*(modules[name] for name in names), *chosen]
     checks = {gate: {**({"on": spec["step"]} if "step" in spec else {}), **({"ci": True} if mode == "project" else {})}

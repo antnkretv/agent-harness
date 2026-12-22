@@ -36,10 +36,17 @@ def _is_date(text: str) -> bool:
         return False
 
 
+def _is_uri(text: str) -> bool:
+    try:
+        return bool(urlsplit(text).scheme)
+    except ValueError:
+        return False
+
+
 _FORMATS: dict[str, Callable[[str], bool]] = {
     "date": _is_date,
     "date-time": lambda v: bool(re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)", v)),
-    "uri": lambda v: bool(urlsplit(v).scheme),
+    "uri": _is_uri,
 }
 
 

@@ -8,6 +8,8 @@ from typing import Any
 from ..lib.json_schema import Schemas, describe
 from ..refusal import INVALID, Refusal
 
+NO_PROJECT = "not in a git repository with agent-harness. Run in the project: ah init"
+
 
 @dataclass(frozen=True)
 class Project:

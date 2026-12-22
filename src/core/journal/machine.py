@@ -8,6 +8,7 @@ from pathlib import Path
 
 from ..api.types import SyncRecord
 from ..config import machine
+from ..refusal import UNAVAILABLE, Refusal
 
 
 @contextmanager
@@ -20,6 +21,8 @@ def _database() -> Iterator[sqlite3.Connection]:
             connection.execute("CREATE TABLE IF NOT EXISTS sync (project TEXT, owner TEXT, records TEXT, "
                                "PRIMARY KEY (project, owner))")
             yield connection
+    except sqlite3.Error as error:
+        raise Refusal(UNAVAILABLE, f"{file}: {error}") from None
     finally:
         connection.close()
 

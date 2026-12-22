@@ -1,5 +1,6 @@
 """Effective config: owner defaults, three layers, secrets and the source of each value."""
 
+import copy
 import os
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
@@ -56,7 +57,8 @@ class Values:
             child = node.get(name)
             node[name] = node = child if isinstance(child, dict) else {}
         old = node.get(path[-1])
-        if isinstance(value, dict) and value:
+        # Пустой словарь слоя ничего не меняет: иначе checks: {} личного слоя снял бы гейты проекта.
+        if isinstance(value, dict) and (value or isinstance(old, dict)):
             if not isinstance(old, dict):
                 self.drop(path)
                 node[path[-1]] = {}
@@ -117,10 +119,10 @@ class Config:
     """Layers of one project merged over the defaults of enabled owners."""
 
     def __init__(self, project: Project, registry: Registry, env: Mapping[str, str] = os.environ,
-                 texts: Mapping[Path, str] | None = None) -> None:
+                 texts: Mapping[Path, str] | None = None, mode: InstallMode | None = None) -> None:
         self.project = project
         self.registry = registry
-        self.mode: InstallMode = "local" if project.is_local() else "project"
+        self.mode: InstallMode = mode or ("local" if project.is_local() else "project")
         self.problems: list[str] = []
         self.violations: list[str] = []
         self.values = Values()
@@ -143,6 +145,8 @@ class Config:
             for name in self._core:
                 if name in layer.data:
                     self.values.put((name,), layer.data[name], layer.source, str(layer.file))
+            if layer.source == "project":
+                self._team = copy.deepcopy(self.values)
         self._add_modules()
 
     def _read(self, file: Path) -> dict[str, Any]:
@@ -201,7 +205,10 @@ class Config:
             for key in _MERGE_INPUTS & settings.get("inputs", {}).keys():
                 self._violation(layer, ("workflows", name, "inputs", key), "may be set only in .ah/config.yaml")
             if "settings" in settings and name in self.registry.workflow_dirs:
-                declared = self.registry.workflow(name).settings
+                try:
+                    declared = self.registry.workflow(name).settings
+                except Refusal:
+                    continue  # непригодный workflow называет проверка doctor core/config
                 for key in settings["settings"]:
                     if declared.get(key, {}).get("layer") == "project":
                         self._violation(layer, ("workflows", name, "settings", key),
@@ -212,20 +219,38 @@ class Config:
             for key, item in value.items():
                 self._check_limits(layer, (*path, key), item)
             return
-        base = self.values.at(path)
+        base = self._team.at(path)
         if isinstance(base, int) and isinstance(value, int) and value > base:
             self._violation(layer, path, f"is weaker than {base}")
 
     def _check_gates(self, layer: Layer, checks: Mapping[str, Any]) -> None:
         set_before = self.layers[0].data.get("checks", {})
         for gate, entry in checks.items():
+            if gate in set_before and entry == set_before[gate]:
+                continue
             if entry == "off":
                 self._violation(layer, ("checks", gate), "may be turned off only in .ah/config.yaml")
-            elif gate in set_before and entry != set_before[gate]:
+            elif gate in set_before:
                 self._violation(layer, ("checks", gate), "is set by the project and may be changed only there")
-            elif gate.partition("/")[0] in self.registry.workflow_dirs:
+            elif (owner := gate.partition("/")[0]) in self.registry.workflow_dirs or \
+                    owner != "project" and gate in self.acceptance_gates():
                 self._violation(layer, ("checks", gate), "is an acceptance gate of a workflow and may be changed only "
                                                          "in .ah/config.yaml")
+
+    def steps(self) -> Iterator[Mapping[str, Any]]:
+        """Iterates over steps of valid workflows and steps the project inserts into them."""
+        for workflow in self.registry.valid_workflows():
+            yield from workflow.data["steps"]
+        for section in (self.values.at(("workflows",)) or {}).values():
+            for part in ("before", "after"):
+                for inserted in section.get(part, {}).values():
+                    yield from inserted
+
+    def acceptance_gates(self) -> list[str]:
+        """Returns ids of gates that accept agent steps."""
+        names = [item if isinstance(item, str) else item["gate"] for step in self.steps()
+                 for item in step.get("acceptance", [])]
+        return [name for name in dict.fromkeys(names) if name != "checks"]
 
     # --- модули и расширения ---
 
@@ -327,9 +352,14 @@ class Config:
             self.values.put((module.id, key), value, "default")
         for layer, section in plain:
             for key, value in section.items():
-                # Настройки расширения такого раздела лежат под его именем: notify.slack.channel.
+                # Настройки расширения такого раздела лежат под его именем: <модуль>.<расширение>.<настройка>.
                 if setting["type"] == "list[string]" and isinstance(value, dict):
-                    entries += self._entries(module, layer, [(None, {"use": key, **value})])
+                    for entry in self._entries(module, layer, [(None, {"use": key, **value})]):
+                        old = next((old for old in entries if old.extension.id == entry.extension.id), None)
+                        if old:
+                            old.parts += entry.parts
+                        else:
+                            entries.append(entry)
                     continue
                 self._check_type((module.id, key), value, setting, module, layer)
                 self.values.put((module.id, key), value, layer.source, str(layer.file))
@@ -389,6 +419,12 @@ class Config:
     def _machine_secrets(self) -> dict[str, Any]:
         found: dict[str, Any] = self.layer("machine").get("secrets", {})
         return found
+
+    def secret_path(self, env: str) -> Path_:
+        """Returns the key path of a secret in the machine file: the one of the project if it is already there."""
+        own = ("projects", str(self.project.root))
+        found = self._machine_secrets().get(own[0], {}).get(own[1], {})
+        return ("secrets", *own, env) if env in found else ("secrets", env)
 
     def _put_secrets(self, entry: Entry) -> None:
         for name, setting in entry.extension.settings.items():
@@ -483,10 +519,11 @@ class Config:
                               if name in module.settings}
         return found
 
-    def missing(self, owner: Owner) -> list[str]:
-        """Returns names of required settings without a value."""
-        entry = self.entry(owner.id)
-        prefix = entry.prefix if entry else (owner.id,)
+    def missing(self, owner: Owner, prefix: Path_ | None = None) -> list[str]:
+        """Returns names of required settings without a value, by default in the first section of the owner."""
+        if prefix is None:
+            entry = self.entry(owner.id)
+            prefix = entry.prefix if entry else (owner.id,)
         return [name for name, setting in owner.settings.items()
                 if setting.get("required") and self.values.at((*prefix, name)) is None]
 
@@ -509,6 +546,8 @@ class Config:
     def _hidden(self, value: Any, path: Path_, secrets: set[Path_]) -> Any:
         if path in secrets:
             return HIDDEN
+        if path == ("mirror",):
+            return machine.without_login(value)
         if isinstance(value, dict):
             return {name: self._hidden(item, (*path, name), secrets) for name, item in value.items()}
         return value

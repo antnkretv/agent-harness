@@ -20,7 +20,7 @@ from ..names import CALLER_ENV
 from ..refusal import INVALID, NOT_CLEAN, UNAVAILABLE, Refusal
 from ..registry import calls
 from ..registry.declarations import Module, Registry, running
-from .output import finding_line, result_lines, value_text
+from .output import finding_line, hide, result_lines, value_text
 from .usage import Invocation
 
 
@@ -34,7 +34,7 @@ def _read_json(file: str | None) -> Any:
 
 def _gate(invocation: Invocation) -> int:
     name = invocation.text("id")
-    results = gates.run(current.valid(), [name] if name else None)
+    results = hide(gates.run(current.valid(), [name] if name else None))
     for line in (line for result in results for line in result_lines(result)):
         print(line)
     statuses = {result["status"] for result in results}
@@ -72,7 +72,7 @@ def module_command(module: Module, declaration: Mapping[str, Any], invocation: I
     if result["status"] == "failure":
         return _print_findings(result["findings"])
     if result["status"] == "success" and result["data"]:
-        print(json.dumps(result["data"], ensure_ascii=False))
+        print(json.dumps(hide(result["data"]), ensure_ascii=False))
     return 0
 
 
@@ -129,7 +129,8 @@ def _config_set(invocation: Invocation) -> int:
     secret = edit.secret_setting(config, key)
     if secret is None:
         if text is None:
-            raise Refusal(INVALID, f"{key} is not a secret, give its value: ah config set {key} <value>")
+            unknown = f"{key} is not a secret, give its value: ah config set {key} <value>"
+            raise Refusal(INVALID, config.problems[0] if config.problems else unknown)
         edit.set_value(config, key, text, to_machine=invocation.flag("machine"))
         return 0
     if text is not None or invocation.flag("machine"):
@@ -137,12 +138,12 @@ def _config_set(invocation: Invocation) -> int:
     value = getpass.getpass(f"{key}: ") if sys.stdin.isatty() else sys.stdin.readline().rstrip("\r\n")
     if not value:
         raise Refusal(INVALID, f"no value for {key} in the input")
-    edit.set_secret(secret, value)
+    edit.set_secret(config, secret, value)
     return 0
 
 
 def _print_findings(findings: Sequence[Finding]) -> int:
-    for finding in findings:
+    for finding in hide(findings) if findings else []:
         print(finding_line(finding))
     return NOT_CLEAN if findings else 0
 

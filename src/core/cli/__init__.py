@@ -9,6 +9,7 @@ from ..api.types import ApiError, ConfigError, SecretMissing, TemplateMissing
 from ..refusal import INVALID, UNAVAILABLE, Refusal
 from ..registry.declarations import Module, Release, running
 from . import commands
+from .output import hide
 from .usage import parse, words
 
 
@@ -27,6 +28,9 @@ def _usage(release: Release) -> int:
 
 def _find(release: Release, args: Sequence[str]) -> tuple[Mapping[str, Any], Module | None]:
     """Returns the command declaration and the module that declares it; the longest name wins."""
+    # Хук стартует на каждое событие агента и до запуска обходится без объявлений модулей.
+    if args[0] == "hook":
+        return release.commands["hook"], None
     found = [item for item in _declared(release)
              if (name := words(item[0]["usage"])) == tuple(args[:len(name)])]
     if not found:
@@ -62,10 +66,14 @@ def main(args: Sequence[str]) -> int:
         code, text = refusal.code, str(refusal)
     except (ConfigError, SecretMissing, TemplateMissing) as error:
         code, text = INVALID, str(error)
-    except ApiError as error:
+    except (ApiError, OSError) as error:
         code, text = UNAVAILABLE, str(error)
     # Хук не мешает агенту: отказ ядра не блокирует его инструменты.
     if args[0] == "hook":
         return 0
+    try:
+        text = hide(text)
+    except (Refusal, OSError):
+        pass  # без проекта или конфига секреты не прочитаны, и в текст отказа они не попали
     print(f"ah: {' '.join(text.split())}", file=sys.stderr)
     return code

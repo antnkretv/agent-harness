@@ -5,10 +5,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ..api.types import AdHocGateInput, GateFormat, GateResult
+from ..api.types import AdHocGateInput, ApiError, GateFormat, GateResult
 from ..config.effective import Config
 from ..context import git
 from ..context.masks import matching
+from ..journal.mask import mask
 from ..names import DIR
 from ..process import execute
 from ..refusal import INVALID, Refusal
@@ -103,11 +104,18 @@ def commands(config: Config, gate: Gate) -> list[tuple[str, Path]]:
     return [(values[name], workdir / values.get(DIR, ".")) for values in found if values.get(name)]
 
 
-def _run_python(config: Config, gate: Gate, files: list[str], base: str) -> GateResult:
+def _run_python(gate: Gate, files: list[str], base: str) -> GateResult:
     assert gate.owner is not None
     data: AdHocGateInput = {"gate": gate.id, "files": files, "base": base, "params": gate.params()}
-    with acting_as(gate.owner.id):
-        result: GateResult = code.file(gate.owner, gate.owner.dir / gate.spec["run"]).gate(data)
+    try:
+        check = code.file(gate.owner, gate.owner.dir / gate.spec["run"]).gate
+    except (ImportError, OSError, AttributeError) as error:
+        return {"gate": gate.id, "status": "error", "cause": f"the gate has no code: {error}"}
+    try:
+        with acting_as(gate.owner.id):
+            result: GateResult = check(data)
+    except (ApiError, Refusal) as error:
+        return {"gate": gate.id, "status": "error", "cause": str(error)}
     wrong = problem(result, GateResult)
     return {"gate": gate.id, "status": "error", "cause": f"invalid GateResult: {wrong}"} if wrong else result
 
@@ -121,7 +129,9 @@ def _run_command(config: Config, gate: Gate) -> GateResult:
     results = []
     for command, directory in found:
         done = execute(command, cwd=str(directory))
-        results.append(parse(gate.id, format_, done.output, done.code, gate.spec.get("pattern")))
+        # До разбора: находка хранит только хвост вывода, и обрезанное значение маска не узнает.
+        output = mask(done.output, config.secret_values())
+        results.append(parse(gate.id, format_, output, done.code, gate.spec.get("pattern")))
     errored = next((result for result in results if result["status"] == "error"), None)
     if errored:
         return errored
@@ -156,5 +166,5 @@ def run(config: Config, ids: Iterable[str] | None = None, *, step: str | None = 
         scope = gate.scope(known)
         if ids is None and gate.paths is not None and not scope:
             continue
-        results.append(_run_python(config, gate, scope, base) if gate.is_python else _run_command(config, gate))
+        results.append(_run_python(gate, scope, base) if gate.is_python else _run_command(config, gate))
     return results

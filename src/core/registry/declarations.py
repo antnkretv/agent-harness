@@ -109,9 +109,6 @@ class Release:
             name: self._declaration(f"core/{name}.json", f"core#/$defs/{name}")
             for name in ("events", "hooks", "doctor")})
         self.commands: dict[str, Any] = self._declaration("core/commands.json", "core#/$defs/commands")["commands"]
-        self.modules = {path.parent.name: Module(path.parent.name, "module", path.parent, self._declaration(
-            path.relative_to(directory).as_posix(), "module"))
-            for path in sorted(directory.glob("modules/*/module.json"))}
 
     def _declaration(self, path: str, ref: str) -> dict[str, Any]:
         try:
@@ -119,6 +116,13 @@ class Release:
         except ValueError as error:
             raise Refusal(UNAVAILABLE, f"kit {self.dir.name} is damaged: {path}: {error}. "
                                        f"Delete {self.dir} and run: ah install") from None
+
+    @cached_property
+    def modules(self) -> dict[str, Module]:
+        """Modules by id."""
+        return {path.parent.name: Module(path.parent.name, "module", path.parent, self._declaration(
+            path.relative_to(self.dir).as_posix(), "module"))
+            for path in sorted(self.dir.glob("modules/*/module.json"))}
 
     @cached_property
     def extensions(self) -> dict[str, Extension]:
@@ -222,3 +226,11 @@ class Registry:
     def workflows(self) -> Iterator[Owner]:
         """Iterates over all workflows."""
         yield from map(self.workflow, self.workflow_dirs)
+
+    def valid_workflows(self) -> Iterator[Owner]:
+        """Iterates over valid workflows; invalid ones are findings of the config check."""
+        for name in self.workflow_dirs:
+            try:
+                yield self.workflow(name)
+            except Refusal:
+                continue

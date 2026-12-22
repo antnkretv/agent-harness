@@ -21,8 +21,8 @@ def diff(base: str | None = None) -> list[str]:
     from .types import ApiError
     from .config import get
 
-    workdir = current.project().workdir
     try:
+        workdir = current.project().workdir
         return git.changed(workdir, git.branch_point(workdir, base or get(BASE) or git.default_branch(workdir)))
     except Refusal as refusal:
         raise ApiError(str(refusal)) from None

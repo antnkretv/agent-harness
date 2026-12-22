@@ -65,7 +65,11 @@ _Loader.add_constructor(_TAG + "bool", lambda loader, node: _BOOL[loader.constru
 def _describe(error: _yaml.YAMLError) -> str:
     if isinstance(error, _yaml.MarkedYAMLError):
         place = f"line {error.problem_mark.line + 1}: " if error.problem_mark else ""
-        return place + " ".join((error.problem or "invalid YAML").split())
+        text = " ".join((error.problem or "invalid YAML").split())
+        # Значение без кавычек, которое начинается с ! или *, читается тегом или ссылкой: это бывает секрет.
+        if text.startswith(("could not determine a constructor", "found undefined alias")):
+            text = "a value that starts with ! or * needs quotes"
+        return place + text
     return " ".join(str(error).split())
 
 

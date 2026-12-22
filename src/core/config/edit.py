@@ -40,11 +40,11 @@ def _text(file: Path) -> str:
 
 def save(file: Path, path: Sequence[str], value: Any) -> None:
     """Writes a value after the whole config with it is checked."""
-    before = current.load()
+    known = current.load().violations
     text = yaml.set_value(_text(file), path, value)
     after = current.load({file: text})
-    known = {*before.problems, *before.violations}
-    fresh = [problem for problem in (*after.problems, *after.violations) if problem not in known]
+    # При ошибке схемы слои не сверяются, поэтому запись отклоняет и та, что была до нее.
+    fresh = [*after.problems, *(problem for problem in after.violations if problem not in known)]
     if fresh:
         raise Refusal(INVALID, fresh[0])
     if file == machine.config_file():
@@ -58,9 +58,9 @@ def secret_setting(config: Config, key: str) -> Mapping[str, Any] | None:
     return next((setting for path, setting in config.secret_paths().items() if ".".join(path) == key), None)
 
 
-def set_secret(setting: Mapping[str, Any], value: str) -> None:
+def set_secret(config: Config, setting: Mapping[str, Any], value: str) -> None:
     """Writes a secret value to the machine file."""
-    save(machine.config_file(), ["secrets", setting["env"]], value)
+    save(machine.config_file(), config.secret_path(setting["env"]), value)
 
 
 def set_value(config: Config, key: str, text: str, *, to_machine: bool) -> None:
@@ -74,10 +74,36 @@ def set_value(config: Config, key: str, text: str, *, to_machine: bool) -> None:
     # Строковая настройка остается строкой, даже если значение похоже на число или true.
     if isinstance(config.values.at(path), str):
         value = text
+    try:
+        save(file, *_target(config, file, path, value))
+    except Refusal:
+        # Тип настройки без значения знает только проверка конфига: 2024 для строковой настройки читается числом.
+        if isinstance(value, str) or not _saved(file, *_target(config, file, path, text)):
+            raise
+
+
+def _saved(file: Path, path: Sequence[str], value: Any) -> bool:
+    try:
+        save(file, path, value)
+    except Refusal:
+        return False
+    return True
+
+
+def _target(config: Config, file: Path, path: tuple[str, ...], value: Any) -> tuple[tuple[str, ...], Any]:
+    """Returns the key path and the value to write for a setting of the layer."""
     entry = next((entry for entry in config.entries if entry.prefix == path[:-1]), None)
-    if entry is not None and not entry.extension.module.single:
-        path, value = _entry_value(config, file, entry, path[-1], value)
-    save(file, path, value)
+    if entry is None or entry.extension.module.is_map:
+        return path, value
+    if not entry.extension.module.single:
+        return _entry_value(config, file, entry, path[-1], value)
+    section = _layer(config, file).get(path[0])
+    # Раздел из одного имени расширения становится словарем и сохраняет это имя.
+    return ((path[0],), {"use": section, path[-1]: value}) if isinstance(section, str) else (path, value)
+
+
+def _layer(config: Config, file: Path) -> dict[str, Any]:
+    return config.layer("local" if file == config.project.local_file else "machine")
 
 
 def _entry_value(config: Config, file: Path, entry: Entry, name: str, value: Any) -> tuple[tuple[str, ...], Any]:
@@ -86,12 +112,12 @@ def _entry_value(config: Config, file: Path, entry: Entry, name: str, value: Any
     if module.id != AGENTS:
         raise Refusal(INVALID, f"a list in {file.name} replaces the whole section {module.id}. "
                                f"Set {'.'.join((*entry.prefix, name))} in the file that has the section")
-    section = config.layer("local" if file == config.project.local_file else "machine").get(module.id, [])
+    section = _layer(config, file).get(module.id, [])
     items = [{"use": item} if isinstance(item, str) else dict(item)
              for item in (section if isinstance(section, list) else [section])]
     extension = entry.extension
     own = next((item for item in items if item.get("use") == extension.name or
-                "path" in item and (config.project.root / item["path"]) == extension.dir), None)
+                "path" in item and config.project.root / Path(item["path"]).expanduser() == extension.dir), None)
     if own is None:
         by_name = config.registry.available(module).get(extension.name)
         own = {"use": extension.name} if by_name and by_name.dir == extension.dir else {"path": str(extension.dir)}
