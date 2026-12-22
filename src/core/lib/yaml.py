@@ -4,8 +4,13 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
-from .vendor import yaml as _yaml
 from ..messages import msg
+from ..refusal import UNAVAILABLE, Refusal
+
+try:
+    import yaml as _yaml
+except ImportError:
+    raise Refusal(UNAVAILABLE, msg("yaml_missing")) from None
 
 _BOOL = {"true": True, "false": False}
 _TAG = "tag:yaml.org,2002:"
@@ -48,19 +53,23 @@ def _mapping(loader: _Loader, node: _yaml.MappingNode) -> dict[Any, Any]:
     return loader.construct_mapping(node, deep=True)
 
 
-def _int(loader: _Loader, node: _yaml.Node) -> int:
+def _int(loader: _Loader, node: _yaml.ScalarNode) -> int:
     text = loader.construct_scalar(node)
     return int(text, 0) if text.startswith(("0o", "0x")) else int(text)
 
 
-def _float(loader: _Loader, node: _yaml.Node) -> float:
+def _float(loader: _Loader, node: _yaml.ScalarNode) -> float:
     return float(loader.construct_scalar(node).lower().replace(".inf", "inf").replace(".nan", "nan"))
+
+
+def _bool(loader: _Loader, node: _yaml.ScalarNode) -> bool:
+    return _BOOL[loader.construct_scalar(node).lower()]
 
 
 _Loader.add_constructor(_TAG + "map", _mapping)
 _Loader.add_constructor(_TAG + "int", _int)
 _Loader.add_constructor(_TAG + "float", _float)
-_Loader.add_constructor(_TAG + "bool", lambda loader, node: _BOOL[loader.construct_scalar(node).lower()])
+_Loader.add_constructor(_TAG + "bool", _bool)
 
 
 def _describe(error: _yaml.YAMLError) -> str:

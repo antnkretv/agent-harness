@@ -10,7 +10,7 @@
 
 **Language/Version**: Python, версия - [`src/kit.json`](../../src/kit.json)
 
-**Primary Dependencies**: стандартная библиотека и вендоренный PyYAML без расширения на C
+**Primary Dependencies**: стандартная библиотека и PyYAML, версия закреплена в `pyproject.toml`
 
 **Storage**: файлы `.ah/`, кеш и конфиг машины, `state.db` машины для записей `ah sync`
 
@@ -69,7 +69,7 @@ src/
     ├── gates/         # форматы вывода гейтов и их запуск
     ├── install/       # выпуск, init, sync, upgrade, eject, doctor
     ├── journal/       # база машины, маскирование
-    └── lib/           # json_schema.py, yaml.py, vendor/yaml/
+    └── lib/           # json_schema.py, yaml.py
 src/modules/{cicd,git,tools}/cli.py   # команды модулей
 docs/core/README.md    # адреса выпуска и точки входа кода модулей
 ```

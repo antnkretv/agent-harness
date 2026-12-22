@@ -20,9 +20,7 @@
     }
   },
   "docs": {},
-  "ignored": [
-    "src/core/lib/vendor/**"
-  ],
+  "ignored": [],
   "modules": {
     "tracker": {
       "enabled": true,

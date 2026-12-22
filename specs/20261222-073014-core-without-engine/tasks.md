@@ -6,7 +6,7 @@
 
 ## Phase 1: Основа
 
-- [X] T001 ⭐ (M) [P] Вендоренный PyYAML с заглушками типов и обертка YAML 1.2 с правкой текста в `src/core/lib/vendor/yaml/`, `src/core/lib/yaml.py` [FR-006] [FR-009]
+- [X] T001 ⭐ (M) [P] PyYAML закрепленной зависимостью в `pyproject.toml` и обертка YAML 1.2 с правкой текста в `src/core/lib/yaml.py` [FR-006] [FR-009]
 - [X] T002 ⭐ (M) [P] Валидатор схем в `src/core/lib/json_schema.py` [FR-002] [FR-007] [FR-010]
 - [X] T003 ⭐ (S) Отказы, корень проекта и пути машины в `src/core/refusal.py`, `src/core/config/` [FR-001] [FR-005]
 
