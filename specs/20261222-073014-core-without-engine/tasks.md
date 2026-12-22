@@ -33,7 +33,7 @@
 
 ## Phase 6: US4 - установка и проверка (P2)
 
-- [X] T013 (M) [US4] Гейты вне запуска в `src/core/acceptance/` и `src/core/api/` [FR-018]
+- [X] T013 (M) [US4] Гейты вне запуска в `src/core/gates/` и `src/core/api/` [FR-018]
 - [X] T014 (L) [US4] Проверки doctor в `src/core/install/` [FR-012]
 - [X] T015 (L) [US4] `ah init`, `ah sync`, `ah upgrade` в `src/core/install/` [FR-013] [FR-014] [FR-015]
 - [X] T016 (S) [US4] Адреса выпуска и точки входа кода в `docs/core/README.md` [FR-003] [FR-011]

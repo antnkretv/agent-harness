@@ -9,13 +9,13 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
-from ..acceptance import gates
 from ..api.types import Finding
 from ..config import machine
 from ..config.effective import Config
 from ..config.project import read_lock
 from ..context import git, rules, texts
 from ..context.masks import matching
+from ..gates import gates
 from ..lib import yaml
 from ..lib.json_schema import describe
 from ..messages import msg

@@ -8,10 +8,10 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
-from ..acceptance import gates
 from ..api.types import Finding
 from ..config import current, edit
 from ..context import rules, texts
+from ..gates import gates
 from ..install import setup, sync
 from ..install.doctor import diagnose
 from ..install.eject import eject
