@@ -10,6 +10,7 @@ from typing import Any, Literal
 from ..config import machine
 from ..lib import yaml
 from ..lib.json_schema import Schemas, describe
+from ..messages import msg
 from ..refusal import INVALID, UNAVAILABLE, Refusal
 
 ALL_MODES = ["local", "project"]
@@ -114,8 +115,7 @@ class Release:
         try:
             return _read(self.dir / path, self.schemas, ref)
         except ValueError as error:
-            raise Refusal(UNAVAILABLE, f"kit {self.dir.name} is damaged: {path}: {error}. "
-                                       f"Delete {self.dir} and run: ah install") from None
+            raise Refusal(UNAVAILABLE, msg("release_damaged", self.dir.name, f'{path}: {error}', self.dir)) from None
 
     @cached_property
     def modules(self) -> dict[str, Module]:
@@ -144,17 +144,17 @@ def running() -> Release:
 
 def _contract_problem(data: Mapping[str, Any], module: Module | None, directory: Path) -> str | None:
     if module is None:
-        return f"implements unknown module {data['implements']}"
+        return msg("declaration_module", data["implements"])
     if data["id"].partition(".")[0] != module.id:
-        return f"id must start with {module.id}."
+        return msg("declaration_id", module.id)
     declared = {name for name, action in module.actions.items() if action["by"] == "extension"}
     unknown = sorted(set(data.get("actions", [])) - declared)
     if unknown:
-        return f"action {unknown[0]} is not in the contract of module {module.id}"
+        return msg("declaration_action", unknown[0], module.id)
     if data.get("actions") and "run" not in data:
-        return "run is required for an extension with actions"
+        return msg("declaration_no_run")
     if "run" in data and not (directory / data["run"]).is_file():
-        return f"file {data['run']} is missing"
+        return msg("declaration_run", data["run"])
     return None
 
 
@@ -194,7 +194,7 @@ class Registry:
             self.release.extensions.get(f"{module.id}.{name}")
         if extension is None:
             known = ", ".join(self.available(module)) or "none"
-            raise Refusal(INVALID, f"module {module.id} has no extension {name}; available: {known}")
+            raise Refusal(INVALID, msg("extension_unknown", module.id, name, known))
         return extension
 
     @cached_property
@@ -210,13 +210,13 @@ class Registry:
     def _read_workflow(self, name: str) -> Owner:
         directory = self.workflow_dirs.get(name)
         if directory is None:
-            raise Refusal(INVALID, f"no workflow {name}; available: {', '.join(self.workflow_dirs)}")
+            raise Refusal(INVALID, msg("workflow_unknown", name, ", ".join(self.workflow_dirs)))
         path = directory / "workflow.yaml"
         built_in = directory.is_relative_to(self.release.dir)
         try:
             data = yaml.load(path.read_text(encoding="utf-8"))
             problems = self.release.schemas.check(data, "workflow")
-            text = describe(problems) if problems else "" if data["name"] == name else f"name must be {name}"
+            text = describe(problems) if problems else "" if data["name"] == name else msg("declaration_name", name)
         except (OSError, ValueError) as error:
             text = str(error)
         if text:

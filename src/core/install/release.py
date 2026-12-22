@@ -17,6 +17,7 @@ from urllib.parse import unquote
 from ..config import machine
 from ..lib import yaml
 from ..lib.json_schema import Schemas, describe
+from ..messages import msg
 from ..refusal import INVALID, UNAVAILABLE, Refusal
 
 SOURCE = "https://github.com/antnkretv/agent-harness/releases"
@@ -54,8 +55,8 @@ def _open(url: str) -> Iterator[IO[bytes]]:
     except (OSError, ValueError, http.client.HTTPException) as error:
         # Отказ разбора адреса повторяет его кусками, в том числе пароль.
         wrong = isinstance(error, (ValueError, http.client.InvalidURL))
-        cause = "the address is not valid" if wrong else getattr(error, "reason", error)
-        raise Refusal(UNAVAILABLE, f"cannot download {machine.without_login(address)}: {cause}") from None
+        cause = msg("address_invalid") if wrong else getattr(error, "reason", error)
+        raise Refusal(UNAVAILABLE, msg("download_failed", machine.without_login(address), cause)) from None
 
 
 def latest() -> tuple[str, str]:
@@ -64,7 +65,7 @@ def latest() -> tuple[str, str]:
         text = response.read(4096).decode("utf-8", "replace")
     found = re.fullmatch(rf"([0-9a-f]{{64}}) [ *]agent-harness-({_VERSION})\.tar\.gz\s*", text)
     if not found:
-        raise Refusal(UNAVAILABLE, f"{SUM_FILE} of the latest release has no agent-harness archive")
+        raise Refusal(UNAVAILABLE, msg("latest_no_archive", SUM_FILE))
     return found[2], found[1]
 
 
@@ -101,21 +102,20 @@ def usable(release: Path) -> None:
     """Refuses a release that is missing, damaged or does not support this machine."""
     version = release.name
     if not release.is_dir():
-        raise Refusal(UNAVAILABLE, f"kit {version} is not installed. Run: ah install")
+        raise Refusal(UNAVAILABLE, msg("release_missing", version))
     try:
         kit = yaml.load((release / "kit.json").read_text(encoding="utf-8"))
         problems = Schemas(release / "core" / "schemas").check(kit, "kit")
     except (OSError, ValueError) as error:
-        raise Refusal(UNAVAILABLE, f"kit {version} is damaged: {error}. Delete {release} and run: ah install") from None
+        raise Refusal(UNAVAILABLE, msg("release_damaged", version, error, release)) from None
     if problems:
-        raise Refusal(UNAVAILABLE, f"kit {version}: kit.json: {describe(problems)}. "
-                                   f"Delete {release} and run: ah install")
+        raise Refusal(UNAVAILABLE, msg("release_damaged", version, f'kit.json: {describe(problems)}', release))
     needed = kit["python"].removeprefix(">=")
     if sys.version_info[:2] < tuple(map(int, needed.split("."))):
-        raise Refusal(UNAVAILABLE, f"kit {version} needs Python {needed} or newer")
+        raise Refusal(UNAVAILABLE, msg("release_needs_python", version, needed))
     system = {"linux": "linux", "darwin": "macos", "win32": "windows"}.get(sys.platform, sys.platform)
     if system not in kit["platforms"]:
-        raise Refusal(UNAVAILABLE, f"kit {version} does not support {system}")
+        raise Refusal(UNAVAILABLE, msg("release_wrong_system", version, system))
 
 
 def _unpack(archive: Path, target: Path) -> None:
@@ -125,7 +125,7 @@ def _unpack(archive: Path, target: Path) -> None:
             path = PurePosixPath(member.name)
             if path.is_absolute() or ".." in path.parts or re.search(r"[\\:]", member.name) or \
                     not (member.isdir() or member.isreg()):
-                raise Refusal(UNAVAILABLE, f"the release archive has an unsafe entry: {member.name}")
+                raise Refusal(UNAVAILABLE, msg("archive_unsafe", member.name))
             inner = target.joinpath(*path.parts[1:])
             if member.isdir():
                 inner.mkdir(parents=True, exist_ok=True)
@@ -152,12 +152,12 @@ def install(version: str, expected: str) -> Path:
                 digest.update(chunk)
                 out.write(chunk)
         if digest.hexdigest() != expected:
-            raise Refusal(UNAVAILABLE, f"{name} has checksum {digest.hexdigest()}, expected {expected}")
+            raise Refusal(UNAVAILABLE, msg("archive_sum", name, digest.hexdigest(), expected))
         tree = Path(temp) / version
         try:
             _unpack(archive, tree)
         except (tarfile.TarError, OSError, EOFError) as error:
-            raise Refusal(UNAVAILABLE, f"cannot unpack {name}: {error}") from None
+            raise Refusal(UNAVAILABLE, msg("archive_unpack", name, error)) from None
         (tree / ".sha256").write_text(expected, encoding="utf-8")
         usable(tree)
         if release.exists():

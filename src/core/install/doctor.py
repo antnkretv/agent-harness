@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ..api.types import ApiError, Finding
 from ..config.effective import Config
+from ..messages import msg
 from ..refusal import Refusal
 from ..registry import code
 from ..registry.calls import acting_as
@@ -27,13 +28,13 @@ def _of(owner: Owner) -> Iterator[Finding]:
             with acting_as(owner.id):
                 found = list(code.function(owner, "doctor", name, "check")())
         except (ImportError, OSError, AttributeError) as error:
-            yield finding(rule, f"the check cannot run: {error}")
+            yield finding(rule, msg("doctor_check_failed", error))
             continue
         except (ApiError, Refusal) as error:
             yield finding(rule, str(error))
             continue
         wrong = problem(found, list[Finding])
-        yield from [finding(rule, f"the check returned an invalid finding: {wrong}")] if wrong else found
+        yield from [finding(rule, msg("finding_invalid", wrong))] if wrong else found
 
 
 def diagnose(config: Config) -> list[Finding]:

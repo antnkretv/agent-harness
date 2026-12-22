@@ -4,17 +4,18 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from ..api.types import InstallMode
+from ..messages import msg
 from ..refusal import INVALID, Refusal
 from ..registry.declarations import Registry, running
 from .effective import Config
-from .project import NO_PROJECT, Project, find
+from .project import Project, find
 
 
 def project() -> Project:
     """Returns the git repository of the current directory."""
     found = find(Path.cwd())
     if found is None:
-        raise Refusal(INVALID, NO_PROJECT)
+        raise Refusal(INVALID, msg("no_project"))
     return found
 
 

@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from .vendor import yaml as _yaml
+from ..messages import msg
 
 _BOOL = {"true": True, "false": False}
 _TAG = "tag:yaml.org,2002:"
@@ -40,9 +41,9 @@ def _mapping(loader: _Loader, node: _yaml.MappingNode) -> dict[Any, Any]:
     for key, _ in node.value:
         name = loader.construct_object(key, deep=True)
         if isinstance(name, (list, dict)):
-            raise _yaml.MarkedYAMLError(None, None, "a key must be a scalar", key.start_mark)
+            raise _yaml.MarkedYAMLError(None, None, msg("yaml_key_scalar"), key.start_mark)
         if name in seen:
-            raise _yaml.MarkedYAMLError(None, None, f"duplicate key {name}", key.start_mark)
+            raise _yaml.MarkedYAMLError(None, None, msg("yaml_key_twice", name), key.start_mark)
         seen.add(name)
     return loader.construct_mapping(node, deep=True)
 
@@ -64,12 +65,11 @@ _Loader.add_constructor(_TAG + "bool", lambda loader, node: _BOOL[loader.constru
 
 def _describe(error: _yaml.YAMLError) -> str:
     if isinstance(error, _yaml.MarkedYAMLError):
-        place = f"line {error.problem_mark.line + 1}: " if error.problem_mark else ""
-        text = " ".join((error.problem or "invalid YAML").split())
+        text = " ".join((error.problem or msg("yaml_invalid")).split())
         # Значение без кавычек, которое начинается с ! или *, читается тегом или ссылкой: это бывает секрет.
         if text.startswith(("could not determine a constructor", "found undefined")):
-            text = "a value that starts with ! or * needs quotes"
-        return place + text
+            text = msg("yaml_quotes")
+        return msg("yaml_line", error.problem_mark.line + 1, text) if error.problem_mark else text
     return " ".join(str(error).split())
 
 
@@ -82,7 +82,7 @@ def load(text: str) -> Any:
         finally:
             loader.dispose()
     except (_yaml.YAMLError, RecursionError) as error:
-        raise YamlError(_describe(error) if isinstance(error, _yaml.YAMLError) else "nesting is too deep") from None
+        raise YamlError(_describe(error) if isinstance(error, _yaml.YAMLError) else msg("yaml_deep")) from None
 
 
 def dump(data: Any) -> str:

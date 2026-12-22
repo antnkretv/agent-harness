@@ -18,6 +18,7 @@ from ..context import git, rules, texts
 from ..context.masks import matching
 from ..lib import yaml
 from ..lib.json_schema import describe
+from ..messages import msg
 from ..names import AGENTS, ENVIRONMENTS, TOOLS
 from ..refusal import Refusal
 from ..registry import calls
@@ -42,13 +43,13 @@ def finding(rule: str, text: str, *, fix: str | None = None, path: str | None = 
 def _version(config: Config) -> Iterator[str | Finding]:
     running = config.registry.release.dir
     if release.checksum(running) != read_lock(config.project, running / "core" / "schemas")["sha256"]:
-        yield finding("core/version", f"the cached kit {running.name} differs from the sum in .ah/lock.json",
+        yield finding("core/version", msg("release_sum_differs", running.name),
                       fix="ah install")
     own = Path(sys.argv[0]).resolve()
     found = (shutil.which("ah", path=directory) for directory in os.get_exec_path())
     for path in dict.fromkeys(Path(item).resolve() for item in found if item):
         if path != own:
-            yield f"another ah is in PATH: {path}"
+            yield msg("other_ah", path)
 
 
 def _lock(config: Config) -> Iterator[str]:
@@ -59,7 +60,7 @@ def _lock(config: Config) -> Iterator[str]:
         return
     schema = config.layer("project").get("schema")
     if schema is not None and lock["schema"] != schema:
-        yield f"schema {lock['schema']} of .ah/lock.json differs from schema {schema} of .ah/config.yaml"
+        yield msg("schema_differs", lock["schema"], schema)
 
 
 # --- config ---
@@ -70,7 +71,7 @@ def _scenarios(config: Config, kind: str, directory: str) -> Iterator[str]:
         return
     base = config.project.workdir / directory
     if not base.is_dir():
-        yield f"tests.kinds.{kind}.agent.scenarios: directory {directory} does not exist"
+        yield msg("scenarios_missing", kind, directory)
         return
     for file in sorted(base.glob("*.yaml")):
         try:
@@ -88,32 +89,32 @@ def _test_kinds(config: Config) -> Iterator[str]:
             yield from _scenarios(config, kind, agent["scenarios"])
         for section, names in ((ENVIRONMENTS, [data["env"]] if "env" in data else []), (TOOLS, agent.get("tools", []))):
             known = config.values.at((section,)) or {}
-            yield from (f"tests.kinds.{kind}: {section} has no {name}" for name in names if name not in known)
+            yield from (msg("scenario_name_unknown", kind, section, name) for name in names if name not in known)
 
 
 def _workflow_section(config: Config, workflow: Owner, section: Mapping[str, Any]) -> Iterator[str]:
     key = f"workflows.{workflow.id}"
     steps = {step["id"]: step for step in workflow.data["steps"]}
     for part in ("steps", "before", "after"):
-        yield from (f"{key}.{part}.{name}: the workflow has no such step" for name in section.get(part, {})
+        yield from (msg("step_unknown", key, part, name) for name in section.get(part, {})
                     if name not in steps)
     for step, settings in section.get("steps", {}).items():
         for reviewer in settings.get("reviewers", []):
             name = reviewer if "/" in reviewer else f"{workflow.id}/{reviewer}"
             if not texts.find(config, "prompt", name):
-                yield f"{key}.steps.{step}.reviewers: no prompt {name}"
+                yield msg("reviewer_no_prompt", key, step, name)
     declared = workflow.data.get("inputs", {})
     for name, value in section.get("inputs", {}).items():
         spec = declared.get(name)
         allowed = spec.get("enum") if isinstance(spec, dict) else None
         if spec is None:
-            yield f"{key}.inputs.{name}: the workflow has no such input"
+            yield msg("input_unknown", key, name)
         elif allowed and value not in allowed:
-            yield f"{key}.inputs.{name} must be one of {', '.join(allowed)}"
+            yield msg("input_one_of", key, name, ", ".join(allowed))
     for name, value in section.get("settings", {}).items():
         setting = workflow.settings.get(name)
         text = problem(value, short(setting["type"]), f"{key}.settings.{name}") if setting else \
-            f"{key}.settings.{name}: the workflow has no such setting"
+            msg("workflow_setting_unknown", key, name)
         if text:
             yield text
 
@@ -135,11 +136,11 @@ def _config(config: Config) -> Iterator[str]:
             continue
         gate = gates.find(config, name)
         if gate is None and entry != "off":
-            yield f"checks.{name}: no enabled owner has this gate"
+            yield msg("check_no_owner", name)
         if gate and (text := gate.problem()):
             yield text
         on = entry.get("on", []) if isinstance(entry, dict) else []
-        yield from (f"checks.{name}.on: no workflow has step {step}" for step in ([on] if isinstance(on, str) else on)
+        yield from (msg("check_no_step", name, step) for step in ([on] if isinstance(on, str) else on)
                     if step not in steps)
     yield from _test_kinds(config)
     for layer in config.layers:
@@ -147,7 +148,7 @@ def _config(config: Config) -> Iterator[str]:
             if name in workflows:
                 yield from _workflow_section(config, workflows[name], section)
             elif name not in broken:
-                yield f"workflows.{name}: no such workflow"
+                yield msg("workflow_section_unknown", name)
 
 
 def _layers(config: Config) -> Iterable[str]:
@@ -155,7 +156,7 @@ def _layers(config: Config) -> Iterable[str]:
 
 
 def _mode(config: Config) -> Iterator[str]:
-    yield from (f"module {module.id} does not work in install mode {config.mode}" for module in config.enabled.values()
+    yield from (msg("module_wrong_mode", module.id, config.mode) for module in config.enabled.values()
                 if not module.works_in(config.mode))
 
 
@@ -168,9 +169,9 @@ def required_modules(config: Config) -> Iterator[str]:
         count = len(config.of(module.id))
         least = limits["min"] if module.data.get("required") or module.id in config.enabled else 0
         if count < least:
-            yield f"module {module.id} needs an extension. Add section {module.id} to .ah/config.yaml"
+            yield msg("module_needs_extension", module.id, module.id)
         if module.limit is not None and count > module.limit:
-            yield f"module {module.id} has {count} extensions, the limit is {module.limit}"
+            yield msg("module_extension_limit", module.id, count, module.limit)
 
 
 def input_needs(config: Config, workflow: Owner, given: Mapping[str, Any] | None = None) -> Iterator[str]:
@@ -181,7 +182,7 @@ def input_needs(config: Config, workflow: Owner, given: Mapping[str, Any] | None
             value = {**configured, **(given or {})}.get(name, spec.get("default"))
             module = spec.get("needs", {}).get(value)
             if module and not config.active(module):
-                yield f"input {name}={value} of workflow {workflow.id} needs module {module}"
+                yield msg("input_needs_module", name, value, workflow.id, module)
 
 
 def owners(config: Config) -> list[Owner]:
@@ -196,9 +197,9 @@ def _requires(config: Config) -> Iterator[str]:
             name, _, short_action = action.partition(".")
             module = config.active(name)
             if module is None:
-                yield f"{owner.id} requires {action}, module {name} is not enabled"
+                yield msg("requires_module", owner.id, action, name)
             elif short_action not in module.actions or calls.provider(config, module, short_action) is None:
-                yield f"{owner.id} requires {action}, no enabled extension has it"
+                yield msg("requires_action", owner.id, action)
 
 
 def _accepted(config: Config) -> Iterator[gates.Gate]:
@@ -217,7 +218,7 @@ def _capabilities(config: Config) -> Iterator[str]:
             missing = [event for event in gate.spec["requires"] if event not in events]
             fallback = any(source in events or source in agent.actions for source in gate.spec.get("fallback", []))
             if missing and not fallback:
-                yield f"gate {gate.id} is skipped with {agent.id}: the agent does not send {', '.join(missing)}"
+                yield msg("gate_skipped", gate.id, agent.id, ", ".join(missing))
 
 
 # --- гейты ---
@@ -245,18 +246,18 @@ def _preset_gates(config: Config) -> Iterator[Finding]:
     if chosen and fitting:
         for gate in min(fitting, key=len):
             if gate not in entries:
-                yield finding("core/preset-gates", f"preset gate {gate} is not in checks. Add it or set it to off")
+                yield finding("core/preset-gates", msg("preset_gate_missing", gate))
 
 
 def _gate_coverage(config: Config) -> Iterator[str]:
     files = git.files(config.project.workdir)
     for gate in gates.enabled(config):
         if gate.paths is not None and not matching(files, gate.paths):
-            yield f"gate {gate.id} covers no files: {', '.join(gate.paths)}"
+            yield msg("gate_no_files", gate.id, ", ".join(gate.paths))
 
 
 def _baseline_format(config: Config) -> Iterator[str]:
-    yield from (f"checks.{gate.id}: baseline compares findings, format exit-code has none" for gate in
+    yield from (msg("baseline_exit_code", gate.id) for gate in
                 gates.enabled(config) if gate.entry.get("baseline") and gate.spec["format"] == "exit-code")
 
 
@@ -287,7 +288,7 @@ def _gate_tools(config: Config) -> Iterator[str]:
     for owner, command, directory in commands:
         program = _program(command)
         if program and not _starts(program, directory):
-            yield f"{owner}: program {program} is not in PATH"
+            yield msg("program_missing", owner, program)
 
 
 # --- файлы проекта ---
@@ -295,7 +296,7 @@ def _gate_tools(config: Config) -> Iterator[str]:
 def _ejected(config: Config) -> Iterator[Finding]:
     for copy, _ in differing(config.project.ah, config.registry.release):
         path = copy.relative_to(config.project.root).as_posix()
-        yield finding("core/ejected", "differs from the kit text", path=path)
+        yield finding("core/ejected", msg("ejected_differs"), path=path)
 
 
 def _registry(config: Config) -> Iterator[str | Finding]:
@@ -312,9 +313,9 @@ def _secrets(config: Config) -> Iterator[Finding]:
             for name in config.missing(owner, entry.prefix):
                 key = ".".join((*entry.prefix, name))
                 if owner.settings[name].get("secret"):
-                    yield finding("core/secrets", f"{key} is not set", fix=f"ah config set {key}")
+                    yield finding("core/secrets", msg("setting_unset", key), fix=f"ah config set {key}")
                 else:
-                    yield finding("core/config", f"{key} is required")
+                    yield finding("core/config", msg("required", key))
 
 
 CHECKS: dict[str, Check] = {

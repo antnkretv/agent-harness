@@ -10,6 +10,7 @@ from urllib.parse import unquote, urlsplit
 
 from ..api.gates import NOT_STARTED
 from ..api.types import Finding, GateFormat, GateResult, Location, Region
+from ..messages import msg
 from ..process import TAIL
 
 
@@ -74,10 +75,10 @@ def _region(source: dict[str, Any]) -> Region:
 def _junit(gate: str, output: str) -> Iterator[Finding]:
     # Разбор XML без внешних сущностей: DTD в отчете JUnit не бывает, а вложенные сущности раздувают память.
     if "<!DOCTYPE" in output or "<!ENTITY" in output:
-        raise ValueError("a report with DTD is refused")
+        raise ValueError(msg("report_dtd"))
     root = ET.fromstring(output[output.index("<"):output.rindex(">") + 1])
     if root.tag not in ("testsuites", "testsuite"):
-        raise ValueError(f"root element is {root.tag}")
+        raise ValueError(msg("report_root", root.tag))
     for case in root.iter("testcase"):
         for failure in (*case.findall("failure"), *case.findall("error")):
             name = ".".join(filter(None, (case.get("classname"), case.get("name"))))
@@ -90,7 +91,7 @@ def _junit(gate: str, output: str) -> Iterator[Finding]:
 def parse(gate: str, format: GateFormat, output: str, exit_code: int, pattern: str | None = None) -> GateResult:
     """Turns the output and the exit code of a command into a gate result."""
     if exit_code in NOT_STARTED:
-        return {"gate": gate, "status": "error", "cause": f"the tool did not start: {output.strip()[-TAIL:]}"}
+        return {"gate": gate, "status": "error", "cause": msg("tool_not_started", output.strip()[-TAIL:])}
     findings: list[Finding] = []
     try:
         if format == "lines":
@@ -102,10 +103,10 @@ def parse(gate: str, format: GateFormat, output: str, exit_code: int, pattern: s
         elif format == "junit":
             findings = list(_junit(gate, output))
     except (ValueError, KeyError, TypeError, AttributeError, ET.ParseError, re.error) as error:
-        cause = f"the command exited with {exit_code}, its {format} output is not readable: {error}"
+        cause = msg("report_unreadable", exit_code, format, error)
         return {"gate": gate, "status": "error", "cause": cause}
     if exit_code and not findings:
-        findings = [_finding(gate, f"exit code {exit_code}: {output.strip()[-TAIL:]}")]
+        findings = [_finding(gate, msg("gate_exit_code", exit_code, output.strip()[-TAIL:]))]
     if findings:
         return {"gate": gate, "status": "failure", "findings": findings}
     return {"gate": gate, "status": "success"}

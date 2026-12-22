@@ -13,6 +13,7 @@ from ..api.protocol import PROTOCOL
 from ..api.types import ActionContext, ActionResult, ApiError, OutOfRunContext
 from ..config.effective import Config
 from ..journal.mask import mask, mask_json
+from ..messages import msg
 from ..names import CALLER_ENV
 from ..process import TAIL
 from ..refusal import Refusal
@@ -71,12 +72,12 @@ def _run_process(config: Config, extension: Extension, request: Mapping[str, Any
         done = subprocess.run(command, input=json.dumps(request).encode(), capture_output=True, check=False,
                               cwd=request["context"]["workdir"], env=_environment(config, extension))
     except OSError as error:
-        return _error(f"{extension.id} did not start: {error}")
+        return _error(msg("extension_not_started", extension.id, error))
     try:
         return json.loads(done.stdout)
     except ValueError:
         tail = mask((done.stderr or done.stdout).decode("utf-8", "replace"), config.secret_values()).strip()[-TAIL:]
-        return _error(f"{extension.id} exited with {done.returncode} and printed no ActionResult: {tail}")
+        return _error(msg("extension_no_result", extension.id, done.returncode, tail))
 
 
 def _run_code(owner: Owner, action: str, data: Mapping[str, Any]) -> Any:
@@ -85,7 +86,7 @@ def _run_code(owner: Owner, action: str, data: Mapping[str, Any]) -> Any:
         run = getattr(code.package(owner), name) if isinstance(owner, Extension) else \
             code.function(owner, "steps", action, name)
     except (ImportError, OSError, AttributeError) as error:
-        return _error(f"{owner.id}.{action} has no code: {error}")
+        return _error(msg("action_no_code", owner.id, action, error))
     return run(data)
 
 
@@ -94,7 +95,7 @@ def _event_problem(owner: Owner, event: Mapping[str, Any]) -> str | None:
     prefix, _, name = event["type"].partition("/")
     declared = next((o.data.get("events", {}).get(name) for o in owners if o.id == prefix), None)
     if declared is None:
-        return f"event {event['type']} is not declared"
+        return msg("event_undeclared", event["type"])
     module = owner.module.id if isinstance(owner, Extension) else owner.id
     return data_problem(event["data"], declared["data"], module)
 
@@ -105,9 +106,9 @@ def data_problem(data: Any, declared: str | Mapping[str, str], module: str | Non
         return problem(data, named(declared, module))
     extra = next((name for name in data if name not in declared), None)
     if extra is not None:
-        return f"{extra} is not a known key"
+        return msg("key_unknown_named", extra)
     for name, spec in declared.items():
-        text = problem(data[name], short(spec, module), name) if name in data else f"{name} is required"
+        text = problem(data[name], short(spec, module), name) if name in data else msg("required", name)
         if text:
             return text
     return None
@@ -120,12 +121,12 @@ def invoke(config: Config, owner: Owner, action: str, data: Mapping[str, Any],
     contract = module.actions[action]
     wrong = problem(data, named(contract["in"], module.id))
     if wrong:
-        return _error(f"input of {module.id}.{action}: {wrong}")
+        return _error(msg("action_input", module.id, action, wrong))
     try:
         # Обязательные настройки спрашивает сам init, до его ответа их нет.
         missing = config.missing(owner) if action != "init" else []
         if missing:
-            return _error(f"{owner.id}: setting {missing[0]} is required")
+            return _error(msg("setting_required", owner.id, missing[0]))
         if isinstance(owner, Extension) and owner.custom:
             request = {"protocol": PROTOCOL, "action": action, "input": data,
                        "context": context or _context(config, owner)}
@@ -140,7 +141,7 @@ def invoke(config: Config, owner: Owner, action: str, data: Mapping[str, Any],
     if wrong is None and "events" in result:
         wrong = next(filter(None, (_event_problem(owner, event) for event in result["events"])), None)
     if wrong:
-        return _error(f"{owner.id}.{action} returned an invalid ActionResult: {wrong}")
+        return _error(msg("action_result_invalid", owner.id, action, wrong))
     checked: ActionResult[Any] = result
     return checked
 
@@ -151,16 +152,16 @@ def call(config: Config, who: str | None, action: str, data: Mapping[str, Any]) 
     entry = config.entry(who) if who else None
     owner = entry.extension if entry else config.enabled.get(who or "")
     if owner is None:
-        return _error(f"{action} may be called only from an action of a module or extension")
+        return _error(msg("call_outside_action", action))
     if action not in owner.data.get("requires", []):
-        return _error(f"{action} is not in requires of {owner.id}")
+        return _error(msg("call_not_required", action, owner.id))
     module = config.active(name)
     if module is None:
-        return _error(f"module {name} is not enabled")
+        return _error(msg("module_not_enabled", name))
     if short_action not in module.actions:
-        return _error(f"module {name} has no action {short_action}")
+        return _error(msg("module_no_action", name, short_action))
     implementer = provider(config, module, short_action)
     if implementer is None:
-        return _error(f"no enabled extension of {name} has action {short_action}")
+        return _error(msg("action_no_provider", name, short_action))
     result: ActionResult[Any] = mask_json(invoke(config, implementer, short_action, data), config.secret_values())
     return result

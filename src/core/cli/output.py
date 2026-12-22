@@ -6,6 +6,7 @@ from typing import Any
 from ..api.types import Finding, GateResult
 from ..config import current
 from ..journal.mask import mask_json
+from ..messages import msg
 
 _WIDTH = 300
 
@@ -28,13 +29,14 @@ def finding_line(finding: Finding) -> str:
         line = physical.get("region", {}).get("startLine")
         place = f" {physical['artifactLocation']['uri']}{f':{line}' if line else ''}:"
     fix = finding.get("properties", {}).get("fix")
-    return f"{finding['ruleId']}:{place} {_short(finding['message']['text'])}" + (f". Fix: {fix}" if fix else "")
+    shown = f"{finding['ruleId']}:{place} {_short(finding['message']['text'])}"
+    return msg("finding_fix", shown, fix) if fix else shown
 
 
 def result_lines(result: GateResult) -> list[str]:
     """Returns lines of a gate result; nothing for a passed gate."""
     if result["status"] == "error":
-        return [f"{result['gate']}: error: {_short(result['cause'])}"]
+        return [msg("gate_error", result["gate"], _short(result["cause"]))]
     return [finding_line(finding) for finding in result["findings"]] if result["status"] == "failure" else []
 
 

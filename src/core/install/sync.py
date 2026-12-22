@@ -7,6 +7,7 @@ from ..config import edit, machine
 from ..config.effective import Config
 from ..config.project import read_lock, write_lock
 from ..journal.machine import save_sync, synced
+from ..messages import msg
 from ..names import AGENTS
 from ..refusal import UNAVAILABLE, Refusal
 from ..registry.calls import invoke
@@ -52,7 +53,7 @@ def sync(config: Config, *, remove: bool = False) -> list[Finding]:
             save_sync(root, owner.id, [] if remove else result["data"]["records"])
     for owner_id, records in before.items():
         files = ", ".join(sorted({record["path"] for record in records}))
-        findings.append(finding(f"{owner_id}/sync", f"{owner_id} is not enabled, files it wrote stay: {files}"))
+        findings.append(finding(f"{owner_id}/sync", msg("sync_orphan_files", owner_id, files)))
     if failed:
         raise Refusal(UNAVAILABLE, failed[0])
     return findings
@@ -66,7 +67,7 @@ def upgrade(config: Config) -> tuple[str, list[str]]:
         return pinned, []
     checksum = release.checksum(new)
     if not checksum:
-        raise Refusal(UNAVAILABLE, f"cached kit {new.name} has no archive sum. Delete {new} and run: ah upgrade")
+        raise Refusal(UNAVAILABLE, msg("release_no_sum", new.name, new, "upgrade"))
     config.require_valid()
     write_lock(config.project, new.name, checksum, machine.kit()["schema"])
     old = release.cached(pinned)

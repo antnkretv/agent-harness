@@ -4,6 +4,7 @@ import subprocess
 from pathlib import Path
 
 from ..config.effective import Config
+from ..messages import msg
 from ..names import BASE
 from ..refusal import UNAVAILABLE, Refusal
 
@@ -12,7 +13,7 @@ def _output(workdir: Path, *args: str) -> bytes | None:
     try:
         done = subprocess.run(["git", *args], cwd=workdir, capture_output=True, check=False)
     except FileNotFoundError:
-        raise Refusal(UNAVAILABLE, "git is not in PATH") from None
+        raise Refusal(UNAVAILABLE, msg("git_missing")) from None
     return done.stdout if done.returncode == 0 else None
 
 
@@ -49,11 +50,11 @@ def branch_point(workdir: Path, base: str) -> str:
     """Returns the commit where the current branch left the base."""
     refs = base_refs(workdir, base)
     if not refs:
-        raise Refusal(UNAVAILABLE, f"base branch {base} does not exist. Run: git fetch origin {base}")
+        raise Refusal(UNAVAILABLE, msg("base_missing", base, base))
     # С двумя базами git берет ближайшую к HEAD точку: локальная ветка отстает от origin или опережает его.
     found = git(workdir, "merge-base", "HEAD", *refs)
     if not found:
-        raise Refusal(UNAVAILABLE, f"the current branch has no common commit with {base}. Run: git fetch --unshallow")
+        raise Refusal(UNAVAILABLE, msg("base_unrelated", base))
     return found.strip()
 
 

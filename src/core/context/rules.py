@@ -8,6 +8,7 @@ from typing import Any
 from ..config.effective import Config
 from ..lib import yaml
 from ..lib.json_schema import describe
+from ..messages import msg
 from ..names import AGENTS
 from ..refusal import INVALID, Refusal
 from . import git
@@ -63,14 +64,14 @@ def drift(config: Config) -> Iterator[tuple[str, str]]:
             listed.add(path)
             if any(char in path for char in "*?{["):
                 if not matching(files, [path]):
-                    yield path, f"no file matches the path of {entry['id']}"
+                    yield path, msg("rule_path_empty", entry["id"])
                 continue
             content = git.read_at(workdir, ref, path)
             if content is None:
-                yield path, f"the file of {entry['id']} is not in {base}"
+                yield path, msg("rule_not_in_base", entry["id"], base)
             elif "hash" in entry and not hashlib.sha256(content).hexdigest().startswith(entry["hash"]):
-                yield path, f"the file of {entry['id']} differs from its hash in the registry"
+                yield path, msg("rule_hash_differs", entry["id"])
     for path in matching(files, _agent_masks(config)):
         own = any(part.startswith(OWN_PREFIX) for part in PurePosixPath(path).parts[-2:])
         if path not in listed and not own:
-            yield path, "the file is not in the registry"
+            yield path, msg("rule_unregistered")

@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 
 from .types import StepContext
+from ..messages import msg
 
 
 # вне запуска - NoRun
@@ -41,5 +42,5 @@ def render(name: str, values: Mapping[str, str]) -> str:
     except Refusal as refusal:
         raise ConfigError(str(refusal)) from None
     if not parts:
-        raise TemplateMissing(f"no template {name}")
+        raise TemplateMissing(msg("template_unknown", name))
     return texts.substitute(texts.joined(parts), values)

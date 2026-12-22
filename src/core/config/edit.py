@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from ..lib import yaml
+from ..messages import msg
 from ..names import AGENTS
 from ..refusal import INVALID, Refusal
 from . import current, machine
@@ -124,8 +125,7 @@ def _entry_value(config: Config, file: Path, entry: Entry, name: str, value: Any
     """Returns the module list of a layer with a setting of one extension; other layers keep their lists."""
     module = entry.extension.module
     if module.id != AGENTS:
-        raise Refusal(INVALID, f"a list in {file.name} replaces the whole section {module.id}. "
-                               f"Set {'.'.join((*entry.prefix, name))} in the file that has the section")
+        raise Refusal(INVALID, msg("list_replaces_section", file.name, module.id, ".".join((*entry.prefix, name))))
     section = _layer(config, file).get(module.id, [])
     items = [{"use": item} if isinstance(item, str) else dict(item)
              for item in (section if isinstance(section, list) else [section])]

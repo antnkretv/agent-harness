@@ -10,6 +10,7 @@ from ..config.effective import Config
 from ..context import git
 from ..context.masks import matching
 from ..journal.mask import mask
+from ..messages import msg
 from ..names import DIR
 from ..process import execute
 from ..refusal import INVALID, Refusal
@@ -59,7 +60,7 @@ class Gate:
         declared = self.spec.get("params", {})
         for name, value in self.params().items():
             if name not in declared:
-                return f"checks.{self.id}.{name} is not a parameter of the gate"
+                return msg("gate_parameter_unknown", self.id, name)
             text = problem(value, short(declared[name]["type"]), f"checks.{self.id}.{name}")
             if text:
                 return text
@@ -110,14 +111,14 @@ def _run_python(gate: Gate, files: list[str], base: str) -> GateResult:
     try:
         check = code.file(gate.owner, gate.owner.dir / gate.spec["run"]).gate
     except (ImportError, OSError, AttributeError) as error:
-        return {"gate": gate.id, "status": "error", "cause": f"the gate has no code: {error}"}
+        return {"gate": gate.id, "status": "error", "cause": msg("gate_no_code", error)}
     try:
         with acting_as(gate.owner.id):
             result: GateResult = check(data)
     except (ApiError, Refusal) as error:
         return {"gate": gate.id, "status": "error", "cause": str(error)}
     wrong = problem(result, GateResult)
-    return {"gate": gate.id, "status": "error", "cause": f"invalid GateResult: {wrong}"} if wrong else result
+    return {"gate": gate.id, "status": "error", "cause": msg("gate_result_invalid", wrong)} if wrong else result
 
 
 def _run_command(config: Config, gate: Gate) -> GateResult:
@@ -125,7 +126,7 @@ def _run_command(config: Config, gate: Gate) -> GateResult:
     found = commands(config, gate)
     if not found:
         name = gate.spec["run"].removeprefix("settings.")
-        return {"gate": gate.id, "status": "error", "cause": f"setting {name} with the gate command is not set"}
+        return {"gate": gate.id, "status": "error", "cause": msg("gate_command_unset", name)}
     results = []
     for command, directory in found:
         done = execute(command, cwd=str(directory))
@@ -149,7 +150,7 @@ def run(config: Config, ids: Iterable[str] | None = None, *, step: str | None = 
         for name in ids:
             gate = find(config, name)
             if gate is None:
-                raise Refusal(INVALID, f"no gate {name}: add it to checks in .ah/config.yaml or enable its owner")
+                raise Refusal(INVALID, msg("gate_unknown", name))
             gates.append(gate)
     gates = [gate for gate in gates if (step is None or gate.on(step)) and (not ci or gate.entry.get("ci"))]
     for gate in gates:

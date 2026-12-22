@@ -14,6 +14,7 @@ from ..config.project import Project, write_lock
 from ..context.git import files, git
 from ..context.masks import matching
 from ..lib import yaml
+from ..messages import msg
 from ..names import AGENTS
 from ..refusal import INVALID, UNAVAILABLE, Refusal
 from ..registry.calls import invoke
@@ -40,9 +41,9 @@ class _Answers:
         if value is None:
             value = default
         if value is None:
-            raise Refusal(INVALID, f"no answer for {key}. Run: ah init --answer {key}=<{'|'.join(options) or 'value'}>")
+            raise Refusal(INVALID, msg("answer_missing", key, key, "|".join(options) or msg("answer_value")))
         if options and value not in options:
-            raise Refusal(INVALID, f"answer {key} must be one of {', '.join(options)}")
+            raise Refusal(INVALID, msg("answer_one_of", key, ", ".join(options)))
         return value
 
     @staticmethod
@@ -53,7 +54,7 @@ class _Answers:
 
     def refuse(self, unknown: Sequence[str]) -> None:
         if unknown:
-            raise Refusal(INVALID, f"ah init has no question {unknown[0]}. Questions: {', '.join(sorted(self.used))}")
+            raise Refusal(INVALID, msg("question_unknown", unknown[0], ", ".join(sorted(self.used))))
 
 
 def parse_answers(pairs: Sequence[str]) -> dict[str, str]:
@@ -62,7 +63,7 @@ def parse_answers(pairs: Sequence[str]) -> dict[str, str]:
     for pair in pairs:
         key, equals, value = pair.partition("=")
         if not equals or not key:
-            raise Refusal(INVALID, f"--answer takes <question>=<answer>, not {pair}")
+            raise Refusal(INVALID, msg("answer_form", pair))
         answers[key] = value
     return answers
 
@@ -87,8 +88,8 @@ def _detected(project: Project, registry: Registry, mode: InstallMode, origin: s
         if not found and module.data.get("required"):
             remotes = [ext.data["detect"]["remote"] for ext in registry.available(module).values()
                        if ext.data.get("detect", {}).get("remote")]
-            raise Refusal(INVALID, f"no {module.id} extension fits origin {_host(origin) or 'without address'} "
-                                   f"({', '.join(remotes)}). Set it with: git remote add origin <url>")
+            raise Refusal(INVALID, msg("origin_no_extension", module.id, _host(origin) or msg("origin_empty"),
+                                       ", ".join(remotes)))
         yield from found[:module.limit]
 
 
@@ -119,7 +120,7 @@ def _module_questions(project: Project, draft: dict[str, Any], chosen: Sequence[
             data: InitIn = {"mode": mode, "answers": replies, "detected": detected}
             result = invoke(config, extension, "init", data)
             if result["status"] != "success":
-                cause = result["cause"] if result["status"] == "error" else f"init returned {result['status']}"
+                cause = result["cause"] if result["status"] == "error" else msg("init_status", result["status"])
                 raise Refusal(UNAVAILABLE, f"{extension.id}: {cause}")
             questions: list[Question] = [item for item in result["data"]["questions"] if item["id"] not in replies]
             if not questions:
@@ -152,9 +153,9 @@ def _targets(project: Project, writes: Sequence[FileWrite]) -> list[tuple[Path, 
     for item in writes:
         target = (project.workdir / item["path"]).resolve()
         if not target.is_relative_to(project.workdir.resolve()):
-            raise Refusal(INVALID, f"init of a module asks to write outside of the project: {item['path']}")
+            raise Refusal(INVALID, msg("init_outside", item["path"]))
         if target.exists() or target in found:
-            raise Refusal(INVALID, f"{item['path']} exists, ah init does not overwrite it")
+            raise Refusal(INVALID, msg("init_file_exists", item["path"]))
         found[target] = item["content"]
     return list(found.items())
 
@@ -172,7 +173,7 @@ def set_up(project: Project, registry: Registry, given: dict[str, str]) -> list[
     kit = registry.release.dir
     checksum = release.checksum(kit)
     if not checksum:
-        raise Refusal(UNAVAILABLE, f"cached kit {kit.name} has no archive sum. Delete {kit} and run: ah init")
+        raise Refusal(UNAVAILABLE, msg("release_no_sum", kit.name, kit, "init"))
     findings: list[Finding] = []
     mode: InstallMode = "local" if project.is_local() else "project"
     if not project.config_file.exists():
@@ -187,7 +188,7 @@ def set_up(project: Project, registry: Registry, given: dict[str, str]) -> list[
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
     elif given:
-        raise Refusal(INVALID, ".ah/config.yaml exists and answers do not change it. Run: ah init")
+        raise Refusal(INVALID, msg("init_done"))
     ignore = project.ah / ".gitignore"
     if not ignore.exists():
         ignore.write_text(GITIGNORE, encoding="utf-8")
@@ -213,8 +214,7 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
             chosen.append(registry.extension(module, replies[key]))
     mode: InstallMode = "local" if replies["mode"] == "local" else "project"
     if mode == "project" and project.is_local():
-        raise Refusal(INVALID, f".ah/ is listed in {project.exclude_file}, this is mode local. Delete the line for "
-                               "mode project")
+        raise Refusal(INVALID, msg("init_mode_local", project.exclude_file))
     draft: dict[str, Any] = {"schema": machine.kit()["schema"], "language": replies["language"]}
     settings = _workflow_settings(registry, answers)
     # Опечатка в имени вопроса видна до вызова кода модулей; ответы модулей названы <модуль>.<вопрос>.

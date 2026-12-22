@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from .types import ConfigError, InstallMode, SecretMissing, Sourced
+from ..messages import msg
 
 # Пакеты ядра импортируют core.api.types, поэтому функции core.api импортируют их при вызове.
 
@@ -61,8 +62,8 @@ def settings(owner: str) -> Mapping[str, Any]:
     for name in config.missing(entry.extension):
         if declared[name].get("secret"):
             key = ".".join((*entry.prefix, name))
-            raise SecretMissing(f"{key} is not set. Run: ah config set {key}, or set {declared[name].get('env')}")
-        raise ConfigError(f"{owner}: setting {name} is required")
+            raise SecretMissing(msg("setting_unset_env", key, key, declared[name].get("env")))
+        raise ConfigError(msg("setting_required", owner, name))
     return values
 
 

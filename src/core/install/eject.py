@@ -7,6 +7,7 @@ from pathlib import Path
 
 from ..config.effective import Config
 from ..context.texts import KINDS, built_in
+from ..messages import msg
 from ..refusal import INVALID, Refusal
 from ..registry.declarations import Release
 
@@ -24,10 +25,10 @@ def eject(config: Config, kind: str, name: str) -> Path:
         source = path or release.dir
         target = config.project.ah / KINDS[kind][0] / f"{name}.md"
     if not found:
-        raise Refusal(INVALID, f"the kit has no {kind} {name}")
+        raise Refusal(INVALID, msg("kit_has_no", kind, name))
     if target.exists():
         copy = target.relative_to(config.project.root)
-        raise Refusal(INVALID, f"{copy} exists. Delete it to copy the kit {kind} again")
+        raise Refusal(INVALID, msg("copy_exists", copy, kind))
     target.parent.mkdir(parents=True, exist_ok=True)
     if kind == "workflow":
         shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__"))

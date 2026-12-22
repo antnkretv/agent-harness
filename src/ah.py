@@ -27,29 +27,33 @@ def _hand_over(release: Path, args: list[str]) -> int:
 
 
 def _pinned(project: "Project | None") -> tuple[Path, str]:
-    from core.config.project import NO_PROJECT, read_lock
+    from core.config.project import read_lock
     from core.install import release
+    from core.messages import msg
     from core.refusal import INVALID, Refusal
 
     if project is None:
-        raise Refusal(INVALID, NO_PROJECT)
+        raise Refusal(INVALID, msg("no_project"))
     lock = read_lock(project, OWN / "core" / "schemas")
     return release.cached(lock["kit"]), lock["sha256"]
 
 
 def _version(project: "Project | None") -> int:
+    from core.messages import msg
+
     own = json.loads((OWN / "kit.json").read_text(encoding="utf-8"))["version"]
     pinned = _pinned(project)[0].name if project and project.lock_file.exists() else "none"
-    print(f"launcher {own}, project release {pinned}")
+    print(msg("version_line", own, pinned))
     return 0
 
 
 def _install(project: "Project | None") -> int:
     from core.install import release
+    from core.messages import msg
 
     target, checksum = _pinned(project)
     release.install(target.name, checksum)
-    print(f"kit {target.name} is installed")
+    print(msg("release_installed", target.name))
     return 0
 
 

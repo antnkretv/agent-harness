@@ -8,6 +8,7 @@ from types import ModuleType
 from typing import Any
 
 from .declarations import Extension, Owner
+from ..messages import msg
 
 
 def _by_path(name: str, file: Path, package: Path | None = None) -> ModuleType:
@@ -17,7 +18,7 @@ def _by_path(name: str, file: Path, package: Path | None = None) -> ModuleType:
     spec = importlib.util.spec_from_file_location(
         name, file, submodule_search_locations=[str(package)] if package else None)
     if spec is None or spec.loader is None:
-        raise ImportError(f"{file} is not Python code")
+        raise ImportError(msg("not_python", file))
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
     try:
@@ -36,7 +37,7 @@ def package(extension: Extension) -> ModuleType:
 def file(owner: Owner, path: Path) -> ModuleType:
     """Imports a Python file of an owner."""
     if not path.is_file():
-        raise FileNotFoundError(f"{path} is missing")
+        raise FileNotFoundError(msg("file_missing", path))
     if owner.kind == "extension" and path.is_relative_to(owner.code) and (owner.code / "__init__.py").is_file():
         assert isinstance(owner, Extension)
         package(owner)

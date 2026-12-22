@@ -14,7 +14,7 @@
 src/core/schemas/                      JSON Schema форматов файлов
 src/core/api/                          core.api: types.py и функции по темам
 src/kit.json                           версия выпуска, Python, системы, схемы
-src/core/                              commands.json, events.json, hooks.json, doctor.json
+src/core/                              commands.json, events.json, hooks.json, doctor.json, messages.env
 src/modules/<m>/                       module.json, types.py, templates/, extensions/<e>/extension.json и files/
 src/workflows/<w>/                     workflow.yaml, contracts/<шаг>.md и templates/<имя>.md
 docs/maintainers/spec/project/github/  файлы, которые уходят в git проекта на GitHub в режиме project
@@ -25,7 +25,17 @@ docs/maintainers/spec/machine/         файл машины, локальный
 
 ## Язык
 
-Исходник на английском: ключи, id, имена, docstring, тексты исключений, `description` в JSON, YAML и JSON Schema. Docstring и описание - одна фраза о факте, без частных случаев. Короткие комментарии `#` к полям YAML допускаются на русском, в JSON комментариев нет ([ADR 0003](../adr/0003-workflow-format-and-runner.md)). Промпты, контракты шагов, правила, скиллы и шаблоны текстов - на русском. Без буквы "ё", " - " вместо длинного тире, кавычки прямые.
+Исходник на английском: ключи, id, имена, docstring, реестры сообщений, `description` в JSON, YAML и JSON Schema. Docstring и описание - одна фраза о факте, без частных случаев. Короткие комментарии `#` к полям YAML допускаются на русском, в JSON комментариев нет ([ADR 0003](../adr/0003-workflow-format-and-runner.md)). Промпты, контракты шагов, правила, скиллы и шаблоны текстов - на русском. Без буквы "ё", " - " вместо длинного тире, кавычки прямые.
+
+## Реестр сообщений
+
+Текст для человека - отказ, причина ошибки, находка и вывод команды - лежит в `messages.env` в каталоге владельца кода. Реестр ядра - [src/core/messages.env](../../../src/core/messages.env), его читает функция `msg` из [messages.py](../../../src/core/messages.py).
+
+- Строка реестра - `MSG_<ключ>='<текст>'`. Ключ - `snake_case`, уникальный во всех реестрах репозитория. Подстановка только `%s`, знак процента - `%%`, апострофа и обратной косой черты в тексте нет.
+- Код передает ключ и значения: `msg("release_missing", version)`. Одинаковый смысл берет один ключ.
+- Ключ без вызова, вызов без ключа и текст в `raise` или `print` отклоняет гейт `text-registry`.
+- Имя программы, команда в поле `fix` и строка из одних значений текстом не считаются.
+- Проект тексты реестра не переопределяет. Тексты, которые комплект публикует целиком, - шаблоны в `templates/`.
 
 ## module.json
 

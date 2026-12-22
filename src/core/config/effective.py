@@ -10,6 +10,7 @@ from typing import Any, NamedTuple
 from ..api.types import InstallMode, Sourced, ValueSource
 from ..lib import yaml
 from ..lib.json_schema import describe, member_schemas
+from ..messages import msg
 from ..names import AGENTS
 from ..refusal import INVALID, Refusal
 from ..registry.declarations import Extension, Module, Owner, Registry
@@ -170,7 +171,7 @@ class Config:
             return {}
         found = self._schemas.check(data, "config")
         if isinstance(data, dict) and "schema" not in data:
-            found.append(("schema", "is required"))
+            found.append(("schema", msg("is_required")))
         self.problems += [f"{file}: {describe([item])}" for item in found]
         return data if isinstance(data, dict) else {}
 
@@ -198,11 +199,11 @@ class Config:
         core = {name: value for name, value in layer.data.items() if name in self._core or name == "secrets"}
         for path, value, mark in self._marks(core, self._schema):
             if mark == "machine" and layer.source != "machine":
-                self._violation(layer, path, f"may be set only in {machine.config_file()}")
+                self._violation(layer, path, msg("only_machine", machine.config_file()))
             elif not self._restricted(layer):
                 continue
             elif mark == "project":
-                self._violation(layer, path, "may be set only in .ah/config.yaml")
+                self._violation(layer, path, msg("only_project"))
             elif mark == "stricter" and path == ("checks",):
                 self._check_gates(layer, value)
             elif mark == "stricter":
@@ -211,7 +212,7 @@ class Config:
             if not self._restricted(layer):
                 break
             for key in _MERGE_INPUTS & settings.get("inputs", {}).keys():
-                self._violation(layer, ("workflows", name, "inputs", key), "may be set only in .ah/config.yaml")
+                self._violation(layer, ("workflows", name, "inputs", key), msg("only_project"))
             if "settings" in settings and name in self.registry.workflow_dirs:
                 try:
                     declared = self.registry.workflow(name).settings
@@ -220,7 +221,7 @@ class Config:
                 for key in settings["settings"]:
                     if declared.get(key, {}).get("layer") == "project":
                         self._violation(layer, ("workflows", name, "settings", key),
-                                        "may be set only in .ah/config.yaml")
+                                        msg("only_project"))
 
     def _check_limits(self, layer: Layer, path: Path_, value: Any) -> None:
         if isinstance(value, dict):
@@ -229,7 +230,7 @@ class Config:
             return
         base = self._team.at(path)
         if isinstance(base, int) and isinstance(value, int) and value > base:
-            self._violation(layer, path, f"is weaker than {base}")
+            self._violation(layer, path, msg("weaker", base))
 
     def _check_gates(self, layer: Layer, checks: Mapping[str, Any]) -> None:
         set_before = self.layers[0].data.get("checks", {})
@@ -237,13 +238,12 @@ class Config:
             if gate in set_before and entry == set_before[gate]:
                 continue
             if entry == "off":
-                self._violation(layer, ("checks", gate), "may be turned off only in .ah/config.yaml")
+                self._violation(layer, ("checks", gate), msg("off_only_project"))
             elif gate in set_before:
-                self._violation(layer, ("checks", gate), "is set by the project and may be changed only there")
+                self._violation(layer, ("checks", gate), msg("set_by_project"))
             elif (owner := gate.partition("/")[0]) in self.registry.workflow_dirs or \
                     owner != "project" and gate in self.acceptance_gates():
-                self._violation(layer, ("checks", gate), "is an acceptance gate of a workflow and may be changed only "
-                                                         "in .ah/config.yaml")
+                self._violation(layer, ("checks", gate), msg("acceptance_only_project"))
 
     def steps(self) -> Iterator[Mapping[str, Any]]:
         """Iterates over steps of valid workflows and steps the project inserts into them."""
@@ -268,12 +268,12 @@ class Config:
                 continue
             module = self.registry.release.modules.get(name)
             if module is None:
-                self.problems.append(f"unknown section {name}")
+                self.problems.append(msg("section_unknown", name))
                 continue
             sections = [(layer, layer.data[name]) for layer in self.layers if name in layer.data]
             for layer, section in sections:
                 if self._restricted(layer) and module.data.get("layer") == "project":
-                    self._violation(layer, (name,), "may be set only in .ah/config.yaml")
+                    self._violation(layer, (name,), msg("only_project"))
             self.enabled[name] = module
             self._add_module(module, sections)
 
@@ -312,11 +312,11 @@ class Config:
                 if path is not None:
                     extension = self.registry.custom(self.project.root / Path(path).expanduser())
                     if extension.module is not module:
-                        raise Refusal(INVALID, f"{extension.id} is not an extension of {module.id}")
+                        raise Refusal(INVALID, msg("extension_other_module", extension.id, module.id))
                 elif use is not None:
                     extension = self.registry.extension(module, use)
                 else:
-                    raise Refusal(INVALID, f"{module.id}: an entry needs use or path")
+                    raise Refusal(INVALID, msg("entry_without_use", module.id))
             except Refusal as refusal:
                 if refusal.code != INVALID:
                     raise
@@ -391,14 +391,14 @@ class Config:
             owner = next((owner for owner in owners if name in owner.settings), None)
             path = (*prefix, name)
             if owner is None:
-                self.problems.append(f"{layer.file}: {'.'.join(path)} is not a setting of {shown}")
+                self.problems.append(msg("setting_unknown", layer.file, ".".join(path), shown))
                 continue
             setting = owner.settings[name]
             if setting.get("secret"):
-                self._violation(layer, path, f"is a secret. Remove it and run: ah config set {'.'.join(path)}")
+                self._violation(layer, path, msg("secret_in_layer", ".".join(path)))
                 continue
             if self._restricted(layer) and setting.get("layer") == "project":
-                self._violation(layer, path, "may be set only in .ah/config.yaml")
+                self._violation(layer, path, msg("only_project"))
             self._check_type(path, value, setting, owners[-1], layer)
             self.values.put(path, value, layer.source, str(layer.file))
 
@@ -409,8 +409,8 @@ class Config:
             text = problem(value, hint, ".".join(path))
             # Настройка map бывает одним значением типа или словарем таких значений: triggers по именам строк.
             if text and not module.is_map and value and all(isinstance(item, dict) for item in value.values()):
-                text = next((found for key, item in value.items() if (found := problem(item, hint, ".".join((*path, key))))),
-                            None)
+                text = next((found for key, item in value.items()
+                             if (found := problem(item, hint, ".".join((*path, key))))), None)
         if text:
             self.problems.append(f"{layer.file}: {text}")
 
@@ -489,7 +489,7 @@ class Config:
         """Refuses a config with problems or with values in a wrong layer."""
         found = [*self.problems, *self.violations]
         if found:
-            raise Refusal(INVALID, found[0] + (f" (and {len(found) - 1} more, see ah doctor)" if found[1:] else ""))
+            raise Refusal(INVALID, msg("more_problems", found[0], len(found) - 1) if found[1:] else found[0])
         return self
 
     def of(self, module: str) -> list[Extension]:
@@ -510,7 +510,7 @@ class Config:
             return self._module_settings(self.enabled[owner])
         if owner in self.registry.workflow_dirs:
             return self.with_workflows().values.at(("workflows", owner, "settings")) or {}
-        raise Refusal(INVALID, f"{owner} is not enabled in the config")
+        raise Refusal(INVALID, msg("owner_not_enabled", owner))
 
     def _module_settings(self, module: Module) -> dict[str, Any]:
         section: dict[str, Any] = self.values.at((module.id,)) or {}

@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from ..api.types import ApiError, ConfigError, SecretMissing, TemplateMissing
+from ..messages import msg
 from ..refusal import INVALID, UNAVAILABLE, Refusal
 from ..registry.declarations import Module, Release, running
 from . import commands
@@ -34,7 +35,7 @@ def _find(release: Release, args: Sequence[str]) -> tuple[Mapping[str, Any], Mod
     found = [item for item in _declared(release)
              if (name := words(item[0]["usage"])) == tuple(args[:len(name)])]
     if not found:
-        raise Refusal(INVALID, f"unknown command {args[0]}. Run: ah --help")
+        raise Refusal(INVALID, msg("command_unknown", args[0]))
     return max(found, key=lambda item: len(words(item[0]["usage"])))
 
 

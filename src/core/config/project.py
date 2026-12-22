@@ -6,9 +6,8 @@ from pathlib import Path
 from typing import Any
 
 from ..lib.json_schema import Schemas, describe
+from ..messages import msg
 from ..refusal import INVALID, Refusal
-
-NO_PROJECT = "not in a git repository with agent-harness. Run in the project: ah init"
 
 
 @dataclass(frozen=True)
@@ -70,12 +69,12 @@ def read_lock(project: Project, schemas: Path) -> dict[str, Any]:
     try:
         lock = json.loads(project.lock_file.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        raise Refusal(INVALID, "the project is not set up. Run: ah init") from None
+        raise Refusal(INVALID, msg("not_set_up")) from None
     except ValueError as error:
-        raise Refusal(INVALID, f".ah/lock.json is not JSON: {error}. Restore it from git") from None
+        raise Refusal(INVALID, msg("lock_not_json", error)) from None
     problems = Schemas(schemas).check(lock, "lock")
     if problems:
-        raise Refusal(INVALID, f".ah/lock.json: {describe(problems)}. Restore it from git")
+        raise Refusal(INVALID, msg("lock_invalid", describe(problems)))
     data: dict[str, Any] = lock
     return data
 

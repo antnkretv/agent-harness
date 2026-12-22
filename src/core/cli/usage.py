@@ -5,6 +5,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..messages import msg
 from ..refusal import INVALID, Refusal
 
 _TOKEN = re.compile(r"\[[^\]]+\](?:\.\.\.)?|--[a-z-]+ <[^>]+>|\S+")
@@ -75,17 +76,17 @@ def parse(declaration: Mapping[str, Any], args: Sequence[str]) -> Invocation:
     rest, positionals = list(args[len(syntax.words):]), list(syntax.positionals)
 
     def refuse(problem: str) -> Refusal:
-        return Refusal(INVALID, f"{problem}. Usage: {declaration['usage']}")
+        return Refusal(INVALID, msg("usage", problem, declaration["usage"]))
 
     def check(name: str, value: str, allowed: Sequence[str] | None) -> None:
         if allowed and value not in allowed:
-            raise refuse(f"{name} must be one of {', '.join(allowed)}")
+            raise refuse(msg("one_of", name, ", ".join(allowed)))
 
     while rest:
         arg = rest.pop(0)
         if not arg.startswith("--"):
             if not positionals:
-                raise refuse(f"unexpected argument {arg}")
+                raise refuse(msg("argument_unexpected", arg))
             name = positionals.pop(0)[0]
             check(name, arg, metadata.get(name, {}).get("values"))
             result.values[name] = arg
@@ -93,15 +94,15 @@ def parse(declaration: Mapping[str, Any], args: Sequence[str]) -> Invocation:
         name, has_value, value = arg[2:].partition("=")
         option = syntax.options.get(name)
         if option is None and not (syntax.wildcard and name):
-            raise refuse(f"unknown option --{name}")
+            raise refuse(msg("option_unknown", name))
         if option is not None and not option.takes_value:
             if has_value:
-                raise refuse(f"--{name} takes no value")
+                raise refuse(msg("option_no_value", name))
             result.values[name] = True
             continue
         if not has_value:
             if not rest:
-                raise refuse(f"--{name} needs a value")
+                raise refuse(msg("option_needs_value", name))
             value = rest.pop(0)
         if option is None:
             result.free.append((name, value))
@@ -110,11 +111,11 @@ def parse(declaration: Mapping[str, Any], args: Sequence[str]) -> Invocation:
         if option.repeat:
             result.values.setdefault(name, []).append(value)
         elif name in result.values:
-            raise refuse(f"--{name} is given twice")
+            raise refuse(msg("option_twice", name))
         else:
             result.values[name] = value
     missing = [f"<{name}>" for name, required in positionals if required]
     missing += [f"--{name}" for name, option in syntax.options.items() if option.required and name not in result.values]
     if missing:
-        raise refuse(f"{missing[0]} is required")
+        raise refuse(msg("required", missing[0]))
     return result
