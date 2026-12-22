@@ -1,0 +1,105 @@
+"""Entry point ah: finds the release pinned by the project and hands the command over to it."""
+
+import json
+import sys
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from core.config.project import Project
+
+OWN = Path(__file__).resolve().parent
+
+
+def _forget_core() -> None:
+    for name in [name for name in sys.modules if name == "core" or name.startswith("core.")]:
+        del sys.modules[name]
+
+
+def _hand_over(release: Path, args: list[str]) -> int:
+    """Runs the command by the code of a cached release in this process."""
+    _forget_core()
+    sys.path[:] = [str(release), *(path for path in sys.path if path != str(OWN))]
+    from core import cli
+
+    code: int = cli.main(args)
+    return code
+
+
+def _pinned(project: "Project | None") -> tuple[Path, str]:
+    from core.config.project import read_lock
+    from core.install import release
+    from core.refusal import INVALID, Refusal
+
+    if project is None:
+        raise Refusal(INVALID, "not in a git repository with agent-harness. Run in the project: ah init")
+    lock = read_lock(project, OWN / "core" / "schemas")
+    return release.cached(lock["kit"]), lock["sha256"]
+
+
+def _version(project: "Project | None") -> int:
+    own = json.loads((OWN / "kit.json").read_text(encoding="utf-8"))["version"]
+    pinned = _pinned(project)[0].name if project and project.lock_file.exists() else "none"
+    print(f"launcher {own}, project release {pinned}")
+    return 0
+
+
+def _install(project: "Project | None") -> int:
+    from core.install import release
+
+    target, checksum = _pinned(project)
+    release.install(target.name, checksum)
+    print(f"kit {target.name} is installed")
+    return 0
+
+
+def _latest(command: str) -> Path:
+    from core.install import release
+
+    found = release.latest_cached() if command == "init" else None
+    return found or release.install(*release.latest())
+
+
+def _run(args: list[str]) -> int:
+    from core.cli.usage import parse
+    from core.config.project import find
+    from core.install import release
+
+    commands = json.loads((OWN / "core" / "commands.json").read_text(encoding="utf-8"))["commands"]
+    project = find(Path.cwd())
+    command = args[0] if args else ""
+    runner = commands.get(command, {}).get("runner", "lock")
+    if runner != "lock":
+        parse(commands[command], args)
+    if runner == "launcher":
+        return _version(project) if command == "version" else _install(project)
+    if command in ("", "-h", "--help") and not (project and project.lock_file.exists()):
+        return _hand_over(OWN, args)
+    if runner == "latest" and not (project and project.lock_file.exists()):
+        target = _latest("init") if command == "init" and project else _pinned(project)[0]
+    elif command == "upgrade":
+        target = _latest(command)
+    else:
+        target = _pinned(project)[0]
+    release.usable(target)
+    return _hand_over(target, args)
+
+
+def main() -> int:
+    """Runs one ah command and returns its exit code."""
+    args = sys.argv[1:]
+    sys.path.insert(0, str(OWN))
+    from core.refusal import Refusal
+
+    try:
+        return _run(args)
+    except Refusal as refusal:
+        # Хук не мешает агенту, пока комплект не готов.
+        if args[:1] == ["hook"]:
+            return 0
+        print(f"ah: {refusal}", file=sys.stderr)
+        return refusal.code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

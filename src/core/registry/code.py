@@ -1,0 +1,53 @@
+"""Import of owner code: modules by name, extensions and workflows by file path."""
+
+import importlib
+import importlib.util
+import sys
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+from .declarations import Extension, Owner
+
+
+def _by_path(name: str, file: Path, package: Path | None = None) -> ModuleType:
+    loaded = sys.modules.get(name)
+    if loaded is not None and loaded.__file__ == str(file):
+        return loaded
+    spec = importlib.util.spec_from_file_location(
+        name, file, submodule_search_locations=[str(package)] if package else None)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"{file} is not Python code")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        del sys.modules[name]
+        raise
+    return module
+
+
+def package(extension: Extension) -> ModuleType:
+    """Imports the package of a built-in extension without its directory in sys.path."""
+    return _by_path(extension.package, extension.code / "__init__.py", extension.code)
+
+
+def file(owner: Owner, path: Path) -> ModuleType:
+    """Imports a Python file of an owner."""
+    if not path.is_file():
+        raise FileNotFoundError(f"{path} is missing")
+    if owner.kind == "extension" and path.is_relative_to(owner.code) and (owner.code / "__init__.py").is_file():
+        assert isinstance(owner, Extension)
+        package(owner)
+        return importlib.import_module(".".join((owner.package, *path.relative_to(owner.code).with_suffix("").parts)))
+    if owner.kind in ("core", "module"):
+        prefix = ("core",) if owner.kind == "core" else ("modules", owner.id)
+        return importlib.import_module(".".join((*prefix, *path.relative_to(owner.dir).with_suffix("").parts)))
+    return _by_path(f"_ah_{owner.kind}_{owner.id}_{'_'.join(path.relative_to(owner.dir).with_suffix('').parts)}", path)
+
+
+def function(owner: Owner, directory: str, name: str, attribute: str) -> Any:
+    """Returns a function from <code>/<directory>/<name>.py of an owner."""
+    path = owner.code / directory / f"{name.replace('-', '_')}.py"
+    return getattr(file(owner, path), attribute)

@@ -17,4 +17,11 @@ PROTOCOL: int = 1
 # модуль не подключен - status error, находка core/requires
 def call(action: str, input: Mapping[str, Any]) -> ActionResult[Any]:
     """Calls action <module>.<action> of another module through the core."""
-    raise NotImplementedError
+    from ..config import current
+    from ..refusal import Refusal
+    from ..registry import calls
+
+    try:
+        return calls.call(current.valid(), calls.caller(), action, input)
+    except Refusal as refusal:
+        return {"status": "error", "cause": str(refusal)}

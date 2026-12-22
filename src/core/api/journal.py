@@ -34,4 +34,7 @@ def text(ref: TextRef) -> str:
 
 def mask(text: str) -> str:
     """Masks values of settings marked secret."""
-    raise NotImplementedError
+    from ..config import current
+    from ..journal.mask import mask as hide
+
+    return hide(text, current.load().secret_values())
