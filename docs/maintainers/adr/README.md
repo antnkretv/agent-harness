@@ -4,7 +4,7 @@
 
 | ADR | Решение |
 | --- | --- |
-| [0001](0001-parts-and-boundaries.md) | Части комплекта и границы |
+| [0001](0001-parts-and-boundaries.md) | Части комплекта и границы: ядро, движок, модули |
 | [0002](0002-module-contract.md) | Контракт модуля |
 | [0003](0003-workflow-format-and-runner.md) | Форматы файлов, workflow и исполнитель |
 | [0004](0004-acceptance-and-gates.md) | Приемка шага и гейты |
@@ -17,8 +17,7 @@
 | [0011](0011-workflow-customization.md) | Настройка workflow проектом |
 | [0012](0012-configuration-layers.md) | Конфиг в три слоя и секреты |
 | [0013](0013-install-mode.md) | Режим установки |
-| [0014](0014-model-evolution.md) | Устойчивость к развитию моделей |
 | [0015](0015-project-ci.md) | CI проекта: ah cicd check и запуски агента |
 | [0016](0016-cross-module-call.md) | Межмодульный вызов через ядро |
-| [0017](0017-ci-run-without-journal-transfer.md) | Задание CI - отдельный запуск |
+| [0017](0017-ci-run-without-journal-transfer.md) | Задание CI - отдельный запуск, замечания исправляет сессия |
 | [0018](0018-hooks-without-command-parsing.md) | Хуки без разбора текста команд, коммит делает комплект |

@@ -1,8 +1,8 @@
 # agent-harness 2.0.0: контракты, конфиги, workflow, типы
 
-Пакет описывает выпуск 2.0.0 файлами выпуска. Контракты комплекта лежат в [`src/`](../../../src/) репозитория по путям выпуска, здесь - соглашения и примеры файлов проекта и машины. Типы заданы схемами JSON и модулями Python `types.py`. До этапа 3 плана реализации функции `core.api` о запуске - `context.current`, чтение и запись журнала, `workflows.start` - бросают `NotImplementedError`.
+Пакет описывает выпуск 2.0.0 файлами выпуска. Контракты комплекта лежат в [`src/`](../../../src/) репозитория по путям выпуска, здесь - соглашения и примеры файлов проекта и машины. Типы заданы схемами JSON и модулями Python `types.py`. До этапа 3 плана реализации функции `engine.api` о запуске - `context.current`, чтение и запись журнала, `workflows.start` - бросают `NotImplementedError`.
 
-Источник - снимок архитектуры [architecture/](../architecture/README.md) и ADR 0001-0018 [adr/](../adr/README.md). Снимок писался раньше контрактов: форму файлов, поля и перечни задают контракты в `src/`, снимок на них ссылается.
+Источник - снимок архитектуры [architecture/](../architecture/README.md) и [ADR](../adr/README.md). Снимок писался раньше контрактов: форму файлов, поля и перечни задают контракты в `src/`, снимок на них ссылается.
 
 Форматы и общие имена описаны в [CONVENTIONS.md](CONVENTIONS.md).
 
@@ -11,10 +11,13 @@
 | Путь | Что это |
 | --- | --- |
 | `src/kit.json` | Версия выпуска, версия Python, версия схемы |
-| `src/core/schemas/` | JSON Schema: `config`, `kit`, `core`, `module`, `extension`, `workflow`, `step-report`, `lock`, `registry`, `event`, `scenario` |
-| `src/core/api/` | Типы `core.api`, которые модули импортируют: находка, гейт, хук, журнал, конфиг, контекст, процесс, конверт действия, межмодульный вызов `call`, функции команд CLI |
-| `src/core/commands.json` | Команды CLI комплекта и запуска workflow, коды выхода, форма вывода |
-| `src/core/events.json`, `doctor.json`, `hooks.json` | События журнала, проверки doctor и правила хуков ядра |
+| `src/core/schemas/` | JSON Schema: `config`, `kit`, `core`, `module`, `extension`, `lock` |
+| `src/core/api/` | Типы `core.api`, которые модули импортируют: находка, гейт, конфиг, дифф, процесс, конверт действия, межмодульный вызов `call`, функции команд CLI |
+| `src/core/commands.json` | Команды CLI комплекта, коды выхода, форма вывода |
+| `src/core/doctor.json` | Проверки doctor ядра |
+| `src/engine/` | Объявления движка: команды `ah workflow`, события журнала, правила хуков, проверки doctor |
+| `src/engine/schemas/` | JSON Schema движка: `workflow`, `step-report`, `event`, `registry` и дополнения схем ядра |
+| `src/engine/api/` | Типы `engine.api`: запуск, журнал, событие, хук, контекст и отчет шага, `workflows.start` |
 | `src/modules/<модуль>/module.json` | Контракт модуля: настройки с умолчаниями, действия, команды, события, гейты, хуки, doctor |
 | `src/modules/<модуль>/types.py` | Вход и выход действий, `Protocol` расширения |
 | `src/modules/<модуль>/cli.py` | Код команд CLI модуля, есть у модуля с командами |
@@ -23,7 +26,7 @@
 | `src/modules/git/templates/` | Тексты коммита, тела PR, закрытия PR |
 | `src/workflows/<имя>/workflow.yaml` | Шаги, входы, гейты приемки, события, хуки workflow |
 | `src/workflows/<имя>/contracts/<шаг>.md` | Контракт шага агента: шапка YAML с id и полями отчета, тело - задание агенту |
-| `src/workflows/<имя>/templates/` | Тексты workflow со слотами `${имя}` - поля отчета шага: отчет плана, ответ, диагноз, вердикт, заметка выпуска, итог сессии develop, состояние develop для CI |
+| `src/workflows/<имя>/templates/` | Тексты workflow со слотами `${имя}` - поля отчета шага: отчет плана, ответ, диагноз, вердикт, заметка выпуска, итог сессии develop |
 | `project/` | Что попадает в git проекта, по режимам; [project/README.md](project/README.md) |
 | `machine/` | Файл машины `~/.config/agent-harness/config.yaml`, локальный конфиг, итог `ah show config` |
 
@@ -55,7 +58,7 @@ Workflow: develop, accept, plan, review, reply, release, deploy, diagnose.
 ## Проверено
 
 - Все YAML и JSON разбираются, mypy по всем `.py` чистый.
-- `kit.json`, `module.json`, `extension.json`, `workflow.yaml`, конфиги и `lock.json` проходят схемы ядра.
+- `kit.json`, `module.json`, `extension.json`, `workflow.yaml`, конфиги и `lock.json` проходят схемы ядра и движка.
 - Каждый `uses: <модуль>.<действие>` есть в `module.json`. Каждое действие `by: extension` перечислено у расширений, кроме необязательных:
   - `capture-plan` у codex: нет родного режима плана;
   - `init` у superpowers;

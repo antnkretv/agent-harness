@@ -8,10 +8,10 @@
 | `.ah/lock.json` | вне git | git | git | только `ah`: `ah init`, `ah upgrade` |
 | `.ah/.gitignore` | вне git | git | git | `ah init`: исключает `config.local.yaml` и `worktrees/` |
 | `.ah/registry.yaml` | вне git | git | git | агент скиллом реестра `ah-registry`; в project человек принимает его PR |
-| `.ah/workflows/<имя>/`, `.ah/prompts/<владелец>/`, `.ah/templates/<владелец>/` | вне git | git | git | `ah eject` или человек; дальше файлом владеет проект |
+| `.ah/workflows/<имя>/`, `.ah/prompts/<владелец>/`, `.ah/templates/<владелец>/` | вне git | git | git | `ah eject`, `ah workflow eject` или человек; дальше файлом владеет проект |
 | `.ah/extensions/<модуль>.<имя>/` | вне git | git | git | человек |
-| `.ah/config.local.yaml` | вне git | вне git | вне git | человек, `ah sync --agent <имя>` |
-| `.ah/worktrees/<ветка>/` (`run.db`, `context/`, `tree/`) | вне git | вне git | вне git | ядро при `ah workflow run` |
+| `.ah/config.local.yaml` | вне git | вне git | вне git | человек, `ah agents add <имя>` |
+| `.ah/worktrees/<ветка>/` (`run.db`, `context/`, `tree/`) | вне git | вне git | вне git | движок при `ah workflow run` |
 | строка `.ah/` в `.git/info/exclude` | да | нет | нет | `ah init` |
 | файлы `ah-*` в каталогах агента | вне git | вне git | вне git | `ah sync`, сам вписывает их в `.git/info/exclude` |
 | `.github/workflows/ah-check.yml` | - | git, если своего CI нет | - | действие `init` расширения `cicd.github-actions` при `ah init` |

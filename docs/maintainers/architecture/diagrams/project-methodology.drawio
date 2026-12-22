@@ -67,7 +67,7 @@
         <mxCell id="chk" value="&lt;b&gt;Отдельная правка &lt;font face=&quot;Courier New&quot;&gt;checks&lt;/font&gt; конфига&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;реестр сам проверок не включает&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#82b366;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="g_pr">
           <mxGeometry x="20" y="150" width="400" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="mod" value="&lt;b&gt;Ядро: контекст шага&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;читает реестр, файлы - на месте из базовой ветки&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#b9d3f0;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=2;" vertex="1" parent="l_flow">
+        <mxCell id="mod" value="&lt;b&gt;Движок: контекст шага&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;читает реестр, файлы - на месте из базовой ветки&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#b9d3f0;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=2;" vertex="1" parent="l_flow">
           <mxGeometry x="20" y="730" width="440" height="80" as="geometry" />
         </mxCell>
         <mxCell id="g_run" value="Запуск workflow" style="swimlane;html=1;whiteSpace=wrap;startSize=26;fontSize=12;fontStyle=1;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#fffbec;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="l_flow">
@@ -109,7 +109,7 @@
         <mxCell id="a2" value="&lt;b&gt;Приемка одна&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;план сдается отчетом шага со списком требований&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#666666;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="l_alt">
           <mxGeometry x="20" y="250" width="340" height="90" as="geometry" />
         </mxCell>
-        <mxCell id="a_note" value="Ядро о вендоре не знает: вызывает &lt;font face=&quot;Courier New&quot;&gt;detect&lt;/font&gt; и доставляет промпт процедуры в шаг. Скиллы вендора зовет агент, когда это велит промпт." style="text;html=1;whiteSpace=wrap;fontSize=12;align=left;verticalAlign=top;fontColor=#444444;spacing=2;" vertex="1" parent="l_alt">
+        <mxCell id="a_note" value="Ядро и движок о вендоре не знают: движок вызывает &lt;font face=&quot;Courier New&quot;&gt;detect&lt;/font&gt; и доставляет промпт процедуры в шаг. Скиллы вендора зовет агент, когда это велит промпт." style="text;html=1;whiteSpace=wrap;fontSize=12;align=left;verticalAlign=top;fontColor=#444444;spacing=2;" vertex="1" parent="l_alt">
           <mxGeometry x="20" y="370" width="340" height="100" as="geometry" />
         </mxCell>
         <mxCell id="a_inv" value="&lt;b&gt;Контракт шага сильнее правил проекта и процедуры методологии&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;правило проекта не ослабляет контракт шага и гейты модулей и workflow&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#f8cecc;strokeColor=#b85450;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=2;" vertex="1" parent="l_alt">
