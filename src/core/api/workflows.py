@@ -4,7 +4,7 @@ from collections.abc import Mapping
 
 from .types import InputsSource, RunState
 
-# Движок тот же, что у ah run.
+# Движок тот же, что у ah workflow run.
 
 
 # inputs_source - источник входов для журнала; ci=True ставит .run.ci и режим headless всем ролям;

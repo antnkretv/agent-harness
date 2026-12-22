@@ -1,7 +1,7 @@
 {
   "id": "cicd.github-actions",
   "implements": "cicd",
-  "description": "GitHub Actions with the ah check step and a trusted ah-run.yml for triggers",
+  "description": "GitHub Actions with the ah cicd check step and a trusted ah-run.yml for triggers",
   "detect": {"files": [".github/workflows/*.yml", ".github/workflows/*.yaml"]},
   "settings": {
     "runsOn":   {"type": "string", "default": "ubuntu-latest", "description": "Runner for ah-check.yml and ah-run.yml jobs"},
@@ -18,7 +18,7 @@
     "action-pins":    {"run": "cicd_github_actions/gates/action_pins.py", "format": "sarif", "presets": ["recommended"], "description": "Third-party actions are pinned by hash"}
   },
   "doctor": {
-    "ci-step":         {"description": "The ah check step is in project CI or ah-check.yml exists"},
+    "ci-step":         {"description": "The ah cicd check step is in project CI or ah-check.yml exists"},
     "run-drift":       {"description": "ah-run.yml matches triggers"},
     "default-branch":  {"description": "Default branch is the base branch"},
     "actions-workflows-token": {"description": "Write token has the Workflows permission when ah-run.yml is written via API"}

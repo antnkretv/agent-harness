@@ -78,7 +78,7 @@ def _run(args: list[str]) -> int:
         if "--help" in args or "-h" in args:
             print(commands[command]["usage"])
             return 0
-        parse(commands[command], args)
+        parse(commands[command], args[1:])
     if runner == "launcher":
         return _version(project) if command == "version" else _install(project)
     if command in ("", "-h", "--help") and not pinned:

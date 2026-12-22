@@ -34,10 +34,10 @@ jobs:
       - uses: astral-sh/setup-uv@{{sha:astral-sh/setup-uv}}
       - run: uv tool install agent-harness
       - run: ah install
-      - run: ah ci {{row}}            # исполняет строку, если событие ей подходит и у PR есть метка ah
+      - run: ah cicd ci {{row}}       # исполняет строку, если событие ей подходит и у PR есть метка ah
         env: {{secrets}}
       - if: always()
-        run: ah log                   # журнал запуска в лог задания
+        run: ah workflow log          # журнал запуска в лог задания
       - if: always()
         uses: actions/upload-artifact@{{sha:actions/upload-artifact}}
         with:

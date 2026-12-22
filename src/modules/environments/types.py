@@ -5,7 +5,7 @@ from core.api.types import ActionResult
 
 
 # serve (вход EnvRef) - общий код модуля: сервер MCP окружения только на чтение, по одному на окружение; его подключает модуль tools,
-# вызывает прокси ah mcp serve. telemetry_read зовет observability.query; без observability инструмент отдает error
+# вызывает прокси ah tools mcp serve. telemetry_read зовет observability.query; без observability инструмент отдает error
 class EnvRef(TypedDict):
     name: str                         # ключ раздела environments
 

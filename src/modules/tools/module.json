@@ -8,22 +8,22 @@
     "*": {"type": "map", "schema": "Server", "description": "MCP server or language server for the LSP bridge"}
   },
   "actions": {
-    "mcp-add":    {"in": "McpAddIn", "out": "McpAddOut", "by": "module", "description": "Add the ah mcp serve <name> server to the user agent config outside git"},
+    "mcp-add":    {"in": "McpAddIn", "out": "McpAddOut", "by": "module", "description": "Add the ah tools mcp serve <name> server to the user agent config outside git"},
     "mcp-remove": {"in": "McpRemoveIn", "out": "McpRemoveOut", "by": "module", "description": "Remove a server entry from the agent config"},
     "mcp-list":   {"in": "Empty"   , "out": "McpListOut", "by": "module", "description": "List declared servers and where they are registered"},
     "mcp-serve":  {"in": "McpServeIn", "out": "Empty", "by": "module", "description": "Proxy a server, holding its token and journaling calls"},
     "servers":    {"in": "ServersIn", "out": "ServersOut", "by": "module", "description": "Return servers allowed for the step role"}
   },
   "commands": {
-    "mcp-add":    {"usage": "ah mcp add <name>", "action": "mcp-add"},
-    "mcp-remove": {"usage": "ah mcp remove <name>", "action": "mcp-remove"},
-    "mcp-list":   {"usage": "ah mcp list", "action": "mcp-list"},
-    "mcp-serve":  {"usage": "ah mcp serve <name>", "action": "mcp-serve"}
+    "mcp add":    {"usage": "mcp add <name>", "description": "Add a server to the user agent config outside git"},
+    "mcp remove": {"usage": "mcp remove <name>", "description": "Remove a server from the user agent config"},
+    "mcp list":   {"usage": "mcp list", "description": "List declared servers and where they are registered"},
+    "mcp serve":  {"usage": "mcp serve <name>", "description": "Proxy a server over stdio for the agent"}
   },
   "events": {
     "mcp.called": {"version": 1, "data": "McpCalled"}
   },
   "doctor": {
-    "servers-registered": {"description": "ah mcp servers are registered with the agent"}
+    "servers-registered": {"description": "MCP servers of ah tools are registered with the agent"}
   }
 }

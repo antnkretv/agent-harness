@@ -1,4 +1,4 @@
-"""core.api.journal, ah log, event envelope schema and data of core event types."""
+"""core.api.journal, ah workflow log, event envelope schema and data of core event types."""
 
 import hashlib
 import json
@@ -77,15 +77,15 @@ def test_core_event_data_follows_declared_types(flow):
 
 def test_log_json_is_for_agent(flow):
     finished_run(flow)
-    result = flow.ah("log", "--json")
+    result = flow.ah("workflow", "log", "--json")
     assert result.code == 0
     json.loads(result.out)
 
 
 def test_log_and_summary_print_for_human(flow):
     finished_run(flow)
-    assert flow.ah("log").code == 0
-    summary = flow.ah("log", "--summary")
+    assert flow.ah("workflow", "log").code == 0
+    summary = flow.ah("workflow", "log", "--summary")
     assert summary.code == 0
     assert summary.out.strip()
 
@@ -112,7 +112,7 @@ def test_read_filters_by_step_and_keeps_order(flow, in_project):
 def test_read_other_run_by_id(flow, in_project):
     flow.start()
     run = list(journal.read())[0]["run"]
-    assert flow.ah("cancel", "--reason", "next").code == 0
+    assert flow.ah("workflow", "cancel", "--reason", "next").code == 0
     flow.start()
     assert list(journal.read())[0]["run"] != run
     assert list(journal.read(run=run))[0]["run"] == run
@@ -161,7 +161,7 @@ def test_store_and_text_round_trip(flow, in_project):
 
 def test_long_step_output_is_stored_by_reference(flow):
     flow.shell_workflow("t-loud", "python3 -c \"print('x' * 200000)\"")
-    result = flow.ah("run", "t-loud")
+    result = flow.ah("workflow", "run", "t-loud")
     assert "x" * 1000 not in result.out
     events = json.dumps(flow.events())
     assert "x" * 200000 not in events

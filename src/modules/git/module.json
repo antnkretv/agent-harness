@@ -60,8 +60,8 @@
   },
 
   "commands": {
-    "handoff": {"usage": "ah handoff [<branch>]", "action": "handoff", "description": "Hand off the task copy"},
-    "take":    {"usage": "ah take <branch>", "action": "take", "description": "Take a task copy"}
+    "handoff": {"usage": "handoff [<branch>]", "description": "Hand off the task copy"},
+    "take":    {"usage": "take <branch>", "description": "Take a task copy"}
   },
 
   "events": {

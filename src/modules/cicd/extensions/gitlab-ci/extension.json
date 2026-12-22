@@ -1,7 +1,7 @@
 {
   "id": "cicd.gitlab-ci",
   "implements": "cicd",
-  "description": "GitLab CI with the ah check job and a trusted .gitlab/ci/ah-run.yml for triggers",
+  "description": "GitLab CI with the ah cicd check job and a trusted .gitlab/ci/ah-run.yml for triggers",
   "detect": {"files": [".gitlab-ci.yml"]},
   "settings": {
     "image":    {"type": "string", "description": "Kit job image with uv and git"},
@@ -17,7 +17,7 @@
     "ci-names": {"run": "cicd_gitlab_ci/gates/ci_names.py", "format": "sarif", "description": "CI job names"}
   },
   "doctor": {
-    "ci-step":            {"description": "The ah check job is in the project .gitlab-ci.yml"},
+    "ci-step":            {"description": "The ah cicd check job is in the project .gitlab-ci.yml"},
     "include":            {"description": ".gitlab-ci.yml includes .gitlab/ci/ah-run.yml when triggers are set"},
     "run-drift":          {"description": ".gitlab/ci/ah-run.yml matches triggers"},
     "protected-branches": {"description": "Branches matching git release-branch and hotfix-branch are protected"},

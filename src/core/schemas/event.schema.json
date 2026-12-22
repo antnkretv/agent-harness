@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:agent-harness:schema:event",
   "title": "Journal event",
-  "description": "Journal event envelope in ah log --json and --format jsonl output.",
+  "description": "Journal event envelope in ah workflow log --json and --format jsonl output.",
   "type": "object",
   "required": ["time", "run", "type", "version", "source", "data"],
   "additionalProperties": false,

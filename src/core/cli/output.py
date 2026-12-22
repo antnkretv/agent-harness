@@ -1,12 +1,14 @@
 """One line forms of findings and values."""
 
 import json
+from collections.abc import Sequence
 from typing import Any
 
 from ..api.types import Finding, GateResult
 from ..config import current
 from ..journal.mask import mask_json
 from ..messages import msg
+from ..refusal import NOT_CLEAN
 
 _WIDTH = 300
 
@@ -31,6 +33,13 @@ def finding_line(finding: Finding) -> str:
     fix = finding.get("properties", {}).get("fix")
     shown = f"{finding['ruleId']}:{place} {_short(finding['message']['text'])}"
     return msg("finding_fix", shown, fix) if fix else shown
+
+
+def print_findings(findings: Sequence[Finding]) -> int:
+    """Prints findings with secrets masked and returns the exit code."""
+    for finding in hide(findings) if findings else []:
+        print(finding_line(finding))
+    return NOT_CLEAN if findings else 0
 
 
 def result_lines(result: GateResult) -> list[str]:

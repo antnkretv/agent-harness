@@ -22,4 +22,4 @@ report:
 
 ## Как закончить
 
-Агент не коммитит и git на запись не трогает: коммит делает шаг `finish-commit`, схлопывание - шаг `squash`. Затем `ah report <attempt>`.
+Агент не коммитит и git на запись не трогает: коммит делает шаг `finish-commit`, схлопывание - шаг `squash`. Затем `ah workflow report <attempt>`.

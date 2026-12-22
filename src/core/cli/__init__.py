@@ -1,56 +1,68 @@
-"""Command dispatch of a release: declarations of the core and enabled modules, exit codes and refusals."""
+"""Command dispatch of a release: declarations of the core and modules, exit codes and refusals."""
 
+import itertools
 import os
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
+from ..api.cli import Command
 from ..api.types import ApiError, ConfigError, SecretMissing, TemplateMissing
 from ..messages import msg
 from ..refusal import INVALID, UNAVAILABLE, Refusal
-from ..registry.declarations import Module, Release, running
-from . import commands
+from ..registry.declarations import Release, running
+from . import commands, modules, workflow
 from .output import hide
-from .usage import parse, words
+from .usage import parse
+
+_HELP = ("-h", "--help")
+_HANDLERS = {**commands.HANDLERS, **workflow.HANDLERS}
 
 
-def _declared(release: Release) -> list[tuple[Mapping[str, Any], Module | None]]:
-    """Returns command declarations with the modules that declare them; core commands have none."""
-    return [*((data, None) for data in release.commands.values()),
-            *((data, module) for module in release.modules.values()
-              for data in module.data.get("commands", {}).values())]
+def _print_usage(declarations: Iterable[Mapping[str, Any]]) -> None:
+    for data in declarations:
+        print(f"{data['usage']}\n    {data['description']}")
 
 
-def _usage(release: Release) -> int:
-    for command, _ in _declared(release):
-        print(f"{command['usage']}\n    {command.get('description', '')}")
+def _help(release: Release) -> int:
+    """Prints all commands by owner: the core, workflow runs, modules."""
+    runs = [data for name, data in release.commands.items() if name in workflow.HANDLERS]
+    kit = [data for name, data in release.commands.items() if name not in workflow.HANDLERS]
+    sections = [(msg("help_core"), kit), (msg("help_workflow"), runs),
+                *((msg("help_module", module.id), list(modules.declared(module).values()))
+                  for module in release.modules.values())]
+    for title, declarations in sections:
+        if declarations:
+            print(f"{title}:")
+            _print_usage(declarations)
     return 0
-
-
-def _find(release: Release, args: Sequence[str]) -> tuple[Mapping[str, Any], Module | None]:
-    """Returns the command declaration and the module that declares it; the longest name wins."""
-    # Хук стартует на каждое событие агента и до запуска обходится без объявлений модулей.
-    if args[0] == "hook":
-        return release.commands["hook"], None
-    found = [item for item in _declared(release)
-             if (name := words(item[0]["usage"])) == tuple(args[:len(name)])]
-    if not found:
-        raise Refusal(INVALID, msg("command_unknown", args[0]))
-    return max(found, key=lambda item: len(words(item[0]["usage"])))
 
 
 def _dispatch(args: Sequence[str]) -> int:
     release = running()
-    if not args or args[0] in ("-h", "--help"):
-        return _usage(release)
-    declaration, module = _find(release, args)
-    if "--help" in args or "-h" in args:
-        print(declaration["usage"])
+    if not args or args[0] in _HELP:
+        return _help(release)
+    # Хук стартует на каждое событие агента: команда ядра находится без объявлений модулей.
+    module = None if args[0] in release.first_words else release.modules.get(args[0])
+    commands_of_owner = modules.declared(module) if module else release.commands
+    names = {tuple(name.split()): data for name, data in commands_of_owner.items()}
+    name = max((name for name in names if name == tuple(args[:len(name)])), key=len, default=None)
+    asks_help = any(arg in _HELP for arg in args)
+    if name is None:
+        lead = tuple(itertools.takewhile(lambda arg: not arg.startswith("-"), args))
+        group = [data for name, data in names.items() if name[:len(lead)] == lead]
+        if asks_help and group:
+            _print_usage(group)
+            return 0
+        known = any(name[0] == args[0] for name in names)
+        raise Refusal(INVALID, msg("command_unknown", " ".join(lead) or args[0], f"ah {args[0]}" if known else "ah"))
+    if asks_help:
+        print(names[name]["usage"])
         return 0
-    invocation = parse(declaration, args)
-    if module is not None:
-        return commands.module_command(module, declaration, invocation)
-    return commands.HANDLERS[" ".join(words(declaration["usage"]))](invocation)
+    rest = args[len(name):]
+    if module:
+        return modules.run(module, name[1:], Command(names[name]["usage"], tuple(rest)))
+    return _HANDLERS[" ".join(name)](parse(names[name], rest))
 
 
 def main(args: Sequence[str]) -> int:

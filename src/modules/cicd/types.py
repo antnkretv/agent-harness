@@ -106,9 +106,9 @@ TriggerEvent: TypeAlias = (
 class JobContext(TypedDict):
     job: str                          # имя задания для source ci:<задание> в журнале
     trusted: bool                     # задание с секретами, код PR не исполняет
-    event: NotRequired[TriggerEvent]  # нет у ah check
+    event: NotRequired[TriggerEvent]  # нет у ah cicd check
     change: NotRequired[int]          # номер PR
-    labels: list[str]                 # метки PR; без метки ah - ah check и ah ci пропускают
+    labels: list[str]                 # метки PR; без метки ah - ah cicd check и ah cicd ci пропускают
     base: str
     headSha: NotRequired[str]
 
@@ -158,7 +158,7 @@ class DispatchOut(TypedDict):
 
 class Cicd(Protocol):
     """Interface of cicd.* extensions."""
-    # есть CI проекта - находка с текстом шага ah check; CI нет - пишет файл проверки PR
+    # есть CI проекта - находка с текстом шага ah cicd check; CI нет - пишет файл проверки PR
     def init(self, i: InitIn, /) -> ActionResult[InitOut]: ...
     # без triggers - убирает ah-run.yml
     def sync(self, i: SyncIn, /) -> ActionResult[SyncOut]: ...
@@ -167,5 +167,5 @@ class Cicd(Protocol):
     def get_checks(self, i: GetChecksIn, /) -> ActionResult[GetChecksOut]: ...
     def run_job(self, i: RunJobIn, /) -> ActionResult[RunJobOut]: ...
     def dispatch(self, i: DispatchIn, /) -> ActionResult[DispatchOut]: ...
-    # его зовет ah log
+    # его зовет ah workflow log
     def logs(self, i: LogsIn, /) -> ActionResult[LogsOut]: ...

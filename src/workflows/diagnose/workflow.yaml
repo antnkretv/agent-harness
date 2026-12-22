@@ -11,7 +11,7 @@ inputs:
 
 # вывод: разделы gates и events в workflow.yaml
 gates:
-  queries-traced: {run: gates/queries_traced.py, format: sarif, description: Every diagnosis evidence item is a telemetry server call in the ah mcp serve proxy journal}   # вывод: id
+  queries-traced: {run: gates/queries_traced.py, format: sarif, description: Every diagnosis evidence item is a telemetry server call in the ah tools mcp serve proxy journal}   # вывод: id
 
 events:
   diagnose.finished: {version: 1, data: {alert: string, issue: string, fix: bool}, description: Diagnosis recorded}   # ссылку в тред алерта пишет notify.slack

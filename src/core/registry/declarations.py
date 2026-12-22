@@ -115,14 +115,26 @@ class Release:
         try:
             return _read(self.dir / path, self.schemas, ref)
         except ValueError as error:
-            raise Refusal(UNAVAILABLE, msg("release_damaged", self.dir.name, f'{path}: {error}', self.dir)) from None
+            raise self._damaged(path, error) from None
+
+    def _damaged(self, path: str, problem: object) -> Refusal:
+        return Refusal(UNAVAILABLE, msg("release_damaged", self.dir.name, f"{path}: {problem}", self.dir))
+
+    @cached_property
+    def first_words(self) -> set[str]:
+        """First words of core commands; a module name is the first word of its commands and may not repeat them."""
+        return {name.partition(" ")[0] for name in self.commands}
 
     @cached_property
     def modules(self) -> dict[str, Module]:
         """Modules by id."""
-        return {path.parent.name: Module(path.parent.name, "module", path.parent, self._declaration(
+        found = {path.parent.name: Module(path.parent.name, "module", path.parent, self._declaration(
             path.relative_to(self.dir).as_posix(), "module"))
             for path in sorted(self.dir.glob("modules/*/module.json"))}
+        taken = next((name for name in found if name in self.first_words), None)
+        if taken:
+            raise self._damaged(f"modules/{taken}/module.json", msg("module_name_taken", taken))
+        return found
 
     @cached_property
     def extensions(self) -> dict[str, Extension]:

@@ -13,8 +13,8 @@
         "output": {"type": "object", "additionalProperties": {"type": "string"}, "description": "What the CLI prints, by case."},
         "commands": {
           "type": "object",
-          "description": "Core CLI commands; module commands come from module.json.",
-          "propertyNames": {"pattern": "^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)?$"},
+          "description": "Core CLI commands by name; commands of workflow runs start with workflow, module commands come from module.json.",
+          "propertyNames": {"pattern": "^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$"},
           "additionalProperties": {"$ref": "#/$defs/command"}
         }
       }

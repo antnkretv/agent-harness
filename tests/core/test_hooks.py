@@ -12,10 +12,10 @@ def hook(project, event, session="s1"):
 
 
 def bound(flow, workflow="t-flow", session="s1"):
-    """Runs a workflow the way the agent of a session does: ah run, then tool.after of that shell call."""
-    assert flow.ah("run", workflow).code == 0
-    hook(flow, {"event": "tool.after", "tool": "Shell", "input": {"command": f"ah run {workflow}"}, "exitCode": 0},
-         session)
+    """Runs a workflow the way the agent of a session does: ah workflow run, then tool.after of that shell call."""
+    assert flow.ah("workflow", "run", workflow).code == 0
+    hook(flow, {"event": "tool.after", "tool": "Shell", "input": {"command": f"ah workflow run {workflow}"},
+                "exitCode": 0}, session)
     assigned = flow.events("core/agent.task.assigned")
     return assigned[-1]["data"]["attempt"] if assigned else None
 
@@ -124,20 +124,20 @@ def test_environment_message_is_not_human_reply(accepting):
 
 def test_human_command_message_is_executed(flow):
     bound(flow)
-    hook(flow, {"event": "prompt.submit", "prompt": "ah cancel --reason stop", "human": True})
+    hook(flow, {"event": "prompt.submit", "prompt": "ah workflow cancel --reason stop", "human": True})
     assert flow.data("core/run.cancelled")[-1] == {"reason": "stop"}
 
 
 def test_agent_command_message_is_not_executed_as_human(flow):
     bound(flow)
-    hook(flow, {"event": "prompt.submit", "prompt": "ah cancel", "human": False})
+    hook(flow, {"event": "prompt.submit", "prompt": "ah workflow cancel", "human": False})
     assert not flow.events("core/run.cancelled")
 
 
 def test_run_inputs_from_message_reach_the_run(flow):
     assert hook(flow, {"event": "prompt.submit", "prompt": "/ah-t-flow --note hello", "human": True}) in (
         None, {"decision": "allow"})
-    assert flow.ah("run", "t-flow").code == 0
+    assert flow.ah("workflow", "run", "t-flow").code == 0
     data = flow.data("core/run.started")[0]
     assert (data["inputs"]["note"], data["sources"]["note"]) == ("hello", "message")
 

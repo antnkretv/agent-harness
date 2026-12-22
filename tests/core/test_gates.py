@@ -154,7 +154,7 @@ def test_gate_output_goes_to_journal_not_console(project):
 def test_gate_step_runs_gates_and_records_results(flow):
     checks(flow)
     flow.workflow("t-gate", {"steps": [{"id": "g", "uses": "gate", "with": {"id": "project/md"}}]})
-    assert flow.ah("run", "t-gate").code == 0
+    assert flow.ah("workflow", "run", "t-gate").code == 0
     assert flow.data("core/gate.finished")[-1]["gate"] == "project/md"
     assert flow.events("core/run.finished")
 

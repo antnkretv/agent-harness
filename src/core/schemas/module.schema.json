@@ -13,7 +13,7 @@
   "properties": {
     "id": {
       "$ref": "#/$defs/name",
-      "description": "Module name, also its config section key."
+      "description": "Module name, also its config section key and the first word of its commands; the first word of a core command is taken."
     },
     "description": {
       "type": "string"
@@ -117,8 +117,9 @@
     },
     "commands": {
       "type": "object",
+      "description": "Commands ah <module> <command>, run by cli.py of the module, see docs/core/README.md.",
       "propertyNames": {
-        "$ref": "#/$defs/name"
+        "pattern": "^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$"
       },
       "additionalProperties": {
         "$ref": "#/$defs/command"
@@ -244,16 +245,14 @@
       "type": "object",
       "required": [
         "usage",
-        "action"
+        "description"
       ],
       "additionalProperties": false,
       "properties": {
         "usage": {
           "type": "string",
-          "description": "Usage line for --help."
-        },
-        "action": {
-          "type": "string"
+          "pattern": "^[a-z]",
+          "description": "Command name and arguments without ah and the module name: the core adds them."
         },
         "description": {
           "type": "string"
@@ -458,7 +457,7 @@
     },
     "servers": {
       "type": "object",
-      "description": "Servers the owner declares; the tools module registers each with the agent as an ah mcp serve proxy.",
+      "description": "Servers the owner declares; the tools module registers each with the agent as an ah tools mcp serve proxy.",
       "propertyNames": {
         "$ref": "#/$defs/name"
       },

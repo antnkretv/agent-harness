@@ -1,6 +1,6 @@
 {
   "id": "cicd",
-  "description": "Unattended workflow execution with ah check, ah ci, triggers and a trusted ah-run.yml",
+  "description": "Unattended workflow execution with ah cicd check, ah cicd ci, triggers and a trusted ah-run.yml",
   "required": false,
   "extensions": {"min": 0, "max": 1},
   "modes": ["project"],
@@ -14,14 +14,14 @@
   },
 
   "commands": {
-    "check": {"usage": "ah check", "action": "check", "description": "Check a PR in CI with ci gates over the PR diff"},
-    "ci":    {"usage": "ah ci <row>", "action": "ci", "description": "Run a triggers row as the CI job entry point"}
+    "check": {"usage": "check", "description": "Check a PR in CI with ci gates over the PR diff"},
+    "ci":    {"usage": "ci <row>", "description": "Run a triggers row as the CI job entry point"}
   },
 
   "actions": {
     "check":      {"in": "Empty", "out": "CheckOut", "by": "module", "description": "Check the PR diff with ci gates"},
     "ci":         {"in": "CiIn", "out": "CiOut", "by": "module", "description": "Start a workflow from a triggers row"},
-    "init":       {"in": "InitIn", "out": "InitOut", "by": "extension", "description": "Find project CI and offer the ah check step or write a PR check file"},
+    "init":       {"in": "InitIn", "out": "InitOut", "by": "extension", "description": "Find project CI and offer the ah cicd check step or write a PR check file"},
     "sync":       {"in": "SyncIn", "out": "SyncOut", "by": "extension", "description": "Write ah-run.yml from triggers rows"},
     "context":    {"in": "Empty", "out": "JobContext", "by": "extension", "description": "Return the job context with event, PR, labels and trust"},
     "annotate":   {"in": "AnnotateIn", "out": "Empty", "by": "extension", "description": "Publish findings as annotations, step summary and log groups with masked values"},

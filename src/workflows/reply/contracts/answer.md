@@ -22,4 +22,4 @@ report:
 
 ## Как закончить
 
-Агент не коммитит и git на запись не трогает. `ah report <attempt>`; ответ публикует шаг post-change или post-issue.
+Агент не коммитит и git на запись не трогает. `ah workflow report <attempt>`; ответ публикует шаг post-change или post-issue.

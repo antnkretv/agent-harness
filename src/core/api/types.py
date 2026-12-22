@@ -11,7 +11,7 @@ Severity = Literal["blocker", "major", "minor", "info"]
 StepStatus = Literal["success", "failure", "error", "pending"]
 """Status of a step or action."""
 
-# из blocked выводят только ah resume, ah skip и ah cancel
+# из blocked выводят только ah workflow resume, ah workflow skip и ah workflow cancel
 RunState = Literal["running", "waiting", "blocked", "succeeded", "failed", "cancelled"]
 """Run state."""
 
@@ -200,7 +200,7 @@ class _GateInputBase(TypedDict):
 
 
 class AdHocGateInput(_GateInputBase):
-    """Gate input outside an acceptance step: ah gate, ah check, the ready step."""
+    """Gate input outside an acceptance step: ah gate, ah cicd check, the ready step."""
 
 
 class StepGateInput(_GateInputBase):
@@ -334,7 +334,7 @@ class WorkflowData(TypedDict):
 class RunData(TypedDict):
     id: str                               # id запуска
     ci: bool                              # вывод: .run.ci - запуск через core.api.workflows.start(ci=True) модулем CI; все роли в режиме headless (ADR 0008)
-    deferred: list[int]                   # вывод: номера требований, которые человек отложил ah requirement defer; производное от requirements для выражений без фильтра списка
+    deferred: list[int]                   # вывод: номера требований, которые человек отложил ah workflow requirement defer; производное от requirements для выражений без фильтра списка
     requirements: list[Requirement]       # текущие требования запуска, с уточнениями приемки
     change: NotRequired[int]              # вывод: .run.change - номер PR: в CI из workflows.start(change=...), в сессии - открытый PR ветки рабочей копии задачи
 
@@ -370,7 +370,7 @@ class Event(TypedDict):
 
 # Данные событий ядра, типы - core/events.json.
 
-# сообщение человека, строка triggers, умолчание конфига, аргумент ah run из оболочки;
+# сообщение человека, строка triggers, умолчание конфига, аргумент ah workflow run из оболочки;
 # агент по контракту передает только --issue, хуки текст команд не разбирают
 InputsSource = Literal["message", "triggers", "config", "shell"]  # вывод: значения
 """Source of an input parameter."""
@@ -448,22 +448,22 @@ class StepWaiting(TypedDict):
     event: NotRequired[str]    # тип события шага wait
 
 
-# пропускает только человек командой ah skip
+# пропускает только человек командой ah workflow skip
 class StepSkipped(TypedDict):
     reason: str               # причина от человека
 
 
-# Сообщение человека, пока запуск ждет core/human.reply, или ah accept.
+# Сообщение человека, пока запуск ждет core/human.reply, или ah workflow accept.
 
 class HumanAccepted(TypedDict):
-    accepted: Literal[True]               # ah accept без --changes
-    source: Literal["shell"]              # ah accept из оболочки
+    accepted: Literal[True]               # ah workflow accept без --changes
+    source: Literal["shell"]              # ah workflow accept из оболочки
 
 
 class HumanChanges(TypedDict):
     accepted: Literal[False]
     text: str                             # находки человека
-    source: Literal["message", "shell"]   # сообщение в сессии или ah accept --changes
+    source: Literal["message", "shell"]   # сообщение в сессии или ah workflow accept --changes
 
 
 HumanReply: TypeAlias = HumanAccepted | HumanChanges
@@ -528,8 +528,8 @@ class AgentSubagent(TypedDict):
 
 # Расширение agents.* переводит формат агента в эти типы.
 # Правила хуков действуют только внутри запуска: вне его ah hook завершается с кодом 0 и пустым выводом.
-# Исключение - вход в запуск: run-inputs разбирает сообщение со скиллом запуска до ah run, session-bind
-# привязывает сессию ее первым tool.after после core/run.started или core/run.resumed от ah run.
+# Исключение - вход в запуск: run-inputs разбирает сообщение со скиллом запуска до ah workflow run, session-bind
+# привязывает сессию ее первым tool.after после core/run.started или core/run.resumed от ah workflow run.
 
 HookEvent = Literal[
     "session.start", "session.end", "prompt.submit", "tool.before", "tool.after",
@@ -658,7 +658,7 @@ class _ActionContextBase(TypedDict):
     settings: dict[str, Any]            # действующие настройки владельца действия, секреты только его
 
 
-# ah init, ah sync, ah log, подписчик notify, сервер окружения
+# ah init, ah sync, ah workflow log, подписчик notify, сервер окружения
 class OutOfRunContext(_ActionContextBase):
     """Context of an action called outside a run."""
 
@@ -732,7 +732,7 @@ class DetectIn(TypedDict):
 
 class DetectOut(TypedDict):
     present: bool  # продукт есть
-    reason: str    # причина, ah run печатает ее при отказе
+    reason: str    # причина, ah workflow run печатает ее при отказе
 
 
 # init: вопросы, файлы и находки для ah init.
@@ -759,7 +759,7 @@ class InitIn(TypedDict):
 class InitOut(TypedDict):
     questions: list[Question]     # вопросы без ответа; ядро зовет init снова с ответами  # вывод: порядок вызовов
     files: list[FileWrite]        # файлы, которые пишет ah init
-    findings: list[Finding]       # находки, например готовый шаг ah check для CI проекта
+    findings: list[Finding]       # находки, например готовый шаг ah cicd check для CI проекта
     config: dict[str, Any]        # отличия от умолчаний для раздела модуля в конфиге
 
 
@@ -794,7 +794,7 @@ class SyncOut(TypedDict):
     findings: list[Finding]       # находки, например шаг include в чужом файле CI
 
 
-# logs: журналы запусков вне машины. ah log зовет действие logs каждого подключенного модуля, который его объявил;
+# logs: журналы запусков вне машины. ah workflow log зовет действие logs каждого подключенного модуля, который его объявил;
 # имен модулей ядро не знает; в 2.0.0 его объявляет модуль CI - базы run.db заданий.
 
 class LogsIn(TypedDict):

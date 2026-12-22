@@ -19,7 +19,7 @@
     - uv tool install agent-harness
     - ah install
   after_script:
-    - ah log                          # журнал запуска в лог задания
+    - ah workflow log                 # журнал запуска в лог задания
   artifacts:
     when: always
     paths: [.ah/worktrees/*/run.db]
@@ -32,17 +32,17 @@ ah-{{row}}:
   resource_group: ah-{{row}}          # вывод: один запуск строки за раз
   environment: {name: {{protection}}}
   script:
-    - {{unset}}ah ci {{row}}          # исполняет строку, если событие ей подходит и у MR есть метка ah
+    - {{unset}}ah cicd ci {{row}}     # исполняет строку, если событие ей подходит и у MR есть метка ah
 # {{/rows}}
 
 # Строка diagnose: отбор алертов по расписанию пишет дочерний pipeline с заданием на каждую задачу алерта.
-# вывод: файл ah-diagnose.yml и его запись командой ah ci diagnose
+# вывод: файл ah-diagnose.yml и его запись командой ah cicd ci diagnose
 ah-diagnose-select:
   extends: .ah-run
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_REF_PROTECTED == "true"
   script:
-    - ah ci diagnose
+    - ah cicd ci diagnose
   artifacts:
     when: always
     paths: [ah-diagnose.yml, .ah/worktrees/*/run.db]

@@ -74,8 +74,8 @@
       "exit": [0, 1, 2, 3]
     },
 
-    "run": {
-      "usage": "ah run <workflow> [--issue <key>] [--<input> <value>]...",
+    "workflow run": {
+      "usage": "ah workflow run <workflow> [--issue <key>] [--<input> <value>]...",
       "description": "Start a run or continue the unfinished run of the task",
       "runner": "lock",
       "taskLock": true,
@@ -87,16 +87,16 @@
       "exit": [0, 1, 2, 3]
     },
 
-    "next": {
-      "usage": "ah next",
+    "workflow next": {
+      "usage": "ah workflow next",
       "description": "Execute steps up to pending and print the current agent task",
       "runner": "lock",
       "taskLock": true,
       "exit": [0, 1, 2, 3]
     },
 
-    "report": {
-      "usage": "ah report <attempt> [--file <path>]",
+    "workflow report": {
+      "usage": "ah workflow report <attempt> [--file <path>]",
       "description": "Accept an agent report, run acceptance and advance the workflow to the next task",
       "runner": "lock",
       "taskLock": true,
@@ -107,8 +107,8 @@
       "exit": [0, 1, 2, 3]
     },
 
-    "resume": {
-      "usage": "ah resume",
+    "workflow resume": {
+      "usage": "ah workflow resume",
       "description": "Resume a blocked run after its cause is fixed",
       "runner": "lock",
       "taskLock": true,
@@ -116,8 +116,8 @@
       "exit": [0, 1, 2, 3]
     },
 
-    "skip": {
-      "usage": "ah skip <step> --reason <text>",
+    "workflow skip": {
+      "usage": "ah workflow skip <step> --reason <text>",
       "description": "Skip a step of a blocked run",
       "runner": "lock",
       "taskLock": true,
@@ -129,8 +129,8 @@
       "exit": [0, 1, 2, 3]
     },
 
-    "cancel": {
-      "usage": "ah cancel [--reason <text>]",
+    "workflow cancel": {
+      "usage": "ah workflow cancel [--reason <text>]",
       "description": "Cancel the run",
       "runner": "lock",
       "taskLock": true,
@@ -138,8 +138,8 @@
       "exit": [0, 2, 3]
     },
 
-    "accept": {
-      "usage": "ah accept [--changes <text>]",
+    "workflow accept": {
+      "usage": "ah workflow accept [--changes <text>]",
       "description": "Answer a step waiting for a human: accept the change or send findings",
       "runner": "lock",
       "taskLock": true,
@@ -150,8 +150,8 @@
       "exit": [0, 1, 2, 3]
     },
 
-    "requirement defer": {
-      "usage": "ah requirement defer <number> [--reason <text>]",
+    "workflow requirement defer": {
+      "usage": "ah workflow requirement defer <number> [--reason <text>]",
       "description": "Defer a requirement to the next PR",
       "runner": "lock",
       "taskLock": true,
@@ -159,8 +159,8 @@
       "exit": [0, 1, 2, 3]
     },
 
-    "requirement drop": {
-      "usage": "ah requirement drop <number> --reason <text>",
+    "workflow requirement drop": {
+      "usage": "ah workflow requirement drop <number> --reason <text>",
       "description": "Drop a requirement with a reason",
       "runner": "lock",
       "taskLock": true,
@@ -196,8 +196,8 @@
       "exit": [0]
     },
 
-    "log": {
-      "usage": "ah log [--json | --format jsonl] [--summary]",
+    "workflow log": {
+      "usage": "ah workflow log [--json | --format jsonl] [--summary]",
       "description": "Show the task journal from run.db and remote journals",
       "runner": "lock",
       "args": {

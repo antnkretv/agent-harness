@@ -1,5 +1,5 @@
 # Workflow accept: приемка изменения человеком. Вызывается только шагом accept workflow develop: после simplify до PR или входом from: accept на открытом PR задачи.
-# Человек проверяет изменение и смотрит код. Его сообщение в сессии - событие core/human.reply с находками, команда ah accept - событие с accepted.
+# Человек проверяет изменение и смотрит код. Его сообщение в сессии - событие core/human.reply с находками, команда ah workflow accept - событие с accepted.
 # Правки приемки - обычные коммиты без круга ревью. Упрощение и самопроверка идут один раз на выходе, по диффу приемки.
 # На выходе git.squash: без PR все коммиты ветки схлопываются в один коммит разработки, при открытом PR - коммиты приемки в один коммит приемки. Историю PR до приемки схлопывание не трогает.
 name: accept
@@ -50,7 +50,7 @@ steps:
     report: accept/brief
     acceptance: [accept/criteria-listed]
 
-  - id: reply            # ответ человека: сообщение в сессии или ah accept; срока нет, запуск ждет, ah cancel завершает его
+  - id: reply            # ответ человека: сообщение в сессии или ah workflow accept; срока нет, запуск ждет, ah workflow cancel завершает его
     uses: wait
     with: {event: core/human.reply}
     maxIterations: ${{ .inputs.replies }}

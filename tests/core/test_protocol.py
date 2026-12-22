@@ -12,7 +12,7 @@ URL_OK = {"status": "success", "data": {"url": "u"}}
 
 def url_run(project, **kwargs):
     project.workflow("t-url", URL)
-    return project.ah("run", "t-url", **kwargs)
+    return project.ah("workflow", "run", "t-url", **kwargs)
 
 
 def output(project, step):
@@ -49,7 +49,7 @@ def test_output_outside_action_type_is_error(project):
 
 def test_with_outside_action_schema_fails_before_first_step(project):
     project.workflow("t-url", {"steps": [{"id": "url", "uses": "git.file-url", "with": {"line": 1}}]})
-    assert project.ah("run", "t-url").refused(2)
+    assert project.ah("workflow", "run", "t-url").refused(2)
 
 
 def test_failure_result_gives_step_failure_with_findings(project):
@@ -98,7 +98,7 @@ def ah_call(project, requires):
                                                 "result": {"status": "success", "data": {"calls": [], "subagents": []}}})
     project.reply("git.fake", "file-url", {"status": "success", "data": {"url": "https://x/README.md"}})
     project.workflow("t-call", {"steps": [{"id": "t", "uses": "agents.transcript", "with": {"session": "s1"}}]})
-    assert project.ah("run", "t-call").code == 0
+    assert project.ah("workflow", "run", "t-call").code == 0
     return json.loads((project.root / ".fake" / "agents.fake.ah.json").read_text(encoding="utf-8"))
 
 
@@ -168,7 +168,7 @@ def test_required_module_missing_is_finding_and_run_refusal(flow):
     flow.config({"agents": None})
     flow.commit("no agents")
     assert "core/required-modules" in flow.ah("doctor").findings()
-    assert flow.ah("run", "t-flow").refused(2)
+    assert flow.ah("workflow", "run", "t-flow").refused(2)
 
 
 def test_extension_count_above_module_limit_is_finding(project, second_git):

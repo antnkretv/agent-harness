@@ -1,4 +1,4 @@
-# Workflow review: круг ревью проверяющими и вердикт. Вызывается шагом develop (uses: workflow), ah run review или строкой triggers по метке.
+# Workflow review: круг ревью проверяющими и вердикт. Вызывается шагом develop (uses: workflow), ah workflow run review или строкой triggers по метке.
 # Вердикт "изменить" - статус failure шага verdict, он уводит develop в fix.
 # Срыв круга - error или вердикт blocked - ведет запуск в blocked с причиной; событие core/run.blocked получает notify.change-comment и пишет комментарий в PR. Метки review-failed нет.
 name: review

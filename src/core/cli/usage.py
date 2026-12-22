@@ -69,11 +69,11 @@ def _syntax(declaration: Mapping[str, Any]) -> _Syntax:
 
 
 def parse(declaration: Mapping[str, Any], args: Sequence[str]) -> Invocation:
-    """Parses the arguments after ah, the command words included; a mismatch is an invalid invocation."""
+    """Parses the arguments after the command name; a mismatch is an invalid invocation."""
     syntax = _syntax(declaration)
     result = Invocation()
     metadata: Mapping[str, Any] = declaration.get("args", {})
-    rest, positionals = list(args[len(syntax.words):]), list(syntax.positionals)
+    rest, positionals = list(args), list(syntax.positionals)
 
     def refuse(problem: str) -> Refusal:
         return Refusal(INVALID, msg("usage", problem, declaration["usage"]))

@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:agent-harness:schema:step-report",
   "title": "Agent step report",
-  "description": "Agent step report submitted with ah report <attempt>.",
+  "description": "Agent step report submitted with ah workflow report <attempt>.",
   "type": "object",
   "required": ["attempt"],
   "additionalProperties": false,
   "properties": {
-    "attempt": {"type": "string", "description": "Attempt id from the ah next task."},
+    "attempt": {"type": "string", "description": "Attempt id from the ah workflow next task."},
     "requirements": {
       "type": "array",
       "description": "One entry per requirement in the step scope.",
@@ -23,7 +23,7 @@
             "type": "object",
             "required": ["action", "reason"],
             "additionalProperties": false,
-            "description": "Proposal the human decides with ah requirement.",
+            "description": "Proposal the human decides with ah workflow requirement.",
             "properties": {
               "action": {"enum": ["defer", "drop"], "description": "defer moves the requirement to the next PR, drop removes it."},
               "reason": {"type": "string"}

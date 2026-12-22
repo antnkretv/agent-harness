@@ -1,4 +1,4 @@
-# agent-harness: задание ah check для .gitlab-ci.yml проекта. Секреты и токен записи заданию не нужны.
+# agent-harness: задание ah cicd check для .gitlab-ci.yml проекта. Секреты и токен записи заданию не нужны.
 # Плейсхолдер {{image}} - образ с uv и git, настройка image.
 ah-check:
   image: {{image}}
@@ -8,4 +8,4 @@ ah-check:
     GIT_DEPTH: 0
   script:
     - export PATH="$HOME/.local/bin:$PATH"
-    - uv tool install agent-harness && ah install && ah check
+    - uv tool install agent-harness && ah install && ah cicd check

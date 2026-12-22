@@ -260,8 +260,8 @@ class Project:
         return [r for r in requests if action in (None, r["action"])]
 
     def events(self, *types: str) -> list[dict[str, Any]]:
-        """Journal events of the task from ah log --format jsonl, filtered by type."""
-        result = self.ah("log", "--format", "jsonl")
+        """Journal events of the task from ah workflow log --format jsonl, filtered by type."""
+        result = self.ah("workflow", "log", "--format", "jsonl")
         assert result.code == 0, result.err
         events = [json.loads(line) for line in result.lines()]
         return [e for e in events if not types or e["type"] in types]
@@ -278,15 +278,15 @@ class Project:
         return attempt
 
     def start(self, workflow: str = "t-flow", *args: str) -> str:
-        """ah run executes steps up to the agent task; returns its attempt."""
-        started = self.ah("run", workflow, *args)
+        """ah workflow run executes steps up to the agent task; returns its attempt."""
+        started = self.ah("workflow", "run", workflow, *args)
         assert started.code == 0, started.err
         return self.attempt()
 
     def report(self, attempt: str, **fields: Any) -> Result:
-        """Sends a step report through ah report --file."""
+        """Sends a step report through ah workflow report --file."""
         path = self.write(f".reports/{next(self.reports)}.json", json.dumps({"attempt": attempt, **fields}))
-        return self.ah("report", attempt, "--file", str(path))
+        return self.ah("workflow", "report", attempt, "--file", str(path))
 
     def done(self) -> None:
         """Makes the t-flow acceptance gate pass."""

@@ -13,7 +13,7 @@
     "name": {
       "$ref": "#/$defs/id",
       "not": {"const": "registry"},
-      "description": "Workflow name, the argument of ah run; registry is taken by the skill ah-registry."
+      "description": "Workflow name, the argument of ah workflow run; registry is taken by the skill ah-registry."
     },
     "description": {
       "type": "string"
@@ -126,7 +126,7 @@
               "additionalProperties": {
                 "type": "string"
               },
-              "description": "Maps an input value to the module it requires; a missing module fails ah run before the first step."
+              "description": "Maps an input value to the module it requires; a missing module fails ah workflow run before the first step."
             },
             "session": {
               "type": "array",
