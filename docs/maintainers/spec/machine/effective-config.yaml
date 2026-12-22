@@ -38,7 +38,6 @@ cicd:
     review: {on: label, label: run-review}    # project
     develop: {on: mention}                    # project
 security: {use: gitleaks}                     # project
-docs: {use: vale}                             # local
 stack:
   - dir: .                                    # project
     use: node                                 # project
@@ -58,7 +57,7 @@ checks:
   security.gitleaks/secrets: {on: [implement, ci]}         # project
   cicd.github-actions/ci-shell: {on: [ci]}                 # project
   cicd.github-actions/action-pins: {on: [ci]}              # project
-  docs.vale/prose: {on: implement}                         # local
+  stack.node/lint: {on: implement}                         # local
 workflows:
   develop:
     inputs:                                   # default: workflow develop

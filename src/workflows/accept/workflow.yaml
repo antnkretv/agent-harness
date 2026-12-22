@@ -8,10 +8,10 @@ skill: false                                   # зовет только шаг 
 
 inputs:
   branch: {type: string, description: Task branch}
-  base:   {type: string, default: "", description: Base for the task branch}   # пусто - настройка base
+  base:   {type: string, default: "", layer: project, description: Base for the task branch}   # пусто - настройка base
   issue:  {type: string, default: "", description: Tracker issue key}
   push:   {type: boolean, default: false, description: Push the task branch for testing on another machine}
-  replies: {type: string, default: max, pattern: "^([0-9]+|max)$", description: "Limit of human replies, the accepting reply included"}
+  replies: {type: string, default: max, pattern: "^([0-9]+|max)$", layer: project, description: "Limit of human replies, the accepting reply included"}
 
 outputs:
   change: ${{ .steps.finish.output.change }}   # заголовок и слоты тела PR по всем требованиям; их берут publish и relink workflow develop

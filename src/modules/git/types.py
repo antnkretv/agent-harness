@@ -305,6 +305,7 @@ class CommentOut(TypedDict):
     url: str
 
 
+# сначала снимает remove, затем ставит add: метка из обоих списков дает на хостинге новое событие
 class LabelIn(TypedDict):
     number: int
     add: list[str]
@@ -327,10 +328,12 @@ class SubmitReviewOut(TypedDict):
 class GetReviewIn(TypedDict):
     number: int
     headSha: str
+    after: NotRequired[str]           # id отзыва: он сам и отзывы до него не считаются; пусто - считается любой
 
 
 class GetReviewOut(TypedDict):
-    verdict: Verdict | Literal[""]    # пусто - отзыва на эту голову еще нет
+    id: str                           # пусто - отзыва нет
+    verdict: Verdict | Literal[""]    # пусто - отзыва нет
     body: str
     findings: list[Finding]           # построчные замечания отзыва
 

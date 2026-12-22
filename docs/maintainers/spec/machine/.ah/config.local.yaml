@@ -1,5 +1,5 @@
 # .ah/config.local.yaml - личное для одного проекта, вне git. В режиме project только личное и строже:
-# выключить гейт или шаг, сменить хостинг, трекер, CI, triggers, rounds или проверяющих здесь нельзя - находка doctor и отказ ah workflow run.
+# выключить гейт или шаг, сменить хостинг, трекер, CI, triggers, стек, сканы, проверку текстов, rounds или проверяющих здесь нельзя - находка doctor и отказ ah workflow run.
 schema: 2
 agents: [cursor]                     # добавила ah agents add cursor; вывод: список добавляется к агентам проекта
 roles:
@@ -7,5 +7,4 @@ roles:
 engine:
   limits: {maxIterations: 2}         # строже умолчания 3
 checks:
-  docs.vale/prose: {on: implement}   # дополнительный гейт - можно; вывод: требует docs: vale на этом же слое
-docs: vale
+  stack.node/lint: {on: implement}   # дополнительный гейт подключенного расширения - можно

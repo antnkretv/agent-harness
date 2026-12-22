@@ -51,10 +51,16 @@ def test_hook_outside_a_repository_is_silent(machine, tmp_path):
     assert (result.code, result.out, result.err) == SILENT
 
 
-def test_add_keeps_agents_of_the_project(project):
+def test_add_keeps_agents_of_the_project(project, agent_files):
     assert project.ah("agents", "add", "cursor").code == 0
     shown = project.ah("show", "config").lines()
     assert {"agents.fake.use fake project", "agents.cursor.use cursor local"} <= set(shown)
+
+
+def test_add_lays_out_files_of_the_agent(project, agent_files):
+    result = project.ah("agents", "add", "cursor")
+    assert (result.code, result.err) == (0, "")
+    assert agent_files.read_text(encoding="utf-8").split() == ["agents.fake", "agents.cursor"]
 
 
 def test_add_of_unknown_agent_is_refused(project):

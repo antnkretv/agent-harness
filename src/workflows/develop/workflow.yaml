@@ -12,27 +12,27 @@ inputs:   # задает только человек сообщением или
   issue:    {type: string, default: "", description: Tracker issue key}   # пусто - задача текстом из входа text
   # движок кладет его в контекст запуска, гейты требований цитируют его
   text:     {type: string, default: "", description: Task text from a human message without a key}   # вывод: имя входа
-  base:     {type: string, default: "", description: Base for the task branch and PR}   # пусто - настройка base
+  base:     {type: string, default: "", layer: project, description: Base for the task branch and PR}   # пусто - настройка base
   plan:     {type: string, default: agent, description: Who builds the plan (agent or a methodology name)}
-  tests:    {type: string, default: "", description: Comma-separated test kinds from the tests setting}
+  tests:    {type: string, default: "", layer: project, description: Comma-separated test kinds from the tests setting}
   worktree: {type: boolean, default: false, description: Separate tree/ worktree in the task directory}
   rounds:   {type: string, default: "5", pattern: "^([0-9]+|max)$", layer: project, description: "Review round limit (N, max or 0 for no review)"}
-  parallel: {type: string, default: "0", pattern: "^([0-9]+|max)$", description: "Development subagents on implement and fix (0, N or max)"}
+  parallel: {type: string, default: "0", pattern: "^([0-9]+|max)$", layer: project, description: "Development subagents on implement and fix (0, N or max)"}
   review:   {type: string, default: local, enum: [ci, local], needs: {ci: cicd}, layer: project, description: Where the review round runs}   # вывод: умолчание local - снимок его не называет
   # none - пропуск с записью в журнал
   checks:   {type: string, default: local, enum: [local, ci, none], needs: {ci: cicd}, layer: project, description: "Where final gates run on ready (local, CI job with ah cicd check, or none)"}   # вывод: умолчание
   merge:    {type: string, default: human, enum: [human, agent], layer: project, description: Who merges the PR}
   # local - ветка остается в рабочей копии, branch - push ветки без PR для проверки на другой машине или из облачной сессии
-  accept:   {type: string, default: none, enum: [none, local, branch], session: [local, branch], description: "Acceptance by a human after simplify and before the PR (none, local or branch)"}
-  replies:  {type: string, default: max, pattern: "^([0-9]+|max)$", description: "Limit of human replies in acceptance, the accepting reply included"}
-  skill:    {type: string, default: "", description: Project skill from the registry}
+  accept:   {type: string, default: none, enum: [none, local, branch], session: [local, branch], layer: project, description: "Acceptance by a human after simplify and before the PR (none, local or branch)"}
+  replies:  {type: string, default: max, pattern: "^([0-9]+|max)$", layer: project, description: "Limit of human replies in acceptance, the accepting reply included"}
+  skill:    {type: string, default: "", layer: project, description: Project skill from the registry}
   # Refs - промежуточный PR, задача остается открытой
   link:     {type: string, default: Closes, enum: [Closes, Refs], description: PR link to the issue}   # вывод: вход; diagnose передает Refs
 
 # вывод: разделы settings, gates, events, hooks в workflow.yaml
 settings:
   # ее сверяет develop/findings-in-pr
-  findings:    {type: "enum[same-pr, separate-pr, report, ignore]", default: same-pr, description: Policy for findings outside the task}   # вывод: умолчание
+  findings:    {type: "enum[same-pr, separate-pr, report, ignore]", default: same-pr, layer: project, description: Policy for findings outside the task}   # вывод: умолчание
   mergeMethod: {type: "enum[squash, merge]", default: squash, description: Task PR merge method}
   # виды для --tests: имя вида и запись TestKind из types.py
   tests:       {type: map, default: {}, layer: project, description: Test kinds by name; they run only with --tests on the verify step}

@@ -82,9 +82,10 @@ def _union_problem(value: Any, variants: tuple[Any, ...], path: str) -> str | No
 
 
 def named(name: str, module: str | None) -> Any:
-    """Returns a type by its name from types.py of the module or from the API of a part."""
-    places = [f"modules.{module}.types"] if module is not None else []
-    places += [f"{part.id}.api.types" for part in running().parts.values() if (part.dir / "api" / "types.py").is_file()]
+    """Returns a type by its name from the API of a part or from types.py of the module."""
+    # Общие типы первыми: types.py модуля может импортировать часть, которой в выпуске нет.
+    places = [f"{part.id}.api.types" for part in running().parts.values() if (part.dir / "api" / "types.py").is_file()]
+    places += [f"modules.{module}.types"] if module is not None else []
     for place in places:
         found = importlib.import_module(place)
         if hasattr(found, name):

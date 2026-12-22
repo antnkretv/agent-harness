@@ -12,7 +12,7 @@ from ..refusal import INVALID, NOT_CLEAN, UNAVAILABLE, Refusal
 # Команду исполняет функция cli.py с именем команды: получает Command, возвращает код выхода.
 # Отказ - исключение Refusal(код, текст): ядро печатает его одной строкой в stderr.
 
-__all__ = ["INVALID", "NOT_CLEAN", "UNAVAILABLE", "Command", "Refusal", "finish", "invoke", "parse", "write"]
+__all__ = ["INVALID", "NOT_CLEAN", "UNAVAILABLE", "Command", "Refusal", "finish", "invoke", "parse", "sync", "write"]
 
 
 @dataclass(frozen=True)
@@ -53,6 +53,16 @@ def invoke(action: str, input: Mapping[str, Any]) -> ActionSuccess[Any] | Action
     if result["status"] == "pending":
         raise Refusal(UNAVAILABLE, msg("action_no_result", module.id, action, result["status"]))
     return result
+
+
+# после правки конфига: команда, которая подключила расширение, сразу раскладывает его файлы
+def sync() -> int:
+    """Does what ah sync does and returns its exit code."""
+    from ..cli.output import print_findings
+    from ..config import current
+    from ..install.sync import sync
+
+    return print_findings(sync(current.valid()))
 
 
 def write(value: Any) -> None:

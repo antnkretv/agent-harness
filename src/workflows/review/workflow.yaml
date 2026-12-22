@@ -7,8 +7,8 @@ description: Runs a review round of a change and delivers a verdict
 inputs:
   change: {type: string, default: "", description: PR number}   # пусто - PR ветки задачи
   issue:  {type: string, default: "", description: Issue key for the requirements reviewer}   # пусто - связь из PR
-  review: {type: string, default: local, enum: [ci, local], description: Round in CI by label or locally by subagents}   # вывод: умолчание
-  rounds: {type: string, default: "5", pattern: "^([0-9]+|max)$", description: "Limit of rounds in one run (N or max)"}   # develop передает свой предел: заходы на шаги этого workflow считаются за весь запуск
+  review: {type: string, default: local, enum: [ci, local], layer: project, description: Round in CI by label or locally by subagents}   # вывод: умолчание
+  rounds: {type: string, default: "5", pattern: "^([0-9]+|max)$", layer: project, description: "Limit of rounds in one run (N or max)"}   # develop передает свой предел: заходы на шаги этого workflow считаются за весь запуск
 
 outputs:
   approvedHead: ${{ .steps.prepare.output.headSha }}   # голова, которую одобрили все проверяющие; ее мержит merge-agent workflow develop
@@ -28,16 +28,22 @@ steps:
     with: {number: "${{ .inputs.change }}"}   # пусто - PR текущей ветки
     maxIterations: ${{ .inputs.rounds }}
 
-  - id: request          # вывод: условие; без человека круг ведет сам этот запуск, метка не нужна
+  - id: last-review      # вывод: шаг; отзыв, который был до метки: его дал прошлый круг на той же голове, ответом на новый он не считается
+    if: ${{ .inputs.review == "ci" && .run.attended }}
+    uses: git.get-review
+    with: {number: "${{ .steps.prepare.output.number }}", headSha: "${{ .steps.prepare.output.headSha }}"}
+    maxIterations: ${{ .inputs.rounds }}
+
+  - id: request          # вывод: условие; без человека круг ведет сам этот запуск, метка не нужна. Метка прошлого круга снимается: повторная события не дает
     if: ${{ .inputs.review == "ci" && .run.attended }}
     uses: git.label
-    with: {number: "${{ .steps.prepare.output.number }}", add: [run-review], remove: []}
+    with: {number: "${{ .steps.prepare.output.number }}", add: [run-review], remove: [run-review]}
     maxIterations: ${{ .inputs.rounds }}
 
   - id: wait-ci          # вердикт круга CI - отзыв на PR: каждый ah workflow next спрашивает хостинг; 45 минут, 1 повтор, затем локальный круг
     if: ${{ .inputs.review == "ci" && .run.attended }}
     uses: wait
-    with: {action: git.get-review, input: {number: "${{ .steps.prepare.output.number }}", headSha: "${{ .steps.prepare.output.headSha }}"}, if: "${{ .last.output.verdict != \"\" }}", deadline: 45m}
+    with: {action: git.get-review, input: {number: "${{ .steps.prepare.output.number }}", headSha: "${{ .steps.prepare.output.headSha }}", after: "${{ .steps.last-review.output.id }}"}, if: "${{ .last.output.verdict != \"\" }}", deadline: 45m}
     retry: 1
     maxIterations: ${{ .inputs.rounds }}
     onFailure: round

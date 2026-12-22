@@ -500,7 +500,7 @@
         "action": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$",
-          "description": "Module action that every ah workflow next calls until the condition holds; its output is the output of the step."
+          "description": "Module action that every ah workflow next calls until the condition holds; its output is the output of the step. An error of the action does not fail the step and does not block the run: the step keeps waiting until the deadline and the next call asks again."
         },
         "input": {
           "type": "object",

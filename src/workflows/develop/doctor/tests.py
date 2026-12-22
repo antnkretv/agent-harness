@@ -1,6 +1,7 @@
 """Check of the tests setting: kinds, scenarios, names of environments and tools, programs."""
 
 from collections.abc import Iterator
+from pathlib import PurePosixPath
 
 from core.api import Finding, config, context, data, process
 from core.api.types import DataError
@@ -14,7 +15,9 @@ def _scenarios(directory: str, where: str) -> Iterator[str]:
     # Внешний источник сверяет только роль tester.
     if "://" in directory:
         return
-    files = context.files([f"{directory.strip('/')}/*.yaml"])
+    # Каталог сравнивается как путь: в маске [1] стало бы набором знаков, а ./ и // не совпали бы ни с чем.
+    place = PurePosixPath(directory.strip("/"))
+    files = [name for name in context.files(["**/*.yaml"]) if PurePosixPath(name).parent == place]
     if not files:
         yield msg("scenarios_missing", where, directory)
     for name in files:

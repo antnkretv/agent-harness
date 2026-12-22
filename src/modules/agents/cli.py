@@ -11,6 +11,6 @@ def hook(command: cli.Command) -> int:
 
 
 def add(command: cli.Command) -> int:
-    """Adds an agent extension to the local config."""
+    """Adds an agent extension to the local config and lays out its files."""
     config.add_extension("agents", cli.parse(command)["name"])
-    return 0
+    return cli.sync()

@@ -307,6 +307,24 @@ def project(bare: Project) -> Project:
     return bare
 
 
+# Кода действий в выпуске еще нет, поэтому раскладку пишет заглушка на его месте.
+@pytest.fixture
+def agent_files(project: Project) -> Path:
+    """File the sync action of the agents module writes the enabled extensions to."""
+    laid = project.machine.home / "agent-files"
+    code = project.machine.cache / "kit" / VERSION / "modules" / "agents" / "actions" / "sync.py"
+    code.parent.mkdir(exist_ok=True)
+    code.write_text(textwrap.dedent(f"""\
+        from pathlib import Path
+        from core.api import config
+
+        def sync(input):
+            Path({str(laid)!r}).write_text("\\n".join(config.extensions("agents")), encoding="utf-8")
+            return {{"status": "success", "data": {{"records": [], "findings": []}}}}
+        """), encoding="utf-8")
+    return laid
+
+
 @pytest.fixture
 def in_project(project: Project, monkeypatch: pytest.MonkeyPatch) -> Project:
     """The test process works inside the project: core.api calls see it as the current repository."""

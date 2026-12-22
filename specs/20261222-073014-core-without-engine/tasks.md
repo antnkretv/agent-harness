@@ -68,7 +68,7 @@
 Третий этап #283, как и фаза 10.
 
 - [X] T034 ⭐ (M) [US7] `extensions.layers`, `ask` и `labels` в `src/core/schemas/module.schema.json` и `src/core/schemas/core.schema.json`; `src/core/names.py`, `src/core/config/{effective,edit}.py`, `src/core/install/{setup,sync,checks}.py` и вопросы в `src/core/commands.json` без имен `agents`, `tracker`, `methodology` [FR-026]
-- [X] T035 ⭐ (M) [US7] Поле `silent`: `src/ah.py`, `src/core/cli/__init__.py`, `src/core/cli/modules.py`, загрузка одного модуля; команды `ah agents hook` и `ah agents add` в `src/modules/agents/cli.py` вместо `ah hook` и `ah sync --agent` [FR-028]
+- [X] T035 ⭐ (M) [US7] Поле `silent`: `src/ah.py`, `src/core/cli/__init__.py`, `src/core/cli/modules.py`, загрузка одного модуля; команды `ah agents hook` и `ah agents add` в `src/modules/agents/cli.py` вместо `ah hook` и `ah sync --agent`; `add` сразу раскладывает файлы [FR-028]
 - [X] T036 (L) [US7] `agents`: проверка возможностей и файлов правил вне реестра, раскладка и маски правил в `src/modules/agents/`; из `extension.json` агентов ушли `rewrite`, `session.end`, `compact.before`, имя поля Cursor - из типов движка [FR-032] [FR-035]
 - [X] T037 (M) [US7] `base` в `src/core/schemas/config.schema.json`, `src/core/context/git.py` и `src/core/api/context.py` вместо `git.base`; `CommitFields` в `src/modules/git/types.py`, поле `commit` в `src/engine/schemas/step-report.schema.json` непрозрачное [FR-029] [FR-032]
 - [X] T038 (M) [US7] `cwd` гейта в `src/core/schemas/module.schema.json`, `src/core/gates/gates.py`, `src/modules/stack/extensions/*/extension.json`; `facts` и `step` удалены из схемы; `init` модуля `stack` называет команды долгих тестов находкой [FR-029] [FR-035]
@@ -81,7 +81,7 @@
 ## Phase 10: US7 - workflow и личный слой (P1)
 
 - [X] T044 ⭐ (M) [US7] Настройка `tests` и ее проверка у `develop`: `src/workflows/develop/{workflow.yaml,types.py,doctor/}`, раздел `doctor` в `src/engine/schemas/workflow.schema.json`; `tests.kinds`, `scenario.schema.json`, имена `environments` и `tools` ушли из `src/core/` [FR-032]
-- [X] T045 ⭐ (M) [US7] `layer: project` у входов `rounds`, `review`, `checks`, `merge` и настройки `tests` в `src/workflows/develop/workflow.yaml`, у раздела шагов в `src/engine/schemas/config.schema.json`; сверка по пометке в `src/core/config/effective.py` и `src/core/install/checks.py` [FR-030]
+- [X] T045 ⭐ (M) [US7] `layer: project` у входов и настроек `src/workflows/{develop,review,accept}/workflow.yaml`, от которых зависит исход гейта, у разделов `stack`, `security`, `docs` и настройки `agents.permissions`, у раздела шагов в `src/engine/schemas/config.schema.json`; сверка по пометке в `src/core/config/effective.py` и `src/core/install/checks.py` [FR-030]
 - [X] T046 ⭐ (S) [US7] Предел `rounds` у всех шагов цикла, включая `review`, в `src/workflows/develop/workflow.yaml` и шагов вложенного `src/workflows/review/workflow.yaml`; сценарий пяти кругов в `tests/engine/` [FR-033]
 - [X] T047 (M) [US7] Список требований, события `engine/requirement.*` и поле отчета `added` у движка; объявления убраны из `src/workflows/{develop,accept}/workflow.yaml` [FR-024]
 - [X] T048 ⭐ (L) [US7] Доработка в сессии: из `src/workflows/develop/workflow.yaml` ушли вход `from`, шаги `resume`, `resume-switch`, `state`, шаблон `src/workflows/develop/templates/state.md`; из `src/workflows/accept/workflow.yaml` - ветка открытого PR; из `src/modules/cicd/types.py` - событие `review`; из `src/modules/git/types.py` - `since` у `squash`; ожидание вердикта и мержа спрашивает действие `git` [FR-034]

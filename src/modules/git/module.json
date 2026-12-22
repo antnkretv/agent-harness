@@ -48,7 +48,7 @@
     "comment":        {"in": "CommentIn", "out": "CommentOut", "by": "extension", "description": "Post a comment updated by marker with the agent signature"},
     "label":          {"in": "LabelIn", "out": "Empty", "by": "extension", "description": "Add or remove PR labels"},
     "submit-review":  {"in": "SubmitReviewIn", "out": "SubmitReviewOut", "by": "extension", "description": "Submit a PR review with approval or a change request and line findings"},
-    "get-review":     {"in": "GetReviewIn", "out": "GetReviewOut", "by": "extension", "description": "Read the review of the CI account on the PR head; the verdict is empty until it comes"},
+    "get-review":     {"in": "GetReviewIn", "out": "GetReviewOut", "by": "extension", "description": "Read the last review of the CI account on the PR head, newer than the one in after; the verdict is empty until it comes"},
     "reply-thread":   {"in": "ReplyThreadIn", "out": "CommentOut", "by": "extension", "description": "Reply in a review thread"},
     "resolve-thread": {"in": "ResolveThreadIn", "out": "Empty", "by": "extension", "description": "Resolve a review thread"},
     "review-author":  {"in": "ChangeRef", "out": "ReviewAuthorOut", "by": "extension", "description": "Return who submitted the review"},

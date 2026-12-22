@@ -10,6 +10,7 @@
   "settings": {
     "permissions": {
       "type": "map",
+      "layer": "project",
       "description": "Role permissions in a generic form",
       "default": {
         "developer": {"allow": ["read", "search", "edit", "shell", "subagent"]},
@@ -72,7 +73,7 @@
 
   "commands": {
     "hook": {"usage": "hook <agent> <event>", "silent": true, "description": "Handle an agent hook; outside a run it prints nothing"},
-    "add":  {"usage": "add <name>", "description": "Add an agent extension to the local config"}
+    "add":  {"usage": "add <name>", "description": "Add an agent extension to the local config and lay out its files as ah sync does"}
   },
 
   "doctor": {

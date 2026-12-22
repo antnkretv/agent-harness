@@ -3,6 +3,7 @@
   "description": "Stack app discovery, check commands, file facts and language server",
   "required": false,
   "extensions": {"min": 0},
+  "layer": "project",
   "types": "types.py",
   "capabilities": "StackCapabilities",
 

@@ -28,7 +28,7 @@ def test_spec_machine_and_local_configs_pass_schema(in_project):
         "value": 2, "source": "local", "file": str(in_project.root / ".ah" / "config.local.yaml")}
 
 
-def test_release_without_parts_runs_the_commands_of_the_core_and_modules(project, kit):
+def test_release_without_parts_runs_the_commands_of_the_core_and_modules(project, kit, agent_files):
     release = project.machine.cache / "kit" / kit["version"]
     (release / "kit.json").write_text(json.dumps({**kit, "parts": []}), encoding="utf-8")
     for directory in (*kit["parts"], "workflows"):

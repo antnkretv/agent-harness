@@ -2,7 +2,7 @@
   "id": "methodology",
   "description": "Vendor development processes",
   "required": false,
-  "extensions": {"min": 0, "max": null},
+  "extensions": {"min": 0, "max": null, "layers": "merge"},
   "ask": "Methodology extension",
   "types": "types.py",
   "capabilities": "MethodologyCapabilities",

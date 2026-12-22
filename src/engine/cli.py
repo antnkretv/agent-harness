@@ -10,6 +10,7 @@ from core.refusal import INVALID, UNAVAILABLE, Refusal
 from core.registry.declarations import Owner, running
 
 from .context import rules
+from .doctor.config import input_problem
 from .doctor.input_needs import input_needs
 from .messages import msg
 
@@ -27,7 +28,11 @@ def workflow_run(invocation: Invocation) -> int:
     """Checks what the workflow needs; the release cannot run its steps yet."""
     config = current.valid()
     workflow = _workflow(config.owners, invocation)
-    for problem in (*required_modules(config), *input_needs(config, workflow, dict(invocation.free))):
+    given = dict(invocation.free)
+    if issue := invocation.text("issue"):
+        given["issue"] = issue
+    unfit = (input_problem(workflow, name, value, f"--{name}") for name, value in given.items())
+    for problem in (*required_modules(config), *filter(None, unfit), *input_needs(config, workflow, given)):
         raise Refusal(INVALID, problem)
     return _no_engine(invocation)
 

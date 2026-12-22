@@ -22,6 +22,12 @@ def test_kinds_that_can_run_have_no_findings(project):
     assert not findings(project, {"run": "true", "format": "exit-code"})
 
 
+@pytest.mark.parametrize("directory", ["./tests/sc", "tests//sc", "br[1]"])
+def test_scenario_directory_is_a_path_and_not_a_mask(project, directory):
+    project.write(f"{directory}/login.yaml", json.dumps(GOOD))
+    assert not findings(project, {"agent": {"scenarios": directory}})
+
+
 @pytest.mark.parametrize("kind, text", [
     ({"run": "true"}, "format"),
     ({"run": "true", "format": "junit", "agent": {"scenarios": "scenarios"}}, "agent"),
