@@ -2,7 +2,7 @@
 
 **Input**: [spec.md](spec.md), [plan.md](plan.md)
 
-**Tests**: красные тесты уже в `tests/core/`, задач на тесты нет.
+**Tests**: красные тесты уже в `tests/core/`. Тесты пишет только фаза 7: владелец разрешил их для разделения CLI.
 
 ## Phase 1: Основа
 
@@ -38,6 +38,15 @@
 - [X] T015 (L) [US4] `ah init`, `ah sync`, `ah upgrade` в `src/core/install/` [FR-013] [FR-014] [FR-015]
 - [X] T016 (S) [US4] Адреса выпуска и точки входа кода в `docs/core/README.md` [FR-003] [FR-011]
 
+## Phase 7: US6 - команды по владельцам, CLI модуля в модуле (P1)
+
+- [ ] T017 ⭐ (S) [US6] Имена команд запуска и раздел `commands` модулей в `src/core/commands.json`, `src/core/schemas/`, `src/modules/{cicd,git,tools}/module.json` [FR-019] [FR-020]
+- [ ] T018 ⭐ (M) [US6] Разбор по владельцу, справка и команды запуска отдельным файлом в `src/core/cli/` [FR-004] [FR-019]
+- [ ] T019 ⭐ (M) [US6] Вызов `cli.py`, занятое имя и общие функции в `src/core/cli/modules.py`, `src/core/registry/declarations.py`, `src/core/api/cli.py` [FR-020] [FR-021] [FR-022]
+- [ ] T020 (S) [US6] CLI модулей в `src/modules/{cicd,git,tools}/cli.py` [FR-020] [FR-022]
+- [ ] T021 (S) [US6] Имена команд и сценарии CLI модуля, занятого и старого имени в `tests/core/` [FR-019] [FR-020] [FR-021]
+- [ ] T022 (M) [P] [US6] Старые имена в `src/`, `docs/maintainers/` и диаграммах, решение в `docs/maintainers/adr/0001-parts-and-boundaries.md` и `docs/maintainers/adr/0002-module-contract.md`, команда модуля в `docs/core/README.md` [FR-019] [FR-020]
+
 ## Dependencies & Execution Order
 
-Phase 1 блокирует остальное. T009 ждет T007. T013-T015 ждут T008 и T009.
+Phase 1 блокирует остальное. T009 ждет T007. T013-T015 ждут T008 и T009. Фаза 7 идет после остальных: T018 и T019 ждут T017, T020 и T021 ждут T019.
