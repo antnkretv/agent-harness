@@ -2,7 +2,7 @@
 
 import re
 import sys
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Container, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -17,7 +17,6 @@ from ..context.git import files, git
 from ..context.masks import matching
 from ..lib import yaml
 from ..messages import msg
-from ..names import AGENTS
 from ..refusal import INVALID, UNAVAILABLE, Refusal
 from ..registry.calls import invoke
 from ..registry.declarations import Extension, Module, Registry
@@ -76,7 +75,7 @@ def _host(origin: str) -> str:
 
 
 def _detected(project: Project, registry: Registry, mode: InstallMode, origin: str,
-              asked: set[str]) -> Iterator[Extension]:
+              asked: Container[str]) -> Iterator[Extension]:
     """Returns extensions whose product is seen in the origin address or in the files."""
     known = files(project.workdir)
     for module in registry.release.modules.values():
@@ -104,7 +103,7 @@ def _from_presets(registry: Registry, mode: InstallMode, preset: str) -> Iterato
 
 
 def _section(names: Sequence[str], module: Module) -> Any:
-    return names[0] if module.single or (len(names) == 1 and module.id != AGENTS) else list(names)
+    return names[0] if module.single or (len(names) == 1 and not module.merges) else list(names)
 
 
 def _module_questions(project: Project, draft: dict[str, Any], chosen: Sequence[Extension], answers: _Answers,
@@ -215,13 +214,13 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
     replies: dict[str, str] = {}
     chosen: list[Extension] = []
     for key, question in questions.items():
-        module = modules.get(question.get("module", ""))
-        options = question.get("options", [])
-        if module:
-            options = [*registry.available(module), *([NONE] if question.get("default") == NONE else [])]
-        replies[key] = answers.ask(key, question["text"], options, question.get("default"))
-        if module and replies[key] != NONE:
-            chosen.append(registry.extension(module, replies[key]))
+        replies[key] = answers.ask(key, question["text"], question.get("options", []), question.get("default"))
+    asked = {name: module for name, module in modules.items() if "ask" in module.data}
+    for name, module in asked.items():
+        others = [] if module.data.get("required") else [NONE]
+        reply = answers.ask(name, module.data["ask"], [*registry.available(module), *others], next(iter(others), None))
+        if reply != NONE:
+            chosen.append(registry.extension(module, reply))
     mode: InstallMode = "local" if replies["mode"] == "local" else "project"
     if mode == "project" and project.is_local():
         raise Refusal(INVALID, msg("init_mode_local", project.exclude_file))
@@ -231,7 +230,6 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
     answers.refuse([key for key in answers.given
                     if key not in answers.used and key.partition(".")[0] not in modules])
     origin = (git(project.workdir, "remote", "get-url", "origin") or "").strip()
-    asked = {question["module"] for question in questions.values() if "module" in question}
     for extension in (*_detected(project, registry, mode, origin, asked),
                       *_from_presets(registry, mode, replies["preset"])):
         if extension.id not in {item.id for item in chosen}:

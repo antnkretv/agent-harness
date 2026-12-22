@@ -12,7 +12,6 @@ from ..api.types import InstallMode, Sourced, ValueSource
 from ..lib import yaml
 from ..lib.json_schema import describe, member_schemas
 from ..messages import msg
-from ..names import AGENTS
 from ..refusal import INVALID, Refusal
 from ..registry.declarations import Extension, Module, Owner, Registry
 from ..registry.typecheck import problem, short
@@ -293,10 +292,10 @@ class Config:
             else:
                 items = [(None, item) for item in (section if isinstance(section, list) else [section])]
             before = dict(table)
-            if not named and module.id != AGENTS:
+            if not named and not module.merges:
                 table.clear()
             for index, entry in enumerate(self._entries(module, layer, items)):
-                key = entry.prefix or ((entry.extension.id,) if module.single or module.id == AGENTS else (str(index),))
+                key = entry.prefix or ((entry.extension.id,) if module.single or module.merges else (str(index),))
                 old = before.get(key)
                 if old and old.extension.id == entry.extension.id and (key != (str(index),)):
                     entry.parts[:0] = old.parts

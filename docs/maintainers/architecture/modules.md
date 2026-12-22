@@ -291,7 +291,7 @@ agent-harness/                     ветка v2
         module.json                контракт, объявления команд CLI, настройки, сколько расширений включает проект
         types.py                   типы входа и выхода действий, Protocol расширения
         cli.py                     команды CLI модуля: функция на команду, есть у модуля с командами
-        steps/  gates/  hooks/  doctor/   общий код модуля: один файл на действие, гейт, правило хука, проверку doctor
+        actions/  gates/  hooks/  doctor/   общий код модуля: один файл на действие, гейт, правило хука, проверку doctor
         servers/                   код серверов MCP модуля, если есть
         prompts/  templates/  rules/  skills/  agents/   тексты; agents/ - субагенты в общей форме у модуля agents
         extensions/

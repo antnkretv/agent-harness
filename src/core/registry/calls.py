@@ -84,7 +84,7 @@ def _run_process(config: Config, extension: Extension, request: Mapping[str, Any
 def _run_code(owner: Owner, action: str, data: Mapping[str, Any]) -> Any:
     name = action.replace("-", "_")
     run = getattr(code.package(owner), name) if isinstance(owner, Extension) else \
-        code.function(owner, "steps", action, name)
+        code.function(owner, "actions", action, name)
     return run(data)
 
 

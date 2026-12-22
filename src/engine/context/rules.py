@@ -2,7 +2,7 @@
 
 import hashlib
 from collections.abc import Iterator, Mapping
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any
 
 from core.config.effective import Config
@@ -10,14 +10,9 @@ from core.context import git
 from core.context.masks import matching
 from core.lib import yaml
 from core.lib.json_schema import describe
-from core.names import AGENTS
 from core.refusal import INVALID, Refusal
 
 from ..messages import msg
-
-OWN_PREFIX = "ah-"
-"""Prefix of files the kit itself puts into agent directories."""
-
 
 def read(config: Config) -> dict[str, Any] | None:
     """Returns the registry; None when the project has none."""
@@ -35,18 +30,12 @@ def read(config: Config) -> dict[str, Any] | None:
     return registry
 
 
-def _agent_masks(config: Config) -> Iterator[str]:
-    """Globs of rules and skills in directories the enabled agents read."""
-    for extension in config.of(AGENTS):
-        capabilities: Mapping[str, Any] = extension.data.get("capabilities", {})
-        dirs, formats = capabilities.get("dirs", {}), capabilities.get("formats", {})
-        rule, skill = formats.get("rule", {}).get("file"), formats.get("skill", {}).get("file")
-        roots = [".agents/"] if dirs.get("readsAgentsDir") else []
-        if rule:
-            yield from (f"{root}rules/**/{rule}" for root in [*roots, *filter(None, [dirs.get("native")])])
-        if skill:
-            yield from (f"{root}*/{skill}" for root in [*(f"{r}skills/" for r in roots),
-                                                       *filter(None, [dirs.get("skills")])])
+def listed(registry: Mapping[str, Any]) -> Iterator[tuple[Mapping[str, Any], str]]:
+    """Returns every path or mask of the registry with its entry."""
+    for section in ("rules", "knowledge", "skills"):
+        for entry in registry.get(section, []):
+            for path in entry["path"] if isinstance(entry["path"], list) else [entry["path"]]:
+                yield entry, path
 
 
 def drift(config: Config) -> Iterator[tuple[str, str]]:
@@ -58,21 +47,13 @@ def drift(config: Config) -> Iterator[tuple[str, str]]:
     base = git.base_branch(config)
     ref = next(iter(git.base_refs(workdir, base)), "HEAD")
     files = git.files(workdir)
-    listed = set()
-    for entry in (item for section in ("rules", "knowledge", "skills") for item in registry.get(section, [])):
-        paths = entry["path"] if isinstance(entry["path"], list) else [entry["path"]]
-        for path in paths:
-            listed.add(path)
-            if any(char in path for char in "*?{["):
-                if not matching(files, [path]):
-                    yield path, msg("rule_path_empty", entry["id"])
-                continue
-            content = git.read_at(workdir, ref, path)
-            if content is None:
-                yield path, msg("rule_not_in_base", entry["id"], base)
-            elif "hash" in entry and not hashlib.sha256(content).hexdigest().startswith(entry["hash"]):
-                yield path, msg("rule_hash_differs", entry["id"])
-    for path in matching(files, _agent_masks(config)):
-        own = any(part.startswith(OWN_PREFIX) for part in PurePosixPath(path).parts[-2:])
-        if path not in listed and not own:
-            yield path, msg("rule_unregistered")
+    for entry, path in listed(registry):
+        if any(char in path for char in "*?{["):
+            if not matching(files, [path]):
+                yield path, msg("rule_path_empty", entry["id"])
+            continue
+        content = git.read_at(workdir, ref, path)
+        if content is None:
+            yield path, msg("rule_not_in_base", entry["id"], base)
+        elif "hash" in entry and not hashlib.sha256(content).hexdigest().startswith(entry["hash"]):
+            yield path, msg("rule_hash_differs", entry["id"])

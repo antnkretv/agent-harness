@@ -23,15 +23,13 @@
       "sessionField": "conversation_id",
       "events": {
         "session.start":  ["sessionStart"],
-        "session.end":    ["sessionEnd"],
         "prompt.submit":  ["beforeSubmitPrompt"],
         "tool.before":    ["beforeShellExecution", "beforeMCPExecution"],
         "tool.after":     ["afterShellExecution", "afterMCPExecution", "afterFileEdit"],
         "file.read":      ["beforeReadFile"],
         "stop":           ["stop"],
         "subagent.start": ["subagentStart"],
-        "subagent.stop":  ["subagentStop"],
-        "compact.before": ["preCompact"]
+        "subagent.stop":  ["subagentStop"]
       },
       "decisions": {
         "prompt.submit": ["allow", "deny"],

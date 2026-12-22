@@ -39,7 +39,7 @@ def _source() -> str:
 
 @contextmanager
 def _open(url: str) -> Iterator[IO[bytes]]:
-    # Импорт HTTP занимает десятую часть времени ah hook, а нужен только загрузке.
+    # Импорт HTTP занимает десятую часть времени ah agents hook, а нужен только загрузке.
     import http.client
     import urllib.request
 

@@ -65,3 +65,21 @@ def effective() -> Mapping[str, Sourced]:
 
     with raised_as(ConfigError):
         return current.valid().with_owners().effective()
+
+
+# в порядке конфига; ключ - id расширения
+def extensions(module: str) -> dict[str, Mapping[str, Any]]:
+    """Returns declarations of enabled extensions of a module."""
+    from ..config import current
+
+    with raised_as(ConfigError):
+        return {extension.id: extension.data for extension in current.valid().of(module)}
+
+
+# у модуля с extensions.layers: merge; подключенное расширение второй раз не пишется
+def add_extension(module: str, name: str) -> None:
+    """Adds an extension of a module to the local layer of the config."""
+    from ..config import current, edit
+
+    with raised_as(ConfigError):
+        edit.add_extension(current.valid(), module, name)

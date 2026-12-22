@@ -4,7 +4,7 @@ import itertools
 import os
 import signal
 import sys
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any
 
 from ..api.types import ApiError, ConfigError, SecretMissing, TemplateMissing
@@ -58,8 +58,8 @@ def _dispatch(args: Sequence[str]) -> int:
     return modules.run(owner, name, names[name], rest)
 
 
-def main(args: Sequence[str]) -> int:
-    """Runs a command and returns its exit code; a refusal is one stderr line."""
+def main(args: Sequence[str], silent: Callable[[], bool] = lambda: False) -> int:
+    """Runs a command and returns its exit code; a refusal is one stderr line, or nothing when silent says so."""
     # Без обработчика отмена завершает только ah, а команда гейта в своей группе работает дальше.
     signal.signal(signal.SIGTERM, lambda number, _: sys.exit(128 + number))
     try:
@@ -78,8 +78,7 @@ def main(args: Sequence[str]) -> int:
         code, text = INVALID, str(error)
     except (ApiError, OSError) as error:
         code, text = UNAVAILABLE, str(error)
-    # Хук не мешает агенту: отказ ядра не блокирует его инструменты.
-    if list(args[:1]) == ["hook"]:
+    if silent():
         return 0
     try:
         text = hide(text)

@@ -5,7 +5,6 @@
   "layers":           {"description": "Every setting is in a layer allowed to set it"},
   "mode":             {"description": "Enabled modules work in the install mode from .git/info/exclude"},
   "required-modules": {"description": "Required slots are filled and extension counts are within limits"},
-  "capabilities":     {"description": "Agent extensions have the capabilities enabled gates need"},
   "requires":         {"description": "Every action in requires of enabled modules and extensions is available"},
   "preset-gates":     {"description": "Preset gates added by a kit upgrade are offered for enabling"},
   "gate-coverage":    {"description": "Every gate covers some files"},

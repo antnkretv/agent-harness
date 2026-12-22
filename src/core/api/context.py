@@ -1,6 +1,6 @@
 """Changes of the working copy and project texts."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 from .types import ApiError, ConfigError, TemplateMissing
 from ..messages import msg
@@ -18,6 +18,17 @@ def diff(base: str | None = None) -> list[str]:
     with raised_as(ApiError):
         workdir = current.project().workdir
         return git.changed(workdir, git.branch_point(workdir, base))
+
+
+# без файлов, которые git не отслеживает по .gitignore
+def files(masks: Iterable[str]) -> list[str]:
+    """Returns files of the working copy that match path masks."""
+    from ..config import current
+    from ..context import git
+    from ..context.masks import matching
+
+    with raised_as(ApiError):
+        return matching(git.files(current.project().workdir), masks)
 
 
 # name - <владелец>/<имя>; порядок поиска: проект, методология, расширение, модуль, владелец части, часть; нет - TemplateMissing

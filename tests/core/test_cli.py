@@ -4,10 +4,8 @@ import pytest
 
 from tests.conftest import COMMANDS, MODULE_CLI
 
-# ah hook never refuses (output.hook), so it is left out of the invalid invocation tests.
 
-
-@pytest.mark.parametrize("command", sorted(c for c in COMMANDS if c != "hook"))
+@pytest.mark.parametrize("command", sorted(COMMANDS))
 def test_unknown_option_is_invalid_invocation(project, command):
     assert project.ah(*command.split(), "--no-such-option").refused(2)
 
@@ -18,8 +16,8 @@ def test_unknown_command_is_invalid_invocation(project, command):
     assert project.ah(*command.split()).refused(2)
 
 
-@pytest.mark.parametrize("command", sorted(c for c, d in COMMANDS.items() if c != "hook"
-                                           and any(a.get("required") for a in d.get("args", {}).values())))
+@pytest.mark.parametrize("command", sorted(c for c, d in COMMANDS.items()
+                                           if any(a.get("required") for a in d.get("args", {}).values())))
 def test_missing_required_argument_is_invalid_invocation(project, command):
     assert project.ah(*command.split(), *(["1"] if command.startswith("workflow requirement") else [])).refused(2)
 

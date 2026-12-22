@@ -23,19 +23,17 @@
       "sessionField": "session_id",
       "events": {
         "session.start":  ["SessionStart"],
-        "session.end":    ["SessionEnd"],
         "prompt.submit":  ["UserPromptSubmit"],
         "tool.before":    ["PreToolUse"],
         "tool.after":     ["PostToolUse"],
         "file.read":      ["PostToolUse"],
         "stop":           ["Stop"],
         "subagent.start": ["SubagentStart"],
-        "subagent.stop":  ["SubagentStop"],
-        "compact.before": ["PreCompact"]
+        "subagent.stop":  ["SubagentStop"]
       },
       "decisions": {
         "prompt.submit": ["allow", "deny", "context"],
-        "tool.before":   ["allow", "deny", "rewrite", "context"],
+        "tool.before":   ["allow", "deny", "context"],
         "tool.after":    ["allow", "context"],
         "stop":          ["allow", "continue"],
         "subagent.stop": ["allow", "continue"]

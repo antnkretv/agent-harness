@@ -35,7 +35,7 @@
         },
         "questions": {
           "type": "object",
-          "description": "Core questions of ah init by id; settings with ask come as <owner>.<name>, module questions from their init action as <module>.<question>.",
+          "description": "Core questions of ah init by id; a module with ask is asked under its name, settings with ask as <owner>.<name>, questions of an init action as <module>.<question>.",
           "propertyNames": {"pattern": "^[a-z][a-z0-9-]*$"},
           "additionalProperties": {"$ref": "#/$defs/question"}
         },
@@ -49,7 +49,6 @@
       "properties": {
         "text": {"type": "string"},
         "options": {"type": "array", "items": {"type": "string"}, "minItems": 1, "uniqueItems": true},
-        "module": {"type": "string", "description": "The answer is an extension name of this module; none is allowed only when the default is none."},
         "default": {"type": "string", "description": "Answer without a terminal and without --answer; no default means the answer is required."}
       }
     },

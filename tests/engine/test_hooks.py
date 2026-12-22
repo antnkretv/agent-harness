@@ -1,12 +1,12 @@
-"""Hook rules of engine/hooks.json and extension hook rules through ah hook with the fake agent."""
+"""Hook rules of engine/hooks.json and extension hook rules through ah agents hook with the fake agent."""
 
 import json
 
 
 def hook(project, event, session="s1"):
-    """Sends a common hook event through ah hook fake <event>; agents.fake passes the common form through."""
+    """Sends a common hook event through ah agents hook fake <event>; agents.fake passes the common form through."""
     payload = {"agent": "fake", "session": session, **event}
-    result = project.ah("hook", "fake", event["event"], input=json.dumps(payload))
+    result = project.ah("agents", "hook", "fake", event["event"], input=json.dumps(payload))
     assert result.code == 0, result.err
     return json.loads(result.out) if result.out.strip() else None
 
@@ -52,7 +52,7 @@ def test_tool_after_before_the_run_does_not_bind(flow):
 def test_hook_with_bad_arguments_in_a_run_is_silent(flow):
     bound(flow)
     for args in ([], ["no-such-agent", "stop"], ["fake", "no-such-event"]):
-        result = flow.ah("hook", *args, input=json.dumps({"agent": "fake", "session": "s1", "event": "stop"}))
+        result = flow.ah("agents", "hook", *args, input=json.dumps({"agent": "fake", "session": "s1", "event": "stop"}))
         assert (result.code, result.out) == (0, "")
 
 
@@ -66,7 +66,7 @@ def test_stop_continue_keeps_session_on_step_task(flow):
 
 def test_stop_for_other_session_is_allowed(flow):
     bound(flow)
-    result = flow.ah("hook", "fake", "stop", input=json.dumps({"agent": "fake", "session": "other", "event": "stop"}))
+    result = flow.ah("agents", "hook", "fake", "stop", input=json.dumps({"agent": "fake", "session": "other", "event": "stop"}))
     assert (result.code, result.out) == (0, "")
     assert not flow.events("engine/hook.continued")
 

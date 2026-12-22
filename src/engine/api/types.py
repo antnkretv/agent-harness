@@ -369,7 +369,7 @@ class AgentSubagent(TypedDict):
 # --- hooks ---
 
 # Расширение agents.* переводит формат агента в эти типы.
-# Правила хуков действуют только внутри запуска: вне его ah hook завершается с кодом 0 и пустым выводом.
+# Правила хуков действуют только внутри запуска: вне его ah agents hook завершается с кодом 0 и пустым выводом.
 # Исключение - вход в запуск: run-inputs разбирает сообщение со скиллом запуска до ah workflow run, session-bind
 # привязывает сессию ее первым tool.after после engine/run.started или engine/run.resumed от ah workflow run.
 
@@ -387,7 +387,7 @@ Decision = Literal["allow", "deny", "context", "continue"]
 
 class _HookInBase(TypedDict):
     agent: str                             # расширение агента
-    session: str                           # идентификатор сессии, у Cursor conversation_id
+    session: str                           # идентификатор сессии агента
 
 
 class SessionHookIn(_HookInBase):

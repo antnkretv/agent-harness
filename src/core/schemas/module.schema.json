@@ -41,8 +41,28 @@
           ],
           "minimum": 1,
           "description": "null means no limit."
+        },
+        "layers": {
+          "enum": [
+            "replace",
+            "merge"
+          ],
+          "default": "replace",
+          "description": "What a config layer does to the list of extensions of the previous one; merge adds to it."
         }
       }
+    },
+    "ask": {
+      "type": "string",
+      "description": "Question of ah init about the extension to enable, its key is the module name; none is an answer unless the module is required."
+    },
+    "labels": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/name"
+      },
+      "uniqueItems": true,
+      "description": "Labels the module adds to the field on of checks."
     },
     "layer": {
       "enum": [
@@ -250,6 +270,11 @@
           "type": "string",
           "pattern": "^[a-z]",
           "description": "Command name and arguments without ah and the module name: the core adds them."
+        },
+        "silent": {
+          "type": "boolean",
+          "default": false,
+          "description": "A refusal prints nothing and exits with 0; whether the module is enabled is checked by the first action the command calls."
         },
         "description": {
           "type": "string"

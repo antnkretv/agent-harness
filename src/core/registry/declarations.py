@@ -2,6 +2,7 @@
 
 import importlib
 import json
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import cached_property, lru_cache
@@ -14,6 +15,7 @@ from ..messages import msg
 from ..refusal import INVALID, Refusal, damaged
 
 ALL_MODES = ["local", "project"]
+_NAME = r"[a-z][a-z0-9-]*"
 
 
 @dataclass(frozen=True)
@@ -64,6 +66,11 @@ class Module(Owner):
     def is_map(self) -> bool:
         """Tells whether the project names the keys of the section."""
         return "*" in self.settings
+
+    @property
+    def merges(self) -> bool:
+        """Tells whether config layers add to the list of extensions instead of replacing it."""
+        return bool(self.data["extensions"].get("layers") == "merge")
 
     def works_in(self, mode: str) -> bool:
         return mode in self.data.get("modes", ALL_MODES)
@@ -147,19 +154,20 @@ class Release:
         return found
 
     def commanded(self, word: str) -> Owner | None:
-        """Returns the part or the module whose commands start with a word."""
-        # Хук стартует на каждое событие агента: команда части находится без объявлений следующих частей и модулей.
-        for part in self.parts.values():
-            if any(name.partition(" ")[0] == word for name in part.data["commands"]):
-                return part
-        return self.modules.get(word)
+        """Returns the module or the part whose commands start with a word."""
+        # Хук стартует на каждое событие агента: команде нужно объявление одного владельца.
+        if re.fullmatch(_NAME, word) and (self.dir / "modules" / word / "module.json").is_file():
+            return self._module(word)
+        return next((part for part in self.parts.values()
+                     if any(name.partition(" ")[0] == word for name in part.data["commands"])), None)
+
+    def _module(self, name: str) -> Module:
+        return Module(name, "module", self.dir / "modules" / name, self.declaration(f"modules/{name}/module.json", "module"))
 
     @cached_property
     def modules(self) -> dict[str, Module]:
         """Modules by id."""
-        found = {path.parent.name: Module(path.parent.name, "module", path.parent, self.declaration(
-            path.relative_to(self.dir).as_posix(), "module"))
-            for path in sorted(self.dir.glob("modules/*/module.json"))}
+        found = {path.parent.name: self._module(path.parent.name) for path in sorted(self.dir.glob("modules/*/module.json"))}
         taken = next((name for name in found if name in self.first_words), None)
         if taken:
             raise damaged(self.dir, f"modules/{taken}/module.json",

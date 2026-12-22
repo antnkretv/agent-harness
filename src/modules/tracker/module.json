@@ -3,6 +3,7 @@
   "description": "Read, comment, transition and link tracker issues to PRs",
   "required": false,
   "extensions": {"min": 0, "max": 1},
+  "ask": "Tracker extension",
   "layer": "project",
   "types": "types.py",
 

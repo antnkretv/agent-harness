@@ -4,27 +4,17 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from ..api.types import Finding, SyncIn, SyncRecord
-from ..config import edit, machine
+from ..config import machine
 from ..config.effective import Config
 from ..config.project import read_lock, write_lock
 from ..journal.machine import save_sync, synced
 from ..messages import msg
-from ..names import AGENTS
 from ..refusal import UNAVAILABLE, Refusal
 from ..registry.calls import invoke, providers
 from ..registry.declarations import Owner
 from . import release
 from .checks import finding
 from .eject import diff, ejected_owners, owner_files
-
-
-def add_agent(config: Config, name: str) -> None:
-    """Adds an agent extension to the local layer."""
-    config.registry.extension(config.registry.release.modules[AGENTS], name)
-    if any(extension.name == name for extension in config.of(AGENTS)):
-        return
-    section = config.layer("local").get(AGENTS, [])
-    edit.save(config.project.local_file, [AGENTS], [*(section if isinstance(section, list) else [section]), name])
 
 
 def _implementers(config: Config, action: str) -> Iterator[Owner]:

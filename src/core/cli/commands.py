@@ -125,9 +125,6 @@ def _init(invocation: Invocation) -> int:
 
 
 def _sync(invocation: Invocation) -> int:
-    agent = invocation.text("agent")
-    if agent:
-        sync.add_agent(current.valid(), agent)
     return print_findings(sync.sync(current.valid(), remove=invocation.flag("remove")))
 
 
@@ -140,6 +137,5 @@ def _upgrade(invocation: Invocation) -> int:
 
 HANDLERS: Mapping[str, Callable[[Invocation], int]] = {
     "gate": _gate, "call": _call, "show": _show, "eject": _eject, "config set": _config_set,
-    "hook": lambda invocation: 0,
     "doctor": _doctor, "init": _init, "sync": _sync, "upgrade": _upgrade,
 }

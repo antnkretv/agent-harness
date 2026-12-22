@@ -2,7 +2,8 @@
   "id": "agents",
   "description": "Agent hooks, tasks, step reports, headless CI mode, ah-* file layout and parallel",
   "required": true,
-  "extensions": {"min": 1},
+  "extensions": {"min": 1, "layers": "merge"},
+  "ask": "Agent extension",
   "types": "types.py",
   "capabilities": "Capabilities",
 
@@ -69,8 +70,15 @@
     "parallel-limit": {"event": "subagent.start", "description": "Deny subagents beyond the parallel limit"}
   },
 
+  "commands": {
+    "hook": {"usage": "hook <agent> <event>", "silent": true, "description": "Handle an agent hook; outside a run it prints nothing"},
+    "add":  {"usage": "add <name>", "description": "Add an agent extension to the local config"}
+  },
+
   "doctor": {
+    "capabilities":      {"description": "Enabled agents send the hook events that gates need"},
     "machine":           {"description": "ah-* files and hook entries are installed and the agent version is supported"},
+    "rules-unregistered": {"description": "Rules and skills in directories the selected agents read are in the registry"},
     "rules-unreachable": {"description": "Project rules and skills are in a directory the selected agents read"}
   }
 }

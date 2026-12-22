@@ -96,6 +96,19 @@ def enabled(config: Config) -> list[Gate]:
     return [gate for name, entry in config.checks().items() if entry != "off" and (gate := find(config, name))]
 
 
+def sound(config: Config, names: Iterable[str]) -> list[Gate]:
+    """Returns gates by id; a broken owner and a wrong checks entry are findings of core/config."""
+    broken = config.owners.keys() - {owner.id for owner in config.sound_owners()}
+    return [gate for name in names if name.partition("/")[0] not in broken
+            and (gate := find(config, name)) and not gate.problem()]
+
+
+def working(config: Config) -> list[Gate]:
+    """Returns gates turned on by checks entries and gates that work without one."""
+    checks = config.checks()
+    return sound(config, dict.fromkeys(name for name in (*config.always(), *checks) if checks.get(name) != "off"))
+
+
 def commands(config: Config, gate: Gate) -> list[tuple[str, Path]]:
     """Returns the commands of a gate with their directories: one per enabled app of a settings command."""
     workdir = config.project.workdir

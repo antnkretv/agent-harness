@@ -19,7 +19,7 @@ from ..gates import gates
 from ..lib import yaml
 from ..lib.json_schema import describe
 from ..messages import msg
-from ..names import AGENTS, ENVIRONMENTS, TOOLS
+from ..names import ENVIRONMENTS, TOOLS
 from ..refusal import Refusal
 from ..registry import calls
 from ..registry.declarations import Owner
@@ -157,33 +157,8 @@ def _requires(config: Config) -> Iterator[str]:
                 yield msg("requires_action", owner.id, action)
 
 
-def _sound(config: Config, names: Iterable[str]) -> list[gates.Gate]:
-    """Returns gates by id; a broken owner and a wrong checks entry are findings of core/config."""
-    broken = config.owners.keys() - {owner.id for owner in config.sound_owners()}
-    return [gate for name in names if name.partition("/")[0] not in broken
-            and (gate := gates.find(config, name)) and not gate.problem()]
-
-
 def _enabled(config: Config) -> list[gates.Gate]:
-    return _sound(config, (name for name, entry in config.checks().items() if entry != "off"))
-
-
-def _accepted(config: Config) -> Iterable[gates.Gate]:
-    """Returns gates that work without a checks entry and gates turned on in the config."""
-    turned_off = {name for name, entry in config.checks().items() if entry == "off"}
-    found = _sound(config, (name for name in config.always() if name not in turned_off))
-    return {gate.id: gate for gate in [*found, *_enabled(config)]}.values()
-
-
-def _capabilities(config: Config) -> Iterator[str]:
-    needed = [gate for gate in _accepted(config) if gate.spec.get("requires")]
-    for agent in config.of(AGENTS):
-        events = agent.data.get("capabilities", {}).get("hooks", {}).get("events", {})
-        for gate in needed:
-            missing = [event for event in gate.spec["requires"] if event not in events]
-            fallback = any(source in events or source in agent.actions for source in gate.spec.get("fallback", []))
-            if missing and not fallback:
-                yield msg("gate_skipped", gate.id, agent.id, ", ".join(missing))
+    return gates.sound(config, (name for name, entry in config.checks().items() if entry != "off"))
 
 
 # --- гейты ---
@@ -277,7 +252,7 @@ def _secrets(config: Config) -> Iterator[Finding]:
 
 CHECKS: dict[str, Check] = {
     "version": _version, "lock": _lock, "config": _config, "layers": _layers, "mode": _mode,
-    "required-modules": required_modules, "capabilities": _capabilities, "requires": _requires,
+    "required-modules": required_modules, "requires": _requires,
     "preset-gates": _preset_gates, "gate-coverage": _gate_coverage, "baseline-format": _baseline_format,
     "gate-tools": _gate_tools, "ejected": _ejected, "secrets": _secrets,
 }

@@ -67,9 +67,9 @@
 
 Третий этап #283, как и фаза 10.
 
-- [ ] T034 ⭐ (M) [US7] `extensions.layers`, `ask` и `labels` в `src/core/schemas/module.schema.json` и `src/core/schemas/core.schema.json`; `src/core/names.py`, `src/core/config/{effective,edit}.py`, `src/core/install/{setup,sync,checks}.py` и вопросы в `src/core/commands.json` без имен `agents`, `tracker`, `methodology` [FR-026]
-- [ ] T035 ⭐ (M) [US7] Поле `silent`: `src/ah.py`, `src/core/cli/__init__.py`, `src/core/cli/modules.py`, загрузка одного модуля; команды `ah agents hook` и `ah agents add` в `src/modules/agents/cli.py` вместо `ah hook` и `ah sync --agent` [FR-028]
-- [ ] T036 (L) [US7] `agents`: проверка возможностей и файлов правил вне реестра, раскладка и маски правил в `src/modules/agents/`; из `extension.json` агентов ушли `rewrite`, `session.end`, `compact.before`, имя поля Cursor - из типов движка [FR-032] [FR-035]
+- [X] T034 ⭐ (M) [US7] `extensions.layers`, `ask` и `labels` в `src/core/schemas/module.schema.json` и `src/core/schemas/core.schema.json`; `src/core/names.py`, `src/core/config/{effective,edit}.py`, `src/core/install/{setup,sync,checks}.py` и вопросы в `src/core/commands.json` без имен `agents`, `tracker`, `methodology` [FR-026]
+- [X] T035 ⭐ (M) [US7] Поле `silent`: `src/ah.py`, `src/core/cli/__init__.py`, `src/core/cli/modules.py`, загрузка одного модуля; команды `ah agents hook` и `ah agents add` в `src/modules/agents/cli.py` вместо `ah hook` и `ah sync --agent` [FR-028]
+- [X] T036 (L) [US7] `agents`: проверка возможностей и файлов правил вне реестра, раскладка и маски правил в `src/modules/agents/`; из `extension.json` агентов ушли `rewrite`, `session.end`, `compact.before`, имя поля Cursor - из типов движка [FR-032] [FR-035]
 - [ ] T037 (M) [US7] `base` в `src/core/schemas/config.schema.json`, `src/core/context/git.py` и `src/core/api/context.py` вместо `git.base`; `CommitFields` в `src/modules/git/types.py`, поле `commit` в `src/engine/schemas/step-report.schema.json` непрозрачное [FR-029] [FR-032]
 - [ ] T038 (M) [US7] `cwd` гейта в `src/core/schemas/module.schema.json`, `src/core/gates/gates.py`, `src/modules/stack/extensions/*/extension.json`; `facts` и `step` удалены из схемы; `init` модуля `stack` называет команды долгих тестов находкой [FR-029] [FR-035]
 - [ ] T039 (M) [US7] Метки `on` вместо `ci`: `src/core/api/gates.py`, `src/core/gates/gates.py`, `src/core/install/setup.py`, `src/core/schemas/config.schema.json`, `labels` в `src/modules/cicd/module.json`, проверка неизвестной метки в `src/core/install/checks.py` [FR-027]

@@ -3,6 +3,7 @@
   "description": "Vendor development processes",
   "required": false,
   "extensions": {"min": 0, "max": null},
+  "ask": "Methodology extension",
   "types": "types.py",
   "capabilities": "MethodologyCapabilities",
   "settings": {},

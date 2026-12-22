@@ -1,6 +1,7 @@
 """Entry point ah: finds the release pinned by the project and hands the command over to it."""
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -22,8 +23,22 @@ def _hand_over(release: Path, args: list[str]) -> int:
     sys.path[:] = [str(release), *(path for path in sys.path if path != str(OWN))]
     from core import cli
 
-    code: int = cli.main(args)
+    code: int = cli.main(args, lambda: _silent(args))
     return code
+
+
+def _silent(args: list[str]) -> bool:
+    """Tells whether a module of the launcher package asks to hide refusals of the command."""
+    word = args[0] if args else ""
+    if not re.fullmatch(r"[a-z][a-z0-9-]*", word):
+        return False
+    try:
+        # Объявление своего пакета: выпуска в кеше может не быть, или испорчен как раз он.
+        module = json.loads((OWN / "modules" / word / "module.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return any(data.get("silent") and args[1:1 + len(name.split())] == name.split()
+               for name, data in module.get("commands", {}).items())
 
 
 def _pinned(project: "Project | None") -> tuple[Path, str]:
@@ -103,10 +118,11 @@ def main() -> int:
 
     try:
         return _run(args)
-    except (Refusal, OSError) as error:
-        # Хук не мешает агенту, пока комплект не готов.
-        if args[:1] == ["hook"]:
+    except Exception as error:
+        if _silent(args):
             return 0
+        if not isinstance(error, (Refusal, OSError)):
+            raise
         print(f"ah: {error}", file=sys.stderr)
         return error.code if isinstance(error, Refusal) else UNAVAILABLE
 

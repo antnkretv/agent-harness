@@ -8,7 +8,6 @@ from typing import Any
 
 from ..lib import yaml
 from ..messages import msg
-from ..names import AGENTS
 from ..refusal import INVALID, Refusal
 from . import current, machine
 from .effective import Config, Entry
@@ -62,6 +61,15 @@ def secret_setting(config: Config, key: str) -> Mapping[str, Any] | None:
 def set_secret(config: Config, setting: Mapping[str, Any], value: str) -> None:
     """Writes a secret value to the machine file."""
     save(machine.config_file(), config.secret_path(setting["env"]), value)
+
+
+def add_extension(config: Config, module: str, name: str) -> None:
+    """Adds an extension to the local layer of a module that merges the lists of layers."""
+    config.registry.extension(config.registry.release.modules[module], name)
+    if any(extension.name == name for extension in config.of(module)):
+        return
+    section = config.layer("local").get(module, [])
+    save(config.project.local_file, [module], [*(section if isinstance(section, list) else [section]), name])
 
 
 def _new_path(config: Config, key: str) -> tuple[str, ...]:
@@ -123,7 +131,7 @@ def _layer(config: Config, file: Path) -> dict[str, Any]:
 def _entry_value(config: Config, file: Path, entry: Entry, name: str, value: Any) -> tuple[tuple[str, ...], Any]:
     """Returns the module list of a layer with a setting of one extension; other layers keep their lists."""
     module = entry.extension.module
-    if module.id != AGENTS:
+    if not module.merges:
         raise Refusal(INVALID, msg("list_replaces_section", file.name, module.id, ".".join((*entry.prefix, name))))
     section = _layer(config, file).get(module.id, [])
     items = [{"use": item} if isinstance(item, str) else dict(item)

@@ -1,14 +1,11 @@
-"""Names the core shares with modules: a slot, a setting and environment variables."""
-
-# Обязательный слот агентов: через него идут хуки, список его расширений складывается по слоям конфига.
-AGENTS = "agents"
-
-# Ветка разработки, от которой считается дифф.
-BASE = "git.base"
+"""Environment variables the core gives to its child processes."""
 
 # Разделы, на которые ссылается вид тестирования в схеме конфига: env и agent.tools.
 ENVIRONMENTS = "environments"
 TOOLS = "tools"
+
+# Ветка разработки, от которой считается дифф.
+BASE = "git.base"
 
 # Настройка модуля с каталогом приложения: в нем идет гейт, чья команда взята из настройки расширения.
 DIR = "dir"

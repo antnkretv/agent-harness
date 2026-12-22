@@ -65,7 +65,7 @@ class Capabilities(TypedDict):
 
 class HookCall(TypedDict):
     agent: str                        # имя расширения без модуля
-    event: str                        # событие агента из аргумента команды ядра ah hook
+    event: str                        # событие агента из аргумента команды ah agents hook
     payload: dict[str, Any]           # JSON входа хука как его дал агент
 
 
