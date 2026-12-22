@@ -13,12 +13,12 @@
   },
   "actions": ["find-apps", "init", "prepare", "facts"],
   "gates": {
-    "build":                {"run": "settings.build", "format": "sarif", "presets": ["recommended", "minimal"], "description": "Build without diagnostics of any level"},
-    "test":                 {"run": "settings.test", "format": "junit", "presets": ["recommended"], "description": "Tests"},
-    "format":               {"run": "settings.format", "format": "exit-code", "description": "Code format"},
-    "lint":                 {"run": "settings.lint", "format": "sarif", "description": "Linter"},
-    "analyze":              {"run": "settings.analyze", "format": "sarif", "description": "Analysis"},
-    "architecture":         {"run": "settings.architecture", "format": "junit", "description": "Architecture tests"},
+    "build":                {"run": "settings.build", "cwd": "settings.dir", "format": "sarif", "presets": ["recommended", "minimal"], "description": "Build without diagnostics of any level"},
+    "test":                 {"run": "settings.test", "cwd": "settings.dir", "format": "junit", "presets": ["recommended"], "description": "Tests"},
+    "format":               {"run": "settings.format", "cwd": "settings.dir", "format": "exit-code", "description": "Code format"},
+    "lint":                 {"run": "settings.lint", "cwd": "settings.dir", "format": "sarif", "description": "Linter"},
+    "analyze":              {"run": "settings.analyze", "cwd": "settings.dir", "format": "sarif", "description": "Analysis"},
+    "architecture":         {"run": "settings.architecture", "cwd": "settings.dir", "format": "junit", "description": "Architecture tests"},
     "diagnostic-integrity": {"run": "stack_dotnet/gates/diagnostic_integrity.py", "format": "sarif", "presets": ["recommended"], "description": "No diagnostic bypass in MSBuild and no .editorconfig weakening against the base"},
     "tool-pins":            {"run": "stack_dotnet/gates/tool_pins.py", "format": "sarif", "description": ".NET SDK version in global.json and central package versions"}
   },

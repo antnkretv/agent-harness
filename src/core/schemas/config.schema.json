@@ -24,6 +24,12 @@
       "description": "Download mirror for releases and tools used by ah install.",
       "x-layer": "machine"
     },
+    "base": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Development branch; the diff of gates starts where the current branch left it. The default is the default branch of origin.",
+      "x-layer": "project"
+    },
     "secrets": {
       "$ref": "#/$defs/secrets"
     },
@@ -131,7 +137,8 @@
       },
       "additionalProperties": false
     },
-    "steps": {
+    "labels": {
+      "description": "Labels at which the gate runs besides the runs of all enabled gates; owners declare them.",
       "oneOf": [
         {
           "type": "string"
@@ -160,13 +167,7 @@
           },
           "properties": {
             "on": {
-              "$ref": "#/$defs/steps",
-              "description": "Acceptance step; without it the gate runs only on the ready step."
-            },
-            "ci": {
-              "type": "boolean",
-              "default": false,
-              "description": "Includes the gate in gates.run(ci=True), the PR check run by the CI module."
+              "$ref": "#/$defs/labels"
             },
             "baseline": {
               "type": "boolean",
@@ -218,13 +219,7 @@
           "description": "File globs the check covers."
         },
         "on": {
-          "$ref": "#/$defs/steps",
-          "description": "Acceptance step; without it the check runs only on the ready step."
-        },
-        "ci": {
-          "type": "boolean",
-          "default": false,
-          "description": "Includes the check in gates.run(ci=True), the PR check run by the CI module."
+          "$ref": "#/$defs/labels"
         },
         "baseline": {
           "type": "boolean",

@@ -12,7 +12,7 @@
 
   "actions": {
     "find-apps": {"in": "FindAppsIn", "out": "FindAppsOut", "by": "extension", "description": "Find stack apps in the repository"},
-    "init":      {"in": "InitIn", "out": "InitOut", "by": "extension", "description": "Return checks entries and tests.kinds templates for found apps"},
+    "init":      {"in": "InitIn", "out": "InitOut", "by": "extension", "description": "Return checks entries for found apps and name the commands of long tests as a finding"},
     "prepare":   {"in": "PrepareIn", "out": "PrepareOut", "by": "extension", "description": "Prepare the app toolchain and dependencies"},
     "facts":     {"in": "FactsIn", "out": "Facts", "by": "extension", "description": "Return comment, test, diagnostic suppression and generated file traits"}
   }

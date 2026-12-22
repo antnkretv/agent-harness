@@ -8,7 +8,7 @@ skill: false                                   # зовет только шаг 
 
 inputs:
   branch: {type: string, description: Task branch}
-  base:   {type: string, default: "", description: Base for the task branch}   # пусто - настройка git.base
+  base:   {type: string, default: "", description: Base for the task branch}   # пусто - настройка base
   issue:  {type: string, default: "", description: Tracker issue key}
   change: {type: string, default: "", description: Open PR number of the task}   # пусто - PR еще нет
   push:   {type: boolean, default: false, description: Push the task branch for testing on another machine}   # при открытом PR push идет всегда

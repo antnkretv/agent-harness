@@ -95,7 +95,7 @@ steps:
 
   - id: back-merge-open
     uses: git.open-change
-    with: {branch: "${{ .steps.back-merge-name.output.name }}", base: "${{ .settings.git.base }}", title: "${{ .steps.back-merge-title.output.name }}", slots: {}, draft: false}
+    with: {branch: "${{ .steps.back-merge-name.output.name }}", base: "${{ .settings.base }}", title: "${{ .steps.back-merge-title.output.name }}", slots: {}, draft: false}
 
   - id: back-merge-merge
     uses: git.merge

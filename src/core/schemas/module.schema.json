@@ -113,28 +113,6 @@
         "$ref": "#/$defs/action"
       }
     },
-    "facts": {
-      "type": "object",
-      "description": "Facts that extensions expose to others: commands and traits.",
-      "propertyNames": {
-        "$ref": "#/$defs/name"
-      },
-      "additionalProperties": {
-        "type": "object",
-        "required": [
-          "type"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "type": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          }
-        }
-      }
-    },
     "commands": {
       "type": "object",
       "description": "Commands ah <module> <command>, run by cli.py of the module, see docs/core/README.md.",
@@ -344,9 +322,10 @@
             "type": "string"
           }
         },
-        "step": {
+        "cwd": {
           "type": "string",
-          "description": "Step that ah init writes to the on field of the checks entry."
+          "pattern": "^settings\\.",
+          "description": "Setting with the directory of a command that run takes from settings; without it the command runs in the root of the working copy."
         },
         "presets": {
           "type": "array",

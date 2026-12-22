@@ -20,4 +20,4 @@ jobs:
       - uses: astral-sh/setup-uv@<sha40>      # закрепленный хеш
       - run: uv tool install agent-harness
       - run: ah install               # выпуск из .ah/lock.json
-      - run: ah cicd check            # гейты с ci true по диффу PR; итог - код выхода
+      - run: ah cicd check            # гейты с меткой ci по диффу PR; итог - код выхода

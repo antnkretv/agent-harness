@@ -45,19 +45,7 @@
         }
       }
     },
-    "commit": {
-      "type": "object",
-      "required": ["type", "summary"],
-      "additionalProperties": false,
-      "description": "Commit fields that the next step of the workflow renders; the agent does not commit.",
-      "properties": {
-        "type": {"type": "string", "description": "Type from the git commit-types setting."},
-        "scope": {"type": "string", "description": "Empty means no parentheses in the title."},
-        "breaking": {"type": "boolean", "default": false, "description": "Breaking change, shown as ! in the title."},
-        "summary": {"type": "string", "minLength": 1},
-        "body": {"type": "string", "description": "Word limit comes from the git commitBodyWords setting."}
-      }
-    },
+    "commit": {"type": "object", "description": "Fields of the change for the action that commits it; the engine passes them on as they are."},
     "data": {"type": "object", "description": "Step fields defined by the report section of the contracts/<step>.md header."}
   },
   "$defs": {

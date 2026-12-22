@@ -242,8 +242,8 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
     shown = re.sub(r"//[^/]*@", "//", origin)
     writes, findings = _module_questions(project, draft, chosen, answers, {"origin": shown, "extensions": names}, mode)
     owners = [*(modules[name] for name in names), *chosen]
-    checks = {gate: {**({"on": spec["step"]} if "step" in spec else {}), **({"ci": True} if mode == "project" else {})}
-              for gate, spec in preset_gates(owners).get(replies["preset"], {}).items()}
+    labels = [label for name in names if modules[name].works_in(mode) for label in modules[name].data.get("labels", [])]
+    checks = {gate: {"on": labels} if labels else {} for gate in preset_gates(owners).get(replies["preset"], {})}
     if checks:
         draft["checks"] = checks
     draft |= settings

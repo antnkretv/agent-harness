@@ -10,7 +10,6 @@ from ..config.effective import Config
 from ..context import git, masks
 from ..journal.mask import mask
 from ..messages import msg
-from ..names import DIR
 from ..process import execute
 from ..refusal import INVALID, Refusal
 from ..registry import code
@@ -19,7 +18,7 @@ from ..registry.declarations import Owner
 from ..registry.typecheck import problem, short
 from .formats import parse
 
-_ENTRY_KEYS = {"on", "ci", "baseline", "paths"}
+_ENTRY_KEYS = {"on", "baseline", "paths"}
 
 
 @dataclass(frozen=True)
@@ -41,9 +40,11 @@ class Gate:
     def is_python(self) -> bool:
         return self.owner is not None and self.spec["run"].endswith(".py")
 
-    def on(self, step: str) -> bool:
-        steps = self.entry.get("on", [])
-        return step in ([steps] if isinstance(steps, str) else steps)
+    @property
+    def labels(self) -> list[str]:
+        """Labels of the field on."""
+        found: str | list[str] = self.entry.get("on", [])
+        return [found] if isinstance(found, str) else found
 
     def scope(self, files: Iterable[str]) -> list[str]:
         return list(files) if self.paths is None else masks.matching(files, self.paths)
@@ -117,7 +118,8 @@ def commands(config: Config, gate: Gate) -> list[tuple[str, Path]]:
         return [(gate.spec["run"], workdir)]
     entries = [entry for entry in config.entries if entry.extension.id == gate.owner.id]
     found = [config.values.at(entry.prefix) for entry in entries]
-    return [(values[name], workdir / values.get(DIR, ".")) for values in found if values.get(name)]
+    directory = gate.spec.get("cwd", "").removeprefix("settings.")
+    return [(values[name], workdir / values.get(directory, ".")) for values in found if values.get(name)]
 
 
 def _run_python(gate: Gate, files: list[str], base: str) -> GateResult:
@@ -154,8 +156,8 @@ def _run_command(config: Config, gate: Gate) -> GateResult:
     return {"gate": gate.id, "status": "failure", "findings": findings} if findings else results[0]
 
 
-def run(config: Config, ids: Iterable[str] | None = None, *, step: str | None = None,
-        files: Iterable[str] | None = None, ci: bool = False) -> list[GateResult]:
+def run(config: Config, ids: Iterable[str] | None = None, *, on: str | None = None,
+        files: Iterable[str] | None = None) -> list[GateResult]:
     """Runs gates by id, or the enabled ones whose paths cover the changed files."""
     if ids is None:
         gates = enabled(config)
@@ -166,7 +168,7 @@ def run(config: Config, ids: Iterable[str] | None = None, *, step: str | None = 
             if gate is None:
                 raise Refusal(INVALID, msg("gate_unknown", name))
             gates.append(gate)
-    gates = [gate for gate in gates if (step is None or gate.on(step)) and (not ci or gate.entry.get("ci"))]
+    gates = [gate for gate in gates if on is None or on in gate.labels]
     for gate in gates:
         wrong = gate.problem()
         if wrong:

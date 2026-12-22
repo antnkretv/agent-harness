@@ -18,4 +18,4 @@ ah-check:
     - export PATH="$HOME/.local/bin:$PATH"
     - uv tool install agent-harness
     - ah install                      # выпуск из .ah/lock.json
-    - ah cicd check                   # гейты с ci true по диффу MR; итог - код выхода
+    - ah cicd check                   # гейты с меткой ci по диффу MR; итог - код выхода

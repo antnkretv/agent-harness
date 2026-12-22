@@ -7,7 +7,6 @@
   "types": "types.py",
 
   "settings": {
-    "base":              {"type": "string", "description": "Development branch"},
     "commitTitleMax":    {"type": "int", "default": 72, "description": "Commit title length limit"},
     "commitBodyWords":   {"type": "int", "default": 100, "description": "Commit body word limit"},
     "commit-message":    {"type": "string", "default": "templates/commit-message.md", "description": "Commit body and trailers template"},

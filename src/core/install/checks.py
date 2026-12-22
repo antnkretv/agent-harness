@@ -95,7 +95,7 @@ def _config(config: Config) -> Iterator[str]:
     yield from config.problems
     if config.problems:
         return
-    labels: set[str] = set()
+    labels = {label for owner in owners(config) for label in owner.data.get("labels", [])}
     broken = set()
     for owner in config.owners.values():
         try:
@@ -111,8 +111,7 @@ def _config(config: Config) -> Iterator[str]:
             yield msg("check_no_owner", name)
         if gate and (text := gate.problem()):
             yield text
-        on = entry.get("on", []) if isinstance(entry, dict) else []
-        yield from (msg("check_no_label", name, label) for label in ([on] if isinstance(on, str) else on)
+        yield from (msg("check_no_label", name, label) for label in (gate.labels if gate else [])
                     if label not in labels)
     yield from _test_kinds(config)
 

@@ -12,7 +12,7 @@ inputs:   # задает только человек сообщением или
   issue:    {type: string, default: "", description: Tracker issue key}   # пусто - задача текстом из входа text
   # ядро кладет его в контекст запуска, гейты требований цитируют его
   text:     {type: string, default: "", description: Task text from a human message without a key}   # вывод: имя входа
-  base:     {type: string, default: "", description: Base for the task branch and PR}   # пусто - настройка git.base
+  base:     {type: string, default: "", description: Base for the task branch and PR}   # пусто - настройка base
   plan:     {type: string, default: agent, description: Who builds the plan (agent or a methodology name)}
   tests:    {type: string, default: "", description: Comma-separated test kinds from tests.kinds}
   worktree: {type: boolean, default: false, description: Separate tree/ worktree in the task directory}

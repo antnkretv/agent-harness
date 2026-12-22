@@ -104,10 +104,13 @@ def test_run_by_ids_and_files(in_project):
     assert [(r["gate"], r["status"]) for r in results] == [("project/md", "success")]
 
 
-def test_run_ci_takes_only_gates_with_ci_field(in_project):
-    checks(in_project, **{"project/ci": {"run": "true", "format": "exit-code", "ci": True}})
+def test_run_by_label_takes_only_gates_that_have_it(in_project):
+    ok = {"run": "true", "format": "exit-code"}
+    checks(in_project, **{"project/one": {**ok, "on": "late"}, "project/two": {**ok, "on": ["early", "late"]},
+                          "project/other": {**ok, "on": ["early"]}})
     in_project.write("a.py", "x = 1\n")
-    assert [r["gate"] for r in gates.run(ci=True)] == ["project/ci"]
+    assert [r["gate"] for r in gates.run(on="late")] == ["project/one", "project/two"]
+    assert len(gates.run()) == 4
 
 
 def test_gate_command_exit_codes(project):

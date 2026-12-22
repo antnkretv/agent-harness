@@ -5,7 +5,6 @@ from pathlib import Path
 
 from ..config.effective import Config
 from ..messages import msg
-from ..names import BASE
 from ..refusal import UNAVAILABLE, Refusal
 
 
@@ -44,8 +43,8 @@ def default_branch(workdir: Path) -> str:
 
 
 def base_branch(config: Config) -> str:
-    """Returns the development branch: setting git.base, otherwise the default branch."""
-    return config.values.at(tuple(BASE.split("."))) or default_branch(config.project.workdir)
+    """Returns the development branch: setting base, otherwise the default branch."""
+    return config.values.at(("base",)) or default_branch(config.project.workdir)
 
 
 def base_refs(workdir: Path, base: str) -> list[str]:

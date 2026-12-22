@@ -4,7 +4,8 @@
 # в режиме local строка .ah/ стоит в .git/info/exclude.
 schema: 2
 language: ru
-git: {use: github, base: develop}                    # base - ветка разработки gitflow; repo - умолчание из origin, ah init его не пишет
+base: develop                                        # ветка разработки gitflow, от нее считается дифф гейтов
+git: github                                          # repo - умолчание из origin, ah init его не пишет
 tracker: github-issues
 agents: [claude-code]                                # один агент - он же агент CI, cicd.agent не пишется
 cicd:
@@ -16,14 +17,14 @@ security: gitleaks                                   # вывод: ah init вк�
 stack:
   - {dir: ., use: node}                              # команды из скриптов package.json совпали с умолчаниями stack.node
 checks:                                              # пресет recommended; своего CI нет, поэтому гейты идут и в ah cicd check
-  git/commit-format: {ci: true}                      # коммиты не git.commit - на ready и в ah cicd check
-  git/pr-size: {ci: true}
-  stack.node/build: {ci: true}                       # без on: только на шаге ready
-  stack.node/test: {ci: true}
-  stack.node/diagnostic-integrity: {on: implement, ci: true}
-  security.gitleaks/secrets: {on: implement, ci: true}
-  cicd.github-actions/ci-shell: {ci: true}
-  cicd.github-actions/action-pins: {ci: true}
+  git/commit-format: {on: [ci]}                      # коммиты не git.commit - на ready и в ah cicd check
+  git/pr-size: {on: [ci]}
+  stack.node/build: {on: [ci]}                       # метка ci - еще и в ah cicd check; без on - только на итоговом шаге
+  stack.node/test: {on: [ci]}
+  stack.node/diagnostic-integrity: {on: [implement, ci]}
+  security.gitleaks/secrets: {on: [implement, ci]}
+  cicd.github-actions/ci-shell: {on: [ci]}
+  cicd.github-actions/action-pins: {on: [ci]}
 workflows:
   release:
     settings: {versionFile: package.json}            # вывод: настройки workflow в конфиге; versionField - умолчание version

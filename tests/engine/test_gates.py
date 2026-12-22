@@ -56,5 +56,5 @@ def test_run_by_step_takes_gates_assigned_to_it(flow, in_project):
     flow.config({"checks": {"project/on-work": {"run": "true", "format": "exit-code", "on": "work"}}})
     flow.commit("checks")
     flow.start()
-    assert "project/on-work" in [r["gate"] for r in gates.run(step="work")]
-    assert "project/on-work" not in [r["gate"] for r in gates.run(step="prepare")]
+    assert "project/on-work" in [r["gate"] for r in gates.run(on="work")]
+    assert "project/on-work" not in [r["gate"] for r in gates.run(on="prepare")]

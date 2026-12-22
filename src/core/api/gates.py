@@ -24,15 +24,15 @@ def parse(gate: str, format: GateFormat, output: str, exit_code: int, *, pattern
     return formats.parse(gate, format, output, exit_code, pattern, root=root, directory=root)
 
 
-# без ids - все включенные, чьи paths совпали с измененными файлами; ci=True - только гейты с полем ci
-def run(ids: Iterable[str] | None = None, *, step: str | None = None, files: Iterable[str] | None = None, ci: bool = False) -> list[GateResult]:
+# без ids - все включенные, чьи paths совпали с измененными файлами; on - только гейты с этой меткой в поле on
+def run(ids: Iterable[str] | None = None, *, on: str | None = None, files: Iterable[str] | None = None) -> list[GateResult]:
     """Runs gates."""
     from ..config import current
     from ..gates import gates
     from ..refusal import INVALID, Refusal
 
     try:
-        return gates.run(current.valid(), ids, step=step, files=files, ci=ci)
+        return gates.run(current.valid(), ids, on=on, files=files)
     except Refusal as refusal:
         raise (ConfigError if refusal.code == INVALID else ApiError)(str(refusal)) from None
 

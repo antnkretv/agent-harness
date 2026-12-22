@@ -123,7 +123,7 @@ def test_report_from_stdin(flow):
     {"requirements": [{"id": 0, "status": "done", "evidence": []}]},
     {"requirements": [{"id": 1, "status": "maybe", "evidence": []}]},
     {"requirements": [{"id": 1, "status": "done", "evidence": [{"kind": "guess"}]}]},
-    {"commit": {"type": "feat"}},
+    {"commit": "feat"},
     {"conflicts": [{"rule": {"path": "a"}}]},
 ])
 def test_report_outside_step_report_schema_is_refused(flow, fields):

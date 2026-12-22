@@ -3,7 +3,8 @@
 # ah init пишет только отличия от умолчаний владельцев и записи checks пресета.
 schema: 2
 language: ru
-git: {use: gitlab, base: develop}                    # url - умолчание https://gitlab.com; project - умолчание из origin, ah init его не пишет
+base: develop
+git: gitlab                                          # url - умолчание https://gitlab.com; project - умолчание из origin, ah init его не пишет
 tracker: gitlab-issues
 agents: [claude-code]
 cicd:
@@ -15,13 +16,13 @@ security: gitleaks                                   # вывод: ah init вк�
 stack:
   - {dir: ., use: node}
 checks:
-  git/commit-format: {ci: true}                      # коммиты не git.commit - на ready и в ah cicd check
-  git/pr-size: {ci: true}
-  stack.node/build: {ci: true}
-  stack.node/test: {ci: true}
-  stack.node/diagnostic-integrity: {on: implement, ci: true}
-  security.gitleaks/secrets: {on: implement, ci: true}
-  cicd.gitlab-ci/ci-shell: {ci: true}
+  git/commit-format: {on: [ci]}                      # коммиты не git.commit - на ready и в ah cicd check
+  git/pr-size: {on: [ci]}
+  stack.node/build: {on: [ci]}
+  stack.node/test: {on: [ci]}
+  stack.node/diagnostic-integrity: {on: [implement, ci]}
+  security.gitleaks/secrets: {on: [implement, ci]}
+  cicd.gitlab-ci/ci-shell: {on: [ci]}
 workflows:
   release:
     settings: {versionFile: package.json}            # вывод: настройки workflow в конфиге

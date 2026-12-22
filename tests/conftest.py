@@ -234,7 +234,8 @@ class Project:
         return {
             "schema": KIT["schema"],
             "agents": [{"path": str(self.root / ".fake-ext" / "agents.fake")}],
-            "git": {"path": str(self.root / ".fake-ext" / "git.fake"), "base": "main"},
+            "git": {"path": str(self.root / ".fake-ext" / "git.fake")},
+            "base": "main",
         }
 
     def config(self, extra: Mapping[str, Any] | None = None) -> None:

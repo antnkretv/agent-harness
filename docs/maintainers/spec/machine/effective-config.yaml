@@ -4,10 +4,10 @@
 schema: 2                                     # project
 language: ru                                  # project
 mirror: https://mirror.example.com/agent-harness   # machine
+base: develop                                 # project
 git:
   use: github                                 # project
   repo: acme/shop                             # default: git.github, из origin
-  base: develop                               # project
   url: https://github.com                     # default: git.github
   token: "***"                                # machine: secrets.projects./home/dev/src/shop.GH_TOKEN
   commitTitleMax: 72                          # default: git
@@ -50,14 +50,14 @@ roles:
   reviewer: {mode: subagent}                  # local
   tester: {mode: session}                     # default
 checks:
-  git/commit-format: {ci: true}                           # project
-  git/pr-size: {ci: true, files: 50, lines: 1500}          # project; files, lines - default: git
-  stack.node/build: {ci: true}                             # project
-  stack.node/test: {ci: true}                              # project
-  stack.node/diagnostic-integrity: {on: implement, ci: true}   # project
-  security.gitleaks/secrets: {on: implement, ci: true}     # project
-  cicd.github-actions/ci-shell: {ci: true}                 # project
-  cicd.github-actions/action-pins: {ci: true}              # project
+  git/commit-format: {on: [ci]}                            # project
+  git/pr-size: {on: [ci], files: 50, lines: 1500}          # project; files, lines - default: git
+  stack.node/build: {on: [ci]}                             # project
+  stack.node/test: {on: [ci]}                              # project
+  stack.node/diagnostic-integrity: {on: [implement, ci]}   # project
+  security.gitleaks/secrets: {on: [implement, ci]}         # project
+  cicd.github-actions/ci-shell: {on: [ci]}                 # project
+  cicd.github-actions/action-pins: {on: [ci]}              # project
   docs.vale/prose: {on: implement}                         # local
 tests: {kinds: {}}                            # default: видов нет, тестов по умолчанию нет
 workflows:
