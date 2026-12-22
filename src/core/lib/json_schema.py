@@ -103,7 +103,7 @@ class Schemas:
                 raise NotImplementedError(msg("keyword_unknown", keyword))
 
     def _properties(self, value: Any, rule: Any, at: "_At") -> Iterator[Problem]:
-        for key in value.keys() & rule.keys():
+        for key in (key for key in rule if key in value):
             yield from self._check(value[key], rule[key], at.root, at.join(key))
 
     def _patterns(self, value: Any, rule: Any, at: "_At") -> Iterator[Problem]:

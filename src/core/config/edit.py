@@ -14,11 +14,11 @@ from . import current, machine
 from .effective import Config, Entry
 
 
-def write_private(file: Path, text: str) -> None:
-    """Writes a file only its owner can read."""
+def write_whole(file: Path, text: str, mode: int = 0o666) -> None:
+    """Writes a file so that a failure leaves no part of it."""
     file.parent.mkdir(parents=True, exist_ok=True)
     temp = file.with_name(f".{file.name}.{os.getpid()}")
-    descriptor = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    descriptor = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
     try:
         with open(descriptor, "w", encoding="utf-8") as out:
             out.write(text)
@@ -26,6 +26,11 @@ def write_private(file: Path, text: str) -> None:
     except BaseException:
         temp.unlink(missing_ok=True)
         raise
+
+
+def write_private(file: Path, text: str) -> None:
+    """Writes a file only its owner can read."""
+    write_whole(file, text, 0o600)
 
 
 def _text(file: Path) -> str:

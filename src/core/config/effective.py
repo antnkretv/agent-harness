@@ -499,6 +499,10 @@ class Config:
     def entry(self, owner: str) -> Entry | None:
         return next((entry for entry in self.entries if entry.extension.id == owner), None)
 
+    def has(self, owner: Owner) -> bool:
+        """Tells whether the config enables a module or an extension."""
+        return owner.id in self.enabled or self.entry(owner.id) is not None
+
     def settings(self, owner: str) -> dict[str, Any]:
         """Returns the settings of an enabled module, extension or workflow; secrets only for their extension."""
         entry = self.entry(owner)

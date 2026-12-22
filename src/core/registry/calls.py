@@ -56,7 +56,7 @@ def provider(config: Config, module: Module, action: str) -> Owner | None:
 
 def _context(config: Config, owner: Owner) -> OutOfRunContext:
     return {"root": str(config.project.root), "workdir": str(config.project.workdir), "mode": config.mode,
-            "source": "local", "settings": config.settings(owner.id)}
+            "source": "local", "settings": config.settings(owner.id) if config.has(owner) else {}}
 
 
 def _environment(config: Config, extension: Extension) -> dict[str, str]:
@@ -114,14 +114,14 @@ def data_problem(data: Any, declared: str | Mapping[str, str], module: str | Non
 
 def invoke(config: Config, owner: Owner, action: str, data: Mapping[str, Any]) -> ActionResult[Any]:
     """Executes an action of its implementer and checks both sides against the module types."""
-    module = owner.module if isinstance(owner, Extension) else config.enabled[owner.id]
+    module = owner.module if isinstance(owner, Extension) else config.registry.release.modules[owner.id]
     contract = module.actions[action]
     wrong = problem(data, named(contract["in"], module.id))
     if wrong:
         return _error(msg("action_input", module.id, action, wrong))
     try:
-        # Обязательные настройки спрашивает сам init, до его ответа их нет.
-        missing = config.missing(owner) if action != "init" else []
+        # Обязательные настройки спрашивает сам init, а у отключенного владельца sync --remove их уже нет в конфиге.
+        missing = config.missing(owner) if action != "init" and config.has(owner) else []
         if missing:
             return _error(msg("setting_required", owner.id, missing[0]))
         if isinstance(owner, Extension) and owner.custom:

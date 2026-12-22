@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 from ..api.types import FileWrite, Finding, InitIn, InstallMode, Question
 from ..config import current, machine
+from ..config.edit import write_whole
 from ..config.project import Project, write_lock
 from ..context.git import files, git
 from ..context.masks import matching
@@ -86,10 +87,10 @@ def _detected(project: Project, registry: Registry, mode: InstallMode, origin: s
             if (detect.get("remote") and detect["remote"] in _host(origin)) or matching(known, detect.get("files", [])):
                 found.append(extension)
         if not found and module.data.get("required"):
-            remotes = [ext.data["detect"]["remote"] for ext in registry.available(module).values()
-                       if ext.data.get("detect", {}).get("remote")]
-            raise Refusal(INVALID, msg("origin_no_extension", module.id, _host(origin) or msg("origin_empty"),
-                                       ", ".join(remotes)))
+            if not origin:
+                raise Refusal(INVALID, msg("origin_missing", module.id))
+            raise Refusal(INVALID, msg("origin_no_extension", module.id, _host(origin) or origin,
+                                       machine.kit()["schema"], module.id, " | ".join(registry.available(module))))
         yield from found[:module.limit]
 
 
@@ -147,6 +148,13 @@ def _add_settings(draft: dict[str, Any], extension: Extension, settings: Mapping
         draft[module.id] = [entry if item == extension.name else item for item in section]
 
 
+def _holds(file: Path, text: str) -> bool:
+    try:
+        return file.read_text(encoding="utf-8") == text
+    except (OSError, ValueError):
+        return False
+
+
 def _targets(project: Project, writes: Sequence[FileWrite]) -> list[tuple[Path, str]]:
     """Resolves files of modules; a path outside of the project and a file that is already there are refused."""
     found: dict[Path, str] = {}
@@ -154,7 +162,8 @@ def _targets(project: Project, writes: Sequence[FileWrite]) -> list[tuple[Path, 
         target = (project.workdir / item["path"]).resolve()
         if not target.is_relative_to(project.workdir.resolve()):
             raise Refusal(INVALID, msg("init_outside", item["path"]))
-        if target.exists() or target in found:
+        # Такой же файл оставила прерванная установка: повтор пишет его снова.
+        if target in found or target.exists() and not _holds(target, item["content"]):
             raise Refusal(INVALID, msg("init_file_exists", item["path"]))
         found[target] = item["content"]
     return list(found.items())
@@ -188,8 +197,7 @@ def set_up(project: Project, registry: Registry, given: dict[str, str]) -> list[
         if mode == "local":
             _exclude(project)
         for path, content in targets:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content, encoding="utf-8")
+            write_whole(path, content)
     elif given:
         raise Refusal(INVALID, msg("init_done"))
     ignore = project.ah / ".gitignore"

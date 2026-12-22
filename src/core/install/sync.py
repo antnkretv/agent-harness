@@ -1,8 +1,9 @@
 """ah sync and ah upgrade: files modules keep outside .ah/ and the move to a new release."""
 
 from collections.abc import Iterator
+from pathlib import Path
 
-from ..api.types import Finding, SyncIn
+from ..api.types import Finding, SyncIn, SyncRecord
 from ..config import edit, machine
 from ..config.effective import Config
 from ..config.project import read_lock, write_lock
@@ -32,13 +33,31 @@ def _implementers(config: Config, action: str) -> Iterator[Owner]:
             yield from providers(config, module, action)
 
 
+def _former(config: Config, owner_id: str) -> Owner | None:
+    """Returns who implements sync under this id although the config does not enable it."""
+    name, _, extension = owner_id.partition(".")
+    module = config.registry.release.modules.get(name)
+    owner = config.registry.available(module).get(extension) if module and extension else module
+    return owner if owner and "sync" in owner.data.get("actions", {}) else None
+
+
+def _left(config: Config, records: list[SyncRecord]) -> list[SyncRecord]:
+    """Returns records whose files still exist."""
+    places = (config.project.root, config.project.workdir)
+    return [record for record in records if any((place / Path(record["path"]).expanduser()).exists() for place in places)]
+
+
 def sync(config: Config, *, remove: bool = False) -> list[Finding]:
-    """Runs sync of enabled modules and remembers what each one wrote."""
+    """Runs sync of enabled modules and remembers what each one wrote; remove also covers disabled owners."""
     root = config.project.root
     before = synced(root)
     findings: list[Finding] = []
     failed = []
-    for owner in _implementers(config, "sync"):
+    owners = list(_implementers(config, "sync"))
+    if remove:
+        disabled = before.keys() - {owner.id for owner in owners}
+        owners += filter(None, (_former(config, owner_id) for owner_id in sorted(disabled)))
+    for owner in owners:
         data: SyncIn = {"remove": remove, "previous": before.pop(owner.id, [])}
         result = invoke(config, owner, "sync", data)
         if result["status"] == "error":
@@ -51,8 +70,14 @@ def sync(config: Config, *, remove: bool = False) -> list[Finding]:
         else:
             failed.append(msg("action_no_result", owner.id, "sync", result["status"]))
     for owner_id, records in before.items():
-        files = ", ".join(sorted({record["path"] for record in records}))
-        findings.append(finding(f"{owner_id}/sync", msg("sync_orphan_files", owner_id, files)))
+        left = _left(config, records)
+        if left:
+            files = ", ".join(sorted({record["path"] for record in left}))
+            text = msg("sync_owner_disabled", owner_id, files) if _former(config, owner_id) else \
+                msg("sync_owner_gone", owner_id, files)
+            findings.append(finding(f"{owner_id}/sync", text))
+        # Без кода владельца убрать записанное некому, поэтому --remove называет файлы последний раз.
+        save_sync(root, owner_id, [] if remove else left)
     if failed:
         raise Refusal(UNAVAILABLE, failed[0])
     return findings
@@ -67,7 +92,6 @@ def upgrade(config: Config) -> tuple[str, list[str]]:
     checksum = release.checksum(new)
     if not checksum:
         raise Refusal(UNAVAILABLE, msg("release_no_sum", new.name, new, "upgrade"))
-    config.require_valid()
     write_lock(config.project, new.name, checksum, machine.kit()["schema"])
     old = release.cached(pinned)
     diffs = []
