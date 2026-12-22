@@ -87,8 +87,9 @@ def test_module_cli_may_parse_arguments_itself(project, module_cli):
     assert project.ah("git", "echo", "-n", "a=1", "--", "--b").lines() == ["-n|a=1|--|--b"]
 
 
-@pytest.mark.parametrize("text", ["def show_link(:", "import no_such_package", "x = 1 / 0", ""])
-def test_module_cli_that_does_not_load_breaks_only_its_commands(project, module_cli, text):
+@pytest.mark.parametrize("text", ["def show_link(:", "import no_such_package", "x = 1 / 0", "",
+                                  "def show_link(command): raise KeyError(command.usage)"])
+def test_broken_module_cli_breaks_only_its_commands(project, module_cli, text):
     module_cli(text)
     assert project.ah("git", "show", "link", "README.md", "--token", "t").refused(3)
     assert project.ah("gate").code == 0

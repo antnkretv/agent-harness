@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from ..api.cli import Command
+from ..api.types import ApiError
 from ..config import current
 from ..messages import msg
 from ..refusal import INVALID, UNAVAILABLE, Refusal
@@ -25,11 +26,20 @@ def run(module: Module, name: Sequence[str], command: Command) -> int:
         raise Refusal(INVALID, msg("command_needs_module", command.usage, module.id, module.id))
     if not module.works_in(config.mode):
         raise Refusal(INVALID, msg("module_wrong_mode", module.id, config.mode))
+
+    # Сбой бывает любым исключением кода модуля: без перехвата трассировка дала бы код 1, то есть находки.
+    def broken(error: Exception) -> Refusal:
+        return Refusal(UNAVAILABLE, msg("module_no_cli", module.id, f"{type(error).__name__}: {error}"))
+
     try:
         handler = getattr(code.file(module, module.code / "cli.py"), "_".join(name).replace("-", "_"))
-    # Сбой загрузки бывает любым исключением кода модуля, а ломает он только команды этого модуля.
     except Exception as error:
-        raise Refusal(UNAVAILABLE, msg("module_no_cli", module.id, error)) from None
-    with acting_as(module.id):
-        exit_code: int = handler(command)
+        raise broken(error) from None
+    try:
+        with acting_as(module.id):
+            exit_code: int = handler(command)
+    except (Refusal, ApiError, OSError):
+        raise
+    except Exception as error:
+        raise broken(error) from None
     return exit_code
