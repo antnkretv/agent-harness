@@ -17,11 +17,12 @@ TAIL = 2000
 
 @dataclass(frozen=True)
 class Completed:
-    """Finished command with its whole output."""
+    """Finished command with its whole output; stderr is apart only for a command with input."""
 
     code: int
     output: str
     timed_out: bool = False
+    errors: str = ""
 
 
 def reference(text: str) -> TextRef:
@@ -41,13 +42,16 @@ def _kill(process: subprocess.Popen[bytes]) -> None:
 
 
 def execute(command: str | Sequence[str], *, cwd: str | None = None, env: Mapping[str, str] | None = None,
-            timeout: float | None = None) -> Completed:
+            timeout: float | None = None, stdin: bytes | None = None) -> Completed:
     """Runs a command, a string through the shell; a program that did not start gives 126 or 127."""
     # Файл, а не канал: фоновый потомок держит канал открытым, и чтение не закончится вместе с командой.
-    with tempfile.TemporaryFile() as output:
+    with tempfile.TemporaryFile() as given, tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
+        given.write(stdin or b"")
+        given.seek(0)
         try:
-            process = subprocess.Popen(command, shell=isinstance(command, str), cwd=cwd, env=env, stdout=output,
-                                       stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+            process = subprocess.Popen(command, shell=isinstance(command, str), cwd=cwd, env=env, stdin=given,
+                                       stdout=output, stderr=subprocess.STDOUT if stdin is None else errors,
+                                       start_new_session=True)
         except FileNotFoundError as error:
             return Completed(127, str(error))
         except OSError as error:
@@ -62,4 +66,6 @@ def execute(command: str | Sequence[str], *, cwd: str | None = None, env: Mappin
             _kill(process)
             raise
         output.seek(0)
-        return Completed(process.returncode, output.read().decode("utf-8", "replace"), timed_out)
+        errors.seek(0)
+        return Completed(process.returncode, output.read().decode("utf-8", "replace"), timed_out,
+                         errors.read().decode("utf-8", "replace"))

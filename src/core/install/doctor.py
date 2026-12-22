@@ -18,7 +18,10 @@ def _core(config: Config) -> Iterator[Finding]:
         if config.problems and name not in WITHOUT_CONFIG:
             continue
         rule = f"core/{name}"
-        yield from (finding(rule, item) if isinstance(item, str) else item for item in CHECKS[name](config))
+        try:
+            yield from (finding(rule, item) if isinstance(item, str) else item for item in CHECKS[name](config))
+        except (ApiError, Refusal) as error:
+            yield finding(rule, str(error))
 
 
 def _of(owner: Owner) -> Iterator[Finding]:
@@ -27,11 +30,11 @@ def _of(owner: Owner) -> Iterator[Finding]:
         try:
             with acting_as(owner.id):
                 found = list(code.function(owner, "doctor", name, "check")())
-        except (ImportError, OSError, AttributeError) as error:
-            yield finding(rule, msg("doctor_check_failed", error))
-            continue
         except (ApiError, Refusal) as error:
             yield finding(rule, str(error))
+            continue
+        except Exception as error:
+            yield finding(rule, msg("doctor_check_failed", code.failure(error)))
             continue
         wrong = problem(found, list[Finding])
         yield from [finding(rule, msg("finding_invalid", wrong))] if wrong else found

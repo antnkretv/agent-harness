@@ -11,14 +11,32 @@ from ..config import machine
 from ..refusal import UNAVAILABLE, Refusal
 
 
+SCHEMA = 1
+"""Version of the database schema; a change of tables raises it."""
+
+
+def _created(connection: sqlite3.Connection) -> bool:
+    """Creates tables of an empty database; False when it has another schema."""
+    connection.execute("BEGIN IMMEDIATE")
+    if connection.execute("SELECT count(*) FROM sqlite_master").fetchone()[0]:
+        return bool(connection.execute("PRAGMA user_version").fetchone()[0] == SCHEMA)
+    connection.execute("CREATE TABLE sync (project TEXT, owner TEXT, records TEXT, PRIMARY KEY (project, owner))")
+    connection.execute(f"PRAGMA user_version = {SCHEMA}")
+    return True
+
+
 @contextmanager
 def _database() -> Iterator[sqlite3.Connection]:
     file = machine.state_file()
     file.parent.mkdir(parents=True, exist_ok=True)
     try:
         with closing(sqlite3.connect(file, timeout=30)) as connection, connection:
-            connection.execute("CREATE TABLE IF NOT EXISTS sync (project TEXT, owner TEXT, records TEXT, "
-                               "PRIMARY KEY (project, owner))")
+            known = _created(connection)
+        if not known:
+            file.replace(file.with_name(f"{file.name}.bak"))
+        with closing(sqlite3.connect(file, timeout=30)) as connection, connection:
+            if not known:
+                _created(connection)
             yield connection
     except sqlite3.Error as error:
         raise Refusal(UNAVAILABLE, f"{file}: {error}") from None

@@ -2,7 +2,6 @@
 
 import json
 import os
-import subprocess
 import sys
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
@@ -10,12 +9,12 @@ from contextvars import ContextVar
 from typing import Any
 
 from ..api.protocol import PROTOCOL
-from ..api.types import ActionContext, ActionResult, ApiError, OutOfRunContext
+from ..api.types import ActionResult, ApiError, OutOfRunContext
 from ..config.effective import Config
 from ..journal.mask import mask, mask_json
 from ..messages import msg
 from ..names import CALLER_ENV
-from ..process import TAIL
+from ..process import TAIL, execute
 from ..refusal import Refusal
 from . import code
 from .declarations import Extension, Module, Owner
@@ -73,25 +72,19 @@ def _environment(config: Config, extension: Extension) -> dict[str, str]:
 def _run_process(config: Config, extension: Extension, request: Mapping[str, Any]) -> Any:
     program = extension.dir / extension.data["run"]
     command = [sys.executable, str(program)] if program.suffix == ".py" else [str(program)]
+    done = execute(command, cwd=request["context"]["workdir"], env=_environment(config, extension),
+                   stdin=json.dumps(request).encode())
     try:
-        done = subprocess.run(command, input=json.dumps(request).encode(), capture_output=True, check=False,
-                              cwd=request["context"]["workdir"], env=_environment(config, extension))
-    except OSError as error:
-        return _error(msg("extension_not_started", extension.id, error))
-    try:
-        return json.loads(done.stdout)
+        return json.loads(done.output)
     except ValueError:
-        tail = mask((done.stderr or done.stdout).decode("utf-8", "replace"), config.secret_values()).strip()[-TAIL:]
-        return _error(msg("extension_no_result", extension.id, done.returncode, tail))
+        tail = mask(done.errors or done.output, config.secret_values()).strip()[-TAIL:]
+        return _error(msg("extension_no_result", extension.id, done.code, tail))
 
 
 def _run_code(owner: Owner, action: str, data: Mapping[str, Any]) -> Any:
     name = action.replace("-", "_")
-    try:
-        run = getattr(code.package(owner), name) if isinstance(owner, Extension) else \
-            code.function(owner, "steps", action, name)
-    except (ImportError, OSError, AttributeError) as error:
-        return _error(msg("action_no_code", owner.id, action, error))
+    run = getattr(code.package(owner), name) if isinstance(owner, Extension) else \
+        code.function(owner, "steps", action, name)
     return run(data)
 
 
@@ -119,8 +112,7 @@ def data_problem(data: Any, declared: str | Mapping[str, str], module: str | Non
     return None
 
 
-def invoke(config: Config, owner: Owner, action: str, data: Mapping[str, Any],
-           context: ActionContext | None = None) -> ActionResult[Any]:
+def invoke(config: Config, owner: Owner, action: str, data: Mapping[str, Any]) -> ActionResult[Any]:
     """Executes an action of its implementer and checks both sides against the module types."""
     module = owner.module if isinstance(owner, Extension) else config.enabled[owner.id]
     contract = module.actions[action]
@@ -134,13 +126,15 @@ def invoke(config: Config, owner: Owner, action: str, data: Mapping[str, Any],
             return _error(msg("setting_required", owner.id, missing[0]))
         if isinstance(owner, Extension) and owner.custom:
             request = {"protocol": PROTOCOL, "action": action, "input": data,
-                       "context": context or _context(config, owner)}
+                       "context": _context(config, owner)}
             result = _run_process(config, owner, request)
         else:
             with acting_as(owner.id):
                 result = _run_code(owner, action, data)
     except (ApiError, Refusal) as error:
         return _error(str(error))
+    except Exception as error:
+        return _error(msg("action_code_failed", owner.id, action, code.failure(error)))
     result_type: Any = ActionResult
     wrong = problem(result, result_type[named(contract["out"], module.id)])
     if wrong is None and "events" in result:

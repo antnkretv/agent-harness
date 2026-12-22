@@ -2,6 +2,7 @@
 
 import itertools
 import os
+import signal
 import sys
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
@@ -67,6 +68,8 @@ def _dispatch(args: Sequence[str]) -> int:
 
 def main(args: Sequence[str]) -> int:
     """Runs a command and returns its exit code; a refusal is one stderr line."""
+    # Без обработчика отмена завершает только ah, а команда гейта в своей группе работает дальше.
+    signal.signal(signal.SIGTERM, lambda number, _: sys.exit(128 + number))
     try:
         code = _dispatch(args)
         sys.stdout.flush()

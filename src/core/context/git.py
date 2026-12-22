@@ -9,11 +9,15 @@ from ..names import BASE
 from ..refusal import UNAVAILABLE, Refusal
 
 
-def _output(workdir: Path, *args: str) -> bytes | None:
+def _run(workdir: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
     try:
-        done = subprocess.run(["git", *args], cwd=workdir, capture_output=True, check=False)
+        return subprocess.run(["git", *args], cwd=workdir, capture_output=True, check=False)
     except FileNotFoundError:
         raise Refusal(UNAVAILABLE, msg("git_missing")) from None
+
+
+def _output(workdir: Path, *args: str) -> bytes | None:
+    done = _run(workdir, *args)
     return done.stdout if done.returncode == 0 else None
 
 
@@ -23,8 +27,12 @@ def git(workdir: Path, *args: str) -> str | None:
     return None if output is None else output.decode("utf-8", "replace")
 
 
-def _files(text: str | None) -> set[str]:
-    return set(filter(None, (text or "").split("\0")))
+def _files(workdir: Path, *args: str) -> set[str]:
+    """Returns files that a git command lists; its failure is a refusal, not an empty list."""
+    done = _run(workdir, *args)
+    if done.returncode:
+        raise Refusal(UNAVAILABLE, msg("git_command_failed", args[0], done.stderr.decode("utf-8", "replace").strip()))
+    return set(filter(None, done.stdout.decode("utf-8", "replace").split("\0")))
 
 
 def default_branch(workdir: Path) -> str:
@@ -60,13 +68,13 @@ def branch_point(workdir: Path, base: str) -> str:
 
 def changed(workdir: Path, commit: str) -> list[str]:
     """Returns files that differ from a commit, uncommitted and untracked ones included."""
-    tracked = git(workdir, "diff", "--name-only", "--no-renames", "-z", commit, "--")
-    return sorted(_files(tracked) | _files(git(workdir, "ls-files", "--others", "--exclude-standard", "-z")))
+    return sorted(_files(workdir, "diff", "--name-only", "--no-renames", "-z", commit, "--")
+                  | _files(workdir, "ls-files", "--others", "--exclude-standard", "-z"))
 
 
 def files(workdir: Path) -> list[str]:
     """Returns all files of the working copy that git does not ignore."""
-    return sorted(_files(git(workdir, "ls-files", "--cached", "--others", "--exclude-standard", "-z")))
+    return sorted(_files(workdir, "ls-files", "--cached", "--others", "--exclude-standard", "-z"))
 
 
 def read_at(workdir: Path, ref: str, path: str) -> bytes | None:

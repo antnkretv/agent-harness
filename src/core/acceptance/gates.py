@@ -111,14 +111,12 @@ def _run_python(gate: Gate, files: list[str], base: str) -> GateResult:
     assert gate.owner is not None
     data: AdHocGateInput = {"gate": gate.id, "files": files, "base": base, "params": gate.params()}
     try:
-        check = code.file(gate.owner, gate.owner.dir / gate.spec["run"]).gate
-    except (ImportError, OSError, AttributeError) as error:
-        return {"gate": gate.id, "status": "error", "cause": msg("gate_no_code", error)}
-    try:
         with acting_as(gate.owner.id):
-            result: GateResult = check(data)
+            result: GateResult = code.file(gate.owner, gate.owner.dir / gate.spec["run"]).gate(data)
     except (ApiError, Refusal) as error:
         return {"gate": gate.id, "status": "error", "cause": str(error)}
+    except Exception as error:
+        return {"gate": gate.id, "status": "error", "cause": msg("gate_code_failed", code.failure(error))}
     wrong = problem(result, GateResult)
     return {"gate": gate.id, "status": "error", "cause": msg("gate_result_invalid", wrong)} if wrong else result
 

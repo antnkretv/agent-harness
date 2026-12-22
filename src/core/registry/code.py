@@ -52,3 +52,8 @@ def function(owner: Owner, directory: str, name: str, attribute: str) -> Any:
     """Returns a function from <code>/<directory>/<name>.py of an owner."""
     path = owner.code / directory / f"{name.replace('-', '_')}.py"
     return getattr(file(owner, path), attribute)
+
+
+def failure(error: Exception) -> str:
+    """Returns the cause of a failure in owner code, which may raise anything."""
+    return f"{type(error).__name__}: {error}"

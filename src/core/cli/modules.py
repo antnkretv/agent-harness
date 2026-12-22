@@ -22,24 +22,17 @@ def declared(module: Module) -> Mapping[str, Any]:
 def run(module: Module, name: Sequence[str], command: Command) -> int:
     """Runs a command by the function of cli.py that has its name; the function parses the arguments."""
     config = current.valid()
-    if module.id not in config.enabled:
-        raise Refusal(INVALID, msg("command_needs_module", command.usage, module.id, module.id))
     if not module.works_in(config.mode):
         raise Refusal(INVALID, msg("module_wrong_mode", module.id, config.mode))
-
-    # Сбой бывает любым исключением кода модуля: без перехвата трассировка дала бы код 1, то есть находки.
-    def broken(error: Exception) -> Refusal:
-        return Refusal(UNAVAILABLE, msg("module_no_cli", module.id, f"{type(error).__name__}: {error}"))
-
-    try:
-        handler = getattr(code.file(module, module.code / "cli.py"), "_".join(name).replace("-", "_"))
-    except Exception as error:
-        raise broken(error) from None
+    if module.id not in config.enabled:
+        raise Refusal(INVALID, msg("command_needs_module", command.usage, module.id, module.id))
     try:
         with acting_as(module.id):
+            handler = getattr(code.file(module, module.code / "cli.py"), "_".join(name).replace("-", "_"))
             exit_code: int = handler(command)
     except (Refusal, ApiError, OSError):
         raise
+    # Без перехвата трассировка дала бы код 1, то есть находки.
     except Exception as error:
-        raise broken(error) from None
+        raise Refusal(UNAVAILABLE, msg("module_no_cli", module.id, code.failure(error))) from None
     return exit_code
