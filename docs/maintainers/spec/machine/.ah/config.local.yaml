@@ -1,5 +1,5 @@
 # .ah/config.local.yaml - личное для одного проекта, вне git. В режиме project только личное и строже:
-# выключить гейт, сменить хостинг, трекер, CI, triggers, rounds или проверяющих здесь нельзя - находка doctor и отказ ah run.
+# выключить гейт, сменить хостинг, трекер, CI, triggers, rounds или проверяющих здесь нельзя - находка doctor и отказ ah workflow run.
 schema: 2
 agents: [cursor]                     # добавил ah sync --agent cursor; вывод: список добавляется к агентам проекта
 roles:

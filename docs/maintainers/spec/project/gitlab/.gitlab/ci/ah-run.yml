@@ -15,7 +15,7 @@
     - uv tool install agent-harness
     - ah install
   after_script:
-    - ah log                          # журнал запуска в лог задания
+    - ah workflow log                 # журнал запуска в лог задания
   artifacts:
     when: always
     paths: [.ah/worktrees/*/run.db]
@@ -26,7 +26,7 @@ ah-review:
     - if: $CI_PIPELINE_SOURCE == "trigger" && $CI_COMMIT_REF_PROTECTED == "true"
   resource_group: ah-review
   script:
-    - env -u GITLAB_TOKEN ah ci review   # исполняет строку, если событие ей подходит и у MR есть метка ah; из секретов git - только AH_GIT_COMMENT_TOKEN
+    - env -u GITLAB_TOKEN ah cicd ci review   # исполняет строку, если событие ей подходит и у MR есть метка ah; из секретов git - только AH_GIT_COMMENT_TOKEN
 
 ah-develop:
   extends: .ah-run
@@ -34,4 +34,4 @@ ah-develop:
     - if: $CI_PIPELINE_SOURCE == "trigger" && $CI_COMMIT_REF_PROTECTED == "true"
   resource_group: ah-develop
   script:
-    - ah ci develop
+    - ah cicd ci develop

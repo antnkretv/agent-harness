@@ -15,7 +15,7 @@ security: gitleaks                                   # вывод: ah init вк�
 stack:
   - {dir: ., use: node}
 checks:
-  git/commit-format: {ci: true}                      # коммиты не git.commit - на ready и в ah check
+  git/commit-format: {ci: true}                      # коммиты не git.commit - на ready и в ah cicd check
   git/pr-size: {ci: true}
   stack.node/build: {ci: true}
   stack.node/test: {ci: true}

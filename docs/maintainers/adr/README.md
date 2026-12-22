@@ -18,7 +18,7 @@
 | [0012](0012-configuration-layers.md) | Конфиг в три слоя и секреты |
 | [0013](0013-install-mode.md) | Режим установки |
 | [0014](0014-model-evolution.md) | Устойчивость к развитию моделей |
-| [0015](0015-project-ci.md) | CI проекта: ah check и запуски агента |
+| [0015](0015-project-ci.md) | CI проекта: ah cicd check и запуски агента |
 | [0016](0016-cross-module-call.md) | Межмодульный вызов через ядро |
 | [0017](0017-ci-run-without-journal-transfer.md) | Задание CI - отдельный запуск |
 | [0018](0018-hooks-without-command-parsing.md) | Хуки без разбора текста команд, коммит делает комплект |

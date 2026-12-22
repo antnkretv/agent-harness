@@ -15,7 +15,7 @@ src/core/schemas/                      JSON Schema форматов файлов
 src/core/api/                          core.api: types.py и функции по темам
 src/kit.json                           версия выпуска, Python, системы, схемы
 src/core/                              commands.json, events.json, hooks.json, doctor.json, messages.env
-src/modules/<m>/                       module.json, types.py, templates/, extensions/<e>/extension.json и files/
+src/modules/<m>/                       module.json, types.py, cli.py, templates/, extensions/<e>/extension.json и files/
 src/workflows/<w>/                     workflow.yaml, contracts/<шаг>.md и templates/<имя>.md
 docs/maintainers/spec/project/github/  файлы, которые уходят в git проекта на GitHub в режиме project
 docs/maintainers/spec/project/gitlab/  то же для GitLab
@@ -43,7 +43,8 @@ docs/maintainers/spec/machine/         файл машины, локальный
 
 - `by: extension` - действие реализует расширение. `by: module` - общий код модуля.
 - `requires: [<модуль>.<действие>]` - действия других модулей, которые код модуля или расширения зовет через `core.api.call`. Импортов между модулями нет, подключение модуля сверяет проверка doctor `core/requires`.
-- Общие действия `init`, `sync` и `logs` есть у каждого модуля, где они нужны. Ядро вызывает их по командам `ah init`, `ah sync` и `ah log`. `detect` - условие в `extension.json`, у методологии - действие, его ядро зовет перед запуском.
+- `commands` - команды `ah <модуль> <команда>`. Ключ - имя команды, `usage` начинается с него же, без `ah` и имени модуля: `"mcp add": {"usage": "mcp add <name>", ...}`. Код - функция `mcp_add(command)` в `cli.py` модуля: пробел и дефис заменяются подчеркиванием, `command` - `Command` из `core.api.cli` с аргументами как их набрали. Разбор по `usage` - `cli.parse(command)`. Модуль без команд `cli.py` не заводит.
+- Общие действия `init`, `sync` и `logs` есть у каждого модуля, где они нужны. Ядро вызывает их по командам `ah init`, `ah sync` и `ah workflow log`. `detect` - условие в `extension.json`, у методологии - действие, его ядро зовет перед запуском.
 - У расширений трекера `detect` нет: трекер задает человек ответом `ah init` или записью `tracker` в конфиге.
 - Правила хуков отклоняют только по структурным полям события.
 - Тип настройки: `string`, `int`, `bool`, `list[string]`, `map`, `enum[...]`. Секрет - `secret: true` и `env: <ИМЯ>`. Умолчание объявляет только владелец в `default`.

@@ -15,8 +15,8 @@ cicd:
 security: gitleaks                                   # вывод: ah init включает расширение гейта пресета recommended
 stack:
   - {dir: ., use: node}                              # команды из скриптов package.json совпали с умолчаниями stack.node
-checks:                                              # пресет recommended; своего CI нет, поэтому гейты идут и в ah check
-  git/commit-format: {ci: true}                      # коммиты не git.commit - на ready и в ah check
+checks:                                              # пресет recommended; своего CI нет, поэтому гейты идут и в ah cicd check
+  git/commit-format: {ci: true}                      # коммиты не git.commit - на ready и в ah cicd check
   git/pr-size: {ci: true}
   stack.node/build: {ci: true}                       # без on: только на шаге ready
   stack.node/test: {ci: true}
