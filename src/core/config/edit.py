@@ -28,11 +28,6 @@ def write_whole(file: Path, text: str, mode: int = 0o666) -> None:
         raise
 
 
-def write_private(file: Path, text: str) -> None:
-    """Writes a file only its owner can read."""
-    write_whole(file, text, 0o600)
-
-
 def _text(file: Path) -> str:
     try:
         text = file.read_text(encoding="utf-8")
@@ -54,7 +49,7 @@ def save(file: Path, path: Sequence[str], value: Any) -> None:
     if fresh:
         raise Refusal(INVALID, fresh[0])
     if file == machine.config_file():
-        write_private(file, text)
+        write_whole(file, text, 0o600)
     else:
         file.write_text(text, encoding="utf-8")
 
