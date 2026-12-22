@@ -74,7 +74,7 @@
     "expr": {
       "type": "string",
       "pattern": "^\\$\\{\\{.+\\}\\}$",
-      "description": "Expression over .inputs, .steps.<id>.outcome, .steps.<id>.output, .last, .settings, .workflow.settings.<name>, .run; the root type is ExprContext in core/api/types.py."
+      "description": "Expression over .inputs, .steps.<id>.outcome, .steps.<id>.output, .last, .settings, .workflow.settings.<name>, .run; the root type is ExprContext in engine/api/types.py."
     },
     "duration": {
       "type": "string",

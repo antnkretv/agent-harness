@@ -49,7 +49,7 @@
       "type": "object",
       "required": ["type", "summary"],
       "additionalProperties": false,
-      "description": "Commit fields (CommitFields in core/api/types.py) that git.commit renders; the agent does not commit.",
+      "description": "Commit fields that the next step of the workflow renders; the agent does not commit.",
       "properties": {
         "type": {"type": "string", "description": "Type from the git commit-types setting."},
         "scope": {"type": "string", "description": "Empty means no parentheses in the title."},

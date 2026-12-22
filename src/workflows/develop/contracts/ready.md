@@ -1,5 +1,5 @@
 ---
-# Контракт шага develop/ready: все гейты по полному диффу PR и условия готовности. Общая часть - src/core/prompts/.
+# Контракт шага develop/ready: все гейты по полному диффу PR и условия готовности. Общая часть - src/engine/prompts/.
 id: develop/ready
 report:
   common: [commit]

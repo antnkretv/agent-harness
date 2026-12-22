@@ -1,5 +1,5 @@
 ---
-# Контракт шага accept/finish: упрощение и самопроверка по итогу приемки, один раз. Общая часть - src/core/prompts/.
+# Контракт шага accept/finish: упрощение и самопроверка по итогу приемки, один раз. Общая часть - src/engine/prompts/.
 id: accept/finish
 report:
   common: [commit]

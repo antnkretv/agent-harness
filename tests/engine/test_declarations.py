@@ -5,7 +5,7 @@ import typing
 
 import pytest
 
-from core.api import types as api_types
+from engine.api import types as api_types
 from tests.conftest import SRC
 
 EVENTS, HOOKS = (json.loads((SRC / "engine" / name).read_text(encoding="utf-8")) for name in ("events.json", "hooks.json"))

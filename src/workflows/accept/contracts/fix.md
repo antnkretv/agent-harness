@@ -1,5 +1,5 @@
 ---
-# Контракт шага accept/fix: разобрать ответ человека на приемке. Общая часть - src/core/prompts/.
+# Контракт шага accept/fix: разобрать ответ человека на приемке. Общая часть - src/engine/prompts/.
 id: accept/fix
 report:
   common: [requirements, conflicts, commit]

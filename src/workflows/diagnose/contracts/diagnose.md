@@ -1,5 +1,5 @@
 ---
-# Контракт шага diagnose/diagnose: диагноз алерта по телеметрии, только чтение. Общая часть - src/core/prompts/.
+# Контракт шага diagnose/diagnose: диагноз алерта по телеметрии, только чтение. Общая часть - src/engine/prompts/.
 id: diagnose/diagnose
 report:
   diagnosis: {type: string, description: "Диагноз - что сломалось и почему, по данным, а не по догадке"}

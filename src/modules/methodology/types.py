@@ -1,7 +1,8 @@
 """Contract of the methodology module: the detect action and procedures of the plan and implement steps."""
 from typing import Literal, NotRequired, Protocol, TypeAlias, TypedDict
 
-from core.api.types import ActionResult, DetectIn, DetectOut, InitIn, InitOut
+from core.api.types import ActionResult, InitIn, InitOut
+from engine.api.types import DetectIn, DetectOut
 
 
 # Процедура - промпт или фрагмент workflow, ровно одно из двух (extension.schema.json, procedures).
@@ -21,7 +22,7 @@ Procedure: TypeAlias = PromptProcedure | StepsProcedure
 """Procedure of a plan or implement step."""
 
 
-# процедуры объявляет extension.json (ключ procedures); ядро доставляет промпт процедуры в шаг вместе с контрактом шага
+# процедуры объявляет extension.json (ключ procedures); движок доставляет промпт процедуры в шаг вместе с контрактом шага
 # скиллы, скрипты и правила вендора зовет агент по промпту
 class Procedures(TypedDict):
     plan: Procedure                   # процедура шага plan, по входному параметру plan

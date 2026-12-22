@@ -166,7 +166,7 @@
         "ask": {
           "type": "boolean",
           "default": false,
-          "description": "ah init asks the setting as <owner>.<name>, its default comes from default; workflows use it, modules ask through their init action."
+          "description": "ah init asks the setting as <owner>.<name>, its default comes from default; owners of parts use it, modules ask through their init action."
         },
         "required": {
           "type": "boolean",

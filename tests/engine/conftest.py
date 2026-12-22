@@ -126,23 +126,13 @@ def rule(event, run):
     return None
 """
 
-REWRITE_OLD = """\
-def rule(event, run):
-    if event["event"] == "tool.before" and event["input"].get("path") == "old.txt":
-        return {"decision": "rewrite", "input": {**event["input"], "path": "new.txt"}}
-    return None
-"""
-
-
 @pytest.fixture
 def ruled(flow: EngineProject) -> EngineProject:
-    """t-flow project whose agents.fake declares hook rules deny-secret and rewrite-old."""
+    """t-flow project whose agents.fake declares the hook rule deny-secret."""
     path = flow.root / ".fake-ext" / "agents.fake"
     write_extension(path, {**AGENTS_FAKE, "hooks": {
         "deny-secret": {"event": "tool.before", "description": "Deny reading secret.txt"},
-        "rewrite-old": {"event": "tool.before", "description": "Point old.txt to new.txt"},
     }})
     (path / "hooks").mkdir()
     (path / "hooks" / "deny_secret.py").write_text(DENY_SECRET, encoding="utf-8")
-    (path / "hooks" / "rewrite_old.py").write_text(REWRITE_OLD, encoding="utf-8")
     return flow

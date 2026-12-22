@@ -66,8 +66,7 @@ FAKE_EXTENSION = textwrap.dedent('''\
 ''').replace("PYTHON", sys.executable, 1).replace("LAUNCHER", repr(LAUNCHER.format(src=str(SRC))), 1)
 
 # Every common hook event except file.read: gates that require file.read fall back or are skipped.
-HOOK_EVENTS = ["session.start", "session.end", "prompt.submit", "tool.before", "tool.after", "stop",
-               "subagent.start", "subagent.stop", "compact.before"]
+HOOK_EVENTS = ["session.start", "prompt.submit", "tool.before", "tool.after", "stop", "subagent.start", "subagent.stop"]
 
 AGENTS_FAKE: dict[str, Any] = {
     "id": "agents.fake",
@@ -79,7 +78,7 @@ AGENTS_FAKE: dict[str, Any] = {
         "parallel": True,
         "hooks": {
             "events": {event: [event] for event in HOOK_EVENTS},
-            "decisions": {event: ["allow", "deny", "rewrite", "context", "continue"] for event in HOOK_EVENTS},
+            "decisions": {event: ["allow", "deny", "context", "continue"] for event in HOOK_EVENTS},
             "userFile": "~/.fake/hooks.json",
             "sessionField": "session",
         },

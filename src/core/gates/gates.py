@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ..api.types import AdHocGateInput, ApiError, GateFormat, GateResult
+from ..api.types import ApiError, GateFormat, GateInput, GateResult
 from ..config.effective import Config
 from ..context import git, masks
 from ..journal.mask import mask
@@ -109,7 +109,7 @@ def commands(config: Config, gate: Gate) -> list[tuple[str, Path]]:
 
 def _run_python(gate: Gate, files: list[str], base: str) -> GateResult:
     assert gate.owner is not None
-    data: AdHocGateInput = {"gate": gate.id, "files": files, "base": base, "params": gate.params()}
+    data: GateInput = {"gate": gate.id, "files": files, "base": base, "params": gate.params()}
     try:
         with acting_as(gate.owner.id):
             result: GateResult = code.file(gate.owner, gate.owner.dir / gate.spec["run"]).gate(data)

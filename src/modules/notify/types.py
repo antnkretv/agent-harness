@@ -1,12 +1,13 @@
 """Contract of the notify module: journal event subscribers."""
 from typing import NotRequired, Protocol, TypedDict
 
-from core.api.types import ActionResult, Event
+from core.api.types import ActionResult
+from engine.api.types import Event
 
 
 class SendIn(TypedDict):
     event: Event                      # событие после записи в журнал
-    text: str                         # текст по шаблону владельца события  # вывод: рендер делает ядро
+    text: str                         # текст по шаблону владельца события  # вывод: рендер делает движок
 
 
 class SendOut(TypedDict):

@@ -1,7 +1,8 @@
 """Action types and CI/CD system extension interface of the cicd module."""
 from typing import Any, Literal, NotRequired, Protocol, TypeAlias, TypedDict
 
-from core.api.types import ActionResult, Empty, Finding, InitIn, InitOut, LogsIn, LogsOut, SyncIn, SyncOut
+from core.api.types import ActionResult, Empty, Finding, InitIn, InitOut, SyncIn, SyncOut
+from engine.api.types import LogsIn, LogsOut
 
 TriggerOn = Literal["label", "mention", "schedule", "manual", "release", "review"]   # события строк cicd.triggers; review - вывод
 
@@ -53,7 +54,7 @@ class CheckOut(TypedDict):
     findings: list[Finding]
 
 
-# ci: context, stack.prepare, core.api.workflows.start(ci=True, agent); все роли идут в режиме headless
+# ci: context, stack.prepare, engine.api.workflows.start(attended=False, agent); все роли идут в режиме headless
 class CiIn(TypedDict):
     line: str                         # имя строки triggers
 

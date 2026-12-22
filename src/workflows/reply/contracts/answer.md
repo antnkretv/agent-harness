@@ -1,5 +1,5 @@
 ---
-# Контракт шага reply/answer: ответ на обращение, только чтение. Общая часть - src/core/prompts/.
+# Контракт шага reply/answer: ответ на обращение, только чтение. Общая часть - src/engine/prompts/.
 id: reply/answer
 report:
   answer:   {type: string, description: Текст ответа на языке из настройки language}

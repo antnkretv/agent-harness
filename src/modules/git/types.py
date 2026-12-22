@@ -1,7 +1,7 @@
 """Action types and git hosting extension interface of the git module."""
 from typing import Literal, NotRequired, Protocol, TypeAlias, TypedDict
 
-from core.api.types import ActionResult, CommitFields, Empty, Finding, InitIn, InitOut
+from core.api.types import ActionResult, Empty, Finding, InitIn, InitOut
 
 Flow = str                            # значение из настройки branch-flows
 CommitType = str                      # значение из настройки commit-types
@@ -91,7 +91,16 @@ class RenderRefOut(TypedDict):
     name: str                         # имя ветки или заголовок коммита
 
 
-# CommitFields - поля коммита отчета шага, core/api/types.py
+# поля - переменные шаблонов commit-title и commit-message модуля git; вход git.commit и git.squash
+class CommitFields(TypedDict):
+    """Commit fields of an agent step report."""
+
+    type: str                         # значение из настройки git commit-types
+    scope: NotRequired[str]           # пусто - без скобок
+    breaking: NotRequired[bool]       # знак ! в заголовке
+    summary: str                      # описание заголовка
+    body: NotRequired[str]            # тело, предел слов - настройка git commitBodyWords
+
 
 class CommitIn(TypedDict):
     branch: str                       # ветка задачи; HEAD рабочей копии должен быть на ней, иначе error
@@ -188,7 +197,7 @@ class TakeOut(TypedDict):
     taskDir: str
 
 
-# cleanup зовет ядро при старте запуска
+# cleanup зовет движок при старте запуска
 class CleanupIn(TypedDict):
     merged: list[str]                 # ветки, влитые по данным хостинга
 

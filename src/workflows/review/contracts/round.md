@@ -1,5 +1,5 @@
 ---
-# Контракт шага review/round: круг ревью. Каждого проверяющего ведет отдельный субагент роли reviewer, только чтение. Общая часть - src/core/prompts/.
+# Контракт шага review/round: круг ревью. Каждого проверяющего ведет отдельный субагент роли reviewer, только чтение. Общая часть - src/engine/prompts/.
 id: review/round
 report:
   verdict:  {type: "enum[approve, changes, blocked]", description: "Итог круга - changes, если хоть один проверяющий просит правок"}

@@ -51,17 +51,17 @@
 
 Второй этап #283. Код исполнителя, журнала и диспетчера хуков остается #280: здесь переезжают объявления, типы, схемы и то, что уже написано.
 
-- [ ] T023 ⭐ (L) [US7] Тесты движка из `tests/core/{test_engine,test_hooks,test_journal,test_protocol,test_process,test_gates,test_context,test_config,test_install,test_declarations,test_cli}.py` и `conftest.py` - в `tests/engine/`; сценарии загрузки части в `tests/core/` [FR-023] [FR-024]
+- [X] T023 ⭐ (L) [US7] Тесты движка из `tests/core/{test_engine,test_hooks,test_journal,test_protocol,test_process,test_gates,test_context,test_config,test_install,test_declarations,test_cli}.py` и `conftest.py` - в `tests/engine/`; сценарии загрузки части в `tests/core/` [FR-023] [FR-024]
 - [X] T024 ⭐ (L) [US7] Загрузка частей по `parts`: `src/kit.json`, `src/core/schemas/kit.schema.json`, `src/core/registry/declarations.py`, схемы из нескольких каталогов в `src/core/lib/json_schema.py`, тексты части в `src/core/messages.py`, типы части в `src/core/registry/typecheck.py`, контекст действия от вызывающего в `src/core/registry/calls.py` [FR-023]
-- [ ] T025 ⭐ (L) [US7] Объявления движка `src/engine/{commands,events,hooks,doctor}.json`, `src/engine/messages.env`, `src/engine/schemas/`: события `engine/*`, разделы `roles`, `workflows`, `engine`, поля `hooks`, `requires`, `fallback`, `procedures`, `taskLock`, `human`; из `src/core/{commands,doctor}.json`, `src/core/messages.env` и `src/core/schemas/` они уходят. Без `hook.rewritten`, `rewrite`, `session.end`, `compact.before` [FR-024] [FR-035]
-- [ ] T026 ⭐ (L) [US7] Типы и функции запуска в `src/engine/api/`: запуск, журнал, хуки, отчет, контекст, `workflows.start` без слов CI и PR; в `src/core/api/{types,journal,context,workflows,__init__}.py` остается общее [FR-024]
+- [X] T025 ⭐ (L) [US7] Объявления движка `src/engine/{commands,events,hooks,doctor}.json`, `src/engine/messages.env`, `src/engine/schemas/`: события `engine/*`, разделы `roles`, `workflows`, `engine`, поля `hooks`, `requires`, `fallback`, `procedures`, `taskLock`, `human`; из `src/core/{commands,doctor}.json`, `src/core/messages.env` и `src/core/schemas/` они уходят. Без `hook.rewritten`, `rewrite`, `session.end`, `compact.before` [FR-024] [FR-035]
+- [X] T026 ⭐ (L) [US7] Типы и функции запуска в `src/engine/api/`: запуск, журнал, хуки, отчет, контекст, `workflows.start` без слов CI и PR; в `src/core/api/{types,journal,context,workflows,__init__}.py` остается общее [FR-024]
 - [X] T027 ⭐ (L) [US7] Владельцы части: `src/engine/owners.py`, вид владельца строкой в `src/core/registry/declarations.py`, обход владельцев в `src/core/config/effective.py`, `src/core/api/config.py`, `src/core/gates/gates.py`, `src/core/context/texts.py`, `src/core/install/{setup,eject,sync}.py` [FR-025]
 - [X] T028 ⭐ (M) [US7] Проверки doctor движка `config`, `input-needs`, `registry` из `src/core/install/checks.py` - в `src/engine/doctor/`; общий исполнитель в `src/core/install/doctor.py` [FR-012] [FR-025]
 - [X] T029 ⭐ (M) [US7] Команды части тем же путем, что у модуля: `src/core/cli/{__init__,usage,commands,modules}.py`, `src/engine/cli.py` вместо `src/core/cli/workflow.py`; `ah workflow show`, `rules`, `eject` [FR-004] [FR-016] [FR-019]
 - [X] T030 (M) [US7] Реестр правил и его схема из `src/core/context/rules.py` и `src/core/schemas/registry.schema.json` - в `src/engine/context/` и `src/engine/schemas/`; роли и шаги в схеме - строки без имен workflow [FR-017]
 - [X] T031 (S) [US7] `.gitignore` движка в `.ah/worktrees/`, строка о состоянии запуска убрана из `src/core/install/setup.py` [FR-024]
-- [ ] T032 (M) [US7] Импорт типов движка в `src/modules/*/types.py`, путь `src/engine/prompts/` в `src/workflows/*/contracts/*.md`, ссылки на переехавшие файлы в `docs/` [FR-024]
-- [ ] T033 (S) [US7] Слова о задаче, шаге и запуске в `src/core/commands.json`, `src/core/doctor.json`, `src/core/api/gates.py`, `src/core/journal/__init__.py`, `src/core/context/__init__.py` [FR-024]
+- [X] T032 (M) [US7] Импорт типов движка в `src/modules/*/types.py`, путь `src/engine/prompts/` в `src/workflows/*/contracts/*.md`, ссылки на переехавшие файлы в `docs/` [FR-024]
+- [X] T033 (S) [US7] Слова о задаче, шаге и запуске в `src/core/commands.json`, `src/core/doctor.json`, `src/core/api/gates.py`, `src/core/journal/__init__.py`, `src/core/context/__init__.py` [FR-024]
 
 ## Phase 9: US7 - знание модулей у модулей (P1)
 

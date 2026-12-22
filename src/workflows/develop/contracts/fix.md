@@ -1,5 +1,5 @@
 ---
-# Контракт шага develop/fix: закрыть находки вердикта ревью. Общая часть - src/core/prompts/.
+# Контракт шага develop/fix: закрыть находки вердикта ревью. Общая часть - src/engine/prompts/.
 id: develop/fix
 report:
   common: [requirements, conflicts, commit]

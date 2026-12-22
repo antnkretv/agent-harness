@@ -1,5 +1,5 @@
 ---
-# Контракт шага develop/implement. Общая часть - src/core/prompts/.
+# Контракт шага develop/implement. Общая часть - src/engine/prompts/.
 id: develop/implement
 report:
   common: [requirements, conflicts, commit]   # общие поля step-report: статус и свидетельство каждого требования, новые расхождения правил, поля коммита

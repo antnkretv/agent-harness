@@ -5,8 +5,8 @@ import textwrap
 
 import pytest
 
-from core.api import context
-from core.api.types import NoRun
+from engine.api import context
+from engine.api.types import NoRun
 
 
 def sha(text):

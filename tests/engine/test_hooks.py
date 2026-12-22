@@ -150,17 +150,10 @@ def test_extension_rule_denial_is_journaled(ruled):
         {"event": "tool.before", "rule": "agents.fake/deny-secret", "reason": "secret file"}]
 
 
-def test_extension_rule_rewrite_is_journaled(ruled):
-    bound(ruled)
-    decision = hook(ruled, read("old.txt"))
-    assert decision == {"decision": "rewrite", "input": {"path": "new.txt"}}
-    assert ruled.data("engine/hook.rewritten") == [{"event": "tool.before", "rule": "agents.fake/rewrite-old"}]
-
-
 def test_silent_rules_allow(ruled):
     bound(ruled)
     assert hook(ruled, read("other.txt")) in (None, {"decision": "allow"})
-    assert not ruled.events("engine/hook.denied", "engine/hook.rewritten")
+    assert not ruled.events("engine/hook.denied")
 
 
 def test_same_denial_blocks_the_run(ruled):

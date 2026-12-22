@@ -1,4 +1,4 @@
-"""core.api.journal, ah workflow log, event envelope schema and data of engine event types."""
+"""engine.api.journal, ah workflow log, event envelope schema and data of engine event types."""
 
 import hashlib
 import json
@@ -11,8 +11,9 @@ from typing import Any, Literal, Union, get_args, get_origin
 
 import pytest
 
-from core.api import journal, process
-from core.api import types as api_types
+from core.api import process
+from engine.api import journal
+from engine.api import types as api_types
 
 EVENTS = json.loads((Path(__file__).resolve().parents[2] / "src" / "engine" / "events.json").read_text(encoding="utf-8"))
 ENVELOPE = {"time", "run", "type", "version", "source", "data"}
@@ -20,7 +21,7 @@ OPTIONAL = {"workflow", "step", "agent", "model"}
 
 
 def matches(value: Any, hint: Any) -> bool:
-    """Light check of a JSON value against a type hint from core/api/types.py."""
+    """Light check of a JSON value against a type hint from engine/api/types.py."""
     origin = get_origin(hint)
     if hint is Any:
         return True

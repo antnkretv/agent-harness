@@ -2,7 +2,7 @@
 
 import json
 
-from core.api import journal, workflows
+from engine.api import journal, workflows
 
 URL = {"steps": [{"id": "url", "uses": "git.file-url", "with": {"path": "README.md", "line": 1}}]}
 
@@ -124,7 +124,7 @@ def test_workflows_start_runs_to_agent_task_and_resumes(flow, in_project):
 
 def test_workflows_start_in_ci_runs_agent_headless(flow, in_project):
     flow.reply("agents.fake", "run", {"status": "success", "data": {"exitCode": 0, "session": "s1"}})
-    workflows.start("t-flow", {}, ci=True, job="develop", change=7)
+    workflows.start("t-flow", {}, source="ci:develop", attended=False)
     [request] = flow.requests("agents.fake", "run")
     assert request["input"]["role"] == "developer"
     assert request["context"]["source"] == "ci:develop"

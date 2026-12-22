@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from core.api import journal
+from engine.api import journal
 
 AGENT = {"uses": "agent", "acceptance": ["checks"]}
 FAIL = "python3 -c \"import sys; sys.exit(1)\""

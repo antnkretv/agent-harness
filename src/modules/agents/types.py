@@ -1,7 +1,8 @@
 """Action types, extension declarations and agent extension interface of the agents module."""
 from typing import Any, Literal, NotRequired, Protocol, TypedDict
 
-from core.api.types import ActionResult, Decision, HookEvent, HookIn, HookOut
+from core.api.types import ActionResult
+from engine.api.types import Decision, HookEvent, HookIn, HookOut
 
 Permission = Literal["read", "search", "edit", "shell", "subagent", "network", "mcp"]   # вывод: общие имена прав
 
@@ -99,7 +100,7 @@ class Usage(TypedDict):  # вывод
 class RunOut(TypedDict):
     exitCode: int
     session: str                      # идентификатор сессии для transcript и capture-plan
-    model: NotRequired[str]           # модель, ядро пишет ее в конверт события usage
+    model: NotRequired[str]           # модель, движок пишет ее в конверт события usage
     usage: NotRequired[Usage]         # расход режима headless для события usage
 
 

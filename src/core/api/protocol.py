@@ -13,7 +13,7 @@ PROTOCOL: int = 1
 # вывод: свое расширение с кодом вызывает чужое действие командой ah call; ядро сверяет его по requires.
 
 # действие стоит в requires модуля или расширения, от имени которого идет вызов, иначе status error;
-# ядро берет расширение модуля по конфигу, сверяет вход со схемой действия и пишет вызов в журнал;
+# ядро берет расширение модуля по конфигу, сверяет вход и выход с типами действия;
 # модуль не подключен - status error, находка core/requires
 def call(action: str, input: Mapping[str, Any]) -> ActionResult[Any]:
     """Calls action <module>.<action> of another module through the core."""

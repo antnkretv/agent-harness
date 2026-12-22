@@ -1,5 +1,5 @@
 ---
-# Контракт шага develop/verify: итог требований и виды тестирования из --tests. Общая часть - src/core/prompts/.
+# Контракт шага develop/verify: итог требований и виды тестирования из --tests. Общая часть - src/engine/prompts/.
 id: develop/verify
 report:
   common: [requirements]

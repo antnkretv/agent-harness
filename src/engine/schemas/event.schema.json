@@ -13,7 +13,7 @@
     "step": {"type": "string"},
     "type": {"type": "string", "pattern": "^[a-z0-9.-]+/[a-z0-9.-]+$"},
     "version": {"type": "integer", "minimum": 1},
-    "source": {"type": "string", "pattern": "^(local|ci:.+)$"},
+    "source": {"type": "string", "pattern": "^(local|[a-z][a-z0-9-]*:.+)$"},
     "agent": {"type": "string"},
     "model": {"type": "string"},
     "data": {"type": "object", "description": "Data per the event type schema; secrets are masked."}

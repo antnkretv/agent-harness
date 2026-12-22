@@ -1,5 +1,5 @@
 ---
-# Контракт шага accept/brief: подготовить человека к приемке. Общая часть - src/core/prompts/.
+# Контракт шага accept/brief: подготовить человека к приемке. Общая часть - src/engine/prompts/.
 id: accept/brief
 report:
   summary:  {type: string, description: Что сделано в задаче, коротко}

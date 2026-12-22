@@ -1,5 +1,5 @@
 ---
-# Контракт шага develop/simplify: упрощение и самопроверка проверяющими, один раз на задачу; на выходе приемки те же проверяющие идут в accept/finish. Общая часть - src/core/prompts/.
+# Контракт шага develop/simplify: упрощение и самопроверка проверяющими, один раз на задачу; на выходе приемки те же проверяющие идут в accept/finish. Общая часть - src/engine/prompts/.
 id: develop/simplify
 report:
   common: [commit]

@@ -1,0 +1,516 @@
+"""Shared types of engine.api."""
+
+from typing import Any, Literal, NotRequired, Protocol, TypeAlias, TypedDict
+
+from core.api.types import ActionContext, ApiError, Finding, GateInput, GateResult
+
+# --- statuses and modes ---
+
+# failure - проверяемое не прошло, error - выполнить нельзя, pending - результат позже
+StepStatus = Literal["success", "failure", "error", "pending"]
+"""Status of a step or action."""
+
+# из blocked выводят только ah workflow resume, ah workflow skip и ah workflow cancel
+RunState = Literal["running", "waiting", "blocked", "succeeded", "failed", "cancelled"]
+"""Run state."""
+
+# headless - только в CI
+RoleMode = Literal["session", "subagent", "headless"]
+"""Role mode."""
+
+
+# --- requirements and step report ---
+
+# Свидетельство: факт из диффа, журнала или текста задачи; вариант задает kind, как в step-report.schema.json.
+
+class PathEvidence(TypedDict):
+    kind: Literal["file", "read"]  # файл в диффе или чтение файла
+    path: str                      # файл
+
+
+class CommandEvidence(TypedDict):
+    kind: Literal["command"]       # команда в журнале
+    command: str                   # команда
+    exitCode: int                  # код выхода команды
+
+
+class QuoteEvidence(TypedDict):
+    kind: Literal["quote"]         # цитата задачи
+    quote: str                     # дословная цитата
+
+
+Evidence: TypeAlias = PathEvidence | CommandEvidence | QuoteEvidence
+"""Fact from the diff, the journal or the task text."""
+
+
+# список строит шаг plan, движок ведет его по событиям запуска
+class Requirement(TypedDict):
+    """Task requirement."""
+
+    id: int                                                    # номер
+    text: str                                                  # формулировка
+    quote: str                                                 # дословная цитата задачи, при source acceptance - ответа человека
+    status: Literal["open", "done", "deferred", "dropped"]     # deferred и dropped ставит только человек
+    steps: NotRequired[list[str]]                              # область: шаги, которые по нему отчитываются  # вывод
+    source: NotRequired[Literal["task", "acceptance"]]         # acceptance - цитата из ответа человека на приемке; пусто - task
+
+
+class Proposal(TypedDict):
+    action: Literal["defer", "drop"]  # что агент предлагает человеку
+    reason: str                       # почему
+
+
+class RequirementReport(TypedDict):
+    id: int                                        # номер требования
+    status: Literal["done", "partial", "none"]     # вывод: значения статуса
+    evidence: list[Evidence]                       # свидетельства
+    propose: NotRequired[Proposal]                 # предложение отложить или снять
+
+
+class Quote(TypedDict):
+    path: str   # файл на базовой ветке или contract:<workflow>/<шаг>
+    quote: str  # дословная цитата
+
+
+class Conflict(TypedDict):
+    rule: Quote   # правило проекта, которое действует
+    other: Quote  # противоположная сторона
+
+
+# схема - engine/schemas/step-report.schema.json
+class StepReport(TypedDict):
+    """Report of an agent step."""
+
+    attempt: str                                       # попытка из задания
+    requirements: NotRequired[list[RequirementReport]] # отчет по требованиям в области шага
+    conflicts: NotRequired[list[Conflict]]             # новые расхождения правил проекта
+    commit: NotRequired[dict[str, Any]]                # поля коммита шага, который правит файлы; форму сверяет действие, которое коммитит
+    data: NotRequired[dict[str, Any]]                  # поля формы шага из контракта workflow
+
+
+# --- gates ---
+
+class StepGateInput(GateInput):
+    """Gate input on an acceptance step."""
+
+    step: str                                     # шаг приемки
+    report: StepReport                            # принятый отчет шага
+    requirements: list[Requirement]               # требования запуска
+    source: NotRequired[Literal["hooks", "tool.after", "transcript"]]  # откуда события работы шага: хуки requires или сверка fallback
+
+
+# --- errors ---
+
+# тип события не объявлен или data не проходит схему типа
+class EventError(ApiError):
+    """Event outside its declaration."""
+
+
+# текущий запуск - незаконченный запуск задачи рабочей копии процесса; его нет
+class NoRun(ApiError):
+    """No current run."""
+
+
+# --- context ---
+
+# файл читается из базовой ветки
+class RuleRef(TypedDict):
+    """Project rule from the registry."""
+
+    id: str                                 # id записи реестра
+    path: str                               # файл правила
+    why: Literal["all", "paths"]            # маска на все дерево или пересечение с путями задачи
+
+
+class DocRef(TypedDict):
+    id: str    # id записи knowledge
+    path: str  # документ по ссылке, агент открывает его сам
+
+
+class OverrideRef(TypedDict):
+    id: str    # id переопределения
+    text: str  # дописка к промпту шага или проверяющего
+
+
+class StepContext(TypedDict):
+    run: str                              # id запуска
+    workflow: str                         # workflow
+    step: str                             # шаг
+    attempt: str                          # попытка
+    role: str                             # роль
+    mode: RoleMode                        # режим роли
+    inputs: dict[str, Any]                # входные параметры
+    base: str                             # базовая ветка
+    branch: str                           # ветка задачи
+    workdir: str                          # основной клон или tree/
+    session: NotRequired[str]             # сессия агента, привязанная к запуску
+    taskDir: str                          # .ah/worktrees/<ветка>/
+    paths: list[str]                      # пути задачи: до implement - из отчета plan, после - из диффа
+    prompts: list[str]                    # файлы текста шага: общая часть, контракт, процедура, проверяющие
+    rules: list[RuleRef]                  # правила проекта по маскам и роли
+    knowledge: NotRequired[list[DocRef]]  # документы раздела knowledge реестра по ссылке
+    overrides: list[OverrideRef]          # переопределения этого шага
+    requirements: list[Requirement]       # требования в области шага
+    skill: NotRequired[str]               # скилл проекта из --skill
+    language: NotRequired[str]            # язык, на котором агент пишет людям
+
+
+# --- expression data ${{ ... }} in workflow.yaml ---
+
+class StepData(TypedDict):
+    outcome: StepStatus                   # статус шага
+    output: Any                           # выход действия, принятый отчет агента, у шага wait - данные события, у uses: workflow - outputs вложенного, без них - выход его последнего шага
+    cause: NotRequired[str]               # причина failure или error, для цепочек onFailure  # вывод
+
+
+# в if шага wait .last.output - данные события-кандидата  # вывод
+class LastData(StepData):
+    step: str                             # id прошлого шага
+
+
+# вывод: у вложенного workflow .workflow - он сам
+class WorkflowData(TypedDict):
+    """Workflow that runs the step."""
+
+    name: str                             # имя workflow
+    settings: dict[str, Any]              # .workflow.settings.<имя>: settings из workflow.yaml поверх них workflows.<имя>.settings конфига
+
+
+class RunData(TypedDict):
+    id: str                               # id запуска
+    ci: bool                              # вывод: .run.ci - запуск через engine.api.workflows.start(attended=False); все роли в режиме headless (ADR 0008)
+    deferred: list[int]                   # вывод: номера требований, которые человек отложил ah workflow requirement defer; производное от requirements для выражений без фильтра списка
+    requirements: list[Requirement]       # текущие требования запуска, с уточнениями приемки
+    change: NotRequired[int]              # вывод: .run.change - номер открытого PR ветки рабочей копии задачи
+
+
+class ExprContext(TypedDict):
+    """Root of a workflow.yaml expression."""
+
+    inputs: dict[str, Any]                # входные параметры запуска
+    steps: dict[str, StepData]            # прошедшие шаги по id
+    last: LastData                        # прошлый шаг
+    settings: dict[str, Any]              # действующий конфиг: разделы модулей и частей комплекта
+    workflow: WorkflowData                # вывод: настройки workflow только здесь, а не в .settings.<workflow>
+    run: RunData                          # вывод: признаки запуска
+
+
+# --- journal ---
+
+# схема конверта - engine/schemas/event.schema.json
+class Event(TypedDict):
+    """Journal event."""
+
+    time: str                    # ISO 8601 UTC
+    run: str                     # id запуска
+    type: str                    # <владелец>/<имя>
+    version: int                 # версия типа
+    source: str                  # local или <место>:<задание>, например ci:123
+    data: dict[str, Any]         # данные по схеме типа
+    workflow: NotRequired[str]   # вложенный workflow
+    step: NotRequired[str]       # шаг
+    agent: NotRequired[str]      # агент
+    model: NotRequired[str]      # модель
+
+
+# Данные событий движка, типы - engine/events.json.
+
+# сообщение человека, строка triggers, умолчание конфига, аргумент ah workflow run из оболочки;
+# агент по контракту передает только --issue, хуки текст команд не разбирают
+InputsSource = Literal["message", "triggers", "config", "shell"]  # вывод: значения
+"""Source of an input parameter."""
+
+
+class RunStarted(TypedDict):
+    workflow: str                       # workflow
+    issue: NotRequired[str]             # задача трекера
+    inputs: dict[str, Any]              # входные параметры
+    sources: dict[str, InputsSource]    # источник каждого параметра
+
+
+class SessionBound(TypedDict):
+    session: str  # идентификатор сессии агента
+
+
+class RunResumed(TypedDict):
+    by: Literal["run", "next", "report", "resume"]  # вызов, который продолжил запуск
+
+
+class RunBlocked(TypedDict):
+    cause: Literal["maxIterations", "sameFinding", "error", "stopContinues", "sameDenial"]  # какой лимит сработал
+    reason: str   # причина на английском
+    resume: str   # команда продолжения
+
+
+class RunUnblocked(TypedDict):
+    command: Literal["resume", "skip"]  # команда человека
+
+
+# итог задает сам тип события
+class RunFinished(TypedDict):
+    """Data of engine/run.finished."""
+
+
+class RunFailed(TypedDict):
+    reason: str  # причина
+
+
+class RunCancelled(TypedDict):
+    reason: NotRequired[str]  # причина от человека
+
+
+class StepStarted(TypedDict):
+    uses: str        # действие
+    iteration: int   # номер захода на шаг
+
+
+# статус success задает сам тип события
+class StepFinished(TypedDict):
+    output: NotRequired[dict[str, Any]]      # выход действия
+
+
+class StepFailedFailure(TypedDict):
+    status: Literal["failure"]   # проверяемое не прошло
+    findings: list[Finding]      # находки
+
+
+class StepFailedError(TypedDict):
+    status: Literal["error"]     # выполнить нельзя
+    cause: str                   # причина
+
+
+StepFailed: TypeAlias = StepFailedFailure | StepFailedError
+"""Data of engine/step.failed."""
+
+
+class StepRetried(TypedDict):
+    retry: int   # номер повтора
+    cause: str   # причина error
+
+
+class StepWaiting(TypedDict):
+    attempt: NotRequired[str]  # задание агенту
+    event: NotRequired[str]    # тип события шага wait
+
+
+# пропускает только человек командой ah workflow skip
+class StepSkipped(TypedDict):
+    reason: str               # причина от человека
+
+
+# Сообщение человека, пока запуск ждет engine/human.reply, или ah workflow accept.
+
+class HumanAccepted(TypedDict):
+    accepted: Literal[True]               # ah workflow accept без --changes
+    source: Literal["shell"]              # ah workflow accept из оболочки
+
+
+class HumanChanges(TypedDict):
+    accepted: Literal[False]
+    text: str                             # находки человека
+    source: Literal["message", "shell"]   # сообщение в сессии или ah workflow accept --changes
+
+
+HumanReply: TypeAlias = HumanAccepted | HumanChanges
+"""Data of engine/human.reply."""
+
+
+class StepBranched(TypedDict):
+    to: str                                       # следующий шаг
+    via: Literal["onFailure", "switch", "next"]   # какой переход
+
+
+GateFinished: TypeAlias = GateResult
+"""Data of engine/gate.finished."""
+
+
+# Гейт с requires на агенте без этих событий движок сверяет после шага по fallback: события tool.after или действие
+# transcript. Сверить нечем - гейт пропускается, ah workflow run из-за этого не отказывает.
+class GateSkipped(TypedDict):
+    gate: str                                     # id гейта
+    step: str                                     # шаг приемки
+    agent: str                                    # агент шага
+    missing: list[str]                            # события requires, которых у агента нет
+    reason: str                                   # нечем сверить по fallback
+
+
+class HookDenied(TypedDict):
+    event: str    # общее событие хука
+    rule: str     # правило <владелец>/<имя>
+    reason: str   # причина
+
+
+class HookContinued(TypedDict):
+    count: int  # решений continue подряд
+
+
+class AgentTaskAssigned(TypedDict):
+    attempt: str     # попытка
+    role: str        # роль
+    mode: RoleMode   # режим роли
+    prompt: str      # контракт шага <владелец>/<имя>
+
+
+class AgentReportAccepted(TypedDict):
+    attempt: str  # попытка
+
+
+class AgentReportRejected(TypedDict):
+    gate: str                 # гейт приемки
+    message: str              # что не так
+    attempt: NotRequired[str] # попытка
+
+
+class AgentSubagent(TypedDict):
+    attempt: str   # попытка шага
+    subagent: str  # идентификатор субагента
+
+
+# --- hooks ---
+
+# Расширение agents.* переводит формат агента в эти типы.
+# Правила хуков действуют только внутри запуска: вне его ah hook завершается с кодом 0 и пустым выводом.
+# Исключение - вход в запуск: run-inputs разбирает сообщение со скиллом запуска до ah workflow run, session-bind
+# привязывает сессию ее первым tool.after после engine/run.started или engine/run.resumed от ah workflow run.
+
+HookEvent = Literal[
+    "session.start", "prompt.submit", "tool.before", "tool.after",
+    "file.read", "stop", "subagent.start", "subagent.stop",
+]
+
+# allow; deny с причиной; context - добавить текст; continue - не дать сессии завершиться
+Decision = Literal["allow", "deny", "context", "continue"]
+"""Decision of a hook rule."""
+
+
+# Общее событие хука; поля задает event. subagent у tool.* и file.read - вызов субагента, нет - основная сессия.
+
+class _HookInBase(TypedDict):
+    agent: str                             # расширение агента
+    session: str                           # идентификатор сессии, у Cursor conversation_id
+
+
+class SessionHookIn(_HookInBase):
+    event: Literal["session.start", "stop"]
+
+
+class PromptHookIn(_HookInBase):
+    event: Literal["prompt.submit"]
+    prompt: str                            # сообщение
+    human: bool                            # сообщение от человека, а не уведомление среды
+
+
+class ToolBeforeHookIn(_HookInBase):
+    event: Literal["tool.before"]
+    tool: str                              # инструмент
+    input: dict[str, Any]                  # вход инструмента
+    subagent: NotRequired[str]             # идентификатор субагента
+
+
+class ToolAfterHookIn(_HookInBase):
+    event: Literal["tool.after"]
+    tool: str                              # инструмент
+    input: dict[str, Any]                  # вход инструмента
+    exitCode: NotRequired[int]             # код выхода, только у команды оболочки
+    subagent: NotRequired[str]             # идентификатор субагента
+
+
+class FileReadHookIn(_HookInBase):
+    event: Literal["file.read"]
+    path: str                              # прочитанный файл
+    subagent: NotRequired[str]             # идентификатор субагента
+
+
+class SubagentHookIn(_HookInBase):
+    event: Literal["subagent.start", "subagent.stop"]
+    subagent: str                          # идентификатор субагента
+
+
+HookIn: TypeAlias = SessionHookIn | PromptHookIn | ToolBeforeHookIn | ToolAfterHookIn | FileReadHookIn | SubagentHookIn
+"""Common hook event."""
+
+
+# Решение правила хука; поля задает decision.
+
+class HookAllow(TypedDict):
+    decision: Literal["allow"]
+
+
+class HookDeny(TypedDict):
+    decision: Literal["deny"]
+    reason: str                             # причина
+
+
+class HookContext(TypedDict):
+    decision: Literal["context"]
+    context: str                            # текст, который получает агент
+
+
+class HookContinue(TypedDict):
+    decision: Literal["continue"]
+    message: str                            # задание шага
+
+
+HookOut: TypeAlias = HookAllow | HookDeny | HookContext | HookContinue
+"""Hook rule decision."""
+
+
+class RunView(TypedDict):
+    """Run bound to the session."""
+
+    run: str                       # id запуска
+    state: RunState                # состояние
+    step: str                      # текущий шаг
+    attempt: NotRequired[str]      # попытка шага агента
+    inputs: dict[str, Any]         # входные параметры
+
+
+# None - правило молчит, итоговое решение сводит диспетчер движка.
+# Отказ только по структурным полям события - prompt, session, subagent, путь файла;
+# текст команды оболочки в input правило не разбирает. Файл правила и его функция rule - spec/CONVENTIONS.md.
+class HookRule(Protocol):
+    """Hook rule of an owner."""
+
+    def __call__(self, event: HookIn, run: RunView | None) -> HookOut | None: ...  # None - только у run-inputs и session-bind
+
+
+# --- actions ---
+
+class InRunContext(ActionContext):
+    """Context of an action called by a run step."""
+
+    run: str                            # id запуска
+    workflow: str                       # workflow запуска
+    step: str                           # шаг
+    inputs: dict[str, Any]              # входные параметры запуска
+    attempt: NotRequired[str]           # попытка шага агента
+    agent: NotRequired[str]             # агент, который ведет шаг
+
+
+# detect: есть ли продукт. У методологии - действие, у остальных - условие в extension.json.
+
+class DetectIn(TypedDict):
+    agent: str | None                                   # агент, который ведет шаг
+    procedure: NotRequired[Literal["plan", "implement"]]  # процедура, ради которой спрашивают  # вывод
+
+
+class DetectOut(TypedDict):
+    present: bool  # продукт есть
+    reason: str    # причина, ah workflow run печатает ее при отказе
+
+
+# logs: журналы запусков вне машины. ah workflow log зовет действие logs каждого подключенного модуля, который его объявил;
+# имен модулей движок не знает.
+
+class LogsIn(TypedDict):
+    change: NotRequired[int]      # PR задачи
+    branch: NotRequired[str]      # ветка задачи
+
+
+class RunDatabase(TypedDict):
+    source: str                       # <место>:<задание>
+    path: str                         # скачанная база run.db
+
+
+class LogsOut(TypedDict):
+    databases: list[RunDatabase]      # базы запусков вне машины

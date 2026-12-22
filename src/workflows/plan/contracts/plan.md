@@ -1,5 +1,5 @@
 ---
-# Контракт шага plan/plan: тот же план, что у develop/plan, без продолжения в implement. Общая часть - src/core/prompts/.
+# Контракт шага plan/plan: тот же план, что у develop/plan, без продолжения в implement. Общая часть - src/engine/prompts/.
 id: plan/plan
 report:
   requirements: {type: "list[Requirement]", description: "Требования с номером, дословной цитатой задачи и формулировкой"}

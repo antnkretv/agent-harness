@@ -1,5 +1,5 @@
 ---
-# Контракт шага develop/plan. Общая часть (вопрос человеку, сдача отчета, доработка) - src/core/prompts/, схема отчета - step-report.schema.json.
+# Контракт шага develop/plan. Общая часть (вопрос человеку, сдача отчета, доработка) - src/engine/prompts/, схема отчета - step-report.schema.json.
 id: develop/plan
 report:
   requirements: {type: "list[Requirement]", description: "Требования с номером, дословной цитатой задачи и формулировкой"}

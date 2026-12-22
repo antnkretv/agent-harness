@@ -7,10 +7,6 @@ from .types import GateFormat, GateResult
 
 # Своих гейтов у ядра нет.
 
-# Гейт с requires на агенте без этих событий: ядро сверяет его после шага по fallback - события tool.after или
-# действие agents.transcript; нечем - гейт пропускается, событие core/gate.skipped, находка doctor core/capabilities.
-# Гейт agents/parallel у агента без возможности parallel пропускается так же. ah workflow run из-за этого не отказывает.
-
 # статус error, а не находка
 NOT_STARTED: tuple[int, int] = (126, 127)
 """Exit codes of a tool that did not start."""
