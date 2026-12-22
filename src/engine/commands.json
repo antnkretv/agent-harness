@@ -15,7 +15,7 @@
       "taskLock": true,
       "args": {
         "workflow":  {"positional": true, "description": "Workflow name"},
-        "--issue":   {"description": "Tracker issue key"},
+        "--issue":   {"description": "Issue key"},
         "--<input>": {"repeat": true, "description": "Workflow input"}
       },
       "exit": [0, 1, 2, 3]

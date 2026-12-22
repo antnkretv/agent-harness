@@ -3,7 +3,7 @@
     "command": {
       "properties": {
         "taskLock": {"type": "boolean", "default": false, "description": "Takes the task lock: waits up to engine.limits.lockWait seconds, then refuses with 3; commands without it do not take the lock."},
-        "human": {"type": "boolean", "default": false, "description": "Human command: the prompt.submit handler runs it from a message; agents do not call it."}
+        "human": {"type": "boolean", "default": false, "description": "Human command: the prompt.submit handler runs it from a message; an agent does not call it."}
       }
     }
   }

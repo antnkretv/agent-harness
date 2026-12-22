@@ -16,7 +16,7 @@
         "required": ["id", "status", "evidence"],
         "additionalProperties": false,
         "properties": {
-          "id": {"type": "integer", "minimum": 1, "description": "Requirement number from the plan step list."},
+          "id": {"type": "integer", "minimum": 1, "description": "Requirement number from the list of the run."},
           "status": {"enum": ["done", "partial", "none"]},
           "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}, "description": "Evidence checked by acceptance gates."},
           "propose": {

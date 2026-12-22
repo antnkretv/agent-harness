@@ -113,6 +113,13 @@ def test_run_by_label_takes_only_gates_that_have_it(in_project):
     assert len(gates.run()) == 4
 
 
+def test_command_from_settings_runs_in_the_directory_the_gate_names(in_project):
+    in_project.config({"board": {"use": "paper", "dir": "lists"}, "checks": {"board.paper/lines": {}}})
+    in_project.write("lists/list.txt", "one\n")
+    [result] = gates.run()
+    assert [finding["message"]["text"] for finding in result["findings"]] == ["one"]
+
+
 def test_gate_command_exit_codes(project):
     checks(project)
     assert project.ah("gate", "project/md").code == 0

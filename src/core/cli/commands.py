@@ -13,7 +13,7 @@ from ..config import current, edit
 from ..context import texts
 from ..gates import gates
 from ..install import setup, sync
-from ..install.doctor import diagnose
+from ..install.doctor import check_all
 from ..install.eject import eject
 from ..messages import msg
 from ..names import CALLER_ENV
@@ -106,7 +106,7 @@ def _config_set(invocation: Invocation) -> int:
 
 
 def _doctor(invocation: Invocation) -> int:
-    findings = diagnose(current.load())
+    findings = check_all(current.load())
     if not findings:
         print("ok")
     return print_findings(findings)

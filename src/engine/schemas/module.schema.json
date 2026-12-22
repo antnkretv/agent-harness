@@ -48,7 +48,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Hook events the gate uses to verify the step; agents without them use fallback."
+          "description": "Hook events the gate uses to verify the step; an agent without them uses fallback."
         },
         "fallback": {
           "type": "array",

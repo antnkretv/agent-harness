@@ -4,8 +4,9 @@ import json
 
 import pytest
 
-from tests.conftest import COMMANDS, SRC
+from tests.conftest import SRC, commands
 
+COMMANDS = commands("core")
 EXIT_CODES = json.loads((SRC / "core" / "commands.json").read_text(encoding="utf-8"))["exitCodes"]
 
 

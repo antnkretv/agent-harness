@@ -12,19 +12,16 @@ import shutil
 import subprocess
 import sys
 import textwrap
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 KIT = json.loads((SRC / "kit.json").read_text(encoding="utf-8"))
 PARTS = tuple(f"{part}/" for part in ("core", *KIT["parts"]))
-# Commands of every part by name.
-COMMANDS: dict[str, Any] = {name: data for part in PARTS for name, data in json.loads(
-    (SRC / part / "commands.json").read_text(encoding="utf-8"))["commands"].items()}
 # Archive sum of the cached release: kit/<version>/.sha256 and lock.json agree on it.
 SHA256 = "0" * 64
 VERSION: str = KIT["version"]
@@ -102,21 +99,11 @@ GIT_FAKE: dict[str, Any] = {
     },
 }
 
-MODULE_CLI = """\
-from core.api import cli
 
-
-def show_link(command):
-    args = cli.parse(command)
-    result = cli.invoke("file-url", {"path": args["path"]})
-    cli.write(f"link={result['data']['url']} token={args['token']}")
-    return cli.NOT_CLEAN
-
-
-def echo(command):
-    cli.write("|".join(command.args))
-    return 0
-"""
+def commands(part: str) -> dict[str, Any]:
+    """Commands a part of the kit declares, by name."""
+    found: dict[str, Any] = json.loads((SRC / part / "commands.json").read_text(encoding="utf-8"))["commands"]
+    return found
 
 
 def merge(base: Mapping[str, Any], extra: Mapping[str, Any]) -> dict[str, Any]:
@@ -164,6 +151,7 @@ class Machine:
     """Machine with its own home: release cache and machine config."""
 
     home: Path
+    launcher: Path = SRC
 
     @property
     def config(self) -> Path:
@@ -197,7 +185,7 @@ class Machine:
 
     def command(self, *args: str) -> list[str]:
         """Command line of the ah entry point the way the installed console script runs it."""
-        return [sys.executable, "-c", LAUNCHER.format(src=str(SRC)), *args]
+        return [sys.executable, "-c", LAUNCHER.format(src=str(self.launcher)), *args]
 
     def ah(self, *args: str, cwd: Path, input: str = "", env: Mapping[str, str] | None = None,
            timeout: float = 120) -> Result:
@@ -212,6 +200,21 @@ class Project:
 
     root: Path
     machine: Machine
+    fakes: ClassVar[dict[str, dict[str, Any]]] = {"agents": AGENTS_FAKE, "git": GIT_FAKE}
+
+    def create(self) -> None:
+        """Makes the repository with one commit and the fake extensions next to it, without .ah/."""
+        self.root.mkdir()
+        self.git("init", "-q", "-b", "main")
+        self.write("README.md", "# test\n")
+        self.write(".gitignore", ".fake/\n.fake-ext/\n.reports/\n")
+        self.commit("init")
+        for manifest in self.fakes.values():
+            write_extension(self.fake(manifest["id"]), manifest)
+
+    def fake(self, name: str) -> Path:
+        """Directory of a fake extension."""
+        return self.root / ".fake-ext" / name
 
     def write(self, path: str, text: str) -> Path:
         target = self.root / path
@@ -233,8 +236,7 @@ class Project:
     def base_config(self) -> dict[str, Any]:
         return {
             "schema": KIT["schema"],
-            "agents": [{"path": str(self.root / ".fake-ext" / "agents.fake")}],
-            "git": {"path": str(self.root / ".fake-ext" / "git.fake")},
+            **{module: {"path": str(self.fake(manifest["id"]))} for module, manifest in self.fakes.items()},
             "base": "main",
         }
 
@@ -250,7 +252,7 @@ class Project:
 
     def manifest(self, name: str, **changes: Any) -> None:
         """Changes fields of a fake extension manifest; None removes a field."""
-        path = self.root / ".fake-ext" / name / "extension.json"
+        path = self.fake(name) / "extension.json"
         path.write_text(json.dumps(merge(json.loads(path.read_text(encoding="utf-8")), changes)), encoding="utf-8")
 
     def reply(self, extension: str, action: str, result: Mapping[str, Any]) -> None:
@@ -280,14 +282,6 @@ def kit() -> dict[str, Any]:
 
 
 @pytest.fixture
-def second_git(bare: Project) -> Path:
-    """Second fake git extension git.other next to git.fake."""
-    path = bare.root / ".fake-ext" / "git.other"
-    write_extension(path, {**GIT_FAKE, "id": "git.other"})
-    return path
-
-
-@pytest.fixture
 def machine(tmp_path: Path, release: Path) -> Machine:
     m = Machine(tmp_path / "home")
     shutil.copytree(release, m.cache / "kit" / VERSION)
@@ -298,15 +292,8 @@ def machine(tmp_path: Path, release: Path) -> Machine:
 @pytest.fixture
 def bare(tmp_path: Path, machine: Machine) -> Project:
     """Git repository with one commit, the fake extensions and no .ah/."""
-    root = tmp_path / "repo"
-    root.mkdir()
-    project = Project(root, machine)
-    project.git("init", "-q", "-b", "main")
-    project.write("README.md", "# test\n")
-    project.write(".gitignore", ".fake/\n.fake-ext/\n.reports/\n")
-    project.commit("init")
-    write_extension(root / ".fake-ext" / "agents.fake", AGENTS_FAKE)
-    write_extension(root / ".fake-ext" / "git.fake", GIT_FAKE)
+    project = Project(tmp_path / "repo", machine)
+    project.create()
     return project
 
 
@@ -329,14 +316,3 @@ def in_project(project: Project, monkeypatch: pytest.MonkeyPatch) -> Project:
         monkeypatch.setenv(key, value)
     monkeypatch.chdir(project.root)
     return project
-
-
-@pytest.fixture
-def module_cli(project: Project, kit: dict[str, Any]) -> Callable[[str], int]:
-    """The git module of the cached release gets commands show link and echo; returns a writer of its cli.py."""
-    module = project.machine.cache / "kit" / kit["version"] / "modules" / "git"
-    declaration = json.loads((module / "module.json").read_text(encoding="utf-8"))
-    declaration["commands"] = {"show link": {"usage": "show link <path> --token <text>", "description": "Show a link"},
-                               "echo": {"usage": "echo [-n] key=value...", "description": "Print the arguments"}}
-    (module / "module.json").write_text(json.dumps(declaration), encoding="utf-8")
-    return lambda text: (module / "cli.py").write_text(text, encoding="utf-8")

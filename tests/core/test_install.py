@@ -1,7 +1,10 @@
-"""ah init, ah doctor and its core checks. ah sync is tested with the agents module, stage 5."""
+"""ah init, ah doctor and its core checks. ah sync is tested with the module that lays files out, stage 5."""
 
 import json
 
+import pytest
+
+from core.lib import yaml
 
 
 def test_init_without_terminal_and_answers_refuses(bare):
@@ -20,8 +23,7 @@ def test_init_in_set_up_project_keeps_config_and_runs_doctor(project):
     assert not result.findings()
 
 
-ANSWERS = {"mode": "project", "agents": "fake", "tracker": "none", "language": "en", "preset": "minimal",
-           "methodology": "none"}
+ANSWERS = {"mode": "project", "bots": "fake", "board": "none", "language": "en", "preset": "minimal"}
 
 
 def answers(**extra):
@@ -29,13 +31,13 @@ def answers(**extra):
 
 
 def fakes_by_name(bare):
-    """Fake extensions in .ah/extensions/ and an origin on the host git.fake detects: init sees only them."""
-    bare.manifest("git.fake", detect={"remote": "git.example.com"})
-    for name in ("agents.fake", "git.fake"):
+    """Fake extensions in .ah/extensions/ and an origin on the host hub.fake detects: init sees only them."""
+    bare.manifest("hub.fake", detect={"remote": "hub.example.com"})
+    for name in ("bots.fake", "hub.fake"):
         target = bare.root / ".ah" / "extensions" / name
         target.parent.mkdir(parents=True, exist_ok=True)
         (bare.root / ".fake-ext" / name).rename(target)
-    bare.git("remote", "add", "origin", "https://git.example.com/x.git")
+    bare.git("remote", "add", "origin", "https://hub.example.com/x.git")
 
 
 def test_init_with_answers_sets_up_the_project(bare, kit):
@@ -46,6 +48,31 @@ def test_init_with_answers_sets_up_the_project(bare, kit):
     assert (ah / ".gitignore").exists()
     assert json.loads((ah / "lock.json").read_text(encoding="utf-8"))["kit"] == kit["version"]
     assert "fake" in (ah / "config.yaml").read_text(encoding="utf-8")
+
+
+def test_init_asks_for_the_extension_of_a_module(bare):
+    fakes_by_name(bare)
+    given = [arg for key, value in ANSWERS.items() if key != "bots" for arg in ("--answer", f"{key}={value}")]
+    result = bare.ah("init", *given)
+    assert result.refused(2)
+    assert "bots=<plain|fake>" in result.err
+
+
+@pytest.mark.parametrize("mode, entry", [("project", {"on": ["nightly"]}), ("local", {})])
+def test_init_gives_preset_gates_the_labels_of_chosen_modules(bare, mode, entry):
+    bare.manifest("hub.fake", gates={"ok": {
+        "run": "true", "format": "exit-code", "presets": ["minimal"], "description": "Always passes"}})
+    fakes_by_name(bare)
+    result = bare.ah("init", *answers(mode=mode, board="paper"))
+    assert result.code in (0, 1), result.err
+    checks = yaml.load((bare.root / ".ah" / "config.yaml").read_text(encoding="utf-8"))["checks"]
+    assert checks["hub.fake/ok"] == entry
+
+
+@pytest.mark.parametrize("label, found", [("nightly", False), ("nihgtly", True)])
+def test_label_without_an_owner_is_config_finding(project, label, found):
+    project.config({"board": "paper", "checks": {"board.paper/lines": {"on": label}}})
+    assert ("core/config" in project.ah("doctor").findings()) == found
 
 
 def test_init_with_unknown_question_is_invalid_invocation(bare):
@@ -82,7 +109,7 @@ def test_baseline_on_exit_code_format_is_finding(project):
 
 
 def test_missing_required_secret_is_finding(project):
-    project.manifest("git.fake", settings={"token": {"required": True}})
+    project.manifest("hub.fake", settings={"token": {"required": True}})
     assert "core/secrets" in project.ah("doctor").findings()
 
 

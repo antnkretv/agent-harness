@@ -11,6 +11,14 @@ def test_weaker_check_in_local_layer_is_doctor_finding_and_run_refusal(flow):
     assert flow.ah("workflow", "run", "t-flow").refused(2)
 
 
+@pytest.mark.parametrize("extra", [
+    {"engine": {"limits": {"maxIterations": 0}}}, {"engine": {"unknown": 1}}, {"roles": {"developer": {"mode": "robot"}}},
+])
+def test_section_of_the_engine_outside_its_schema_is_refused(flow, extra):
+    flow.config(extra)
+    assert flow.ah("show", "config").refused(2)
+
+
 def test_unquoted_off_is_a_string_in_yaml_1_2(flow, kit):
     flow.write(".ah/config.local.yaml", f"schema: {kit['schema']}\nchecks:\n  t-flow/done-file: off\n")
     assert "core/layers" in flow.ah("doctor").findings()

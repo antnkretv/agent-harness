@@ -14,7 +14,7 @@ StepStatus = Literal["success", "failure", "error", "pending"]
 RunState = Literal["running", "waiting", "blocked", "succeeded", "failed", "cancelled"]
 """Run state."""
 
-# headless - только в CI
+# headless - только в запуске без человека
 RoleMode = Literal["session", "subagent", "headless"]
 """Role mode."""
 
@@ -43,7 +43,7 @@ Evidence: TypeAlias = PathEvidence | CommandEvidence | QuoteEvidence
 """Fact from the diff, the journal or the task text."""
 
 
-# список строит шаг plan, движок ведет его по событиям запуска
+# список приходит принятым отчетом шага, движок ведет его по событиям запуска
 class Requirement(TypedDict):
     """Task requirement."""
 
@@ -152,7 +152,7 @@ class StepContext(TypedDict):
     workdir: str                          # основной клон или tree/
     session: NotRequired[str]             # сессия агента, привязанная к запуску
     taskDir: str                          # .ah/worktrees/<ветка>/
-    paths: list[str]                      # пути задачи: до implement - из отчета plan, после - из диффа
+    paths: list[str]                      # пути задачи: пока диффа нет - из отчета шага, потом - из диффа
     prompts: list[str]                    # файлы текста шага: общая часть, контракт, процедура, проверяющие
     rules: list[RuleRef]                  # правила проекта по маскам и роли
     knowledge: NotRequired[list[DocRef]]  # документы раздела knowledge реестра по ссылке
@@ -212,7 +212,7 @@ class Event(TypedDict):
     run: str                     # id запуска
     type: str                    # <владелец>/<имя>
     version: int                 # версия типа
-    source: str                  # local или <место>:<задание>, например ci:123
+    source: str                  # local или <место>:<задание>
     data: dict[str, Any]         # данные по схеме типа
     workflow: NotRequired[str]   # вложенный workflow
     step: NotRequired[str]       # шаг
@@ -222,9 +222,9 @@ class Event(TypedDict):
 
 # Данные событий движка, типы - engine/events.json.
 
-# сообщение человека, строка triggers, умолчание конфига, аргумент ah workflow run из оболочки;
+# сообщение человека, код, который начал запуск, умолчание конфига, аргумент ah workflow run из оболочки;
 # агент по контракту передает только --issue, хуки текст команд не разбирают
-InputsSource = Literal["message", "triggers", "config", "shell"]  # вывод: значения
+InputsSource = Literal["message", "caller", "config", "shell"]  # вывод: значения
 """Source of an input parameter."""
 
 
@@ -388,8 +388,8 @@ class AgentSubagent(TypedDict):
 
 # --- hooks ---
 
-# Расширение agents.* переводит формат агента в эти типы.
-# Правила хуков действуют только внутри запуска: вне его ah agents hook завершается с кодом 0 и пустым выводом.
+# Модуль, который ведет агентов, переводит их формат в эти типы.
+# Правила хуков действуют только внутри запуска: вне его команда хука завершается с кодом 0 и пустым выводом.
 # Исключение - вход в запуск: run-inputs разбирает сообщение со скиллом запуска до ah workflow run, session-bind
 # привязывает сессию ее первым tool.after после engine/run.started или engine/run.resumed от ah workflow run.
 

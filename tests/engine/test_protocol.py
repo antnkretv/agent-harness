@@ -119,7 +119,7 @@ def test_workflows_start_runs_to_agent_task_and_resumes(flow, in_project):
     assert workflows.start("t-flow", {"note": "x"}) == "waiting"
     started = list(journal.read(types=["engine/run.started"]))
     assert len(started) == 1
-    assert started[0]["data"]["sources"]["note"] == "triggers"
+    assert started[0]["data"]["sources"]["note"] == "caller"
 
 
 def test_workflows_start_in_ci_runs_agent_headless(flow, in_project):

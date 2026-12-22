@@ -1,4 +1,4 @@
-"""Texts of a module or a workflow for people."""
+"""Texts of an owner for people."""
 
 from ..messages import reader
 

@@ -218,9 +218,9 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
     asked = {name: module for name, module in modules.items() if "ask" in module.data}
     for name, module in asked.items():
         others = [] if module.data.get("required") else [NONE]
-        reply = answers.ask(name, module.data["ask"], [*registry.available(module), *others], next(iter(others), None))
-        if reply != NONE:
-            chosen.append(registry.extension(module, reply))
+        answer = answers.ask(name, module.data["ask"], [*registry.available(module), *others], next(iter(others), None))
+        if answer != NONE:
+            chosen.append(registry.extension(module, answer))
     mode: InstallMode = "local" if replies["mode"] == "local" else "project"
     if mode == "project" and project.is_local():
         raise Refusal(INVALID, msg("init_mode_local", project.exclude_file))

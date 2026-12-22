@@ -1,14 +1,11 @@
 """core.api.context and ah show."""
 
-from pathlib import Path
-
 import pytest
 
 from core.api import context
 from core.api.types import TemplateMissing
 
-SRC = Path(__file__).resolve().parents[2] / "src"
-COMMIT = {"Title": "T", "Body": "B", "Branch": "task", "IssueKey": "#1"}
+NOTE = {"Title": "T", "Body": "B", "Key": "#1"}
 
 
 def test_diff_includes_committed_uncommitted_and_untracked(in_project):
@@ -21,8 +18,13 @@ def test_diff_includes_committed_uncommitted_and_untracked(in_project):
 
 
 def test_diff_defaults_to_configured_base(in_project):
+    in_project.git("checkout", "-q", "-b", "next")
+    in_project.write("next.txt", "1")
+    in_project.config({"base": "next"})
+    in_project.commit("next")
     in_project.git("checkout", "-q", "-b", "task")
     in_project.write("x.txt", "1")
+    in_project.commit("task")
     assert context.diff() == ["x.txt"]
 
 
@@ -32,22 +34,18 @@ def test_render_substitutes_values(in_project):
 
 
 def test_render_kit_template(in_project):
-    assert context.render("git/commit-message", COMMIT).splitlines()[0] == "T"
+    assert context.render("hub/note", NOTE).splitlines()[0] == "T"
 
 
 def test_render_project_template_overrides_kit_template(in_project):
-    in_project.write(".ah/templates/git/commit-message.md", "Project ${Body}\n")
-    assert context.render("git/commit-message", {"Body": "text"}).strip() == "Project text"
+    in_project.write(".ah/templates/hub/note.md", "Project ${Body}\n")
+    assert context.render("hub/note", {"Body": "text"}).strip() == "Project text"
 
 
 def test_render_append_file_extends_kit_template(in_project):
-    in_project.write(".ah/templates/git/commit-message.append.md", "Tail ${IssueKey}\n")
-    kit = (SRC / "modules" / "git" / "templates" / "commit-message.md").read_text(encoding="utf-8")
-    expected = kit
-    for name, value in COMMIT.items():
-        expected = expected.replace("${" + name + "}", value)
-    rendered = context.render("git/commit-message", COMMIT)
-    assert rendered.startswith(expected.rstrip())
+    in_project.write(".ah/templates/hub/note.append.md", "Tail ${Key}\n")
+    rendered = context.render("hub/note", NOTE)
+    assert rendered.startswith("T\n\nB\n\nTask: #1\n")
     assert rendered.rstrip().endswith("Tail #1")
 
 
@@ -58,7 +56,7 @@ def test_render_unknown_template_raises(in_project):
 
 def test_show_prompt_and_template_of_core(project):
     assert project.ah("show", "prompt", "no-owner/no-prompt").refused(2)
-    result = project.ah("show", "template", "git/commit-message")
+    result = project.ah("show", "template", "hub/note")
     assert result.code == 0 and result.out.strip()
 
 

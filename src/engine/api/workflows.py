@@ -14,7 +14,7 @@ def start(
     workflow: str,
     inputs: Mapping[str, object],
     *,
-    inputs_source: InputsSource = "triggers",
+    inputs_source: InputsSource = "caller",
     source: str = "local",
     attended: bool = True,
     agent: str | None = None,

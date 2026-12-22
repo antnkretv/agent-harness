@@ -41,7 +41,7 @@ def _of(owner: Owner, *given: Any) -> Iterator[Finding]:
         yield from [finding(rule, msg("finding_invalid", wrong))] if wrong else found
 
 
-def diagnose(config: Config) -> list[Finding]:
+def check_all(config: Config) -> list[Finding]:
     """Runs every doctor check; with a broken config only the ones that do not need it."""
     found = list(_core(config))
     if not config.problems:

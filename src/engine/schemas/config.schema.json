@@ -31,7 +31,7 @@
               "subagent",
               "headless"
             ],
-            "description": "Who runs the task; headless is for CI only."
+            "description": "Who runs the task; headless is only for runs without a human."
           }
         }
       }

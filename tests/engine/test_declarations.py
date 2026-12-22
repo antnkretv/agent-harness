@@ -1,4 +1,4 @@
-"""Cross-checks of events and hook rules of the engine against its types."""
+"""Cross-checks of commands, events and hook rules of the engine that its schemas cannot express."""
 
 import json
 import typing
@@ -6,8 +6,10 @@ import typing
 import pytest
 
 from engine.api import types as api_types
-from tests.conftest import SRC
+from tests.conftest import SRC, commands
 
+COMMANDS = commands("engine")
+EXIT_CODES = json.loads((SRC / "core" / "commands.json").read_text(encoding="utf-8"))["exitCodes"]
 EVENTS, HOOKS = (json.loads((SRC / "engine" / name).read_text(encoding="utf-8")) for name in ("events.json", "hooks.json"))
 
 
@@ -19,3 +21,10 @@ def test_event_data_type_exists(name):
 @pytest.mark.parametrize("name", sorted(HOOKS))
 def test_hook_event_is_common_event(name):
     assert HOOKS[name]["event"] in typing.get_args(api_types.HookEvent)
+
+
+@pytest.mark.parametrize("name", sorted(COMMANDS))
+def test_command_usage_and_exit_codes(name):
+    command = COMMANDS[name]
+    assert command["usage"].startswith(f"ah {name}")
+    assert set(map(str, command["exit"])) <= set(EXIT_CODES)
