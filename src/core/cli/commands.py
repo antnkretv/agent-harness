@@ -1,0 +1,149 @@
+"""Handlers of core commands."""
+
+import getpass
+import json
+import os
+import sys
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
+
+from ..acceptance import gates
+from ..config import current, edit
+from ..context import rules, texts
+from ..install.eject import eject
+from ..names import CALLER_ENV
+from ..refusal import INVALID, NOT_CLEAN, UNAVAILABLE, Refusal
+from ..registry import calls
+from ..registry.declarations import Module
+from .output import finding_line, result_lines, value_text
+from .usage import Invocation
+
+
+def _read_json(file: str | None) -> Any:
+    source = file or "stdin"
+    try:
+        return json.loads(Path(file).read_text(encoding="utf-8") if file else sys.stdin.read())
+    except (OSError, ValueError) as error:
+        raise Refusal(INVALID, f"{source}: {error}") from None
+
+
+def _gate(invocation: Invocation) -> int:
+    name = invocation.text("id")
+    results = gates.run(current.valid(), [name] if name else None)
+    for line in (line for result in results for line in result_lines(result)):
+        print(line)
+    statuses = {result["status"] for result in results}
+    return UNAVAILABLE if "error" in statuses else NOT_CLEAN if "failure" in statuses else 0
+
+
+def _print_result(result: Mapping[str, Any]) -> int:
+    """Prints an ActionResult for the calling program; an error is a refusal."""
+    if result["status"] == "error":
+        raise Refusal(UNAVAILABLE, result["cause"])
+    print(json.dumps(result, ensure_ascii=False))
+    return NOT_CLEAN if result["status"] == "failure" else 0
+
+
+def _call(invocation: Invocation) -> int:
+    config = current.valid()
+    data = _read_json(invocation.text("file"))
+    return _print_result(calls.call(config, os.environ.get(CALLER_ENV), invocation.text("module.action") or "", data))
+
+
+def module_command(module: Module, declaration: Mapping[str, Any], invocation: Invocation) -> int:
+    """Runs a command of a module: its action gets the arguments as input."""
+    config = current.valid()
+    if module.id not in config.enabled:
+        raise Refusal(INVALID, f"{declaration['usage']} needs module {module.id}. Add section {module.id} to .ah/config.yaml")
+    if not module.works_in(config.mode):
+        raise Refusal(INVALID, f"module {module.id} does not work in install mode {config.mode}")
+    owner = calls.provider(config, module, declaration["action"])
+    if owner is None:
+        raise Refusal(INVALID, f"no enabled extension of {module.id} has action {declaration['action']}")
+    result = calls.invoke(config, owner, declaration["action"], invocation.values)
+    if result["status"] == "error":
+        raise Refusal(UNAVAILABLE, result["cause"])
+    findings = result["findings"] if result["status"] == "failure" else []
+    for finding in findings:
+        print(finding_line(finding))
+    if result["status"] == "success" and result["data"]:
+        print(json.dumps(result["data"], ensure_ascii=False))
+    return NOT_CLEAN if findings else 0
+
+
+def _show_config() -> None:
+    config = current.valid().with_workflows()
+    for key, sourced in config.effective().items():
+        print(f"{key} {value_text(sourced['value'])} {sourced['source']}")
+
+
+def _show_rules() -> None:
+    registry = rules.read(current.valid())
+    if registry is None:
+        raise Refusal(INVALID, "the project has no .ah/registry.yaml")
+    for entry in registry.get("rules", []):
+        print(f"{entry['id']} {entry['path']} {', '.join(entry['paths'])}")
+    for override in registry.get("overrides", []):
+        print(f"{override['id']} override {override['status']}")
+
+
+def _show(invocation: Invocation) -> int:
+    kind, name = invocation.text("kind") or "", invocation.text("id")
+    if kind in ("config", "rules"):
+        if name:
+            raise Refusal(INVALID, f"ah show {kind} takes no id")
+        _show_config() if kind == "config" else _show_rules()
+        return 0
+    if not name:
+        raise Refusal(INVALID, f"ah show {kind} needs an id. Usage: ah show <kind> [<id>]")
+    config = current.valid()
+    if kind == "workflow":
+        file = config.registry.workflow(name).dir / "workflow.yaml"
+        parts = [texts.Part(file, file.read_text(encoding="utf-8"))]
+    else:
+        parts = texts.find(config, kind, name)
+    if not parts:
+        raise Refusal(INVALID, f"no {kind} {name}")
+    for part in parts:
+        root = config.project.root
+        print(f"# {part.file.relative_to(root) if part.file.is_relative_to(root) else part.file}")
+        print(part.text.rstrip("\n"))
+    return 0
+
+
+def _eject(invocation: Invocation) -> int:
+    config = current.valid()
+    copy = eject(config, invocation.text("kind") or "", invocation.text("id") or "")
+    print(f"copied to {copy.relative_to(config.project.root)}")
+    return 0
+
+
+def _config_set(invocation: Invocation) -> int:
+    config = current.load()
+    key, text = invocation.text("key") or "", invocation.text("value")
+    secret = edit.secret_setting(config, key)
+    if secret is None:
+        if text is None:
+            raise Refusal(INVALID, f"{key} is not a secret, give its value: ah config set {key} <value>")
+        edit.set_value(config, key, text, to_machine=invocation.flag("machine"))
+        return 0
+    if text is not None or invocation.flag("machine"):
+        raise Refusal(INVALID, f"{key} is a secret and is read from input. Run: ah config set {key}")
+    value = getpass.getpass(f"{key}: ") if sys.stdin.isatty() else sys.stdin.readline().rstrip("\r\n")
+    if not value:
+        raise Refusal(INVALID, f"no value for {key} in the input")
+    edit.set_secret(secret, value)
+    return 0
+
+
+def _no_engine(invocation: Invocation) -> int:
+    raise Refusal(UNAVAILABLE, f"kit {current.load().registry.release.dir.name} has no workflow engine yet")
+
+
+HANDLERS: dict[str, Callable[[Invocation], int]] = {
+    "gate": _gate, "call": _call, "show": _show, "eject": _eject, "config set": _config_set,
+    "hook": lambda invocation: 0,
+    **dict.fromkeys(("run", "next", "report", "resume", "skip", "cancel", "accept", "requirement defer",
+                     "requirement drop", "log"), _no_engine),
+}

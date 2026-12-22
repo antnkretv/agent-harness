@@ -14,10 +14,32 @@ def current() -> StepContext:
 # вместе с незакоммиченными и неотслеживаемыми
 def diff(base: str | None = None) -> list[str]:
     """Returns files changed since the branch point with the base."""
-    raise NotImplementedError
+    from ..config import current
+    from ..context import git
+    from ..names import BASE
+    from ..refusal import Refusal
+    from .types import ApiError
+    from .config import get
+
+    workdir = current.project().workdir
+    try:
+        return git.changed(workdir, git.branch_point(workdir, base or get(BASE) or git.default_branch(workdir)))
+    except Refusal as refusal:
+        raise ApiError(str(refusal)) from None
 
 
 # name - <владелец>/<имя>; порядок поиска: проект, методология, расширение, модуль, workflow, ядро; нет - TemplateMissing
 def render(name: str, values: Mapping[str, str]) -> str:
     """Renders a template with ${Name} substitution."""
-    raise NotImplementedError
+    from ..config import current
+    from ..context import texts
+    from ..refusal import Refusal
+    from .types import ConfigError, TemplateMissing
+
+    try:
+        parts = texts.find(current.valid(), "template", name)
+    except Refusal as refusal:
+        raise ConfigError(str(refusal)) from None
+    if not parts:
+        raise TemplateMissing(f"no template {name}")
+    return texts.substitute(texts.joined(parts), values)

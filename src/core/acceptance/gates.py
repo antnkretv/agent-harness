@@ -1,0 +1,161 @@
+"""Selection and runs of gates outside a workflow run."""
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from ..api.types import AdHocGateInput, GateFormat, GateResult
+from ..config.effective import Config
+from ..context import git
+from ..context.masks import matching
+from ..names import BASE, DIR
+from ..process import execute
+from ..refusal import INVALID, Refusal
+from ..registry import code
+from ..registry.calls import acting_as
+from ..registry.declarations import Extension, Owner
+from ..registry.typecheck import problem, short
+from .formats import parse
+
+_ENTRY_KEYS = {"on", "ci", "baseline", "paths"}
+
+
+@dataclass(frozen=True)
+class Gate:
+    """Gate with its checks entry; a project check has no owner."""
+
+    id: str
+    spec: Mapping[str, Any]
+    owner: Owner | None = None
+    entry: Mapping[str, Any] = field(default_factory=dict)
+
+    @property
+    def paths(self) -> list[str] | None:
+        """Globs of covered files; None covers everything."""
+        found: list[str] | None = self.entry.get("paths", self.spec.get("paths"))
+        return found
+
+    @property
+    def is_python(self) -> bool:
+        return self.owner is not None and self.spec["run"].endswith(".py")
+
+    def on(self, step: str) -> bool:
+        steps = self.entry.get("on", [])
+        return step in ([steps] if isinstance(steps, str) else steps)
+
+    def scope(self, files: Iterable[str]) -> list[str]:
+        return list(files) if self.paths is None else matching(files, self.paths)
+
+    def params(self) -> dict[str, Any]:
+        """Returns gate parameters: declared defaults under the values of the checks entry."""
+        declared = self.spec.get("params", {})
+        given = {name: value for name, value in self.entry.items() if name not in _ENTRY_KEYS} if self.owner else {}
+        return {name: spec["default"] for name, spec in declared.items() if "default" in spec} | given
+
+    def problem(self) -> str | None:
+        """Checks parameters of the checks entry against the declaration."""
+        declared = self.spec.get("params", {})
+        for name, value in self.params().items():
+            if name not in declared:
+                return f"checks.{self.id}.{name} is not a parameter of the gate"
+            text = problem(value, short(declared[name]["type"]), f"checks.{self.id}.{name}")
+            if text:
+                return text
+        return None
+
+
+def owner_of(config: Config, prefix: str) -> Owner | None:
+    """Returns the enabled module or extension, or the workflow, with this id."""
+    entry = config.entry(prefix)
+    if entry:
+        return entry.extension
+    if prefix in config.enabled:
+        return config.enabled[prefix]
+    return config.registry.workflow(prefix) if prefix in config.registry.workflow_dirs() else None
+
+
+def find(config: Config, gate: str) -> Gate | None:
+    """Returns a gate of an enabled owner or a project check."""
+    entry = (config.values.at(("checks",)) or {}).get(gate)
+    settings = entry if isinstance(entry, dict) else {}
+    prefix, _, name = gate.partition("/")
+    if prefix == "project":
+        return Gate(gate, settings, entry=settings) if settings else None
+    owner = owner_of(config, prefix)
+    spec = owner.data.get("gates", {}).get(name) if owner else None
+    return Gate(gate, spec, owner, settings) if spec else None
+
+
+def enabled(config: Config) -> list[Gate]:
+    """Returns gates turned on by checks entries; entries of unknown gates are left to doctor."""
+    entries = config.values.at(("checks",)) or {}
+    return [gate for name, entry in entries.items() if entry != "off" and (gate := find(config, name))]
+
+
+def _command(config: Config, gate: Gate) -> list[tuple[str, Path]]:
+    """Returns the commands of a gate with their directories: one per enabled app of a settings command."""
+    workdir = config.project.workdir
+    name = gate.spec["run"].removeprefix("settings.")
+    if name == gate.spec["run"] or gate.owner is None:
+        return [(gate.spec["run"], workdir)]
+    entries = [entry for entry in config.entries if entry.extension.id == gate.owner.id]
+    found = [config.values.at(entry.prefix) for entry in entries]
+    return [(values[name], workdir / values.get(DIR, ".")) for values in found if values.get(name)]
+
+
+def _run_python(config: Config, gate: Gate, files: list[str], base: str) -> GateResult:
+    assert gate.owner is not None
+    data: AdHocGateInput = {"gate": gate.id, "files": files, "base": base, "params": gate.params()}
+    with acting_as(gate.owner.id):
+        result: GateResult = code.file(gate.owner, gate.owner.dir / gate.spec["run"]).gate(data)
+    wrong = problem(result, GateResult)
+    return {"gate": gate.id, "status": "error", "cause": f"invalid GateResult: {wrong}"} if wrong else result
+
+
+def _run_command(config: Config, gate: Gate) -> GateResult:
+    format_: GateFormat = gate.spec["format"]
+    commands = _command(config, gate)
+    if not commands:
+        name = gate.spec["run"].removeprefix("settings.")
+        return {"gate": gate.id, "status": "error", "cause": f"setting {name} with the gate command is not set"}
+    results = []
+    for command, directory in commands:
+        done = execute(command, cwd=str(directory))
+        results.append(parse(gate.id, format_, done.output, done.code, gate.spec.get("pattern")))
+    errored = next((result for result in results if result["status"] == "error"), None)
+    if errored:
+        return errored
+    findings = [finding for result in results if result["status"] == "failure" for finding in result["findings"]]
+    return {"gate": gate.id, "status": "failure", "findings": findings} if findings else results[0]
+
+
+def run(config: Config, ids: Iterable[str] | None = None, *, step: str | None = None,
+        files: Iterable[str] | None = None, ci: bool = False) -> list[GateResult]:
+    """Runs gates by id, or the enabled ones whose paths cover the changed files."""
+    if ids is None:
+        gates = enabled(config)
+    else:
+        gates = []
+        for name in ids:
+            gate = find(config, name)
+            if gate is None:
+                raise Refusal(INVALID, f"no gate {name}: add it to checks in .ah/config.yaml or enable its owner")
+            gates.append(gate)
+    gates = [gate for gate in gates if (step is None or gate.on(step)) and (not ci or gate.entry.get("ci"))]
+    for gate in gates:
+        wrong = gate.problem()
+        if wrong:
+            raise Refusal(INVALID, wrong)
+    workdir = config.project.workdir
+    base = ""
+    if any(gate.is_python for gate in gates) or (files is None and ids is None and gates):
+        base = git.branch_point(workdir, config.values.at(tuple(BASE.split("."))) or git.default_branch(workdir))
+    known = list(files) if files is not None else git.changed(workdir, base) if base else []
+    results = []
+    for gate in gates:
+        scope = gate.scope(known)
+        if ids is None and gate.paths is not None and not scope:
+            continue
+        results.append(_run_python(config, gate, scope, base) if gate.is_python else _run_command(config, gate))
+    return results
