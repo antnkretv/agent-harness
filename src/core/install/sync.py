@@ -76,4 +76,3 @@ def upgrade(config: Config) -> tuple[str, list[str]]:
         if (old / name).is_file() and (new / name).is_file():
             diffs += diff(old / name, new / name, name)
     return new.name, diffs
-
