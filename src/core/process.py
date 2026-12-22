@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from .api.types import TextRef
-from .names import CALLER_ENV
+from .names import GRACE_ENV
 
 TAIL = 2000
 """Characters of a long output that are kept inline."""
@@ -41,12 +41,16 @@ def _signal(process: subprocess.Popen[bytes], number: int) -> bool:
     return True
 
 
+def _grace() -> float:
+    """Returns the seconds a cancelled command has to finish by itself."""
+    return float(os.environ.get(GRACE_ENV, 4))
+
+
 def _kill(process: subprocess.Popen[bytes]) -> None:
     if sys.platform == "win32":
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True, check=False)
     else:
-        # Вложенный ah call держит свою команду в другой группе и завершает ее сам, поэтому ждет меньше внешнего.
-        deadline = time.monotonic() + (1 if CALLER_ENV in os.environ else 4)
+        deadline = time.monotonic() + _grace()
         left = True
         try:
             left = _signal(process, signal.SIGTERM)
@@ -63,12 +67,14 @@ def _kill(process: subprocess.Popen[bytes]) -> None:
 def execute(command: str | Sequence[str], *, cwd: str | None = None, env: Mapping[str, str] | None = None,
             timeout: float | None = None, stdin: bytes | None = None) -> Completed:
     """Runs a command, a string through the shell; a program that did not start gives 126 or 127."""
+    # Вложенный ah держит свою команду в другой группе и завершает ее сам, поэтому ждет меньше внешнего.
+    nested = {**(os.environ if env is None else env), GRACE_ENV: str(_grace() / 2)}
     # Файл, а не канал: фоновый потомок держит канал открытым, и чтение не закончится вместе с командой.
     with tempfile.TemporaryFile() as given, tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
         given.write(stdin or b"")
         given.seek(0)
         try:
-            process = subprocess.Popen(command, shell=isinstance(command, str), cwd=cwd, env=env, stdin=given,
+            process = subprocess.Popen(command, shell=isinstance(command, str), cwd=cwd, env=nested, stdin=given,
                                        stdout=output, stderr=subprocess.STDOUT if stdin is None else errors,
                                        start_new_session=True)
         except FileNotFoundError as error:

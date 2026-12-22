@@ -37,7 +37,12 @@ def _former(config: Config, owner_id: str) -> Owner | None:
     """Returns who implements sync under this id although the config does not enable it."""
     name, _, extension = owner_id.partition(".")
     module = config.registry.release.modules.get(name)
-    owner = config.registry.available(module).get(extension) if module and extension else module
+    owner: Owner | None = module
+    if module and extension:
+        try:
+            owner = config.registry.extension(module, extension)
+        except Refusal:
+            return None  # расширение удалено или его объявление испорчено
     return owner if owner and "sync" in owner.data.get("actions", {}) else None
 
 

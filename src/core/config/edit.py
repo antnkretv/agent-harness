@@ -20,7 +20,7 @@ def write_whole(file: Path, text: str, mode: int = 0o666) -> None:
     temp = file.with_name(f".{file.name}.{os.getpid()}")
     descriptor = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
     try:
-        with open(descriptor, "w", encoding="utf-8") as out:
+        with open(descriptor, "w", encoding="utf-8", newline="") as out:
             out.write(text)
         os.replace(temp, file)
     except BaseException:

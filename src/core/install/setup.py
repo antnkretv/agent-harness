@@ -150,7 +150,7 @@ def _add_settings(draft: dict[str, Any], extension: Extension, settings: Mapping
 
 def _holds(file: Path, text: str) -> bool:
     try:
-        return file.read_text(encoding="utf-8") == text
+        return file.read_bytes() == text.encode()
     except (OSError, ValueError):
         return False
 
