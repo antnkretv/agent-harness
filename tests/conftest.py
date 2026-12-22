@@ -1,26 +1,25 @@
-"""Core test fixtures: an isolated machine, a git project and fake agents and git extensions.
+"""Shared test fixtures: an isolated machine, a git project and fake agents and git extensions.
 
-The core is tested through its contracts only: the `ah` entry point in a separate process and `core.api` in
+The kit is tested through its contracts only: the `ah` entry point in a separate process and `core.api` in
 process. Modules are replaced by custom code extensions that speak the action protocol, so no module code runs.
-Configs and workflows are written as JSON, which is valid YAML.
+Configs are written as JSON, which is valid YAML.
 """
 
 import copy
-import itertools
 import json
 import os
 import shutil
 import subprocess
 import sys
 import textwrap
-from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-SRC = Path(__file__).resolve().parents[2] / "src"
+SRC = Path(__file__).resolve().parents[1] / "src"
 KIT = json.loads((SRC / "kit.json").read_text(encoding="utf-8"))
 # Archive sum of the cached release: kit/<version>/.sha256 and lock.json agree on it.
 SHA256 = "0" * 64
@@ -194,7 +193,6 @@ class Project:
 
     root: Path
     machine: Machine
-    reports: Iterator[int] = field(default_factory=itertools.count)
 
     def write(self, path: str, text: str) -> Path:
         target = self.root / path
@@ -230,19 +228,6 @@ class Project:
     def lock(self, kit: str = VERSION, **fields: Any) -> None:
         self.write(".ah/lock.json", json.dumps({"kit": kit, "sha256": SHA256, "schema": KIT["schema"], **fields}))
 
-    def workflow(self, name: str, data: Mapping[str, Any], contracts: Iterable[str] = (), commit: bool = True) -> None:
-        """Writes a project workflow .ah/workflows/<name>/ with a report contract of common fields per named step."""
-        self.write(f".ah/workflows/{name}/workflow.yaml", json.dumps({"name": name, **data}, indent=2))
-        for step in contracts:
-            self.write(f".ah/workflows/{name}/contracts/{step}.md",
-                       f"---\nid: {name}/{step}\nreport:\n  common: [requirements, conflicts, commit]\n---\n\nDo the work.\n")
-        if commit:
-            self.commit(name)
-
-    def shell_workflow(self, name: str, run: str, **step: Any) -> None:
-        """Workflow of one shell step a."""
-        self.workflow(name, {"steps": [{"id": "a", "uses": "shell", "with": {"run": run}, **step}]})
-
     def manifest(self, name: str, **changes: Any) -> None:
         """Changes fields of a fake extension manifest; None removes a field."""
         path = self.root / ".fake-ext" / name / "extension.json"
@@ -258,39 +243,6 @@ class Project:
             return []
         requests = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
         return [r for r in requests if action in (None, r["action"])]
-
-    def events(self, *types: str) -> list[dict[str, Any]]:
-        """Journal events of the task from ah workflow log --format jsonl, filtered by type."""
-        result = self.ah("workflow", "log", "--format", "jsonl")
-        assert result.code == 0, result.err
-        events = [json.loads(line) for line in result.lines()]
-        return [e for e in events if not types or e["type"] in types]
-
-    def data(self, type_: str) -> list[dict[str, Any]]:
-        """Data of journal events of one type."""
-        return [e["data"] for e in self.events(type_)]
-
-    def attempt(self) -> str:
-        """Attempt of the last assigned agent task."""
-        assigned = self.data("core/agent.task.assigned")
-        assert assigned, "no agent task assigned"
-        attempt: str = assigned[-1]["attempt"]
-        return attempt
-
-    def start(self, workflow: str = "t-flow", *args: str) -> str:
-        """ah workflow run executes steps up to the agent task; returns its attempt."""
-        started = self.ah("workflow", "run", workflow, *args)
-        assert started.code == 0, started.err
-        return self.attempt()
-
-    def report(self, attempt: str, **fields: Any) -> Result:
-        """Sends a step report through ah workflow report --file."""
-        path = self.write(f".reports/{next(self.reports)}.json", json.dumps({"attempt": attempt, **fields}))
-        return self.ah("workflow", "report", attempt, "--file", str(path))
-
-    def done(self) -> None:
-        """Makes the t-flow acceptance gate pass."""
-        self.write("done.txt", "ok")
 
 
 @pytest.fixture(scope="session")
@@ -357,81 +309,3 @@ def in_project(project: Project, monkeypatch: pytest.MonkeyPatch) -> Project:
         monkeypatch.setenv(key, value)
     monkeypatch.chdir(project.root)
     return project
-
-
-DONE_GATE = "python3 -c \"import os, sys; sys.exit(0 if os.path.exists('done.txt') else 1)\""
-
-# Smallest workflow: a shell step, an agent step accepted by a workflow gate and checks, an event step.
-FLOW: dict[str, Any] = {
-    "inputs": {"note": {"type": "string", "default": ""}},
-    "events": {"noted": {"version": 1, "data": {"text": "string"}}},
-    "gates": {"done-file": {"run": DONE_GATE, "format": "exit-code"}},
-    "steps": [
-        {"id": "prepare", "uses": "shell", "with": {"run": "python3 -c \"print('prepared')\""}},
-        {"id": "work", "uses": "agent", "report": "t-flow/work", "acceptance": ["t-flow/done-file", "checks"],
-         "with": {"role": "developer", "prompt": "t-flow/work"}},
-        {"id": "announce", "uses": "emit", "with": {"type": "t-flow/noted", "data": {"text": "done"}}},
-    ],
-}
-
-ACCEPT: dict[str, Any] = {
-    "steps": [
-        {"id": "confirm", "uses": "wait", "with": {"event": "core/human.reply"}},
-        {"id": "route", "switch": [{"if": "${{ .steps.confirm.output.accepted }}", "next": "end"},
-                                   {"next": "confirm"}]},
-    ],
-}
-
-
-@pytest.fixture
-def flow(project: Project) -> Project:
-    """Project with workflow t-flow committed."""
-    project.workflow("t-flow", FLOW, ["work"])
-    return project
-
-
-@pytest.fixture
-def accepting(flow: Project) -> Project:
-    """Project with t-flow and t-accept, a workflow that waits for core/human.reply."""
-    flow.workflow("t-accept", ACCEPT)
-    return flow
-
-
-@pytest.fixture
-def reads_gate(project: Project) -> Project:
-    """Workflow t-reads whose acceptance gate requires file.read, which agents.fake does not send."""
-    project.workflow("t-reads", {
-        "gates": {"reads": {"run": "true", "format": "exit-code", "requires": ["file.read"]}},
-        "steps": [{"id": "work", "uses": "agent", "report": "t-reads/work", "acceptance": ["t-reads/reads"],
-                   "with": {"role": "developer", "prompt": "t-reads/work"}}],
-    }, ["work"])
-    return project
-
-
-DENY_SECRET = """\
-def rule(event, run):
-    if event["event"] == "tool.before" and event["input"].get("path") == "secret.txt":
-        return {"decision": "deny", "reason": "secret file"}
-    return None
-"""
-
-REWRITE_OLD = """\
-def rule(event, run):
-    if event["event"] == "tool.before" and event["input"].get("path") == "old.txt":
-        return {"decision": "rewrite", "input": {**event["input"], "path": "new.txt"}}
-    return None
-"""
-
-
-@pytest.fixture
-def ruled(flow: Project) -> Project:
-    """t-flow project whose agents.fake declares hook rules deny-secret and rewrite-old."""
-    path = flow.root / ".fake-ext" / "agents.fake"
-    write_extension(path, {**AGENTS_FAKE, "hooks": {
-        "deny-secret": {"event": "tool.before", "description": "Deny reading secret.txt"},
-        "rewrite-old": {"event": "tool.before", "description": "Point old.txt to new.txt"},
-    }})
-    (path / "hooks").mkdir()
-    (path / "hooks" / "deny_secret.py").write_text(DENY_SECRET, encoding="utf-8")
-    (path / "hooks" / "rewrite_old.py").write_text(REWRITE_OLD, encoding="utf-8")
-    return flow
