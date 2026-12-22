@@ -239,19 +239,15 @@ class Change(TypedDict):
 
 # Поиск PR: по номеру, по ветке или без них - PR ветки задачи.
 
-class GetChangeCurrent(TypedDict):
-    state: NotRequired[Literal["open"]]   # PR в другом состоянии - error
-
-
-class GetChangeByNumber(GetChangeCurrent):
+class GetChangeByNumber(TypedDict):
     number: int
 
 
-class GetChangeByBranch(GetChangeCurrent):
+class GetChangeByBranch(TypedDict):
     branch: str
 
 
-GetChangeIn: TypeAlias = GetChangeByNumber | GetChangeByBranch | GetChangeCurrent
+GetChangeIn: TypeAlias = GetChangeByNumber | GetChangeByBranch | Empty
 """Input of get-change."""
 
 
@@ -353,10 +349,6 @@ class ResolveThreadIn(TypedDict):
     thread: str
 
 
-class ReviewAuthorOut(TypedDict):
-    reviews: list[Comment]            # author - учетная запись; доверие решает workflow
-
-
 class CreateBranchIn(TypedDict):
     name: str
     sha: str
@@ -410,7 +402,6 @@ class Hosting(Protocol):
     def get_change(self, i: GetChangeIn, /) -> ActionResult[Change]: ...
     def open_change(self, i: OpenChangeIn, /) -> ActionResult[OpenChangeOut]: ...
     def mark_ready(self, i: ChangeRef, /) -> ActionResult[Empty]: ...
-    def mark_draft(self, i: ChangeRef, /) -> ActionResult[Empty]: ...
     def close_change(self, i: CloseChangeIn, /) -> ActionResult[Empty]: ...
     def merge(self, i: MergeIn, /) -> ActionResult[MergeOut]: ...
     # после смены базы workflow зовет шаг sync-base
@@ -421,7 +412,6 @@ class Hosting(Protocol):
     def get_review(self, i: GetReviewIn, /) -> ActionResult[GetReviewOut]: ...
     def reply_thread(self, i: ReplyThreadIn, /) -> ActionResult[CommentOut]: ...
     def resolve_thread(self, i: ResolveThreadIn, /) -> ActionResult[Empty]: ...
-    def review_author(self, i: ChangeRef, /) -> ActionResult[ReviewAuthorOut]: ...
     def create_branch(self, i: CreateBranchIn, /) -> ActionResult[Empty]: ...
     def create_tag(self, i: CreateTagIn, /) -> ActionResult[Empty]: ...
     def write_file(self, i: WriteFileIn, /) -> ActionResult[WriteFileOut]: ...

@@ -27,7 +27,7 @@
   },
   "capabilities": {
     "servers": {
-      "typescript-language-server": {"kind": "lsp", "run": "typescript-language-server --stdio", "paths": ["**/*.ts", "**/*.tsx", "**/*.js"]}
+      "typescript-language-server": {"kind": "language", "run": "typescript-language-server --stdio", "paths": ["**/*.ts", "**/*.tsx", "**/*.js"]}
     }
   },
   "tools": {

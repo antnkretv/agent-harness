@@ -542,3 +542,29 @@ class RunDatabase(TypedDict):
 
 class LogsOut(TypedDict):
     databases: list[RunDatabase]      # базы запусков вне машины
+
+
+# servers: серверы инструментов агента. Их отдают модули и запись в конфиге, вариант задает kind.
+# Действие role-servers отдает движку те из них, которые разрешены роли шага.
+
+class _ServerBase(TypedDict):
+    run: str                          # команда запуска
+    env: NotRequired[list[str]]       # переменные окружения с секретами сервера
+    roles: NotRequired[list[str]]     # роли, которым сервер разрешен; пусто - всем
+
+
+class McpServer(_ServerBase):
+    kind: Literal["mcp"]
+
+
+class LanguageServer(_ServerBase):
+    kind: Literal["language"]
+    paths: list[str]                  # маски файлов
+
+
+Server: TypeAlias = McpServer | LanguageServer
+"""MCP server or language server."""
+
+
+class ServersOut(TypedDict):
+    servers: dict[str, Server]        # серверы по имени

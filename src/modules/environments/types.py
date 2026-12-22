@@ -39,17 +39,6 @@ class AccessCapabilities(TypedDict):
     server: str                       # шаблон имени сервера MCP окружения, ${name} - ключ окружения
 
 
-# форма записи раздела tools; модули друг друга не импортируют, поэтому тип свой
-class McpServer(TypedDict):
-    kind: Literal["mcp"]
-    run: str                          # команда запуска
-    env: NotRequired[list[str]]       # переменные окружения с секретами сервера
-
-
-# servers: общее действие, его зовет модуль, который ведет серверы агента
-class ServersOut(TypedDict):
-    servers: dict[str, McpServer]     # сервер окружения по имени
-
 class ExecIn(TypedDict):
     name: str
     tool: Literal["repository_read", "stand_status", "workload_logs", "read_result"]

@@ -1,7 +1,8 @@
 """Action types and stack extension interface of the stack module."""
-from typing import Literal, NotRequired, Protocol, TypedDict
+from typing import NotRequired, Protocol, TypedDict
 
 from core.api.types import ActionResult, InitIn, InitOut
+from engine.api.types import LanguageServer
 
 
 class App(TypedDict):
@@ -38,21 +39,9 @@ class Facts(TypedDict):
     generated: list[str]              # маски порожденных файлов
 
 
-# форма записи - запись kind: lsp раздела tools; модули друг друга не импортируют, поэтому тип свой
-class LanguageServer(TypedDict):
-    kind: Literal["lsp"]
-    run: str                          # команда запуска
-    paths: list[str]                  # маски файлов
-
-
 # module.json: "capabilities": "StackCapabilities"
 class StackCapabilities(TypedDict):
     servers: dict[str, LanguageServer]   # языковые серверы, их отдает действие servers
-
-
-# servers: общее действие, его зовет модуль, который ведет серверы агента
-class ServersOut(TypedDict):
-    servers: dict[str, LanguageServer]   # языковой сервер по имени
 
 
 class Stack(Protocol):

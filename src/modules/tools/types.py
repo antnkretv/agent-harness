@@ -1,34 +1,15 @@
 """Contract of the tools module: MCP servers and the LSP bridge for agents."""
-from typing import Literal, NotRequired, Protocol, TypeAlias, TypedDict
+from typing import Literal, NotRequired, Protocol, TypedDict
 
 from core.api.types import ActionResult, Empty
+from engine.api.types import ServersOut
 
 
-# Серверы дают модули общим действием servers и раздел tools конфига; вариант задает kind.
-# Модуль собирает их вызовом core.api.call_each("servers", {}) и сверяет ответ с типом Server.
-
-class _ServerBase(TypedDict):
-    run: str                          # команда запуска
-    env: NotRequired[list[str]]       # переменные окружения с секретами сервера
-    roles: NotRequired[list[str]]     # роли, которым сервер разрешен
-
-
-class McpServer(_ServerBase):
-    kind: Literal["mcp"]              # сервер MCP
-
-
-class LspServer(_ServerBase):
-    kind: Literal["lsp"]              # языковой сервер для моста LSP
-    paths: list[str]                  # маски файлов
-
-
-Server: TypeAlias = McpServer | LspServer
-"""MCP server or language server."""
-
-
+# Серверы дают модули общим действием servers и раздел tools конфига, тип записи - Server.
+# Модуль собирает их вызовом core.api.call_each("servers", {}).
 class ServerEntry(TypedDict):
     name: str                         # имя сервера
-    kind: Literal["mcp", "lsp"]
+    kind: Literal["mcp", "language"]
     source: str                       # кто объявил: id расширения или config
     agents: list[str]                 # у каких агентов записан
     roles: list[str]                  # разрешенные роли
@@ -64,11 +45,6 @@ class McpServeIn(TypedDict):
 # role-servers: общее действие, движок отдает серверы роли расширению агента в режиме headless
 class RoleServersIn(TypedDict):
     role: str                         # роль шага
-
-
-# выход servers и role-servers
-class ServersOut(TypedDict):
-    servers: dict[str, Server]        # серверы по имени
 
 
 class ServerSource(Protocol):

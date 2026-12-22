@@ -59,7 +59,7 @@
 - [X] T028 ⭐ (M) [US7] Проверки doctor движка `config`, `input-needs`, `registry` из `src/core/install/checks.py` - в `src/engine/doctor/`; общий исполнитель в `src/core/install/doctor.py` [FR-012] [FR-025]
 - [X] T029 ⭐ (M) [US7] Команды части тем же путем, что у модуля: `src/core/cli/{__init__,usage,commands,modules}.py`, `src/engine/cli.py` вместо `src/core/cli/workflow.py`; `ah workflow show`, `rules`, `eject` [FR-004] [FR-016] [FR-019]
 - [X] T030 (M) [US7] Реестр правил и его схема из `src/core/context/rules.py` и `src/core/schemas/registry.schema.json` - в `src/engine/context/` и `src/engine/schemas/`; роли и шаги в схеме - строки без имен workflow [FR-017]
-- [X] T031 (S) [US7] `.gitignore` движка в `.ah/worktrees/`, строка о состоянии запуска убрана из `src/core/install/setup.py` [FR-024]
+- [X] T031 (S) [US7] Строка о состоянии запуска убрана из `src/core/install/setup.py`; `.gitignore` движка в `.ah/worktrees/` пишет #280 вместе с кодом, который создает этот каталог [FR-024]
 - [X] T032 (M) [US7] Импорт типов движка в `src/modules/*/types.py`, путь `src/engine/prompts/` в `src/workflows/*/contracts/*.md`, ссылки на переехавшие файлы в `docs/` [FR-024]
 - [X] T033 (S) [US7] Слова о задаче, шаге и запуске в `src/core/commands.json`, `src/core/doctor.json`, `src/core/api/gates.py`, `src/core/journal/__init__.py`, `src/core/context/__init__.py` [FR-024]
 

@@ -9,7 +9,8 @@ from typing import Any, Literal, Union, get_args, get_origin
 from ..messages import msg
 from .declarations import running
 
-_NAMES: dict[str, Any] = {"string": str, "int": int, "bool": bool, "map": dict[str, Any], "Any": Any}
+_NAMES: dict[str, Any] = {"string": str, "int": int, "bool": bool, "list": list[Any], "map": dict[str, Any],
+                          "Any": Any}
 
 
 def _at(path: str, text: str) -> str:
@@ -100,9 +101,9 @@ def short(spec: str, module: str | None = None) -> Any:
     found = re.fullmatch(r"(list|map|enum)\[(.+)\]", spec)
     if not found:
         return named(spec, module)
-    kind, inner = found[1], [part.strip() for part in found[2].split(",")]
+    kind = found[1]
     if kind == "enum":
-        return Literal[tuple(inner)]
+        return Literal[tuple(part.strip() for part in found[2].split(","))]
     if kind == "list":
         return list[short(found[2], module)]  # type: ignore[misc]
-    return dict[str, short(inner[-1], module)]  # type: ignore[misc]
+    return dict[str, short(found[2].partition(",")[2].strip(), module)]  # type: ignore[misc]
