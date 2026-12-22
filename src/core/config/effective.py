@@ -8,7 +8,7 @@ from typing import Any, NamedTuple
 
 from ..api.types import InstallMode, Sourced, ValueSource
 from ..lib import yaml
-from ..lib.json_schema import member_schemas
+from ..lib.json_schema import describe, member_schemas
 from ..names import AGENTS
 from ..refusal import INVALID, Refusal
 from ..registry.declarations import Extension, Module, Owner, Registry
@@ -159,7 +159,7 @@ class Config:
         found = self._schemas.check(data, "config")
         if isinstance(data, dict) and "schema" not in data:
             found.append(("schema", "is required"))
-        self.problems += [f"{file}: {path} {text}".replace(":  ", ": ") for path, text in found]
+        self.problems += [f"{file}: {describe([item])}" for item in found]
         return data if isinstance(data, dict) else {}
 
     # --- правила слоев ---
@@ -200,7 +200,7 @@ class Config:
                 break
             for key in _MERGE_INPUTS & settings.get("inputs", {}).keys():
                 self._violation(layer, ("workflows", name, "inputs", key), "may be set only in .ah/config.yaml")
-            if "settings" in settings and name in self.registry.workflow_dirs():
+            if "settings" in settings and name in self.registry.workflow_dirs:
                 declared = self.registry.workflow(name).settings
                 for key in settings["settings"]:
                     if declared.get(key, {}).get("layer") == "project":
@@ -223,7 +223,7 @@ class Config:
                 self._violation(layer, ("checks", gate), "may be turned off only in .ah/config.yaml")
             elif gate in set_before and entry != set_before[gate]:
                 self._violation(layer, ("checks", gate), "is set by the project and may be changed only there")
-            elif gate.partition("/")[0] in self.registry.workflow_dirs():
+            elif gate.partition("/")[0] in self.registry.workflow_dirs:
                 self._violation(layer, ("checks", gate), "is an acceptance gate of a workflow and may be changed only "
                                                          "in .ah/config.yaml")
 
@@ -387,7 +387,7 @@ class Config:
         return (value, "machine", str(machine.config_file())) if value else None
 
     def _machine_secrets(self) -> dict[str, Any]:
-        found: dict[str, Any] = next(layer for layer in self.layers if layer.source == "machine").data.get("secrets", {})
+        found: dict[str, Any] = self.layer("machine").get("secrets", {})
         return found
 
     def _put_secrets(self, entry: Entry) -> None:
@@ -410,6 +410,19 @@ class Config:
         return found - {""}
 
     # --- чтение ---
+
+    def layer(self, source: ValueSource) -> dict[str, Any]:
+        """Returns the content of a config file."""
+        return next(layer.data for layer in self.layers if layer.source == source)
+
+    def checks(self) -> dict[str, Any]:
+        """Returns checks entries of all layers by gate."""
+        return self.values.at(("checks",)) or {}
+
+    def active(self, module: str) -> Module | None:
+        """Returns an enabled module that works in the install mode."""
+        found = self.enabled.get(module)
+        return found if found and found.works_in(self.mode) else None
 
     def with_workflows(self) -> "Config":
         """Adds declared defaults of workflow inputs and settings below the values of the layers."""
@@ -453,7 +466,7 @@ class Config:
             return found
         if owner in self.enabled:
             return self._module_settings(self.enabled[owner])
-        if owner in self.registry.workflow_dirs():
+        if owner in self.registry.workflow_dirs:
             return self.with_workflows().values.at(("workflows", owner, "settings")) or {}
         raise Refusal(INVALID, f"{owner} is not enabled in the config")
 

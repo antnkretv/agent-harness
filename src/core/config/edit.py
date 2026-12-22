@@ -86,7 +86,7 @@ def _entry_value(config: Config, file: Path, entry: Entry, name: str, value: Any
     if module.id != AGENTS:
         raise Refusal(INVALID, f"a list in {file.name} replaces the whole section {module.id}. "
                                f"Set {'.'.join((*entry.prefix, name))} in the file that has the section")
-    section = next(layer.data for layer in config.layers if layer.file == file).get(module.id, [])
+    section = config.layer("local" if file == config.project.local_file else "machine").get(module.id, [])
     items = [{"use": item} if isinstance(item, str) else dict(item)
              for item in (section if isinstance(section, list) else [section])]
     extension = entry.extension

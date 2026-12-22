@@ -25,7 +25,7 @@ def _owner_dirs(config: Config, name: str) -> list[Path]:
     release = config.registry.release
     found = [entry.extension.dir] if entry else []
     found += [release.modules[name].dir] if name in release.modules else []
-    found += [config.registry.workflow_dirs()[name]] if name in config.registry.workflow_dirs() else []
+    found += [config.registry.workflow_dirs[name]] if name in config.registry.workflow_dirs else []
     return found + ([release.core.dir] if name == release.core.id else [])
 
 

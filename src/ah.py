@@ -67,17 +67,17 @@ def _run(args: list[str]) -> int:
 
     commands = json.loads((OWN / "core" / "commands.json").read_text(encoding="utf-8"))["commands"]
     project = find(Path.cwd())
+    pinned = project is not None and project.lock_file.exists()
     command = args[0] if args else ""
     runner = commands.get(command, {}).get("runner", "lock")
     if runner != "lock":
         parse(commands[command], args)
     if runner == "launcher":
         return _version(project) if command == "version" else _install(project)
-    if command in ("", "-h", "--help") and not (project and project.lock_file.exists()):
+    if command in ("", "-h", "--help") and not pinned:
         return _hand_over(OWN, args)
-    if runner == "latest" and not (project and project.lock_file.exists()):
-        target = _latest("init") if command == "init" and project else _pinned(project)[0]
-    elif command == "upgrade":
+    # init ставит выпуск проекту без lock.json, upgrade - проекту с ним; остальное идет по закрепленному.
+    if project and runner == "latest" and pinned == (command == "upgrade"):
         target = _latest(command)
     else:
         target = _pinned(project)[0]

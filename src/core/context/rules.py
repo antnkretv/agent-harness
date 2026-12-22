@@ -8,7 +8,7 @@ from typing import Any
 from ..config.effective import Config
 from ..lib import yaml
 from ..lib.json_schema import describe
-from ..names import AGENTS, BASE
+from ..names import AGENTS
 from ..refusal import INVALID, Refusal
 from . import git
 from .masks import matching
@@ -53,15 +53,16 @@ def drift(config: Config) -> Iterator[tuple[str, str]]:
     if registry is None:
         return
     workdir: Path = config.project.workdir
-    base = config.values.at(tuple(BASE.split("."))) or git.default_branch(workdir)
+    base = git.base_branch(config)
     ref = next(iter(git.base_refs(workdir, base)), "HEAD")
+    files = git.files(workdir)
     listed = set()
     for entry in (item for section in ("rules", "knowledge", "skills") for item in registry.get(section, [])):
         paths = entry["path"] if isinstance(entry["path"], list) else [entry["path"]]
         for path in paths:
             listed.add(path)
             if any(char in path for char in "*?{["):
-                if not matching(git.files(workdir), [path]):
+                if not matching(files, [path]):
                     yield path, f"no file matches the path of {entry['id']}"
                 continue
             content = git.read_at(workdir, ref, path)
@@ -69,7 +70,7 @@ def drift(config: Config) -> Iterator[tuple[str, str]]:
                 yield path, f"the file of {entry['id']} is not in {base}"
             elif "hash" in entry and not hashlib.sha256(content).hexdigest().startswith(entry["hash"]):
                 yield path, f"the file of {entry['id']} differs from its hash in the registry"
-    for path in matching(git.files(workdir), _agent_masks(config)):
+    for path in matching(files, _agent_masks(config)):
         own = any(part.startswith(OWN_PREFIX) for part in PurePosixPath(path).parts[-2:])
         if path not in listed and not own:
             yield path, "the file is not in the registry"

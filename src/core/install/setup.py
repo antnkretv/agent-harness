@@ -51,8 +51,7 @@ class _Answers:
         print(f"{text}{hint}{f' [{default}]' if default is not None else ''}: ", end="", file=sys.stderr, flush=True)
         return sys.stdin.readline().strip() or None
 
-    def refuse_unused(self) -> None:
-        unknown = sorted(self.given.keys() - self.used)
+    def refuse(self, unknown: Sequence[str]) -> None:
         if unknown:
             raise Refusal(INVALID, f"ah init has no question {unknown[0]}. Questions: {', '.join(sorted(self.used))}")
 
@@ -105,16 +104,12 @@ def _section(names: Sequence[str], module: Module) -> Any:
     return names[0] if module.single or (len(names) == 1 and module.id != AGENTS) else list(names)
 
 
-def _text(config: Mapping[str, Any]) -> str:
-    return yaml.dump(dict(config))
-
-
 def _module_questions(project: Project, draft: dict[str, Any], chosen: Sequence[Extension], answers: _Answers,
                       detected: dict[str, Any], mode: InstallMode) -> tuple[list[FileWrite], list[Finding]]:
     """Runs init of chosen extensions until they have no questions; adds their settings to the draft."""
     writes: list[FileWrite] = []
     findings: list[Finding] = []
-    config = current.load({project.config_file: _text(draft)})
+    config = current.load({project.config_file: yaml.dump(draft)})
     for extension in chosen:
         module = extension.module
         if "init" not in module.actions or "init" not in extension.actions:
@@ -182,7 +177,7 @@ def set_up(project: Project, registry: Registry, given: dict[str, str]) -> list[
     mode: InstallMode = "local" if project.is_local() else "project"
     if not project.config_file.exists():
         mode, draft, writes, findings = _collect(project, registry, _Answers(given))
-        text = _text(draft)
+        text = yaml.dump(draft)
         problems = current.load({project.config_file: text}).problems
         if problems:
             raise Refusal(INVALID, problems[0])
@@ -218,9 +213,8 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
     draft: dict[str, Any] = {"schema": machine.kit()["schema"], "language": replies["language"]}
     settings = _workflow_settings(registry, answers)
     # Опечатка в имени вопроса видна до вызова кода модулей; ответы модулей названы <модуль>.<вопрос>.
-    unknown = [key for key in answers.given if key not in answers.used and key.partition(".")[0] not in modules]
-    if unknown:
-        raise Refusal(INVALID, f"ah init has no question {unknown[0]}. Questions: {', '.join(answers.used)}")
+    answers.refuse([key for key in answers.given
+                    if key not in answers.used and key.partition(".")[0] not in modules])
     origin = (git(project.workdir, "remote", "get-url", "origin") or "").strip()
     asked = {question["module"] for question in questions.values() if "module" in question}
     for extension in (*_detected(project, registry, mode, origin, asked),
@@ -241,7 +235,7 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
         draft["checks"] = checks
     if settings:
         draft["workflows"] = settings
-    answers.refuse_unused()
+    answers.refuse(sorted(answers.given.keys() - answers.used))
     return mode, draft, writes, findings
 
 

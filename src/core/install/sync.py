@@ -21,7 +21,7 @@ def add_agent(config: Config, name: str) -> None:
     config.registry.extension(config.registry.release.modules[AGENTS], name)
     if any(extension.name == name for extension in config.of(AGENTS)):
         return
-    section = next(layer.data for layer in config.layers if layer.source == "local").get(AGENTS, [])
+    section = config.layer("local").get(AGENTS, [])
     edit.save(config.project.local_file, [AGENTS], [*(section if isinstance(section, list) else [section]), name])
 
 

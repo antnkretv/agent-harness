@@ -70,8 +70,7 @@ class Schemas:
 
     def check(self, value: Any, ref: str) -> list[Problem]:
         """Returns problems of the value against <file>#<pointer>, for example config or core#/$defs/events."""
-        file, hash_, pointer = ref.partition("#")
-        schema, root = self.resolve(f":{file}{hash_}{pointer}", file)
+        schema, root = self.resolve(f":{ref}", "")
         return list(self._check(value, schema, root, ""))
 
     def _passes(self, value: Any, schema: Any, root: str) -> bool:

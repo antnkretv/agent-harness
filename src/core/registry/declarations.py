@@ -160,6 +160,7 @@ class Registry:
     def __init__(self, release: Release, project_dir: Path) -> None:
         self.release = release
         self._project = project_dir
+        self._workflow = lru_cache(maxsize=None)(self._read_workflow)
 
     def custom(self, directory: Path) -> Extension:
         """Loads a project extension and checks it against the module contract."""
@@ -192,16 +193,20 @@ class Registry:
             raise Refusal(INVALID, f"module {module.id} has no extension {name}; available: {known}")
         return extension
 
+    @cached_property
     def workflow_dirs(self) -> dict[str, Path]:
-        """Returns workflow directories by name; a project workflow replaces the built-in one."""
+        """Workflow directories by name; a project workflow replaces the built-in one."""
         return {path.parent.name: path.parent for base in (self.release.dir, self._project)
                 for path in sorted(base.glob("workflows/*/workflow.yaml"))}
 
     def workflow(self, name: str) -> Owner:
         """Returns a workflow whose declaration passes the schema."""
-        directory = self.workflow_dirs().get(name)
+        return self._workflow(name)
+
+    def _read_workflow(self, name: str) -> Owner:
+        directory = self.workflow_dirs.get(name)
         if directory is None:
-            raise Refusal(INVALID, f"no workflow {name}; available: {', '.join(self.workflow_dirs())}")
+            raise Refusal(INVALID, f"no workflow {name}; available: {', '.join(self.workflow_dirs)}")
         path = directory / "workflow.yaml"
         built_in = directory.is_relative_to(self.release.dir)
         try:
@@ -216,4 +221,4 @@ class Registry:
 
     def workflows(self) -> Iterator[Owner]:
         """Iterates over all workflows."""
-        yield from map(self.workflow, self.workflow_dirs())
+        yield from map(self.workflow, self.workflow_dirs)

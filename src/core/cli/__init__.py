@@ -12,21 +12,23 @@ from . import commands
 from .usage import parse, words
 
 
+def _declared(release: Release) -> list[tuple[Mapping[str, Any], Module | None]]:
+    """Returns command declarations with the modules that declare them; core commands have none."""
+    return [*((data, None) for data in release.commands.values()),
+            *((data, module) for module in release.modules.values()
+              for data in module.data.get("commands", {}).values())]
+
+
 def _usage(release: Release) -> int:
-    for command in release.commands.values():
-        print(f"{command['usage']}\n    {command['description']}")
-    for module in release.modules.values():
-        for command in module.data.get("commands", {}).values():
-            print(f"{command['usage']}\n    {command.get('description', '')}")
+    for command, _ in _declared(release):
+        print(f"{command['usage']}\n    {command.get('description', '')}")
     return 0
 
 
 def _find(release: Release, args: Sequence[str]) -> tuple[Mapping[str, Any], Module | None]:
     """Returns the command declaration and the module that declares it; the longest name wins."""
-    declared: list[tuple[Mapping[str, Any], Module | None]] = [(data, None) for data in release.commands.values()]
-    declared += [(data, module) for module in release.modules.values()
-                 for data in module.data.get("commands", {}).values()]
-    found = [item for item in declared if tuple(args[:len(words(item[0]["usage"]))]) == words(item[0]["usage"])]
+    found = [item for item in _declared(release)
+             if (name := words(item[0]["usage"])) == tuple(args[:len(name)])]
     if not found:
         raise Refusal(INVALID, f"unknown command {args[0]}. Run: ah --help")
     return max(found, key=lambda item: len(words(item[0]["usage"])))

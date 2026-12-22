@@ -3,16 +3,23 @@
 import subprocess
 from pathlib import Path
 
+from ..config.effective import Config
+from ..names import BASE
 from ..refusal import UNAVAILABLE, Refusal
 
 
-def git(workdir: Path, *args: str) -> str | None:
-    """Returns the output of a git command; None when it fails."""
+def _output(workdir: Path, *args: str) -> bytes | None:
     try:
         done = subprocess.run(["git", *args], cwd=workdir, capture_output=True, check=False)
     except FileNotFoundError:
         raise Refusal(UNAVAILABLE, "git is not in PATH") from None
-    return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
+    return done.stdout if done.returncode == 0 else None
+
+
+def git(workdir: Path, *args: str) -> str | None:
+    """Returns the output of a git command; None when it fails."""
+    output = _output(workdir, *args)
+    return None if output is None else output.decode("utf-8", "replace")
 
 
 def _files(text: str | None) -> set[str]:
@@ -25,6 +32,11 @@ def default_branch(workdir: Path) -> str:
     if remote:
         return remote.strip().removeprefix("origin/")
     return (git(workdir, "symbolic-ref", "--short", "HEAD") or "HEAD").strip()
+
+
+def base_branch(config: Config) -> str:
+    """Returns the development branch: setting git.base, otherwise the default branch."""
+    return config.values.at(tuple(BASE.split("."))) or default_branch(config.project.workdir)
 
 
 def base_refs(workdir: Path, base: str) -> list[str]:
@@ -58,5 +70,4 @@ def files(workdir: Path) -> list[str]:
 
 def read_at(workdir: Path, ref: str, path: str) -> bytes | None:
     """Returns a file at a commit; None when it is not there."""
-    done = subprocess.run(["git", "cat-file", "blob", f"{ref}:{path}"], cwd=workdir, capture_output=True, check=False)
-    return done.stdout if done.returncode == 0 else None
+    return _output(workdir, "cat-file", "blob", f"{ref}:{path}")

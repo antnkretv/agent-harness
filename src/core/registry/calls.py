@@ -143,8 +143,8 @@ def call(config: Config, who: str | None, action: str, data: Mapping[str, Any]) 
         return _error(f"{action} may be called only from an action of a module or extension")
     if action not in owner.data.get("requires", []):
         return _error(f"{action} is not in requires of {owner.id}")
-    module = config.enabled.get(name)
-    if module is None or not module.works_in(config.mode):
+    module = config.active(name)
+    if module is None:
         return _error(f"module {name} is not enabled")
     if short_action not in module.actions:
         return _error(f"module {name} has no action {short_action}")

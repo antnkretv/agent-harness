@@ -9,7 +9,7 @@ from ..api.types import AdHocGateInput, GateFormat, GateResult
 from ..config.effective import Config
 from ..context import git
 from ..context.masks import matching
-from ..names import BASE, DIR
+from ..names import DIR
 from ..process import execute
 from ..refusal import INVALID, Refusal
 from ..registry import code
@@ -72,12 +72,12 @@ def owner_of(config: Config, prefix: str) -> Owner | None:
         return entry.extension
     if prefix in config.enabled:
         return config.enabled[prefix]
-    return config.registry.workflow(prefix) if prefix in config.registry.workflow_dirs() else None
+    return config.registry.workflow(prefix) if prefix in config.registry.workflow_dirs else None
 
 
 def find(config: Config, gate: str) -> Gate | None:
     """Returns a gate of an enabled owner or a project check."""
-    entry = (config.values.at(("checks",)) or {}).get(gate)
+    entry = config.checks().get(gate)
     settings = entry if isinstance(entry, dict) else {}
     prefix, _, name = gate.partition("/")
     if prefix == "project":
@@ -89,8 +89,7 @@ def find(config: Config, gate: str) -> Gate | None:
 
 def enabled(config: Config) -> list[Gate]:
     """Returns gates turned on by checks entries; entries of unknown gates are left to doctor."""
-    entries = config.values.at(("checks",)) or {}
-    return [gate for name, entry in entries.items() if entry != "off" and (gate := find(config, name))]
+    return [gate for name, entry in config.checks().items() if entry != "off" and (gate := find(config, name))]
 
 
 def commands(config: Config, gate: Gate) -> list[tuple[str, Path]]:
@@ -150,7 +149,7 @@ def run(config: Config, ids: Iterable[str] | None = None, *, step: str | None = 
     workdir = config.project.workdir
     base = ""
     if any(gate.is_python for gate in gates) or (files is None and ids is None and gates):
-        base = git.branch_point(workdir, config.values.at(tuple(BASE.split("."))) or git.default_branch(workdir))
+        base = git.branch_point(workdir, git.base_branch(config))
     known = list(files) if files is not None else git.changed(workdir, base) if base else []
     results = []
     for gate in gates:

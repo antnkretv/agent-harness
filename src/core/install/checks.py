@@ -17,6 +17,7 @@ from ..config.project import read_lock
 from ..context import git, rules, texts
 from ..context.masks import matching
 from ..lib import yaml
+from ..lib.json_schema import describe
 from ..names import AGENTS, ENVIRONMENTS, TOOLS
 from ..refusal import Refusal
 from ..registry import calls
@@ -56,7 +57,7 @@ def _lock(config: Config) -> Iterator[str]:
     except Refusal as refusal:
         yield str(refusal)
         return
-    schema = next(layer.data for layer in config.layers if layer.source == "project").get("schema")
+    schema = config.layer("project").get("schema")
     if schema is not None and lock["schema"] != schema:
         yield f"schema {lock['schema']} of .ah/lock.json differs from schema {schema} of .ah/config.yaml"
 
@@ -76,7 +77,8 @@ def _scenarios(config: Config, kind: str, directory: str) -> Iterator[str]:
             problems = config.registry.release.schemas.check(yaml.load(file.read_text(encoding="utf-8")), "scenario")
         except (OSError, ValueError) as error:
             problems = [("", str(error))]
-        yield from (f"{directory}/{file.name}: {path} {text}".replace(":  ", ": ") for path, text in problems[:1])
+        if problems:
+            yield f"{directory}/{file.name}: {describe(problems)}"
 
 
 def _test_kinds(config: Config) -> Iterator[str]:
@@ -121,14 +123,14 @@ def _config(config: Config) -> Iterator[str]:
     if config.problems:
         return
     workflows = {}
-    for name in config.registry.workflow_dirs():
+    for name in config.registry.workflow_dirs:
         try:
             workflows[name] = config.registry.workflow(name)
         except Refusal as refusal:
             yield str(refusal)
-    broken = config.registry.workflow_dirs().keys() - workflows.keys()
+    broken = config.registry.workflow_dirs.keys() - workflows.keys()
     steps = {step["id"] for workflow in workflows.values() for step in workflow.data["steps"]}
-    for name, entry in (config.values.at(("checks",)) or {}).items():
+    for name, entry in config.checks().items():
         if name.partition("/")[0] in broken:
             continue
         gate = gates.find(config, name)
@@ -171,11 +173,6 @@ def required_modules(config: Config) -> Iterator[str]:
             yield f"module {module.id} has {count} extensions, the limit is {module.limit}"
 
 
-def _available(config: Config, name: str) -> bool:
-    module = config.enabled.get(name)
-    return module is not None and module.works_in(config.mode)
-
-
 def input_needs(config: Config, workflow: Owner, given: Mapping[str, Any] | None = None) -> Iterator[str]:
     """Names workflow input values that need a module which is missing or off in the install mode."""
     configured = config.values.at(("workflows", workflow.id, "inputs")) or {}
@@ -183,22 +180,22 @@ def input_needs(config: Config, workflow: Owner, given: Mapping[str, Any] | None
         if isinstance(spec, dict):
             value = {**configured, **(given or {})}.get(name, spec.get("default"))
             module = spec.get("needs", {}).get(value)
-            if module and not _available(config, module):
+            if module and not config.active(module):
                 yield f"input {name}={value} of workflow {workflow.id} needs module {module}"
 
 
 def owners(config: Config) -> list[Owner]:
     """Returns enabled modules that work in the install mode and their extensions."""
     return [owner for module in config.enabled.values() if module.works_in(config.mode)
-            for owner in (module, *dict((extension.id, extension) for extension in config.of(module.id)).values())]
+            for owner in (module, *{extension.id: extension for extension in config.of(module.id)}.values())]
 
 
 def _requires(config: Config) -> Iterator[str]:
     for owner in owners(config):
         for action in owner.data.get("requires", []):
             name, _, short_action = action.partition(".")
-            module = config.enabled.get(name)
-            if not _available(config, name) or module is None:
+            module = config.active(name)
+            if module is None:
                 yield f"{owner.id} requires {action}, module {name} is not enabled"
             elif short_action not in module.actions or calls.provider(config, module, short_action) is None:
                 yield f"{owner.id} requires {action}, no enabled extension has it"
@@ -206,7 +203,7 @@ def _requires(config: Config) -> Iterator[str]:
 
 def _workflows(config: Config) -> Iterator[Owner]:
     """Iterates over valid workflows; invalid ones are findings of the config check."""
-    for name in config.registry.workflow_dirs():
+    for name in config.registry.workflow_dirs:
         try:
             yield config.registry.workflow(name)
         except Refusal:
@@ -217,7 +214,7 @@ def _accepted(config: Config) -> Iterator[gates.Gate]:
     """Returns gates of workflow acceptance and gates turned on in the config."""
     names = [item if isinstance(item, str) else item["gate"] for workflow in _workflows(config)
              for step in workflow.data["steps"] for item in step.get("acceptance", [])]
-    turned_off = {name for name, entry in (config.values.at(("checks",)) or {}).items() if entry == "off"}
+    turned_off = {name for name, entry in config.checks().items() if entry == "off"}
     found = [gate for name in names if name != "checks" and name not in turned_off
              and (gate := gates.find(config, name))]
     return iter({gate.id: gate for gate in [*found, *gates.enabled(config)]}.values())
@@ -251,7 +248,7 @@ def preset_gates(owners: Iterable[Owner]) -> dict[str, dict[str, Mapping[str, An
 
 def _preset_gates(config: Config) -> Iterator[Finding]:
     # Имя пресета в конфиг не пишется: проект на самом малом пресете, который покрывает его гейты.
-    entries = config.values.at(("checks",)) or {}
+    entries = config.checks()
     presets = preset_gates(owners(config))
     known = {gate for names in presets.values() for gate in names}
     chosen = known & entries.keys()
