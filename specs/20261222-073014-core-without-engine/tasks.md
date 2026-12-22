@@ -89,7 +89,7 @@
 - [X] T050 (S) [US7] Примеры `docs/maintainers/spec/project/{github,gitlab}/.ah/config.yaml` и `docs/maintainers/spec/machine/` по новой схеме [FR-027] [FR-029]
 - [X] T051 ⭐ (M) [US7] Свои тестовые модули вместо настоящих `agents`, `git`, `cicd` и нейтральные имена в `tests/core/`; протокол действий проверяется вызовом действия, а не запуском workflow [FR-023] [FR-032]
 - [X] T052 ⭐ (M) [US7] Тест границ `tests/core/test_boundaries.py`: в `src/core/` нет имен движка, модулей, расширений и workflow, в `src/engine/` - модулей и workflow, импорт идет вниз [FR-023] [FR-032]
-- [ ] T053 (S) [US7] Сверка `docs/core/README.md` с кодом, справка движка `docs/engine/README.md` [FR-024]
+- [X] T053 (S) [US7] Сверка `docs/core/README.md` с кодом, справка движка `docs/engine/README.md` [FR-024]
 
 ## Dependencies & Execution Order
 
