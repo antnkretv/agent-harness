@@ -49,8 +49,9 @@ def find(config: Config, kind: str, name: str) -> list[Part]:
         return []
     project_dir, own_dirs = KINDS[kind]
     places = [config.project.ah / project_dir / owner]
-    # Методология и другие расширения подменяют чужой текст файлом <каталог>/<владелец>/<имя>.md.
-    places += [entry.extension.dir / project_dir / owner for entry in config.entries]
+    # Расширения подменяют чужой текст файлом <каталог>/<владелец>/<имя>.md, методология - раньше остальных.
+    entries = sorted(config.entries, key=lambda entry: "procedures" not in entry.extension.data)
+    places += [entry.extension.dir / project_dir / owner for entry in entries]
     places += [base / directory for base in _owner_dirs(config, owner) for directory in own_dirs]
     main = next((path for place in places if (path := place / f"{file}.md").is_file()), None)
     extra = places[0] / f"{file}.append.md"
