@@ -5,7 +5,7 @@ report:
   common: [commit]
   answers: {type: "map[string, list]", items: {finding: string, resolution: "enum[fixed, rejected]", reason: string}, description: Ответ на каждую строку отчета каждого проверяющего}
   change:  {type: map, items: {title: string, slots: "map[string, string]"}, description: Заголовок PR по шаблону git commit-title и слоты шаблона git/change-body по всем требованиям и диффу ветки}
-  squash:  {type: CommitFields, description: "Поля схлопнутого коммита: без PR - по диффу ветки от базы, при открытом PR - по диффу приемки"}
+  squash:  {type: CommitFields, description: Поля схлопнутого коммита по диффу ветки от базы}
 ---
 
 ## Цель

@@ -12,9 +12,6 @@ from core.registry.declarations import Owner, Registry
 
 from .messages import msg
 
-# Их задает только проект: описание workflows.<имя>.inputs в config.schema.json.
-_MERGE_INPUTS = {"rounds", "review", "checks", "merge"}
-
 
 def _read(registry: Registry, name: str, directory: Path) -> dict[str, Any]:
     path = directory / "workflow.yaml"
@@ -43,8 +40,7 @@ def _declaration(registry: Registry, config: Mapping[str, Any], name: str, direc
     accepted = [item if isinstance(item, str) else item["gate"] for step in steps for item in step.get("acceptance", [])]
     settings = {f"workflows.{name}.settings.{key}": setting for key, setting in data.get("settings", {}).items()}
     for key, declared in data.get("inputs", {}).items():
-        setting = dict(declared) if isinstance(declared, dict) else {"type": declared}
-        settings[f"workflows.{name}.inputs.{key}"] = {**setting, "layer": "project"} if key in _MERGE_INPUTS else setting
+        settings[f"workflows.{name}.inputs.{key}"] = declared if isinstance(declared, dict) else {"type": declared}
     return {**data, "labels": [step["id"] for step in steps], "always": [gate for gate in accepted if gate != "checks"],
             "config": settings}
 

@@ -1,8 +1,7 @@
-"""ah init, ah doctor and its core checks, scenario.schema.json. ah sync is tested with the agents module, stage 5."""
+"""ah init, ah doctor and its core checks. ah sync is tested with the agents module, stage 5."""
 
 import json
 
-E2E = {"tests": {"kinds": {"e2e": {"agent": {"scenarios": "scenarios"}}}}}
 
 
 def test_init_without_terminal_and_answers_refuses(bare):
@@ -85,26 +84,6 @@ def test_baseline_on_exit_code_format_is_finding(project):
 def test_missing_required_secret_is_finding(project):
     project.manifest("git.fake", settings={"token": {"required": True}})
     assert "core/secrets" in project.ah("doctor").findings()
-
-
-def test_reference_to_missing_file_is_config_finding(project):
-    project.config({"tests": {"kinds": {"e2e": {"agent": {"scenarios": "no-such-dir"}}}}})
-    assert "core/config" in project.ah("doctor").findings()
-
-
-def test_scenario_outside_schema_is_config_finding(project):
-    project.config(E2E)
-    project.write("scenarios/login.yaml", json.dumps({"name": "Login", "steps": [], "expected": "ok"}))
-    assert "core/config" in project.ah("doctor").findings()
-
-
-def test_valid_scenario_passes(project):
-    project.config(E2E)
-    project.write("scenarios/login.yaml", json.dumps(
-        {"name": "Login", "steps": ["Open the page", "Sign in"], "expected": "Dashboard is shown"}))
-    result = project.ah("doctor")
-    assert result.lines()
-    assert "core/config" not in result.findings()
 
 
 def test_upgrade_without_release_source_cannot_check_now(project, tmp_path):

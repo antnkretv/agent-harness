@@ -80,13 +80,13 @@
 
 ## Phase 10: US7 - workflow и личный слой (P1)
 
-- [ ] T044 ⭐ (M) [US7] Настройка `tests` и ее проверка у `develop`: `src/workflows/develop/{workflow.yaml,types.py,doctor/}`, раздел `doctor` в `src/engine/schemas/workflow.schema.json`; `tests.kinds`, `scenario.schema.json`, имена `environments` и `tools` ушли из `src/core/` [FR-032]
-- [ ] T045 ⭐ (M) [US7] `layer: project` у входов `rounds`, `review`, `checks`, `merge` и настройки `tests` в `src/workflows/develop/workflow.yaml`, у раздела шагов в `src/engine/schemas/config.schema.json`; сверка по пометке в `src/core/config/effective.py` и `src/core/install/checks.py` [FR-030]
-- [ ] T046 ⭐ (S) [US7] Предел `rounds` у всех шагов цикла, включая `review`, в `src/workflows/develop/workflow.yaml` и шагов вложенного `src/workflows/review/workflow.yaml`; сценарий пяти кругов в `tests/engine/` [FR-033]
-- [ ] T047 (M) [US7] Список требований, события `engine/requirement.*` и поле отчета `added` у движка; объявления убраны из `src/workflows/{develop,accept}/workflow.yaml` [FR-024]
-- [ ] T048 ⭐ (L) [US7] Доработка в сессии: из `src/workflows/develop/workflow.yaml` ушли вход `from`, шаги `resume`, `resume-switch`, `state`, шаблон `src/workflows/develop/templates/state.md`; из `src/workflows/accept/workflow.yaml` - ветка открытого PR; из `src/modules/cicd/types.py` - событие `review`; из `src/modules/git/types.py` - `since` у `squash`; ожидание вердикта и мержа спрашивает действие `git` [FR-034]
-- [ ] T049 (S) [US7] `core/run.*`, `core/human.reply`, `.run.ci`, `git.base` и слова о ядре в `src/workflows/*/workflow.yaml` и их контрактах; уборка влитых задач - только шаг `cleanup` [FR-024] [FR-032]
-- [ ] T050 (S) [US7] Примеры `docs/maintainers/spec/project/{github,gitlab}/.ah/config.yaml` и `docs/maintainers/spec/machine/` по новой схеме [FR-027] [FR-029]
+- [X] T044 ⭐ (M) [US7] Настройка `tests` и ее проверка у `develop`: `src/workflows/develop/{workflow.yaml,types.py,doctor/}`, раздел `doctor` в `src/engine/schemas/workflow.schema.json`; `tests.kinds`, `scenario.schema.json`, имена `environments` и `tools` ушли из `src/core/` [FR-032]
+- [X] T045 ⭐ (M) [US7] `layer: project` у входов `rounds`, `review`, `checks`, `merge` и настройки `tests` в `src/workflows/develop/workflow.yaml`, у раздела шагов в `src/engine/schemas/config.schema.json`; сверка по пометке в `src/core/config/effective.py` и `src/core/install/checks.py` [FR-030]
+- [X] T046 ⭐ (S) [US7] Предел `rounds` у всех шагов цикла, включая `review`, в `src/workflows/develop/workflow.yaml` и шагов вложенного `src/workflows/review/workflow.yaml`; сценарий пяти кругов в `tests/engine/` [FR-033]
+- [X] T047 (M) [US7] Список требований, события `engine/requirement.*` и поле отчета `added` у движка; объявления убраны из `src/workflows/{develop,accept}/workflow.yaml` [FR-024]
+- [X] T048 ⭐ (L) [US7] Доработка в сессии: из `src/workflows/develop/workflow.yaml` ушли вход `from`, шаги `resume`, `resume-switch`, `state`, шаблон `src/workflows/develop/templates/state.md`; из `src/workflows/accept/workflow.yaml` - ветка открытого PR; из `src/modules/cicd/types.py` - событие `review`; из `src/modules/git/types.py` - `since` у `squash`; ожидание вердикта и мержа спрашивает действие `git` [FR-034]
+- [X] T049 (S) [US7] `core/run.*`, `core/human.reply`, `.run.ci`, `git.base` и слова о ядре в `src/workflows/*/workflow.yaml` и их контрактах; уборка влитых задач - только шаг `cleanup` [FR-024] [FR-032]
+- [X] T050 (S) [US7] Примеры `docs/maintainers/spec/project/{github,gitlab}/.ah/config.yaml` и `docs/maintainers/spec/machine/` по новой схеме [FR-027] [FR-029]
 - [ ] T051 ⭐ (M) [US7] Свои тестовые модули вместо настоящих `agents`, `git`, `cicd` и нейтральные имена в `tests/core/`; протокол действий проверяется вызовом действия, а не запуском workflow [FR-023] [FR-032]
 - [ ] T052 ⭐ (M) [US7] Тест границ `tests/core/test_boundaries.py`: в `src/core/` нет имен движка, модулей, расширений и workflow, в `src/engine/` - модулей и workflow, импорт идет вниз [FR-023] [FR-032]
 - [ ] T053 (S) [US7] Сверка `docs/core/README.md` с кодом, справка движка `docs/engine/README.md` [FR-024]

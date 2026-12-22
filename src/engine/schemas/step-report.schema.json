@@ -32,9 +32,22 @@
         }
       }
     },
+    "added": {
+      "type": "array",
+      "description": "New requirements from a human reply; the engine numbers them when it accepts the report.",
+      "items": {
+        "type": "object",
+        "required": ["text", "quote"],
+        "additionalProperties": false,
+        "properties": {
+          "text": {"type": "string", "minLength": 1, "description": "Requirement text."},
+          "quote": {"type": "string", "minLength": 1, "description": "Verbatim quote of the reply."}
+        }
+      }
+    },
     "conflicts": {
       "type": "array",
-      "description": "New project rule conflicts quoted on both sides; develop/conflicts-traced checks them.",
+      "description": "New project rule conflicts quoted on both sides; acceptance gates check the quotes.",
       "items": {
         "type": "object",
         "required": ["rule", "other"],

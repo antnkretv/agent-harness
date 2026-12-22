@@ -9,7 +9,7 @@
   "preset-gates":     {"description": "Preset gates added by a kit upgrade are offered for enabling"},
   "gate-coverage":    {"description": "Every gate covers some files"},
   "baseline-format":  {"description": "No baseline on gates or checks with the exit-code format"},
-  "gate-tools":       {"description": "Commands of enabled gates and test kinds are in PATH or in the tools/ cache"},
+  "gate-tools":       {"description": "Commands of enabled gates are in PATH or in the tools/ cache"},
   "ejected":          {"description": "Ejected copy differs from the built-in text"},
   "secrets":          {"description": "Every secret setting has a source"}
 }

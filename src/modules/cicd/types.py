@@ -4,12 +4,11 @@ from typing import Any, Literal, NotRequired, Protocol, TypeAlias, TypedDict
 from core.api.types import ActionResult, Empty, Finding, InitIn, InitOut, SyncIn, SyncOut
 from engine.api.types import LogsIn, LogsOut
 
-TriggerOn = Literal["label", "mention", "schedule", "manual", "release", "review"]   # события строк cicd.triggers; review - вывод
+TriggerOn = Literal["label", "mention", "schedule", "manual", "release"]   # события строк cicd.triggers
 
 
 # Запись настройки triggers: ключ - имя строки, вариант задает on. Поля on и with - ключевые слова Python,
 # поэтому функциональная форма.
-# review - отзыв на PR с меткой ah; строка develop с with.from: fix ведет задачу с шага fix.
 
 class _TriggerBase(TypedDict):
     workflow: NotRequired[str]        # по умолчанию - ключ строки
@@ -27,7 +26,7 @@ _ScheduleTrigger = TypedDict("_ScheduleTrigger", {
     "with": NotRequired[dict[str, Any]],
 })
 _PlainTrigger = TypedDict("_PlainTrigger", {
-    "on": Literal["mention", "manual", "release", "review"],
+    "on": Literal["mention", "manual", "release"],
     "with": NotRequired[dict[str, Any]],
 })
 
@@ -73,7 +72,6 @@ class _TriggerEventBase(TypedDict):
 
 _LabelEvent = TypedDict("_LabelEvent", {"on": Literal["label"], "label": str})
 _MentionEvent = TypedDict("_MentionEvent", {"on": Literal["mention"], "mention": str})       # обращение агента
-_ReviewEvent = TypedDict("_ReviewEvent", {"on": Literal["review"], "verdict": str})         # вердикт отзыва на PR (вывод)
 _ManualEvent = TypedDict("_ManualEvent", {"on": Literal["manual"], "inputs": dict[str, str]})
 _PlainEvent = TypedDict("_PlainEvent", {"on": Literal["schedule", "release"]})
 
@@ -86,10 +84,6 @@ class MentionTriggerEvent(_TriggerEventBase, _MentionEvent):
     pass
 
 
-class ReviewTriggerEvent(_TriggerEventBase, _ReviewEvent):
-    pass
-
-
 class ManualTriggerEvent(_TriggerEventBase, _ManualEvent):
     pass
 
@@ -98,9 +92,7 @@ class PlainTriggerEvent(_TriggerEventBase, _PlainEvent):
     pass
 
 
-TriggerEvent: TypeAlias = (
-    LabelTriggerEvent | MentionTriggerEvent | ReviewTriggerEvent | ManualTriggerEvent | PlainTriggerEvent
-)
+TriggerEvent: TypeAlias = LabelTriggerEvent | MentionTriggerEvent | ManualTriggerEvent | PlainTriggerEvent
 """Event that started the CI job."""
 
 

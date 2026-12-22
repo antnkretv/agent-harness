@@ -59,7 +59,6 @@ checks:
   cicd.github-actions/ci-shell: {on: [ci]}                 # project
   cicd.github-actions/action-pins: {on: [ci]}              # project
   docs.vale/prose: {on: implement}                         # local
-tests: {kinds: {}}                            # default: видов нет, тестов по умолчанию нет
 workflows:
   develop:
     inputs:                                   # default: workflow develop
@@ -72,7 +71,7 @@ workflows:
       checks: local
       merge: human
       link: Closes
-    settings: {findings: same-pr, mergeMethod: squash}   # default: workflow develop
+    settings: {findings: same-pr, mergeMethod: squash, tests: {}}   # default: workflow develop; видов тестирования нет
   release:
     settings:
       versionFile: package.json               # project
@@ -82,7 +81,7 @@ workflows:
 engine:
   limits:
     maxIterations: 2                          # local, строже default 3
-    sameFinding: 2                            # default: ядро
-    stopContinues: 3                          # default: ядро
-    sameDenial: 3                             # default: ядро
-    lockWait: 60                              # default: ядро
+    sameFinding: 2                            # default: движок
+    stopContinues: 3                          # default: движок
+    sameDenial: 3                             # default: движок
+    lockWait: 60                              # default: движок

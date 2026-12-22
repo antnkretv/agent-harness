@@ -2,9 +2,8 @@
 # Контракт шага accept/fix: разобрать ответ человека на приемке. Общая часть - src/engine/prompts/.
 id: accept/fix
 report:
-  common: [requirements, conflicts, commit]
+  common: [requirements, added, conflicts, commit]   # added - новые требования из находок missed
   findings: {type: list, items: {quote: string, kind: "enum[missed, defect, question, outside]", requirement: int, answer: string, evidence: "list[Evidence]"}, description: "Каждая находка ответа человека: дословная цитата, вид, номер требования; answer - ответ на вопрос"}
-  added:    {type: "list[Requirement]", description: "Новые требования из находок missed: формулировка и дословная цитата ответа"}
   tasks:    {type: list, items: {title: string, quote: string}, description: Предложенные отдельные задачи из находок outside}
 ---
 

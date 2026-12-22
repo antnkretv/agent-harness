@@ -1,7 +1,7 @@
-# Workflow accept: приемка изменения человеком. Вызывается только шагом accept workflow develop: после simplify до PR или входом from: accept на открытом PR задачи.
-# Человек проверяет изменение и смотрит код. Его сообщение в сессии - событие core/human.reply с находками, команда ah workflow accept - событие с accepted.
+# Workflow accept: приемка изменения человеком. Вызывается только шагом accept workflow develop: после simplify до PR.
+# Человек проверяет изменение и смотрит код. Его сообщение в сессии - событие engine/human.reply с находками, команда ah workflow accept - событие с accepted.
 # Правки приемки - обычные коммиты без круга ревью. Упрощение и самопроверка идут один раз на выходе, по диффу приемки.
-# На выходе git.squash: без PR все коммиты ветки схлопываются в один коммит разработки, при открытом PR - коммиты приемки в один коммит приемки. Историю PR до приемки схлопывание не трогает.
+# На выходе git.squash схлопывает все коммиты ветки в один коммит разработки. На открытом PR человек пишет замечания отзывом.
 name: accept
 description: Lets a human accept a change and squashes the acceptance commits
 skill: false                                   # зовет только шаг accept workflow develop
@@ -10,8 +10,7 @@ inputs:
   branch: {type: string, description: Task branch}
   base:   {type: string, default: "", description: Base for the task branch}   # пусто - настройка base
   issue:  {type: string, default: "", description: Tracker issue key}
-  change: {type: string, default: "", description: Open PR number of the task}   # пусто - PR еще нет
-  push:   {type: boolean, default: false, description: Push the task branch for testing on another machine}   # при открытом PR push идет всегда
+  push:   {type: boolean, default: false, description: Push the task branch for testing on another machine}
   replies: {type: string, default: max, pattern: "^([0-9]+|max)$", description: "Limit of human replies, the accepting reply included"}
 
 outputs:
@@ -21,26 +20,13 @@ gates:
   criteria-listed:   {run: gates/criteria_listed.py, format: sarif, description: Every open requirement has a check for the human}
   feedback-resolved: {run: gates/feedback_resolved.py, format: sarif, description: Every finding of the human reply has a kind and a resolution}
 
-events:
-  requirement.added: {version: 1, data: {number: int, text: string, quote: string}, description: A requirement was added from a human acceptance reply}   # ядро пишет по полю added принятого отчета fix
-
 steps:
   - id: entry            # голова ветки на входе: от нее считается дифф приемки
     uses: git.head
     with: {branch: "${{ .inputs.branch }}"}
 
-  - id: prepare          # открытый PR задачи; влитый или закрытый PR - error
-    if: ${{ .inputs.change != "" }}
-    uses: git.get-change
-    with: {number: "${{ .inputs.change }}", state: open}
-
-  - id: draft            # PR уходит в черновик на время приемки
-    if: ${{ .inputs.change != "" && !.steps.prepare.output.draft }}
-    uses: git.mark-draft
-    with: {number: "${{ .inputs.change }}"}
-
   - id: entry-push       # ветка для проверки на другой машине или в облачной сессии
-    if: ${{ .inputs.push || .inputs.change != "" }}
+    if: ${{ .inputs.push }}
     uses: git.push
     with: {branch: "${{ .inputs.branch }}"}
 
@@ -52,7 +38,7 @@ steps:
 
   - id: reply            # ответ человека: сообщение в сессии или ah workflow accept; срока нет, запуск ждет, ah workflow cancel завершает его
     uses: wait
-    with: {event: core/human.reply}
+    with: {event: engine/human.reply}
     maxIterations: ${{ .inputs.replies }}
 
   - id: reply-switch
@@ -74,7 +60,7 @@ steps:
     maxIterations: ${{ .inputs.replies }}
 
   - id: fix-push
-    if: ${{ .inputs.push || .inputs.change != "" }}
+    if: ${{ .inputs.push }}
     uses: git.push
     with: {branch: "${{ .inputs.branch }}"}
     maxIterations: ${{ .inputs.replies }}
@@ -98,12 +84,11 @@ steps:
     uses: git.commit
     with: {branch: "${{ .inputs.branch }}", issue: "${{ .inputs.issue }}", message: "${{ .steps.finish.output.commit }}"}
 
-  - id: squash           # без PR - все коммиты ветки от базы, при открытом PR - коммиты после головы на входе
+  - id: squash           # все коммиты ветки от базы
     uses: git.squash
     with:
       branch: "${{ .inputs.branch }}"
       issue: "${{ .inputs.issue }}"
       base: "${{ .inputs.base }}"
-      since: "${{ .inputs.change != \"\" ? .steps.entry.output.head : \"\" }}"
       message: "${{ .steps.finish.output.squash }}"
-      push: "${{ .inputs.push || .inputs.change != \"\" }}"
+      push: "${{ .inputs.push }}"

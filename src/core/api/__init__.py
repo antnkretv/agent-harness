@@ -2,7 +2,7 @@
 
 # Границы импорта проверяет тест комплекта.
 
-from . import cli, config, context, gates, journal, process, types
+from . import cli, config, context, data, gates, journal, messages, process, types
 from .protocol import call, call_each
 from .types import (
     ActionContext, ActionRequest, ActionResult, EmittedEvent, FileWrite, Finding, GateResult, InitIn, InitOut,
@@ -10,7 +10,7 @@ from .types import (
 )
 
 __all__ = [
-    "cli", "config", "context", "gates", "journal", "process", "types",
+    "cli", "config", "context", "data", "gates", "journal", "messages", "process", "types",
     "ActionContext", "ActionRequest", "ActionResult", "EmittedEvent", "FileWrite", "InitIn", "InitOut", "Question",
     "SyncIn", "SyncOut", "SyncRecord", "call", "call_each",
     "Finding", "GateResult", "InstallMode", "Severity",

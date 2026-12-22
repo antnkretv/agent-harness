@@ -1,9 +1,7 @@
 """Core doctor checks, keyed by their names in core/doctor.json."""
 
 import os
-import shlex
 import shutil
-import subprocess
 import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
@@ -16,10 +14,8 @@ from ..config.project import read_lock
 from ..context import git
 from ..context.masks import matching
 from ..gates import gates
-from ..lib import yaml
-from ..lib.json_schema import describe
 from ..messages import msg
-from ..names import ENVIRONMENTS, TOOLS
+from ..process import missing
 from ..refusal import Refusal
 from ..registry import calls
 from ..registry.declarations import Owner
@@ -64,33 +60,6 @@ def _lock(config: Config) -> Iterator[str]:
 
 # --- config ---
 
-def _scenarios(config: Config, kind: str, directory: str) -> Iterator[str]:
-    # Путь со схемой URL - внешний источник, его сверяет только роль tester.
-    if "://" in directory:
-        return
-    base = config.project.workdir / directory
-    if not base.is_dir():
-        yield msg("scenarios_missing", kind, directory)
-        return
-    for file in sorted(base.glob("*.yaml")):
-        try:
-            problems = config.registry.release.schemas.check(yaml.load(file.read_text(encoding="utf-8")), "scenario")
-        except (OSError, ValueError) as error:
-            problems = [("", str(error))]
-        if problems:
-            yield f"{directory}/{file.name}: {describe(problems)}"
-
-
-def _test_kinds(config: Config) -> Iterator[str]:
-    for kind, data in (config.values.at(("tests", "kinds")) or {}).items():
-        agent = data.get("agent", {})
-        if agent:
-            yield from _scenarios(config, kind, agent["scenarios"])
-        for section, names in ((ENVIRONMENTS, [data["env"]] if "env" in data else []), (TOOLS, agent.get("tools", []))):
-            known = config.values.at((section,)) or {}
-            yield from (msg("scenario_name_unknown", kind, section, name) for name in names if name not in known)
-
-
 def _config(config: Config) -> Iterator[str]:
     yield from config.problems
     if config.problems:
@@ -113,7 +82,6 @@ def _config(config: Config) -> Iterator[str]:
             yield text
         yield from (msg("check_no_label", name, label) for label in (gate.labels if gate else [])
                     if label not in labels)
-    yield from _test_kinds(config)
 
 
 def _layers(config: Config) -> Iterable[str]:
@@ -200,34 +168,11 @@ def _baseline_format(config: Config) -> Iterator[str]:
                 _enabled(config) if gate.entry.get("baseline") and gate.spec["format"] == "exit-code")
 
 
-def _program(command: str) -> str | None:
-    """Returns the program of a shell command; None when the command cannot be split."""
-    try:
-        words = shlex.split(command)
-    except ValueError:
-        return None
-    return next((word.lstrip("(") for word in words if "=" not in word), None)
-
-
-def _starts(program: str, directory: Path) -> bool:
-    if (machine.cache() / "tools" / program).is_dir() or shutil.which(program):
-        return True
-    if sys.platform == "win32":
-        return (directory / program).exists()
-    # Встроенные команды оболочки и пути от каталога гейта знает только оболочка.
-    return subprocess.run(["sh", "-c", 'command -v "$1"', "sh", program], cwd=directory if directory.is_dir() else None,
-                          capture_output=True, check=False).returncode == 0
-
-
 def _gate_tools(config: Config) -> Iterator[str]:
-    commands = [(f"gate {gate.id}", command, directory) for gate in _enabled(config) if not gate.is_python
-                for command, directory in gates.commands(config, gate)]
-    commands += [(f"tests.kinds.{kind}", data["run"], config.project.workdir) for kind, data in
-                 (config.values.at(("tests", "kinds")) or {}).items() if "run" in data]
-    for owner, command, directory in commands:
-        program = _program(command)
-        if program and not _starts(program, directory):
-            yield msg("program_missing", owner, program)
+    for gate in _enabled(config):
+        for command, directory in [] if gate.is_python else gates.commands(config, gate):
+            if program := missing(command, directory):
+                yield msg("program_missing", f"gate {gate.id}", program)
 
 
 # --- файлы проекта ---

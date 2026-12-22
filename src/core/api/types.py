@@ -142,6 +142,11 @@ class SecretMissing(ApiError):
     """Required secret is not set."""
 
 
+# файла нет, он не читается или в нем не YAML
+class DataError(ApiError):
+    """File cannot be read as data."""
+
+
 # шаблона <владелец>/<имя> нет ни у одного владельца
 class TemplateMissing(ApiError):
     """Template not found."""

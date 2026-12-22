@@ -134,7 +134,7 @@ checks:
   security.gitleaks/secrets: {on: [implement, ci]}
 workflows:
   develop:
-    inputs: {rounds: 5}
+    inputs: {rounds: "5"}
     settings:
       tests: {e2e: {run: npm run e2e, format: junit}}
 notify:
@@ -148,6 +148,13 @@ inputs:
   rounds: {type: string, default: "5", layer: project}
 doctor:
   tests: {description: Test kinds match the schema and their commands are available}
+```
+
+Шаг ожидания того, что знает только git-хостинг, - `action` вместо `event`. Опрос ведет движок, поэтому действие `git` остается обычным чтением, а срок и условие описывает шаг:
+
+```yaml
+uses: wait
+with: {action: git.get-change, input: {number: 7}, if: "${{ .last.output.state == \"merged\" }}", deadline: 14d}
 ```
 
 Вызовы:

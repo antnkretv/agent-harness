@@ -4,38 +4,38 @@
 # Без трекера задача - текст сообщения человека (вход text): ветка без ключа, PR без связи Closes, шагов трекера нет.
 # Итоговый отчет сессии человеку - шаблон templates/summary.md этого workflow. Вывод: шаблон и его место.
 # Коммит делает комплект: агент правит файлы рабочей копии задачи и git на запись не трогает, после шагов implement, simplify, fix и ready шаг git.commit коммитит дифф по полю commit отчета.
-# Задание CI - отдельный запуск без run.db: состояние вне хостинга лежит в комментарии PR ah-state (шаг state, шаблон templates/state.md), отзыв "изменить" запускает develop с from: fix. Проверяет этап 0.
+# Доработку по ревью ведет этот же запуск в сессии. Задачу, которую начал CI, человек продолжает новым запуском: start и publish находят ветку и PR, план строится заново.
 name: develop
 description: Drives a tracker issue or a text task to a merge-ready PR
 
 inputs:   # задает только человек сообщением или строка triggers; умолчание проекта - workflows.develop.inputs конфига
   issue:    {type: string, default: "", description: Tracker issue key}   # пусто - задача текстом из входа text
-  # ядро кладет его в контекст запуска, гейты требований цитируют его
+  # движок кладет его в контекст запуска, гейты требований цитируют его
   text:     {type: string, default: "", description: Task text from a human message without a key}   # вывод: имя входа
   base:     {type: string, default: "", description: Base for the task branch and PR}   # пусто - настройка base
   plan:     {type: string, default: agent, description: Who builds the plan (agent or a methodology name)}
-  tests:    {type: string, default: "", description: Comma-separated test kinds from tests.kinds}
+  tests:    {type: string, default: "", description: Comma-separated test kinds from the tests setting}
   worktree: {type: boolean, default: false, description: Separate tree/ worktree in the task directory}
-  rounds:   {type: string, default: "5", pattern: "^([0-9]+|max)$", description: "Review round limit (N, max or 0 for no review)"}
+  rounds:   {type: string, default: "5", pattern: "^([0-9]+|max)$", layer: project, description: "Review round limit (N, max or 0 for no review)"}
   parallel: {type: string, default: "0", pattern: "^([0-9]+|max)$", description: "Development subagents on implement and fix (0, N or max)"}
-  review:   {type: string, default: local, enum: [ci, local], needs: {ci: cicd}, description: Where the review round runs}   # вывод: умолчание local - снимок его не называет
+  review:   {type: string, default: local, enum: [ci, local], needs: {ci: cicd}, layer: project, description: Where the review round runs}   # вывод: умолчание local - снимок его не называет
   # none - пропуск с записью в журнал
-  checks:   {type: string, default: local, enum: [local, ci, none], needs: {ci: cicd}, description: "Where final gates run on ready (local, CI job with ah cicd check, or none)"}   # вывод: умолчание
-  merge:    {type: string, default: human, enum: [human, agent], description: Who merges the PR}
+  checks:   {type: string, default: local, enum: [local, ci, none], needs: {ci: cicd}, layer: project, description: "Where final gates run on ready (local, CI job with ah cicd check, or none)"}   # вывод: умолчание
+  merge:    {type: string, default: human, enum: [human, agent], layer: project, description: Who merges the PR}
   # local - ветка остается в рабочей копии, branch - push ветки без PR для проверки на другой машине или из облачной сессии
   accept:   {type: string, default: none, enum: [none, local, branch], session: [local, branch], description: "Acceptance by a human after simplify and before the PR (none, local or branch)"}
   replies:  {type: string, default: max, pattern: "^([0-9]+|max)$", description: "Limit of human replies in acceptance, the accepting reply included"}
   skill:    {type: string, default: "", description: Project skill from the registry}
   # Refs - промежуточный PR, задача остается открытой
   link:     {type: string, default: Closes, enum: [Closes, Refs], description: PR link to the issue}   # вывод: вход; diagnose передает Refs
-  # пусто - с начала; задание CI по событию review с вердиктом "изменить" идет с fix; accept - поздняя приемка на открытом PR задачи, только в сессии
-  from:     {type: string, default: "", enum: ["", fix, accept], session: [accept], description: Step the run starts from}   # проверяет этап 0
 
 # вывод: разделы settings, gates, events, hooks в workflow.yaml
 settings:
   # ее сверяет develop/findings-in-pr
   findings:    {type: "enum[same-pr, separate-pr, report, ignore]", default: same-pr, description: Policy for findings outside the task}   # вывод: умолчание
   mergeMethod: {type: "enum[squash, merge]", default: squash, description: Task PR merge method}
+  # виды для --tests: имя вида и запись TestKind из types.py
+  tests:       {type: map, default: {}, layer: project, description: Test kinds by name; they run only with --tests on the verify step}
 
 gates:    # гейты приемки workflow: работают без записи в checks
   requirements-traced:   {run: gates/requirements_traced.py, format: sarif, description: Every requirement carries a verbatim quote from the task or from a human acceptance reply}
@@ -50,9 +50,8 @@ gates:    # гейты приемки workflow: работают без запи
   scenarios-reported:    {run: gates/scenarios_reported.py, format: sarif, description: Every agent test scenario has a result and failed ones have evidence}   # вывод: id гейта агентного вида
   accepted-advice:       {run: gates/accepted_advice.py, format: sarif, description: Accepted review advice is resolved in the PR}   # вывод: id
 
-events:
-  requirement.dropped:  {version: 1, data: {number: int, reason: string}, description: A human dropped a requirement with ah workflow requirement drop}
-  requirement.deferred: {version: 1, data: {number: int, reason: string}, description: A human deferred a requirement to the next PR}   # вывод: тип
+doctor:
+  tests: {description: Test kinds of the tests setting match their types and their scenarios and programs exist}
 
 hooks:    # внутри запуска develop; отказ только по структурным полям события - путь файла, субагент, текст команд не разбирают
   edit-outside-task: {event: tool.before, description: Deny edits outside the task worktree}
@@ -60,17 +59,6 @@ hooks:    # внутри запуска develop; отказ только по с
   # parallel-edit и parallel-limit объявляет модуль agents
 
 steps:
-  - id: resume           # проверяет этап 0: запуск с входом from читает PR - события в CI, ветки рабочей копии задачи в сессии: ветка, номер PR, ключ задачи, отзывы и комментарий ah-state
-    if: ${{ .inputs.from != "" }}
-    uses: git.get-change
-    with: {number: "${{ .run.change }}"}
-
-  - id: resume-switch    # выходы шагов до from - ветка start, номер publish, требования запуска, текст задачи, заголовок и слоты PR в .steps.accept.output.change, находки - ядро берет из выхода resume
-    switch:
-      - {if: "${{ .inputs.from == \"fix\" }}", next: fix}
-      - {if: "${{ .inputs.from == \"accept\" }}", next: accept}
-      - {next: issue}
-
   - id: issue            # вывод: шаг; текст и хеш задачи для гейтов требований. Без трекера или ключа шага нет - текст задачи из входа text в контексте запуска
     if: ${{ .settings.tracker != null && .inputs.issue != "" }}
     uses: tracker.get-issue
@@ -90,7 +78,7 @@ steps:
     with:
       role: developer
       prompt: develop/plan
-      procedure: plan                               # вывод: ключ; ядро доставляет процедуру plan методологии из .inputs.plan или возможность plan агента
+      procedure: plan                               # вывод: ключ; движок доставляет процедуру plan методологии из .inputs.plan или возможность plan агента
       plan: "${{ .inputs.plan }}"
       reviewers: [requirements, architecture, performance, complexity]
     report: develop/plan
@@ -139,11 +127,11 @@ steps:
       - {if: "${{ .inputs.accept == \"none\" }}", next: publish}
       - {next: accept}
 
-  - id: accept           # приемка человеком: до PR - на выходе один коммит разработки; from: accept на открытом PR - один коммит приемки, дальше обычный круг ревью
+  - id: accept           # приемка человеком до PR, на выходе один коммит разработки
     uses: workflow
     with:
       name: accept
-      inputs: {branch: "${{ .steps.start.output.branch }}", base: "${{ .inputs.base }}", issue: "${{ .inputs.issue }}", push: "${{ .inputs.accept == \"branch\" }}", replies: "${{ .inputs.replies }}", change: "${{ .inputs.from == \"accept\" ? .steps.publish.output.number : \"\" }}"}
+      inputs: {branch: "${{ .steps.start.output.branch }}", base: "${{ .inputs.base }}", issue: "${{ .inputs.issue }}", push: "${{ .inputs.accept == \"branch\" }}", replies: "${{ .inputs.replies }}"}
 
   - id: publish          # push ветки, черновой PR, метка ah, связь Closes или Refs, подпись агента
     uses: git.open-change
@@ -156,10 +144,6 @@ steps:
       issue: "${{ .inputs.issue }}"
       link: "${{ .inputs.link }}"                           # Refs вместо Closes при требовании, которое отложил человек; без задачи трекера связи нет, выход link пустой
 
-  - id: state            # проверяет этап 0: чего нет на хостинге - требования запуска, текст задачи, заголовок и слоты PR - комментарием PR со скрытым маркером ah-state; новое задание CI читает его шагом resume
-    uses: git.comment
-    with: {number: "${{ .steps.publish.output.number }}", marker: ah-state, template: develop/state, slots: {requirements: "${{ .run.requirements }}", text: "${{ .inputs.text }}", change: "${{ .steps.accept.outcome == \"success\" ? .steps.accept.output.change : .steps.simplify.output.change }}"}}
-
   - id: link-issue       # вывод: шаг; связь задачи с PR, если хостинг не делает это сам по Closes и Refs
     if: ${{ .inputs.issue != "" }}
     uses: tracker.link-change
@@ -170,11 +154,12 @@ steps:
       - {if: "${{ .inputs.rounds == \"0\" }}", next: verify}
       - {next: review}
 
-  - id: review           # срыв круга - error или вердикт blocked - запуск в blocked с причиной; core/run.blocked пишет в PR notify.change-comment
+  - id: review           # срыв круга - error или вердикт blocked - запуск в blocked с причиной; engine/run.blocked пишет в PR notify.change-comment
     uses: workflow
     with:
       name: review
-      inputs: {change: "${{ .steps.publish.output.number }}", issue: "${{ .inputs.issue }}", review: "${{ .inputs.review }}"}
+      inputs: {change: "${{ .steps.publish.output.number }}", issue: "${{ .inputs.issue }}", review: "${{ .inputs.review }}", rounds: "${{ .inputs.rounds }}"}
+    maxIterations: ${{ .inputs.rounds }}
     onFailure: fix
     next: verify
 
@@ -253,15 +238,15 @@ steps:
     with: {number: "${{ .steps.publish.output.number }}", headSha: "${{ .inputs.rounds == \"0\" ? .steps.ready-push.output.head : .steps.review.output.approvedHead }}", method: "${{ .workflow.settings.mergeMethod }}"}   # approvedHead - выход outputs вложенного review; при rounds=0 - голова ready
     next: after-merge
 
-  - id: merge-human      # вывод: шаг; мерж делает человек, ожидание со сроком
+  - id: merge-human      # вывод: шаг; мерж делает человек, ожидание со сроком: каждый ah workflow next спрашивает хостинг
     uses: wait
-    with: {event: git/change.merged, if: "${{ .last.output.number == .steps.publish.output.number }}", deadline: 14d}
+    with: {action: git.get-change, input: {number: "${{ .steps.publish.output.number }}"}, if: "${{ .last.output.state == \"merged\" }}", deadline: 14d}
 
   - id: after-merge      # закрыть задачу; при связи Refs и без задачи трекера шаг не идет
     if: ${{ .steps.relink.output.link == "Closes" }}   # вывод: итоговая связь - выход шага relink
     uses: tracker.set-status
     with: {key: "${{ .inputs.issue }}", status: closed}
 
-  - id: cleanup          # вывод: шаг необязательный - уборку влитых задач ядро делает и при старте следующего запуска
+  - id: cleanup          # вывод: шаг; убирает ветку и рабочие копии влитых задач
     uses: git.cleanup
     with: {merged: ["${{ .steps.start.output.branch }}"]}

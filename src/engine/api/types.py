@@ -77,12 +77,19 @@ class Conflict(TypedDict):
     other: Quote  # противоположная сторона
 
 
+# номер дает движок, source у такого требования - acceptance
+class NewRequirement(TypedDict):
+    text: str   # формулировка
+    quote: str  # дословная цитата ответа человека
+
+
 # схема - engine/schemas/step-report.schema.json
 class StepReport(TypedDict):
     """Report of an agent step."""
 
     attempt: str                                       # попытка из задания
     requirements: NotRequired[list[RequirementReport]] # отчет по требованиям в области шага
+    added: NotRequired[list[NewRequirement]]           # новые требования из ответа человека
     conflicts: NotRequired[list[Conflict]]             # новые расхождения правил проекта
     commit: NotRequired[dict[str, Any]]                # поля коммита шага, который правит файлы; форму сверяет действие, которое коммитит
     data: NotRequired[dict[str, Any]]                  # поля формы шага из контракта workflow
@@ -178,7 +185,7 @@ class WorkflowData(TypedDict):
 
 class RunData(TypedDict):
     id: str                               # id запуска
-    ci: bool                              # вывод: .run.ci - запуск через engine.api.workflows.start(attended=False); все роли в режиме headless (ADR 0008)
+    attended: bool                        # рядом есть человек; False - запуск через engine.api.workflows.start(attended=False), все роли в режиме headless (ADR 0008)
     deferred: list[int]                   # вывод: номера требований, которые человек отложил ah workflow requirement defer; производное от requirements для выражений без фильтра списка
     requirements: list[Requirement]       # текущие требования запуска, с уточнениями приемки
     change: NotRequired[int]              # вывод: .run.change - номер открытого PR ветки рабочей копии задачи
@@ -313,6 +320,19 @@ class HumanChanges(TypedDict):
 
 HumanReply: TypeAlias = HumanAccepted | HumanChanges
 """Data of engine/human.reply."""
+
+
+# Список требований движок ведет сам: новые - из поля added принятого отчета, отложить и снять может только человек.
+
+class RequirementAdded(TypedDict):
+    number: int  # номер, который дал движок
+    text: str    # формулировка
+    quote: str   # дословная цитата ответа человека
+
+
+class RequirementDecided(TypedDict):
+    number: int  # номер требования
+    reason: str  # причина от человека
 
 
 class StepBranched(TypedDict):

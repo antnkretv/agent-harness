@@ -367,9 +367,38 @@ def test_nested_workflow_shares_run_and_journal(flow):
     assert flow.events("engine/run.finished")
 
 
+@pytest.mark.parametrize("passes_at, ended", [(5, "engine/run.finished"), (6, "engine/run.blocked")])
+def test_round_limit_gives_that_many_rounds_of_a_nested_workflow(flow, passes_at, ended):
+    limit = {"maxIterations": "${{ .inputs.rounds }}"}
+    rounds = {"rounds": {"type": "string", "default": "5"}}
+    flow.workflow("t-round", {"inputs": rounds, "steps": [{"id": "check", "uses": "shell", **limit, "with": {
+        "run": f"echo x >> rounds.log; test $(wc -l < rounds.log) -ge {passes_at}"}}]})
+    flow.workflow("t-loop", {"inputs": rounds, "steps": [
+        {"id": "review", "uses": "workflow", **limit, "onFailure": "fix", "next": "end",
+         "with": {"name": "t-round", "inputs": {"rounds": "${{ .inputs.rounds }}"}}},
+        {"id": "fix", "uses": "shell", **limit, "next": "review", "with": {"run": "true"}},
+    ]})
+    flow.ah("workflow", "run", "t-loop")
+    assert flow.events(ended)
+    assert sum(event.get("workflow") == "t-round" for event in flow.events("engine/step.started")) == 5
+
+
 def test_emit_of_undeclared_event_fails_before_first_step(flow):
     flow.workflow("t-emit", {"steps": [{"id": "a", "uses": "emit", "with": {"type": "t-emit/undeclared", "data": {}}}]})
     assert flow.ah("workflow", "run", "t-emit").refused(2)
+
+
+def test_wait_asks_an_action_until_the_condition_holds(flow):
+    change = {"number": 7, "url": "https://x/7", "state": "open", "draft": False, "labels": [], "base": "main",
+              "head": "task", "headSha": "0" * 40, "files": [], "body": "", "comments": [], "reviews": [], "threads": []}
+    flow.reply("git.fake", "get-change", {"status": "success", "data": change})
+    flow.workflow("t-merge", {"steps": [{"id": "hold", "uses": "wait", "with": {
+        "action": "git.get-change", "input": {"number": 7}, "if": "${{ .last.output.state == \"merged\" }}"}}]})
+    assert flow.ah("workflow", "run", "t-merge").code == 0
+    assert not flow.events("engine/run.finished")
+    flow.reply("git.fake", "get-change", {"status": "success", "data": {**change, "state": "merged"}})
+    assert flow.ah("workflow", "next").code == 0
+    assert flow.events("engine/run.finished")
 
 
 def test_wait_ends_on_matching_event(flow, in_project):

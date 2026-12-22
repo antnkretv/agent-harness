@@ -2,6 +2,8 @@
 
 import hashlib
 import os
+import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -9,8 +11,10 @@ import tempfile
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 from .api.types import TextRef
+from .config import machine
 from .names import GRACE_ENV
 
 TAIL = 2000
@@ -94,3 +98,20 @@ def execute(command: str | Sequence[str], *, cwd: str | None = None, env: Mappin
         errors.seek(0)
         return Completed(process.returncode, output.read().decode("utf-8", "replace"), timed_out,
                          errors.read().decode("utf-8", "replace"))
+
+
+def missing(command: str, directory: Path) -> str | None:
+    """Returns the program of a shell command when it cannot be started; None when it can or is not clear."""
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return None
+    program = next((word.lstrip("(") for word in words if "=" not in word), None)
+    if not program or (machine.cache() / "tools" / program).is_dir() or shutil.which(program):
+        return None
+    if sys.platform == "win32":
+        return None if (directory / program).exists() else program
+    # Встроенные команды оболочки и пути от каталога команды знает только оболочка.
+    found = subprocess.run(["sh", "-c", 'command -v "$1"', "sh", program], cwd=directory if directory.is_dir() else None,
+                           capture_output=True, check=False)
+    return None if found.returncode == 0 else program

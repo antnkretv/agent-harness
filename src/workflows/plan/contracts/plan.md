@@ -6,7 +6,7 @@ report:
   context:      {type: "list[string]", description: "Дословные строки задачи, которые не требование, а контекст"}
   paths:        {type: "list[string]", description: Затронутые пути - маски}
   review:       {type: "map[string, string]", description: Строка сверки на каждого проверяющего; "нет" - возражений нет}
-  tests:        {type: "list[string]", description: Совет по видам тестирования из tests.kinds}
+  tests:        {type: "list[string]", description: Совет по видам тестирования из настройки tests}
   plan:         {type: string, description: План или путь к артефакту процедуры в каталоге задачи}
 ---
 

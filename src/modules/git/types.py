@@ -141,13 +141,12 @@ class HeadOut(TypedDict):
     head: str
 
 
-# squash - error: база или ветка выпуска, since не предок HEAD, since пуст при открытом PR ветки, PR ветки влит или закрыт
+# squash схлопывает все коммиты ветки от базы; error: база или ветка выпуска, у ветки уже есть PR
 # push - с lease на голову origin, которую последней запушил комплект; чужой push в ветку - error
 class SquashIn(TypedDict):
     branch: str
     issue: NotRequired[str]           # ключ задачи в заголовке, как у CommitIn
     base: NotRequired[str]            # пусто - настройка base
-    since: NotRequired[str]           # sha: схлопнуть коммиты после него; пусто - все коммиты ветки от базы
     message: CommitFields
     push: bool
 
@@ -197,7 +196,6 @@ class TakeOut(TypedDict):
     taskDir: str
 
 
-# cleanup зовет движок при старте запуска
 class CleanupIn(TypedDict):
     merged: list[str]                 # ветки, влитые по данным хостинга
 
@@ -325,6 +323,18 @@ class SubmitReviewOut(TypedDict):
     id: str
 
 
+# get-review: последний отзыв учетной записи CI на голову headSha
+class GetReviewIn(TypedDict):
+    number: int
+    headSha: str
+
+
+class GetReviewOut(TypedDict):
+    verdict: Verdict | Literal[""]    # пусто - отзыва на эту голову еще нет
+    body: str
+    findings: list[Finding]           # построчные замечания отзыва
+
+
 class ThreadAnswer(TypedDict):
     thread: str
     body: str
@@ -405,6 +415,7 @@ class Hosting(Protocol):
     def comment(self, i: CommentIn, /) -> ActionResult[CommentOut]: ...
     def label(self, i: LabelIn, /) -> ActionResult[Empty]: ...
     def submit_review(self, i: SubmitReviewIn, /) -> ActionResult[SubmitReviewOut]: ...
+    def get_review(self, i: GetReviewIn, /) -> ActionResult[GetReviewOut]: ...
     def reply_thread(self, i: ReplyThreadIn, /) -> ActionResult[CommentOut]: ...
     def resolve_thread(self, i: ResolveThreadIn, /) -> ActionResult[Empty]: ...
     def review_author(self, i: ChangeRef, /) -> ActionResult[ReviewAuthorOut]: ...

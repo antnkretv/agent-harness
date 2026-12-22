@@ -46,23 +46,6 @@
         }
       },
       "additionalProperties": false
-    },
-    "tests": {
-      "type": "object",
-      "description": "Test kinds; they run only with --tests on the verify step.",
-      "x-layer": "any",
-      "additionalProperties": false,
-      "properties": {
-        "kinds": {
-          "type": "object",
-          "propertyNames": {
-            "pattern": "^[a-z][a-z0-9-]*$"
-          },
-          "additionalProperties": {
-            "$ref": "#/$defs/testKind"
-          }
-        }
-      }
     }
   },
   "additionalProperties": {
@@ -242,81 +225,6 @@
           "pattern"
         ]
       }
-    },
-    "testKind": {
-      "type": "object",
-      "description": "Test kind: either run with format, or agent.",
-      "additionalProperties": false,
-      "properties": {
-        "run": {
-          "type": "string",
-          "description": "Command run the same way as a gate."
-        },
-        "format": {
-          "enum": [
-            "junit",
-            "sarif",
-            "exit-code"
-          ]
-        },
-        "agent": {
-          "type": "object",
-          "required": [
-            "scenarios"
-          ],
-          "additionalProperties": false,
-          "description": "Runs the tester role on scenarios.",
-          "properties": {
-            "scenarios": {
-              "type": "string",
-              "description": "Scenario directory: a repository path or an external source."
-            },
-            "tools": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "description": "Entries of the config tools section that the tester role gets on the step."
-            }
-          }
-        },
-        "env": {
-          "type": "string",
-          "description": "Environment key from the environments section; its address arrives in an environment variable."
-        }
-      },
-      "oneOf": [
-        {
-          "required": [
-            "run",
-            "format"
-          ],
-          "not": {
-            "required": [
-              "agent"
-            ]
-          }
-        },
-        {
-          "required": [
-            "agent"
-          ],
-          "not": {
-            "anyOf": [
-              {
-                "required": [
-                  "run"
-                ]
-              },
-              {
-                "required": [
-                  "format"
-                ]
-              }
-            ]
-          }
-        }
-      ]
     }
   }
 }

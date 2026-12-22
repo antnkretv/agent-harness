@@ -34,7 +34,7 @@ class ServerEntry(TypedDict):
     roles: list[str]                  # разрешенные роли
 
 
-# место и формат записи в конфиге агента ядро берет из extension.json расширения агента, как для ah sync
+# место и формат записи в конфиге агента модуль берет из extension.json расширения агента, как для ah sync
 class McpAddIn(TypedDict):  # вывод
     name: str                         # имя сервера, lsp - мост LSP
 

@@ -58,6 +58,10 @@
       "$ref": "urn:agent-harness:schema:module#/$defs/gates",
       "description": "Workflow acceptance gates with id <workflow>/<name>; they work without a checks entry."
     },
+    "doctor": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/doctor",
+      "description": "Checks of ah doctor, the files doctor/<name>.py of the workflow."
+    },
     "events": {
       "$ref": "urn:agent-harness:schema:module#/$defs/events"
     },
@@ -121,6 +125,10 @@
             "description": {
               "type": "string"
             },
+            "layer": {
+              "const": "project",
+              "description": "In the project install mode only .ah/config.yaml sets the default."
+            },
             "needs": {
               "type": "object",
               "additionalProperties": {
@@ -133,7 +141,7 @@
               "items": {
                 "type": "string"
               },
-              "description": "Values allowed only in a session; a CI run with them fails before the first step."
+              "description": "Values allowed only in a session; an unattended run with them fails before the first step."
             }
           }
         }
@@ -482,9 +490,6 @@
     },
     "withWait": {
       "type": "object",
-      "required": [
-        "event"
-      ],
       "additionalProperties": false,
       "properties": {
         "event": {
@@ -492,16 +497,43 @@
           "pattern": "^[a-z0-9.-]+/[a-z0-9.-]+$",
           "description": "Event type that ends the wait."
         },
+        "action": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$",
+          "description": "Module action that every ah workflow next calls until the condition holds; its output is the output of the step."
+        },
+        "input": {
+          "type": "object",
+          "description": "Input of the action."
+        },
         "if": {
           "$ref": "#/$defs/expr",
-          "description": "Condition on the event data."
+          "description": "Condition on the event data or the action output, read as .last.output."
         },
         "deadline": {
           "$ref": "#/$defs/duration",
           "description": "Wait limit; when it passes, the step fails."
         }
       },
-      "description": "Waits for an event; in CI (.run.ci) the run ends here and the event starts a new run."
+      "oneOf": [
+        {
+          "required": [
+            "event"
+          ]
+        },
+        {
+          "required": [
+            "action",
+            "if"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "input": [
+          "action"
+        ]
+      },
+      "description": "Waits for an event of the journal or asks an action, for example about a state only a hosting knows; an unattended run ends here."
     },
     "withWorkflow": {
       "type": "object",

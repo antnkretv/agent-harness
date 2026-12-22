@@ -99,7 +99,7 @@
       "properties": {
         "inputs": {
           "type": "object",
-          "description": "Input defaults; rounds, review, checks and merge control merging and may be set only in the project.",
+          "description": "Input defaults; an input with layer project in workflow.yaml may be set only in the project.",
           "additionalProperties": {
             "type": [
               "string",
@@ -111,6 +111,7 @@
         "steps": {
           "type": "object",
           "description": "Built-in step parameters by step id.",
+          "x-layer": "project",
           "propertyNames": {
             "pattern": "^[a-z][a-z0-9-]*$"
           },
@@ -154,15 +155,14 @@
         "enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Turns the plan, simplify or review step on or off."
+          "description": "Turns the step on or off."
         },
         "reviewers": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "Reviewer names; each is a prompt <workflow>/prompts/<name>.md.",
-          "x-layer": "project"
+          "description": "Reviewer names; each is a prompt <workflow>/prompts/<name>.md."
         },
         "with": {
           "type": "object",
