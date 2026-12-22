@@ -177,7 +177,7 @@ class HandoffIn(TypedDict):
 
 
 class HandoffOut(TypedDict):
-    takeCommand: str                  # обратная команда take
+    takeCommand: str                  # обратная команда ah git take
 
 
 class TakeIn(TypedDict):
