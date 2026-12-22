@@ -20,26 +20,26 @@ from ..lib.json_schema import Schemas, describe
 from ..messages import msg
 from ..refusal import INVALID, UNAVAILABLE, Refusal, damaged
 
-SOURCE = "https://github.com/antnkretv/agent-harness/releases"
 SUM_FILE = "agent-harness.sha256"
 _VERSION = r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?"
 _TIMEOUT = 60
 
 
 def _source() -> str:
+    default: str = machine.kit()["releases"]
     try:
         data = yaml.load(machine.config_file().read_text(encoding="utf-8"))
     except FileNotFoundError:
-        return SOURCE
+        return default
     except (OSError, ValueError) as error:
         raise Refusal(INVALID, f"{machine.config_file()}: {error}") from None
     mirror = data.get("mirror") if isinstance(data, dict) else None
-    return mirror.rstrip("/") if isinstance(mirror, str) and mirror else SOURCE
+    return mirror.rstrip("/") if isinstance(mirror, str) and mirror else default
 
 
 @contextmanager
 def _open(url: str) -> Iterator[IO[bytes]]:
-    # Импорт HTTP занимает десятую часть времени ah agents hook, а нужен только загрузке.
+    # Импорт HTTP занимает десятую часть времени короткой команды, а нужен только загрузке.
     import http.client
     import urllib.request
 
@@ -165,7 +165,7 @@ def install(version: str, expected: str) -> Path:
                 release.rename(Path(temp) / "old")
             os.rename(tree, release)
         except OSError:
-            # Тот же выпуск успел поставить соседний процесс, например задание CI с общим кешем.
+            # Тот же выпуск успел поставить соседний процесс, например сборка с общим кешем.
             if checksum(release) != expected:
                 raise
     return release

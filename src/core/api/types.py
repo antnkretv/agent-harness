@@ -204,7 +204,7 @@ class ActionFailure(TypedDict):
 
 class ActionError(TypedDict):
     status: Literal["error"]
-    cause: str                                  # причина; агент ее не получает
+    cause: str                                  # причина для человека и журнала
 
 
 class ActionPending(TypedDict):
@@ -240,7 +240,7 @@ class InitIn(TypedDict):
 class InitOut(TypedDict):
     questions: list[Question]     # вопросы без ответа; ядро зовет init снова с ответами  # вывод: порядок вызовов
     files: list[FileWrite]        # файлы, которые пишет ah init
-    findings: list[Finding]       # находки, например готовый шаг ah cicd check для CI проекта
+    findings: list[Finding]       # находки, например запись, которую человек вносит в чужой файл сам
     config: dict[str, Any]        # отличия от умолчаний для раздела модуля в конфиге
 
 
@@ -255,7 +255,7 @@ class SyncFile(TypedDict):
 
 
 class SyncEntry(TypedDict):
-    path: str                         # чужой файл, например хуки пользователя
+    path: str                         # чужой файл, например настройки пользователя
     kind: Literal["entry"]
     key: str                          # ключ записи в чужом файле
     sha256: str                       # хеш записанного
@@ -272,4 +272,4 @@ class SyncIn(TypedDict):
 
 class SyncOut(TypedDict):
     records: list[SyncRecord]     # что записано теперь
-    findings: list[Finding]       # находки, например шаг include в чужом файле CI
+    findings: list[Finding]       # находки, например запись, которой не хватает в чужом файле

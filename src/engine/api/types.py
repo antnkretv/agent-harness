@@ -491,12 +491,20 @@ class InRunContext(ActionContext):
 
 class DetectIn(TypedDict):
     agent: str | None                                   # агент, который ведет шаг
-    procedure: NotRequired[Literal["plan", "implement"]]  # процедура, ради которой спрашивают  # вывод
+    procedure: NotRequired[str]                         # процедура, ради которой спрашивают  # вывод
 
 
 class DetectOut(TypedDict):
     present: bool  # продукт есть
     reason: str    # причина, ah workflow run печатает ее при отказе
+
+
+# event: доставка события. Движок зовет действие event каждого подключенного модуля, который его объявил, после записи в журнал;
+# сбой доставки на запуск не влияет.
+
+class EventIn(TypedDict):
+    event: Event  # событие после записи в журнал
+    text: str     # текст по шаблону владельца события
 
 
 # logs: журналы запусков вне машины. ah workflow log зовет действие logs каждого подключенного модуля, который его объявил;

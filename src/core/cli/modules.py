@@ -34,7 +34,7 @@ def run(owner: Owner, name: Sequence[str], declaration: Mapping[str, Any], args:
     """Runs a command by the function of cli.py that has its name; a module parses the arguments itself."""
     call: Command | Invocation
     if isinstance(owner, Module):
-        # Молчащая команда идет на каждое событие агента: конфиг прочитает первый вызов действия, если до него дойдет.
+        # Молчащую команду часто зовут чужие программы: конфиг прочитает первый вызов действия, если до него дойдет.
         if not declaration.get("silent"):
             _check_enabled(owner, declaration["usage"])
         name, call = name[1:], Command(declaration["usage"], tuple(args))

@@ -73,10 +73,10 @@
 - [X] T037 (M) [US7] `base` в `src/core/schemas/config.schema.json`, `src/core/context/git.py` и `src/core/api/context.py` вместо `git.base`; `CommitFields` в `src/modules/git/types.py`, поле `commit` в `src/engine/schemas/step-report.schema.json` непрозрачное [FR-029] [FR-032]
 - [X] T038 (M) [US7] `cwd` гейта в `src/core/schemas/module.schema.json`, `src/core/gates/gates.py`, `src/modules/stack/extensions/*/extension.json`; `facts` и `step` удалены из схемы; `init` модуля `stack` называет команды долгих тестов находкой [FR-029] [FR-035]
 - [X] T039 (M) [US7] Метки `on` вместо `ci`: `src/core/api/gates.py`, `src/core/gates/gates.py`, `src/core/install/setup.py`, `src/core/schemas/config.schema.json`, `labels` в `src/modules/cicd/module.json`, проверка неизвестной метки в `src/core/install/checks.py` [FR-027]
-- [ ] T040 (M) [US7] `procedures` и действие `detect` в схеме движка без имен шагов, типы `detect` в `src/engine/api/types.py`, `src/modules/methodology/types.py`; приоритет методологии убран из `src/core/context/texts.py`, слово о трекере - из `src/core/schemas/extension.schema.json` [FR-032]
-- [ ] T041 (M) [US7] Общее действие `servers` вместо ключа `servers` схем ядра и `core.api.call_each`: `src/core/api/protocol.py`, `src/modules/{tools,observability,environments,stack}/`; действие ролей `tools` - `role-servers` [FR-031] [FR-032]
-- [ ] T042 (M) [US7] Общие действия `logs` и `event`: `Logs*` в `src/engine/api/types.py`, `src/modules/cicd/types.py`, `event` и полные имена событий в `src/modules/notify/` [FR-031]
-- [ ] T043 (S) [US7] `releases` в `src/kit.json` и `src/core/install/release.py`; комментарии и описания с чужими именами в `src/core/config/effective.py` и `src/core/api/types.py` [FR-032]
+- [X] T040 (M) [US7] `procedures` и действие `detect` в схеме движка без имен шагов, типы `detect` в `src/engine/api/types.py`, `src/modules/methodology/types.py`; приоритет методологии убран из `src/core/context/texts.py`, слово о трекере - из `src/core/schemas/extension.schema.json` [FR-032]
+- [X] T041 (M) [US7] Общее действие `servers` вместо ключа `servers` схем ядра и `core.api.call_each`: `src/core/api/protocol.py`, `src/modules/{tools,observability,environments,stack}/`; действие ролей `tools` - `role-servers` [FR-031] [FR-032]
+- [X] T042 (M) [US7] Общие действия `logs` и `event`: `Logs*` в `src/engine/api/types.py`, `src/modules/cicd/types.py`, `event` и полные имена событий в `src/modules/notify/` [FR-031]
+- [X] T043 (S) [US7] `releases` в `src/kit.json` и `src/core/install/release.py`; комментарии и описания с чужими именами в `src/core/config/effective.py` и `src/core/api/types.py` [FR-032]
 
 ## Phase 10: US7 - workflow и личный слой (P1)
 

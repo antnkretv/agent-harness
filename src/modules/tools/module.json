@@ -12,7 +12,8 @@
     "mcp-remove": {"in": "McpRemoveIn", "out": "McpRemoveOut", "by": "module", "description": "Remove a server entry from the agent config"},
     "mcp-list":   {"in": "Empty"   , "out": "McpListOut", "by": "module", "description": "List declared servers and where they are registered"},
     "mcp-serve":  {"in": "McpServeIn", "out": "Empty", "by": "module", "description": "Proxy a server, holding its token and journaling calls"},
-    "servers":    {"in": "ServersIn", "out": "ServersOut", "by": "module", "description": "Return servers allowed for the step role"}
+    "servers":      {"in": "Empty", "out": "ServersOut", "by": "extension", "description": "Return servers the extension gives; the module collects them from all modules"},
+    "role-servers": {"in": "RoleServersIn", "out": "ServersOut", "by": "module", "description": "Return servers allowed for the step role"}
   },
   "commands": {
     "mcp add":    {"usage": "mcp add <name>", "description": "Add a server to the user agent config outside git"},

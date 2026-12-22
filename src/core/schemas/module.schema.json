@@ -131,9 +131,6 @@
     },
     "doctor": {
       "$ref": "#/$defs/doctor"
-    },
-    "servers": {
-      "$ref": "#/$defs/servers"
     }
   },
   "$defs": {
@@ -370,46 +367,6 @@
             "type": "string"
           }
         }
-      }
-    },
-    "server": {
-      "type": "object",
-      "required": [
-        "kind",
-        "run"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "enum": [
-            "mcp",
-            "lsp"
-          ]
-        },
-        "run": {
-          "type": "string",
-          "description": "Server program: an owner file or a pinned tool."
-        },
-        "roles": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Step roles allowed to use the server."
-        },
-        "description": {
-          "type": "string"
-        }
-      }
-    },
-    "servers": {
-      "type": "object",
-      "description": "Servers the owner declares; the tools module registers each with the agent as an ah tools mcp serve proxy.",
-      "propertyNames": {
-        "$ref": "#/$defs/name"
-      },
-      "additionalProperties": {
-        "$ref": "#/$defs/server"
       }
     },
     "requires": {

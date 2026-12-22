@@ -3,5 +3,6 @@
   "python": ">=3.11",
   "platforms": ["linux", "macos", "windows"],
   "schema": 2,
-  "parts": ["engine"]
+  "parts": ["engine"],
+  "releases": "https://github.com/antnkretv/agent-harness/releases"
 }

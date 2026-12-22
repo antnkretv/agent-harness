@@ -1,9 +1,11 @@
 """Contract of the tools module: MCP servers and the LSP bridge for agents."""
-from typing import Literal, NotRequired, TypeAlias, TypedDict
+from typing import Literal, NotRequired, Protocol, TypeAlias, TypedDict
+
+from core.api.types import ActionResult, Empty
 
 
-# Серверы объявляют расширения (ключ servers описания) и раздел tools конфига; вариант задает kind.
-# Действий by: extension у модуля нет, поэтому Protocol расширения нет.
+# Серверы дают модули общим действием servers и раздел tools конфига; вариант задает kind.
+# Модуль собирает их вызовом core.api.call_each("servers", {}) и сверяет ответ с типом Server.
 
 class _ServerBase(TypedDict):
     run: str                          # команда запуска
@@ -59,13 +61,19 @@ class McpServeIn(TypedDict):
     name: str                         # сервер, который проксировать через stdio
 
 
-# servers: серверы роли передает агенту режим headless
-class ServersIn(TypedDict):
+# role-servers: общее действие, движок отдает серверы роли расширению агента в режиме headless
+class RoleServersIn(TypedDict):
     role: str                         # роль шага
 
 
+# выход servers и role-servers
 class ServersOut(TypedDict):
-    servers: dict[str, Server]        # разрешенные роли серверы
+    servers: dict[str, Server]        # серверы по имени
+
+
+class ServerSource(Protocol):
+    """Interface of tools.* extensions."""
+    def servers(self, i: Empty, /) -> ActionResult[ServersOut]: ...
 
 
 class McpCalled(TypedDict):

@@ -6,11 +6,9 @@
     },
     "procedures": {
       "type": "object",
+      "description": "Vendor procedures by the value of with.procedure of a workflow step.",
       "propertyNames": {
-        "enum": [
-          "plan",
-          "implement"
-        ]
+        "$ref": "urn:agent-harness:schema:module#/$defs/name"
       },
       "additionalProperties": {
         "type": "object",
@@ -28,8 +26,8 @@
             "description": "Workflow fragment instead of a prompt."
           },
           "requires": {
-            "const": "plan",
-            "description": "implement is used only if the same methodology built the plan."
+            "$ref": "urn:agent-harness:schema:module#/$defs/name",
+            "description": "Another procedure of the extension: this one is used only if the run has used that one."
           }
         },
         "oneOf": [
@@ -44,6 +42,17 @@
             ]
           }
         ]
+      }
+    }
+  },
+  "$defs": {
+    "detect": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "const": "detect",
+          "description": "Detection needs code: the engine calls the detect action before the run."
+        }
       }
     }
   }

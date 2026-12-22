@@ -3,7 +3,8 @@
 from collections.abc import Mapping
 from typing import Any
 
-from .types import ActionResult
+from .types import ActionResult, ConfigError
+from ..refusal import raised_as
 
 PROTOCOL: int = 1
 """Protocol version of a custom code extension."""
@@ -25,3 +26,14 @@ def call(action: str, input: Mapping[str, Any]) -> ActionResult[Any]:
         return calls.call(current.valid(), calls.caller(), action, input)
     except Refusal as refusal:
         return {"status": "error", "cause": str(refusal)}
+
+
+# в requires общее действие не пишут; ответ error одного владельца не мешает остальным; негодный конфиг - ConfigError
+def call_each(action: str, input: Mapping[str, Any]) -> dict[str, ActionResult[Any]]:
+    """Calls a common action of every enabled module that declares it; returns results by module or extension id."""
+    from ..config import current
+    from ..registry import calls
+
+    with raised_as(ConfigError):
+        config = current.valid()
+    return calls.call_each(config, action, input)

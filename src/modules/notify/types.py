@@ -2,12 +2,7 @@
 from typing import NotRequired, Protocol, TypedDict
 
 from core.api.types import ActionResult
-from engine.api.types import Event
-
-
-class SendIn(TypedDict):
-    event: Event                      # событие после записи в журнал
-    text: str                         # текст по шаблону владельца события  # вывод: рендер делает движок
+from engine.api.types import EventIn
 
 
 class SendOut(TypedDict):
@@ -30,4 +25,4 @@ class NotifyFailed(TypedDict):
 class Notifier(Protocol):
     """Interface of notify.* extensions."""
     # сбой доставки на workflow не влияет
-    def send(self, i: SendIn, /) -> ActionResult[SendOut]: ...
+    def send(self, i: EventIn, /) -> ActionResult[SendOut]: ...

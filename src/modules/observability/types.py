@@ -63,6 +63,17 @@ class QueryOut(TypedDict):
     truncated: bool                   # ответ обрезан по limit
 
 
+# форма записи раздела tools; модули друг друга не импортируют, поэтому тип свой
+class McpServer(TypedDict):
+    kind: Literal["mcp"]
+    run: str                          # команда запуска
+    env: NotRequired[list[str]]       # переменные окружения с секретами сервера
+
+
+# servers: общее действие, его зовет модуль, который ведет серверы агента
+class ServersOut(TypedDict):
+    servers: dict[str, McpServer]     # сервер телеметрии по имени
+
 # Источник реализует одно из действий по виду сигнала: alertmanager - alerts, prometheus, loki, tempo - query.
 
 class AlertSource(Protocol):

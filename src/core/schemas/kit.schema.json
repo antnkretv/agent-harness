@@ -4,13 +4,14 @@
   "title": "kit.json",
   "description": "Kit release; the launcher reads it from the machine cache.",
   "type": "object",
-  "required": ["version", "python", "platforms", "schema", "parts"],
+  "required": ["version", "python", "platforms", "schema", "parts", "releases"],
   "additionalProperties": false,
   "properties": {
     "version": {"$ref": "urn:agent-harness:schema:lock#/properties/kit"},
     "python": {"type": "string", "pattern": "^>=\\d+\\.\\d+$"},
     "platforms": {"type": "array", "items": {"enum": ["linux", "macos", "windows"]}, "minItems": 1, "uniqueItems": true, "description": "Systems the release supports; on another one the launcher refuses with 3."},
     "schema": {"$ref": "urn:agent-harness:schema:lock#/properties/schema"},
-    "parts": {"type": "array", "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"}, "uniqueItems": true, "description": "Directories next to core/ whose commands, checks, schemas, types and owners the core loads."}
+    "parts": {"type": "array", "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"}, "uniqueItems": true, "description": "Directories next to core/ whose commands, checks, schemas, types and owners the core loads."},
+    "releases": {"type": "string", "format": "uri", "description": "Address releases are downloaded from; the mirror setting replaces it."}
   }
 }

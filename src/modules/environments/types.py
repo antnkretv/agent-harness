@@ -4,8 +4,8 @@ from typing import Literal, NotRequired, Protocol, TypeAlias, TypedDict
 from core.api.types import ActionResult
 
 
-# serve (вход EnvRef) - общий код модуля: сервер MCP окружения только на чтение, по одному на окружение; его подключает модуль tools,
-# вызывает прокси ah tools mcp serve. telemetry_read зовет observability.query; без observability инструмент отдает error
+# serve (вход EnvRef) - общий код модуля: сервер MCP окружения только на чтение, по одному на окружение; имена отдает действие servers,
+# вызывает прокси сервера. telemetry_read зовет observability.query; без observability инструмент отдает error
 class EnvRef(TypedDict):
     name: str                         # ключ раздела environments
 
@@ -38,6 +38,17 @@ class Environment(TypedDict):
 class AccessCapabilities(TypedDict):
     server: str                       # шаблон имени сервера MCP окружения, ${name} - ключ окружения
 
+
+# форма записи раздела tools; модули друг друга не импортируют, поэтому тип свой
+class McpServer(TypedDict):
+    kind: Literal["mcp"]
+    run: str                          # команда запуска
+    env: NotRequired[list[str]]       # переменные окружения с секретами сервера
+
+
+# servers: общее действие, его зовет модуль, который ведет серверы агента
+class ServersOut(TypedDict):
+    servers: dict[str, McpServer]     # сервер окружения по имени
 
 class ExecIn(TypedDict):
     name: str

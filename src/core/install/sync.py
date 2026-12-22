@@ -1,6 +1,5 @@
 """ah sync and ah upgrade: files modules keep outside .ah/ and the move to a new release."""
 
-from collections.abc import Iterator
 from pathlib import Path
 
 from ..api.types import Finding, SyncIn, SyncRecord
@@ -10,17 +9,11 @@ from ..config.project import read_lock, write_lock
 from ..journal.machine import save_sync, synced
 from ..messages import msg
 from ..refusal import UNAVAILABLE, Refusal
-from ..registry.calls import invoke, providers
+from ..registry.calls import implementers, invoke
 from ..registry.declarations import Owner
 from . import release
 from .checks import finding
 from .eject import diff, ejected_owners, owner_files
-
-
-def _implementers(config: Config, action: str) -> Iterator[Owner]:
-    for module in config.enabled.values():
-        if action in module.actions and module.works_in(config.mode):
-            yield from providers(config, module, action)
 
 
 def _former(config: Config, owner_id: str) -> Owner | None:
@@ -48,7 +41,7 @@ def sync(config: Config, *, remove: bool = False) -> list[Finding]:
     before = synced(root)
     findings: list[Finding] = []
     failed = []
-    owners = list(_implementers(config, "sync"))
+    owners = list(implementers(config, "sync").values())
     if remove:
         disabled = before.keys() - {owner.id for owner in owners}
         owners += filter(None, (_former(config, owner_id) for owner_id in sorted(disabled)))

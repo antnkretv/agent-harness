@@ -54,6 +54,12 @@ def provider(config: Config, module: Module, action: str) -> Owner | None:
     return next(iter(providers(config, module, action)), None)
 
 
+def implementers(config: Config, action: str) -> dict[str, Owner]:
+    """Returns who implements a common action in enabled modules that work in the install mode, by id."""
+    return {owner.id: owner for module in config.enabled.values() if action in module.actions and module.works_in(config.mode)
+            for owner in providers(config, module, action)}
+
+
 def _context(config: Config, owner: Owner) -> ActionContext:
     return {"root": str(config.project.root), "workdir": str(config.project.workdir), "mode": config.mode,
             "source": "local", "settings": config.settings(owner.id) if config.has(owner) else {}}
@@ -167,3 +173,10 @@ def call(config: Config, who: str | None, action: str, data: Mapping[str, Any]) 
         return _error(msg("action_no_provider", name, short_action))
     result: ActionResult[Any] = mask_json(invoke(config, implementer, short_action, data), config.secret_values())
     return result
+
+
+def call_each(config: Config, action: str, data: Mapping[str, Any]) -> dict[str, ActionResult[Any]]:
+    """Calls a common action of every enabled module that declares it; returns results by the id of the implementer."""
+    secrets = config.secret_values()
+    return {name: mask_json(invoke(config, owner, action, data), secrets)
+            for name, owner in implementers(config, action).items()}

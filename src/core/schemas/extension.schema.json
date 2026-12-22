@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:agent-harness:schema:extension",
   "title": "extension.json",
-  "description": "Extension: a module contract implementation for one product or methodology.",
+  "description": "Extension: a module contract implementation for one product.",
   "type": "object",
   "required": [
     "id",
@@ -23,26 +23,7 @@
       "type": "string"
     },
     "detect": {
-      "type": "object",
-      "description": "How the kit detects the product; tracker extensions have none.",
-      "properties": {
-        "action": {
-          "const": "detect",
-          "description": "The core calls the detect action for detection that needs code."
-        },
-        "remote": {
-          "type": "string",
-          "description": "Host in the origin URL."
-        },
-        "files": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Globs of files whose presence reveals the product."
-        }
-      },
-      "additionalProperties": false
+      "$ref": "#/$defs/detect"
     },
     "run": {
       "type": "string",
@@ -132,9 +113,25 @@
           "type": "string"
         }
       }
-    },
-    "servers": {
-      "$ref": "urn:agent-harness:schema:module#/$defs/servers"
+    }
+  },
+  "$defs": {
+    "detect": {
+      "type": "object",
+      "description": "How ah init detects the product; without it a person names the extension.",
+      "properties": {
+        "remote": {
+          "type": "string",
+          "description": "Host in the origin URL."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Globs of files whose presence reveals the product."
+        }
+      }
     }
   }
 }

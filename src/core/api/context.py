@@ -31,7 +31,7 @@ def files(masks: Iterable[str]) -> list[str]:
         return matching(git.files(current.project().workdir), masks)
 
 
-# name - <владелец>/<имя>; порядок поиска: проект, методология, расширение, модуль, владелец части, часть; нет - TemplateMissing
+# name - <владелец>/<имя>; порядок поиска: проект, расширения, модуль, владелец части, часть; нет - TemplateMissing
 def render(name: str, values: Mapping[str, str]) -> str:
     """Renders a template with ${Name} substitution."""
     from ..config import current

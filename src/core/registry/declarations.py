@@ -155,7 +155,7 @@ class Release:
 
     def commanded(self, word: str) -> Owner | None:
         """Returns the module or the part whose commands start with a word."""
-        # Хук стартует на каждое событие агента: команде нужно объявление одного владельца.
+        # Команду с пометкой silent зовут часто: ей нужно объявление одного владельца.
         if re.fullmatch(_NAME, word) and (self.dir / "modules" / word / "module.json").is_file():
             return self._module(word)
         return next((part for part in self.parts.values()

@@ -406,7 +406,7 @@ class Config:
         if text is None and setting["type"] == "map" and "schema" in setting:
             hint = short(setting["schema"], module.id)
             text = problem(value, hint, ".".join(path))
-            # Настройка map бывает одним значением типа или словарем таких значений: triggers по именам строк.
+            # Настройка map бывает одним значением типа или словарем таких значений по именам.
             if text and not module.is_map and value and all(isinstance(item, dict) for item in value.values()):
                 text = next((found for key, item in value.items()
                              if (found := problem(item, hint, ".".join((*path, key))))), None)

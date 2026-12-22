@@ -47,7 +47,12 @@ class LanguageServer(TypedDict):
 
 # module.json: "capabilities": "StackCapabilities"
 class StackCapabilities(TypedDict):
-    servers: dict[str, LanguageServer]   # языковые серверы для моста LSP модуля tools
+    servers: dict[str, LanguageServer]   # языковые серверы, их отдает действие servers
+
+
+# servers: общее действие, его зовет модуль, который ведет серверы агента
+class ServersOut(TypedDict):
+    servers: dict[str, LanguageServer]   # языковой сервер по имени
 
 
 class Stack(Protocol):
