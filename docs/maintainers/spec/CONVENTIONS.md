@@ -14,10 +14,10 @@
 src/core/schemas/                      JSON Schema форматов файлов
 src/core/api/                          core.api: types.py и функции по темам
 src/kit.json                           версия выпуска, части, Python, системы, схемы
-src/core/                              commands.json, messages.env, cli/, doctor/
-src/engine/                            commands.json, events.json, hooks.json, messages.env, schemas/, prompts/, cli/, doctor/
+src/core/                              commands.json, messages.env, cli/, commands/, doctor/
+src/engine/                            commands.json, events.json, hooks.json, messages.env, schemas/, prompts/, commands/, definition/, run/, doctor/
 src/engine/api/                        engine.api: types.py и функции по темам
-src/modules/<m>/                       module.json, types.py, cli/, templates/, extensions/<e>/extension.json и files/
+src/modules/<m>/                       module.json, types.py, commands/, templates/, extensions/<e>/extension.json, files/ и snippets/
 src/workflows/<w>/                     workflow.yaml, types.py, messages.py, общие gates/, prompts/ и templates/
 src/workflows/<w>/stages/<s>/          stage.yaml, contracts/<шаг>.md, templates/<имя>.md, свои gates/ и prompts/
 docs/maintainers/spec/project/github/  файлы, которые уходят в git проекта на GitHub в режиме project
@@ -25,6 +25,12 @@ docs/maintainers/spec/project/gitlab/  то же для GitLab
 docs/maintainers/spec/project/local/   что меняется в режиме local: ничего в git
 docs/maintainers/spec/machine/         файл машины, локальный конфиг, итог ah show config
 ```
+
+В каждом каталоге внутри `src/` лежат либо файлы одного рода, либо каталоги. Проверяет тест границ.
+
+- Рядом с каталогами стоят только `__init__.py` и файлы самого владельца - ядра, движка, модуля, расширения, workflow, этапа: `*.json`, `workflow.yaml`, `stage.yaml`, `messages.env`, `messages.py`, `types.py`. В корне `src/` это `kit.json` и вход `ah.py`.
+- В `commands/` каталог - слово команды и стоит рядом с файлами команд.
+- `core/lib/` не знает о проекте: импортирует только себя и `core/messages.py`.
 
 ## Язык
 
@@ -47,7 +53,7 @@ docs/maintainers/spec/machine/         файл машины, локальный
 - `by: extension` - действие реализует расширение. `by: module` - общий код модуля.
 - `artifact` у действия - чем его выход служит журналу запуска: `task`, `change`, `commit`, `review`, `merge`. `ah workflow log export` перечисляет такие выходы в `run.json`, имени модуля движок не знает.
 - `requires: [<модуль>.<действие>]` - действия других модулей, которые код модуля или расширения зовет через `core.api.call`. Импортов между модулями нет, подключение модуля сверяет проверка doctor `core/requires`.
-- `commands` - команды `ah <модуль> <команда>`. Ключ - имя команды, `usage` начинается с него же, без `ah` и имени модуля: `"mcp add": {"usage": "mcp add <name>", ...}`. Код - [файл команды](#файл-команды) `cli/mcp_add.py` с функцией `run(command)`, `command` - `Command` из `core.api.cli` с аргументами как их набрали. Разбор по `usage` - `cli.parse(command)`. Модуль без команд `cli/` не заводит.
+- `commands` - команды `ah <модуль> <команда>`. Ключ - имя команды, `usage` начинается с него же, без `ah` и имени модуля: `"mcp add": {"usage": "mcp add <name>", ...}`. Код - [файл команды](#файл-команды) `commands/mcp/add.py` с функцией `run(command)`, `command` - `Command` из `core.api.cli` с аргументами как их набрали. Разбор по `usage` - `cli.parse(command)`. Модуль без команд `commands/` не заводит.
 - Общее действие модуль объявляет, если оно ему нужно, вызывающий имени модуля не знает. Список - раздел "Общие действия" [system.md](../architecture/system.md). `detect` - условие в `extension.json`, у методологии - действие, его движок зовет перед запуском.
 - `extensions.layers: merge` - список расширений складывается по слоям конфига. `ask` - вопрос `ah init` о выборе расширения. `labels` - метки, которые модуль вносит в поле `on` записей `checks`. `silent: true` у команды - при отказе она молчит с кодом 0.
 - У расширений трекера `detect` нет: трекер задает человек ответом `ah init` или записью `tracker` в конфиге.
@@ -78,20 +84,20 @@ docs/maintainers/spec/machine/         файл машины, локальный
 
 ## Файл команды
 
-Команда `ah` - файл `cli/<команда>.py` в каталоге владельца: `src/core/`, `src/engine/` или `src/modules/<m>/`. Имя файла - команда без слова, которое называет владельца, пробел и дефис заменяются подчеркиванием: `ah gate` - `core/cli/gate.py`, `ah workflow requirement defer` - `engine/cli/requirement_defer.py`, `ah tools mcp add` - `modules/tools/cli/mcp_add.py`.
+Команда `ah` - файл в `commands/` владельца: `src/core/`, `src/engine/` или `src/modules/<m>/`. Путь файла повторяет слова команды: слово владельца опускается, каждое следующее слово, кроме последнего, - каталог, дефис заменяется подчеркиванием. `ah gate` - `core/commands/gate.py`, `ah workflow requirement defer` - `engine/commands/requirement/defer.py`, `ah tools mcp add` - `modules/tools/commands/mcp/add.py`.
 
 - Объявление - в `commands.json` части или `module.json` модуля. Команда без файла и файл без объявления - неисправный выпуск. Файл с `_` в начале имени командой не считается.
 - Точка входа - `run`: у ядра и движка она получает `Invocation` с разобранными аргументами, у модуля - `Command`. Возвращает код выхода. Docstring файла - имя команды и что она делает.
 - Файл команды тонкий: разобрать аргументы, позвать службу, напечатать, вернуть код. Правила и данные - в пакете своей темы.
 - `[--a <x> | --b <y>]` в `usage` - не больше одного из них, вместе - код 2. Целое число - `invocation.number(<имя>, <наименьшее>)`.
-- Служба - любой код вне `cli/`: `cli` она не импортирует, `argv` не читает, отказывает исключением `Refusal`. Вопрос человеку она получает функцией от вызывающего, как `set_up` в `src/core/install/setup.py`.
-- Файл команды импортирует только загрузчик, `ah version` и `ah install` - лаунчер. Общее для команд ядра и движка - в `src/core/cli/console/`, для модулей - в `core.api.cli`, общая работа двух команд - в службе.
+- Служба - любой код вне `cli/` и `commands/`: их она не импортирует, `argv` не читает, отказывает исключением `Refusal`. Вопрос человеку она получает функцией от вызывающего, как `set_up` в `src/core/install/setup.py`.
+- Файл команды импортирует только загрузчик, `ah version` и `ah install` - лаунчер. Общее для команд ядра и движка - в `src/core/cli/`, для модулей - в `core.api.cli`, общая работа двух команд - в службе.
 
 ## Хранилище
 
-Состояние проекта и машины пишут и читают службы `src/core/journal/` и `src/engine/journal/` через контракт [src/core/storage/contract.py](../../../src/core/storage/contract.py) ([ADR 0009](../adr/0009-journal-and-events.md)). Остальной код зовет службы.
+Состояние проекта и машины пишут и читают службы `src/core/install/sync_records.py` и `src/engine/journal/` через контракт [src/core/storage/contract.py](../../../src/core/storage/contract.py) ([ADR 0009](../adr/0009-journal-and-events.md)). Остальной код зовет службы.
 
-- SQL, имя файла базы и исключения провайдера - только в каталоге адаптера `src/core/storage/database/`. Проверяет тест границ.
+- SQL, имя файла базы и исключения провайдера - только в адаптере `src/core/storage/database.py`. Проверяет тест границ.
 - Служба не печатает: предупреждение она отдает функции `warn`, которую передал файл команды.
 - Новая операция контракта - сначала сценарий в `tests/core/test_storage.py`: он идет по каждому адаптеру.
 - Каталог состояния сохраняют и передают целиком, файлов в нем никто, кроме адаптера, не называет.
