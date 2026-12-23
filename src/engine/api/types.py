@@ -51,7 +51,7 @@ class Requirement(TypedDict):
     text: str                                                  # формулировка
     quote: str                                                 # дословная цитата задачи, при source acceptance - ответа человека
     status: Literal["open", "done", "deferred", "dropped"]     # deferred и dropped ставит только человек
-    steps: NotRequired[list[str]]                              # область: шаги, которые по нему отчитываются  # вывод
+    steps: NotRequired[list[str]]                              # область: <место>.<шаг>, которые по нему отчитываются  # вывод
     source: NotRequired[Literal["task", "acceptance"]]         # acceptance - цитата из ответа человека на приемке; пусто - task
 
 
@@ -68,7 +68,7 @@ class RequirementReport(TypedDict):
 
 
 class Quote(TypedDict):
-    path: str   # файл на базовой ветке или contract:<workflow>/<шаг>
+    path: str   # файл на базовой ветке или contract:<владелец>/<шаг>
     quote: str  # дословная цитата
 
 
@@ -92,7 +92,7 @@ class StepReport(TypedDict):
     added: NotRequired[list[NewRequirement]]           # новые требования из ответа человека
     conflicts: NotRequired[list[Conflict]]             # новые расхождения правил проекта
     commit: NotRequired[dict[str, Any]]                # поля коммита шага, который правит файлы; форму сверяет действие, которое коммитит
-    data: NotRequired[dict[str, Any]]                  # поля формы шага из контракта workflow
+    data: NotRequired[dict[str, Any]]                  # поля формы шага из его контракта
 
 
 # --- gates ---
@@ -100,6 +100,7 @@ class StepReport(TypedDict):
 class StepGateInput(GateInput):
     """Gate input on an acceptance step."""
 
+    stage: str                                    # место этапа
     step: str                                     # шаг приемки
     report: StepReport                            # принятый отчет шага
     requirements: list[Requirement]               # требования запуска
@@ -142,11 +143,12 @@ class OverrideRef(TypedDict):
 class StepContext(TypedDict):
     run: str                              # id запуска
     workflow: str                         # workflow
+    stage: str                            # место этапа
     step: str                             # шаг
     attempt: str                          # попытка
     role: str                             # роль
     mode: RoleMode                        # режим роли
-    inputs: dict[str, Any]                # входные параметры
+    inputs: dict[str, Any]                # входы этапа
     base: str                             # базовая ветка
     branch: str                           # ветка задачи
     workdir: str                          # основной клон или tree/
@@ -162,20 +164,25 @@ class StepContext(TypedDict):
     language: NotRequired[str]            # язык, на котором агент пишет людям
 
 
-# --- expression data ${{ ... }} in workflow.yaml ---
+# --- expression data ${{ ... }} in workflow.yaml and stage.yaml ---
 
 class StepData(TypedDict):
     outcome: StepStatus                   # статус шага
-    output: Any                           # выход действия, принятый отчет агента, у шага wait - данные события, у uses: workflow - outputs вложенного, без них - выход его последнего шага
+    output: Any                           # выход действия, принятый отчет агента, у шага wait - данные события; шага, который не шел, нет - null
     cause: NotRequired[str]               # причина failure или error, для цепочек onFailure  # вывод
 
 
 # в if шага wait .last.output - данные события-кандидата  # вывод
 class LastData(StepData):
-    step: str                             # id прошлого шага
+    step: str                             # id прошлого шага, в workflow.yaml - <место>.<шаг>
 
 
-# вывод: у вложенного workflow .workflow - он сам
+# место, которое не шло или пропущено, дает null в обоих полях
+class StageData(TypedDict):
+    outcome: Literal["success", "failure"] | None   # статус этапа
+    output: dict[str, Any] | None                   # outputs из stage.yaml, считаются и при failure
+
+
 class WorkflowData(TypedDict):
     """Workflow that runs the step."""
 
@@ -191,15 +198,26 @@ class RunData(TypedDict):
     change: NotRequired[int]              # вывод: .run.change - номер открытого PR ветки рабочей копии задачи
 
 
-class ExprContext(TypedDict):
-    """Root of a workflow.yaml expression."""
-
-    inputs: dict[str, Any]                # входные параметры запуска
-    steps: dict[str, StepData]            # прошедшие шаги по id
-    last: LastData                        # прошлый шаг
+class _ExprContext(TypedDict):
+    inputs: dict[str, Any]                # в workflow.yaml - входные параметры запуска, в stage.yaml - входы этапа
+    last: LastData                        # прошлый исполненный шаг, в stage.yaml - только своего этапа
     settings: dict[str, Any]              # действующий конфиг: разделы модулей и частей комплекта
     workflow: WorkflowData                # вывод: настройки workflow только здесь, а не в .settings.<workflow>
     run: RunData                          # вывод: признаки запуска
+
+
+# порядок и данные между этапами: шагов этапа workflow не видит
+class WorkflowExprContext(_ExprContext):
+    """Root of a workflow.yaml expression."""
+
+    stages: dict[str, StageData]          # места по id
+
+
+# соседей этап не видит: их данные приходят входами
+class StageExprContext(_ExprContext):
+    """Root of a stage.yaml expression."""
+
+    steps: dict[str, StepData]            # последний результат каждого шага этого места за запуск
 
 
 # --- journal ---
@@ -214,7 +232,8 @@ class Event(TypedDict):
     version: int                 # версия типа
     source: str                  # local или <место>:<задание>
     data: dict[str, Any]         # данные по схеме типа
-    workflow: NotRequired[str]   # вложенный workflow
+    workflow: NotRequired[str]   # workflow запуска
+    stage: NotRequired[str]      # место этапа
     step: NotRequired[str]       # шаг
     agent: NotRequired[str]      # агент
     model: NotRequired[str]      # модель
@@ -230,6 +249,9 @@ InputsSource = Literal["message", "caller", "config", "shell"]  # вывод: з
 
 class RunStarted(TypedDict):
     workflow: str                       # workflow
+    version: int                        # version из workflow.yaml
+    stage: NotRequired[str]             # место из --stage, запуск исполняет только его
+    skip: NotRequired[list[str]]        # пропущенные места: флаг --skip и конфиг
     issue: NotRequired[str]             # задача трекера
     inputs: dict[str, Any]              # входные параметры
     sources: dict[str, InputsSource]    # источник каждого параметра
@@ -257,6 +279,8 @@ class RunUnblocked(TypedDict):
 class RunFinished(TypedDict):
     """Data of engine/run.finished."""
 
+    output: NotRequired[dict[str, Any]]  # outputs из workflow.yaml, у запуска одного этапа - из stage.yaml
+
 
 class RunFailed(TypedDict):
     reason: str  # причина
@@ -264,6 +288,26 @@ class RunFailed(TypedDict):
 
 class RunCancelled(TypedDict):
     reason: NotRequired[str]  # причина от человека
+
+
+# Имена workflow и места - поля workflow и stage самого события.
+
+class StageStarted(TypedDict):
+    iteration: int   # номер захода на место
+
+
+class StageFinished(TypedDict):
+    output: NotRequired[dict[str, Any]]      # outputs этапа
+
+
+class StageFailed(TypedDict):
+    reason: str                              # причина failure
+    output: NotRequired[dict[str, Any]]      # outputs этапа
+
+
+class StageSkipped(TypedDict):
+    by: Literal["condition", "flag", "config", "command"]  # if места, --skip, enabled: false, ah workflow skip
+    reason: str                                            # условие, имя из флага или причина от человека
 
 
 class StepStarted(TypedDict):
@@ -338,7 +382,7 @@ class RequirementDecided(TypedDict):
 
 
 class StepBranched(TypedDict):
-    to: str                                       # следующий шаг
+    to: str                                       # следующий шаг, у перехода между местами - место
     via: Literal["onFailure", "switch", "next"]   # какой переход
 
 
@@ -350,6 +394,7 @@ GateFinished: TypeAlias = GateResult
 # transcript. Сверить нечем - гейт пропускается, ah workflow run из-за этого не отказывает.
 class GateSkipped(TypedDict):
     gate: str                                     # id гейта
+    stage: str                                    # место этапа
     step: str                                     # шаг приемки
     agent: str                                    # агент шага
     missing: list[str]                            # события requires, которых у агента нет
@@ -482,8 +527,10 @@ class RunView(TypedDict):
 
     run: str                       # id запуска
     state: RunState                # состояние
+    stage: str                     # текущее место этапа
     step: str                      # текущий шаг
     attempt: NotRequired[str]      # попытка шага агента
+    procedure: NotRequired[bool]   # шаг оборачивает процедуру расширения: ее процесс правила не направляют
     inputs: dict[str, Any]         # входные параметры
 
 
@@ -503,8 +550,9 @@ class InRunContext(ActionContext):
 
     run: str                            # id запуска
     workflow: str                       # workflow запуска
+    stage: str                          # место этапа
     step: str                           # шаг
-    inputs: dict[str, Any]              # входные параметры запуска
+    inputs: dict[str, Any]              # входы этапа
     attempt: NotRequired[str]           # попытка шага агента
     agent: NotRequired[str]             # агент, который ведет шаг
 

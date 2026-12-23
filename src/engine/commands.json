@@ -10,13 +10,15 @@
 
   "commands": {
     "workflow run": {
-      "usage": "ah workflow run <workflow> [--issue <key>] [--<input> <value>]...",
+      "usage": "ah workflow run <workflow> [--issue <key>] [--stage <stage>] [--skip <stages>] [--<input> <value>]...",
       "description": "Start a run or continue the unfinished run of the task",
       "runner": "lock",
       "taskLock": true,
       "args": {
         "workflow":  {"positional": true, "description": "Workflow name"},
         "--issue":   {"description": "Issue key"},
+        "--stage":   {"description": "Run one stage and stop; inputs are the inputs of the stage"},
+        "--skip":    {"description": "Optional stages to skip, comma-separated"},
         "--<input>": {"repeat": true, "description": "Workflow input"}
       },
       "exit": [0, 1, 2, 3]
@@ -53,7 +55,7 @@
 
     "workflow skip": {
       "usage": "ah workflow skip <step> --reason <text>",
-      "description": "Skip a step of a blocked run",
+      "description": "Skip a step or a whole stage of a blocked run",
       "runner": "lock",
       "taskLock": true,
       "human": true,
@@ -75,7 +77,7 @@
 
     "workflow accept": {
       "usage": "ah workflow accept [--changes <text>]",
-      "description": "Answer a step waiting for a human: accept the change or send findings",
+      "description": "Answer a step waiting for a human: accept its subject or send findings",
       "runner": "lock",
       "taskLock": true,
       "human": true,

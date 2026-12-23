@@ -1,6 +1,6 @@
 """Starting a workflow from module code."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from .types import InputsSource, RunState
 
@@ -9,7 +9,8 @@ from .types import InputsSource, RunState
 
 # inputs_source - источник входов для журнала; source - откуда запуск: local или <место>:<задание>;
 # attended=False - человека в сессии нет, все роли идут в режиме headless;
-# agent - расширение агента режима headless, без него - единственный агент
+# agent - расширение агента режима headless, без него - единственный агент;
+# stage - исполнить одно место этапа, inputs тогда - входы этого этапа; skip - места или этапы, которые пропустить
 def start(
     workflow: str,
     inputs: Mapping[str, object],
@@ -18,6 +19,8 @@ def start(
     source: str = "local",
     attended: bool = True,
     agent: str | None = None,
+    stage: str | None = None,
+    skip: Sequence[str] = (),
 ) -> RunState:
-    """Starts a run or resumes the unfinished run of the task."""
+    """Starts a run, or a run of one stage, or resumes the unfinished run of the task."""
     raise NotImplementedError

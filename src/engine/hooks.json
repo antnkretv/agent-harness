@@ -4,7 +4,7 @@
   "human-reply":     {"event": "prompt.submit", "description": "Record a human message as engine/human.reply while a step waits for it"},
   "session-bind":    {"event": "tool.after", "description": "Bind the session of the first tool.after after engine/run.started or engine/run.resumed by ah workflow run to the task run; emits engine/session.bound"},
   "session-resume":  {"event": "session.start", "description": "Give the bound session the step task or the blocked reason as context"},
-  "stop-continue":   {"event": "stop", "description": "Continue the session with the step task while the run awaits its report"},
+  "stop-continue":   {"event": "stop", "description": "Continue the session with the step task while the run awaits its report; silent on a step with a procedure, whose process asks a human itself"},
   "blocked-release": {"event": "stop", "description": "Release the session of a blocked run with a message to hand over to a human"},
   "same-denial":     {"event": "tool.before", "description": "Block the run after engine.limits.sameDenial identical tool.before denials in a row"},
   "subagent-record": {"event": "subagent.start", "description": "Record subagent start as engine/agent.subagent.started with the step attempt"},

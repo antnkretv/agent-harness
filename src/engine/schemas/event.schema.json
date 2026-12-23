@@ -9,7 +9,8 @@
   "properties": {
     "time": {"type": "string", "format": "date-time", "description": "UTC with milliseconds."},
     "run": {"type": "string"},
-    "workflow": {"type": "string", "description": "Nested workflow that wrote the event."},
+    "workflow": {"type": "string", "description": "Workflow of the run."},
+    "stage": {"type": "string", "description": "Place id of the stage in workflow.yaml."},
     "step": {"type": "string"},
     "type": {"type": "string", "pattern": "^[a-z0-9.-]+/[a-z0-9.-]+$"},
     "version": {"type": "integer", "minimum": 1},
