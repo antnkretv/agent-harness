@@ -219,19 +219,30 @@ src/workflows/issue-dev/
 | --- | --- | --- |
 | Место и этап | Запись `stages` в `workflow.yaml` - место: свой `id` и имя этапа `stage`, если оно другое. Этап в нескольких местах не дает своего имени ни одному | `accept` стоит дважды, а журнал, лимиты и конфиг различают места. `--skip accept` однозначен: это оба места |
 | Id владельца | `<workflow>.<этап>` по папке: `issue-dev.review/round`, `issue-dev.verify/definition-of-done`. Общее для этапов - у workflow: `issue-dev/requirements-traced` | Та же форма, что у расширений, в `<владелец>/<имя>` ядро не меняется. От места id не зависит: контракт и гейт у этапа одни |
-| Данные между этапами | Только в `workflow.yaml`: `with` на входе, `outputs` на выходе. Место, которое не шло, дает `null`, `null` на входе - умолчание входа. `outputs` считаются и при `failure` | Этап проверяется отдельно, связь видна в одном файле |
-| Что видят выражения | `stage.yaml`: `.inputs`, `.steps`, `.last`, `.settings`, `.workflow`, `.run`. `workflow.yaml`: `.inputs`, `.stages`, `.last`, `.settings`, `.workflow`, `.run`. Типы - `StageExprContext` и `WorkflowExprContext` | `.stages` в этапе и `.steps` в workflow - ошибка до первого шага |
+| Данные между этапами | Только в `workflow.yaml`: `with` на входе, `outputs` на выходе. Место, которое не шло, дает `null`, `null` на входе - умолчание входа, без умолчания - отказ. `outputs` считаются и при `failure` и берут результат шага по id, а не из `.last` | Этап проверяется отдельно, связь видна в одном файле |
+| Что видят выражения | `stage.yaml`: `.inputs`, `.steps`, `.last`, `.settings`, `.workflow`, `.run`. `workflow.yaml`: `.inputs`, `.stages`, `.last`, `.settings`, `.workflow`, `.run`. Типы - `StageExprContext` и `WorkflowExprContext` | `.stages` в этапе, `.steps` в workflow и неизвестный корень - ошибка до первого шага |
+| `null` в выражениях | Путь через `null` дает `null`, `==` и `!=` сравнивают его как значение, в условии он ложь, остальное - ошибка. `&&`, `\|\|` и `?:` ленивы | Первый заход и пропущенное место описывают условием, а не догадкой исполнителя |
+| Текст задачи | Выход `task` этапа `start`, входы `task` этапов и одно поле `task` в `workflow.yaml` для контекста шага и гейтов | Движок не знает ни трекера, ни входа `text` |
+| План в разработке | Вход `plan-text` этапа `implement`, `plan` называет, кто строит план | Два смысла - два имени |
+| Причина падения | `.stages.<место>.step` и `.reason`: последний шаг со статусом `failure` за заход. Обработка после него причину не меняет | `release.failed` называет упавший шаг, а не уборку после него |
+| Тип входа | `string`, `boolean`, `integer`, у этапа еще `map` и `list`. Значение и умолчание сверяются с типом, текст флага и события приводится к числу или булеву | Номер PR и счетчик доходят до события числом |
+| Сочетание входов | Поле `expects` входа: значение - образцы других входов. `release` требует для отката версию и окружение, а `-rc.N` вне отката отклоняет | Отказ до первого шага и без имени workflow в движке |
 | Повторный заход | Место видит последние результаты своих шагов, пропуск по `if` прежний результат не стирает | `implement` помнит голову до правок человека |
 | Конец этапа | `next: end` - `success`, `next: fail` - `failure` с причиной. `failure` шага без `onFailure` - `failure` этапа, `error` - `blocked` | Отказ человека и сорванный деплой - тот же статус, что вердикт "изменить" |
 | Конец workflow | То же на уровне мест: `end` и `fail`. Пропущенное место ведет на свой `next` | После `review` идет `verify`, шел круг или нет |
+| Пропущенный шаг | Его `next` и `onFailure` не действуют, идет следующий шаг файла | Шаг с ложным `if` не выбирает путь |
+| Вставки проекта | Переход к X входит через `before.X`. Успех X идет через `after.X` к переходу X, падение и пропуск X их минуют. Для мест и шагов одно правило | Порядок виден в `ah workflow show`, вставка не обходится переходом |
 | Пределы | Предел мест - `maxIterations` в `workflow.yaml`: `rounds` у `review` и `fix`, `replies` у `plan`, `implement` и обоих мест `accept`. Счет шагов - в пределах одного захода на место | Предел круга написан один раз на место, а не у каждого шага |
 | Приемка человеком | Этап `accept` показывает предмет и ждет ответа. Согласие - `success`, замечания - `failure` и выход `text`. `onFailure` ведет в этап, который сделал работу | Что принимают и кто правит, знает только `workflow.yaml` |
 | Правки человека | `plan` и `implement` получают `feedback`. `implement` ведет их шагом `revise`, упрощение и коммит при этом не повторяет | Разбор замечаний и гейт `issue-dev/feedback-resolved` у того, кто правит |
 | Squash | Этап `publish`: `wrap-up` проводит проверяющих по диффу правок человека, `git.squash` дает один коммит. Без приемки и при открытом PR squash нет | Здесь ветка готова к PR, а этап знает, была ли приемка |
-| Без плана | Требования собирает шаг `requirements` этапа `implement`, если список запуска пуст | `verify` и гейты требований работают так же |
+| Без плана | Требования собирает шаг `requirements` этапа `implement`, если текста плана и замечаний нет | `verify` и гейты требований работают так же |
+| Повторный сбор требований | Номер неизменен. Отчет правит требование по номеру и добавляет новые, пропавшее остается, отложить и снять может только человек | Замечания к плану и исправленная задача не стирают решений человека |
+| Правка задачи во время запуска | `verify` перечитывает задачу и сравнивает со входом `task`. Текст другой - `failure`, `onFailure` места ведет в `start` | Новый текст проходит обычный порядок, движок о задаче не знает |
+| Мерж агентом | `finish` получает голову `ready` и одобренную голову, агент мержит, только если они равны | Голову после ревью смотрит человек |
 | Пропуск | `--skip <имя>[,<имя>]`: место или этап во всех местах. Можно только `optional`: `plan`, оба `accept`, `review`. Умолчание проекта - `enabled: false` | Выходы остальных мест нужны дальше |
 | Запуск без человека | `if: ${{ .run.attended }}` у мест `accept`, в журнале - `engine/stage.skipped` | Отдельного признака формату не нужно |
-| Один этап | `--stage <место>`: флаги - входы этапа. Остальные входы берутся из `with` места, `null` - умолчание. Обязательный вход без значения - отказ до первого шага. Переходов между местами нет, запуск кончается статусом этапа | Круг ревью и деплой в CI |
+| Один этап | `--stage <место>`: флаги - входы этапа. Остальные входы берутся из `with` места, `null` - умолчание. Значение, которое читает `.stages`, не в счет. Обязательный вход без значения - отказ до первого шага. Переходов между местами нет, запуск кончается статусом этапа | Круг ревью и деплой в CI |
 | Методология | Шаг с `with.procedure` оборачивает чужой процесс: раздел ["Методология"](#методология) | Конвейер на уровень выше |
 | Событие вместо вызова | `diagnose` и `release` заводят задачу и бросают `fix.requested`. Строка `triggers` с `on: event` запускает workflow, который назвал проект | Workflow не знают друг друга |
 | Код workflow | Файлы `gates/`, `doctor/`, `hooks/` грузятся по пути. Общий код - подпакет с именем workflow через подчеркивание, загрузчик импортирует его первым, как подпакет расширения. Каталог с дефисом - запись в `mypy_path` | Каталог `issue-dev` не может быть пакетом Python |
@@ -278,6 +289,10 @@ src/workflows/issue-dev/
       "$ref": "urn:agent-harness:schema:module#/$defs/settings",
       "description": "Workflow settings with defaults; the project sets them in workflows.<name>.settings, expressions read .workflow.settings.<name>."
     },
+    "task": {
+      "$ref": "urn:agent-harness:schema:stage#/$defs/expr",
+      "description": "Where the task text of the run comes from, usually an output of a stage. The engine puts its value into the step context and the gate input and knows nothing of the source; null means the run has no task text."
+    },
     "gates": {
       "$ref": "urn:agent-harness:schema:module#/$defs/gates",
       "description": "Acceptance gates shared by stages, with id <workflow>/<name>; they work without a checks entry."
@@ -289,14 +304,14 @@ src/workflows/issue-dev/
   "$defs": {
     "input": {
       "oneOf": [
-        {"enum": ["string", "boolean"], "description": "Short form: the type only."},
+        {"enum": ["string", "boolean", "integer"], "description": "Short form: the type only."},
         {
           "type": "object",
           "required": ["type"],
           "additionalProperties": false,
           "properties": {
-            "type": {"enum": ["string", "boolean"]},
-            "default": {"type": ["string", "boolean"]},
+            "type": {"enum": ["string", "boolean", "integer"]},
+            "default": {"type": ["string", "boolean", "integer"]},
             "enum": {"type": "array", "items": {"type": "string"}, "description": "Allowed values; others are refused before the first step."},
             "pattern": {"type": "string"},
             "description": {"type": "string"},
@@ -305,6 +320,11 @@ src/workflows/issue-dev/
               "type": "object",
               "additionalProperties": {"type": "string"},
               "description": "Maps an input value to the module it requires; a missing module fails ah workflow run before the first step."
+            },
+            "expects": {
+              "type": "object",
+              "additionalProperties": {"type": "object", "additionalProperties": {"type": "string"}},
+              "description": "Maps a value of a string input to patterns other inputs must match with it; a mismatch is refused before the first step."
             }
           }
         }
@@ -330,10 +350,13 @@ src/workflows/issue-dev/
           "default": false,
           "description": "The place may be turned off with --skip or enabled: false in the config; its outputs are not needed further."
         },
-        "if": {"$ref": "urn:agent-harness:schema:stage#/$defs/expr", "description": "When false, the place is skipped."},
+        "if": {
+          "$ref": "urn:agent-harness:schema:stage#/$defs/expr",
+          "description": "When false, the place is skipped and the run goes to its next. A skipped step of stage.yaml differs: its next does not act and the next step in the list goes."
+        },
         "with": {
           "type": "object",
-          "description": "Stage inputs, checked against stage.yaml before the first step; null gives the default of the input."
+          "description": "Stage inputs, checked against stage.yaml before the first step; null gives the default of the input and is refused for an input without one."
         },
         "maxIterations": {
           "oneOf": [{"type": "integer", "minimum": 1}, {"$ref": "urn:agent-harness:schema:stage#/$defs/expr"}],
@@ -368,7 +391,7 @@ src/workflows/issue-dev/
     "description": {"type": "string"},
     "inputs": {
       "type": "object",
-      "description": "All the stage knows about the run; workflow.yaml passes them in with. An input without a default is required.",
+      "description": "All the stage knows about the run; workflow.yaml passes them in with. An input without a default is required; null is no value.",
       "propertyNames": {"$ref": "#/$defs/id"},
       "additionalProperties": {"$ref": "#/$defs/input"}
     },
@@ -391,7 +414,7 @@ src/workflows/issue-dev/
     "expr": {
       "type": "string",
       "pattern": "^\\$\\{\\{.+\\}\\}$",
-      "description": "Expression; the root type is StageExprContext in stage.yaml and WorkflowExprContext in workflow.yaml, both in engine/api/types.py."
+      "description": "Expression; the root type is StageExprContext in stage.yaml and WorkflowExprContext in workflow.yaml, both in engine/api/types.py. A path through null gives null, null equals only null and counts as false in a condition; any other operator or function on null is an error."
     },
     "duration": {"type": "string", "pattern": "^\\d+(s|m|h|d)$"},
     "input": {
@@ -399,8 +422,8 @@ src/workflows/issue-dev/
       "required": ["type"],
       "additionalProperties": false,
       "properties": {
-        "type": {"enum": ["string", "boolean", "map", "list"]},
-        "default": {"type": ["string", "boolean", "object", "array"]},
+        "type": {"enum": ["string", "boolean", "integer", "map", "list"]},
+        "default": {"type": ["string", "boolean", "integer", "object", "array"]},
         "enum": {"type": "array", "items": {"type": "string"}, "description": "Allowed values; others are refused before the first step."},
         "pattern": {"type": "string"},
         "description": {"type": "string"}
@@ -422,7 +445,10 @@ src/workflows/issue-dev/
           "not": {"enum": ["end", "fail"]}
         },
         "uses": {"$ref": "#/$defs/uses"},
-        "with": {"type": "object", "description": "Action parameters, checked against the action schema before the first step."},
+        "with": {
+          "type": "object",
+          "description": "Action parameters, checked against the action schema before the first step; null means the parameter is not given."
+        },
         "report": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)?/[a-z][a-z0-9-]*$",
@@ -448,14 +474,20 @@ src/workflows/issue-dev/
           },
           "description": "Gates that accept the step report; checks means the gates the config assigns to this stage or step via on."
         },
-        "if": {"$ref": "#/$defs/expr"},
+        "if": {
+          "$ref": "#/$defs/expr",
+          "description": "When false, the step is skipped: its next and onFailure do not act and the next step in the list goes. A skipped place of workflow.yaml differs: the run goes to its next."
+        },
         "timeout": {"$ref": "#/$defs/duration"},
         "retry": {"type": "integer", "minimum": 0, "default": 0, "description": "Retries on error status, then blocked."},
-        "onFailure": {"$ref": "#/$defs/id", "description": "Step to go to on failure status; without it the stage fails."},
+        "onFailure": {
+          "$ref": "#/$defs/id",
+          "description": "Step to go to on failure status; without it the stage fails. The reason of a failed stage is the last step with failure status in the visit, steps that succeed after it do not replace it."
+        },
         "next": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*$",
-          "description": "Next step, end or fail: end finishes the stage, fail ends it with failure; defaults to the next step in the list."
+          "description": "Next step, end or fail: end finishes the stage, fail ends it with failure; defaults to the next step in the list. A skipped step does not go there."
         },
         "switch": {
           "type": "array",
@@ -476,14 +508,14 @@ src/workflows/issue-dev/
       "oneOf": [{"required": ["uses"]}, {"required": ["switch"]}],
       "dependentRequired": {"report": ["acceptance"]},
       "allOf": [
-        {"if": {"properties": {"uses": {"const": "shell"}}, "required": ["uses"]}, "then": {"properties": {"with": {"$ref": "#/$defs/withShell"}}}},
+        {"if": {"properties": {"uses": {"const": "shell"}}, "required": ["uses"]}, "then": {"required": ["with"], "properties": {"with": {"$ref": "#/$defs/withShell"}}}},
         {"if": {"properties": {"uses": {"const": "gate"}}, "required": ["uses"]}, "then": {"properties": {"with": {"$ref": "#/$defs/withGate"}}}},
         {
           "if": {"properties": {"uses": {"const": "agent"}}, "required": ["uses"]},
-          "then": {"required": ["report", "acceptance"], "properties": {"with": {"$ref": "#/$defs/withAgent"}}}
+          "then": {"required": ["report", "acceptance", "with"], "properties": {"with": {"$ref": "#/$defs/withAgent"}}}
         },
-        {"if": {"properties": {"uses": {"const": "emit"}}, "required": ["uses"]}, "then": {"properties": {"with": {"$ref": "#/$defs/withEmit"}}}},
-        {"if": {"properties": {"uses": {"const": "wait"}}, "required": ["uses"]}, "then": {"properties": {"with": {"$ref": "#/$defs/withWait"}}}}
+        {"if": {"properties": {"uses": {"const": "emit"}}, "required": ["uses"]}, "then": {"required": ["with"], "properties": {"with": {"$ref": "#/$defs/withEmit"}}}},
+        {"if": {"properties": {"uses": {"const": "wait"}}, "required": ["uses"]}, "then": {"required": ["with"], "properties": {"with": {"$ref": "#/$defs/withWait"}}}}
       ]
     },
     "withShell": {
@@ -492,7 +524,13 @@ src/workflows/issue-dev/
       "additionalProperties": false,
       "properties": {
         "run": {"type": "string", "description": "Command, run in its own process group."},
-        "format": {"enum": ["exit-code", "lines", "pattern", "sarif", "junit"], "default": "exit-code"}
+        "format": {"enum": ["exit-code", "lines", "pattern", "sarif", "junit"], "default": "exit-code"},
+        "env": {
+          "type": "object",
+          "propertyNames": {"pattern": "^[A-Z][A-Z0-9_]*$"},
+          "additionalProperties": {"type": "string"},
+          "description": "Environment variables the command gets on top of the ones of the process."
+        }
       }
     },
     "withGate": {
@@ -532,7 +570,7 @@ src/workflows/issue-dev/
         }
       },
       "additionalProperties": true,
-      "$comment": "Other keys are task data for the agent."
+      "$comment": "Other keys are task data for the agent; its contract names them."
     },
     "withEmit": {
       "type": "object",
@@ -568,7 +606,7 @@ src/workflows/issue-dev/
 }
 ```
 
-Что схема не видит, сверяет движок до первого шага: папка этапа есть, переход ведет на существующий id, `with` совпадает со входами этапа, выражение читает объявленные входы, выходы и шаги, гейт и контракт с id этапа лежат в этом этапе.
+Что схема не видит, сверяет движок до первого шага: папка этапа есть, переход ведет на существующий id, `with` совпадает со входами этапа, значения и умолчания входов подходят к типу, выражение начинается с известного корня и читает объявленные входы, выходы и шаги, событие шагов `emit` и `wait` объявлено, гейт и контракт с id этапа лежат в этом этапе.
 
 ### Раздел `workflows` конфига
 
@@ -583,7 +621,7 @@ src/workflows/issue-dev/
       "inputs": {
         "type": "object",
         "description": "Input defaults; an input with layer project in workflow.yaml may be set only in the project.",
-        "additionalProperties": {"type": ["string", "boolean"]},
+        "additionalProperties": {"type": ["string", "boolean", "integer"]},
         "x-layer": "any"
       },
       "settings": {
@@ -601,14 +639,14 @@ src/workflows/issue-dev/
       "before": {
         "type": "object",
         "x-layer": "project",
-        "description": "Custom places before the named place.",
+        "description": "Custom places before the named place: every transition to it enters through them.",
         "propertyNames": {"pattern": "^[a-z][a-z0-9-]*$"},
         "additionalProperties": {"type": "array", "minItems": 1, "items": {"$ref": "urn:agent-harness:schema:workflow#/$defs/place"}}
       },
       "after": {
         "type": "object",
         "x-layer": "project",
-        "description": "Custom places after the named place.",
+        "description": "Custom places after the named place: its success goes through them to its next, its failure and its skip go past them.",
         "propertyNames": {"pattern": "^[a-z][a-z0-9-]*$"},
         "additionalProperties": {"type": "array", "minItems": 1, "items": {"$ref": "urn:agent-harness:schema:workflow#/$defs/place"}}
       }
@@ -630,14 +668,14 @@ src/workflows/issue-dev/
       "before": {
         "type": "object",
         "x-layer": "project",
-        "description": "Custom steps before the named step.",
+        "description": "Custom steps before the named step: every transition to it enters through them.",
         "propertyNames": {"pattern": "^[a-z][a-z0-9-]*$"},
         "additionalProperties": {"type": "array", "minItems": 1, "items": {"$ref": "urn:agent-harness:schema:stage#/$defs/step"}}
       },
       "after": {
         "type": "object",
         "x-layer": "project",
-        "description": "Custom steps after the named step.",
+        "description": "Custom steps after the named step: its success goes through them to its next, its failure and its skip go past them.",
         "propertyNames": {"pattern": "^[a-z][a-z0-9-]*$"},
         "additionalProperties": {"type": "array", "minItems": 1, "items": {"$ref": "urn:agent-harness:schema:stage#/$defs/step"}}
       }
@@ -708,8 +746,10 @@ settings:
   mergeMethod: {type: "enum[squash, merge]", default: squash, description: Task PR merge method}
   tests:       {type: map, default: {}, layer: project, description: "Test kinds by name; they run only with --tests"}
 
+task: ${{ .stages.start.output.task }}   # текст задачи для контекста шагов и гейтов требований
+
 gates:    # общие для нескольких этапов; гейт одного этапа лежит у этапа
-  requirements-traced:   {run: gates/requirements_traced.py, format: sarif, description: Every requirement carries a verbatim quote from the task or from a human reply}
+  requirements-traced:   {run: gates/requirements_traced.py, format: sarif, description: "Every requirement the human has not dropped or deferred carries a verbatim quote from the task or from a human reply, and a repeated report keeps the numbers"}
   requirements-covered:  {run: gates/requirements_covered.py, format: sarif, description: Every task line is covered by a requirement quote or the context list}
   requirements-reported: {run: gates/requirements_reported.py, format: sarif, description: Every requirement in the step scope has a status and evidence}
   feedback-resolved:     {run: gates/feedback_resolved.py, format: sarif, description: Every finding of the human reply has a kind and a resolution}
@@ -731,6 +771,7 @@ stages:
     optional: true
     maxIterations: ${{ .inputs.replies }}
     with:
+      task: "${{ .stages.start.output.task }}"
       plan: "${{ .inputs.plan }}"
       feedback: "${{ .stages.plan-accept.output.text }}"
 
@@ -748,7 +789,9 @@ stages:
       branch: "${{ .stages.start.output.branch }}"
       base: "${{ .inputs.base }}"
       issue: "${{ .inputs.issue }}"
+      task: "${{ .stages.start.output.task }}"
       plan: "${{ .inputs.plan }}"
+      plan-text: "${{ .stages.plan.output.plan }}"
       feedback: "${{ .stages.change-accept.output.text }}"
       parallel: "${{ .inputs.parallel }}"
       skill: "${{ .inputs.skill }}"
@@ -780,6 +823,7 @@ stages:
     with:
       change: "${{ .stages.publish.output.change }}"
       issue: "${{ .inputs.issue }}"
+      task: "${{ .stages.start.output.task }}"
       review: "${{ .inputs.review }}"
     onFailure: fix
     next: verify
@@ -794,14 +838,16 @@ stages:
       parallel: "${{ .inputs.parallel }}"
     next: review
 
-  - id: verify           # итог требований и виды тестирования
+  - id: verify           # итог требований и виды тестирования; задачу исправили во время запуска - снова с начала
     with:
       branch: "${{ .stages.start.output.branch }}"
       base: "${{ .inputs.base }}"
       issue: "${{ .inputs.issue }}"
       link: "${{ .inputs.link }}"
+      task: "${{ .stages.start.output.task }}"
       message: "${{ .stages.publish.output.message }}"
       tests: "${{ .inputs.tests }}"
+    onFailure: start
 
   - id: ready            # все гейты checks по полному диффу, PR из черновика
     with:
@@ -809,6 +855,7 @@ stages:
       branch: "${{ .stages.start.output.branch }}"
       issue: "${{ .inputs.issue }}"
       checks: "${{ .inputs.checks }}"
+      advice: "${{ .stages.review.output.findings }}"
 
   - id: finish           # мерж, закрытие задачи, уборка
     with:
@@ -817,7 +864,8 @@ stages:
       issue: "${{ .inputs.issue }}"
       link: "${{ .stages.verify.output.link }}"
       merge: "${{ .inputs.merge }}"
-      head: "${{ .stages.review.outcome == \"success\" ? .stages.review.output.approvedHead : .stages.ready.output.head }}"
+      head: "${{ .stages.ready.output.head }}"
+      approved: "${{ .stages.review.outcome == \"success\" ? .stages.review.output.approvedHead : .stages.ready.output.head }}"
 ```
 
 ### Пример этапа
@@ -854,10 +902,11 @@ steps:
 # План строит агент или методология. Процесс методологии этапу не виден: внутрь идут задача и замечания, наружу - отчет.
 description: Splits the task into requirements and builds a plan
 inputs:
+  task:     {type: string, description: Task text}
   plan:     {type: string, default: agent, description: agent or a methodology name}
   feedback: {type: string, default: "", description: Human findings on the previous plan}
 outputs:
-  plan: ${{ .last.output.plan }}
+  plan: '${{ .inputs.plan == "agent" ? .steps.plan.output.plan : .steps.procedure.output.plan }}'
 steps:
   - id: plan             # свое планирование агента с проверяющими постановки
     if: ${{ .inputs.plan == "agent" }}
@@ -867,6 +916,7 @@ steps:
       prompt: issue-dev.plan/plan
       capability: plan
       reviewers: [requirements, architecture, performance, complexity]
+      task: "${{ .inputs.task }}"
       feedback: "${{ .inputs.feedback }}"
     report: issue-dev.plan/plan
     acceptance:
@@ -880,6 +930,7 @@ steps:
       role: developer
       prompt: issue-dev.plan/procedure
       procedure: {from: "${{ .inputs.plan }}", name: plan}
+      task: "${{ .inputs.task }}"
       feedback: "${{ .inputs.feedback }}"
     report: issue-dev.plan/procedure
     acceptance:
@@ -892,7 +943,7 @@ steps:
 
 Процесс методологии идет внутри шага целиком: свои циклы, вопросы человеку и проверки. Конвейер дает ему вход и берет отчет.
 
-- **Вход** - задача, правила проекта, замечания человека к прошлому результату. **Выход** - отчет шага `procedure`: требования с цитатами, затронутые пути, совет по тестам, план или путь к нему.
+- **Вход** - текст задачи, правила проекта, замечания человека к прошлому результату. **Выход** - отчет шага `procedure`: требования с цитатами, затронутые пути, совет по тестам, план или путь к нему.
 - **Свой шаг.** `plan` и `implement` держат две ветви: шаг агента и шаг `procedure`. Проверяющие постановки, возможность `plan` агента и параметр `parallel` есть только у шага агента.
 - **Выбор.** `procedure.from` - короткое имя расширения. Функция выражений `procedure(from, name)` истинна, если подключенное расширение дает эту процедуру и пройдена та, что названа в ее `requires`. Поэтому `implement` методологии идет, только если она же строила план, иначе работает шаг агента.
 - **Отказ до старта.** Движок спрашивает `detect` для каждого шага с процедурой, который пойдет по входам запуска. Расширения нет или оно отказало - `ah workflow run` отказывает.
@@ -913,6 +964,7 @@ cicd:
 
 - Подписчик - модуль `cicd` общим действием `event`, как `notify`. Он находит строки с этим типом события и начинает задание CI действием `dispatch` своего расширения. Движок о подписчике не знает.
 - Поля данных события, одноименные входам workflow, становятся входами, `with` строки сильнее. Поэтому `release.checks/fix.requested` несет `issue` и `base`, а `diagnose.record/fix.requested` - `issue` и `link: Refs`.
+- Входы строки `on: label` и `on: mention` дает хостинг: `change` - номер PR, `issue` - ключ задачи, у `mention` еще `comment`. До запуска доходят только объявленные входы. Без ключа этап `review` берет задачу по связи PR.
 - Строки нет - задача заведена, правку начинает человек.
 - `release` в сессии ждет новой головы своей ветки 3 дня и снова проверяет ее, предел - `engine.limits.maxIterations`. В задании CI он кончается событием `release/release.failed`, после мержа правки его запускают снова: ветку и PR он находит.
 
@@ -928,7 +980,7 @@ cicd:
 | --- | --- |
 | `engine/stage.started` | `iteration` |
 | `engine/stage.finished` | `output` |
-| `engine/stage.failed` | `reason`, `output` |
+| `engine/stage.failed` | `step`, `reason`, `output` |
 | `engine/stage.skipped` | `by`: `condition`, `flag`, `config` или `command`; `reason` |
 
 Имена workflow и места - поля `workflow` и `stage` самого события. `notify` берет их оттуда и о составе workflow не знает.

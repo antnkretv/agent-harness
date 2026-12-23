@@ -139,6 +139,28 @@
 - [X] T078 (M) [US8] `docs/engine/README.md`: этапы, места, `--stage`, `--skip`, раздел `stages` конфига, свой этап; `docs/core/README.md`: каталоги `doctor/` этапов. Примеры `docs/maintainers/spec/machine/effective-config.yaml` и `docs/maintainers/spec/project/{github,gitlab}/.ah/config.yaml` - по новым ключам [FR-036] [FR-049]
 - [X] T079 (S) [US8] Старых имен нет в `src/`, `docs/` и `tests/`: `workflow develop`, `develop/`, `review/round`, `uses: workflow`, `skill: false`. Остаются ветка `develop` и сравнение с 1.x [FR-037]
 
+## Phase 14: US8 - правки по ревью workflow из этапов (P1)
+
+Проверки файлов зеленые сразу. Сценарии исполнителя красные до #280.
+
+### Движок и ядро
+
+- [X] T080 ⭐ (M) [US8] `src/engine/{checks,inputs,expressions}.py` и схемы: тип `integer`, сверка значений и умолчаний с типом, `null` на входе, корни выражений, событие шага `wait`, обязательный `with`; `tests/engine/test_config.py` [FR-057]
+- [X] T081 (M) [US8] `src/engine/cli.py`: вход из другого места и пустые имена у `--stage` и `--skip`, приведение типа флага, нужные модули при `--stage`, поле `expects`; `tests/engine/test_cli.py` [FR-042] [FR-057]
+- [X] T082 (S) [US8] `Config.owner` в `src/core/config/effective.py` вместо двух поисков владельца [FR-058]
+- [X] T083 ⭐ (M) [US8] `src/engine/places.py` и `ah workflow show`: переходы через вставки `before` и `after`; схемы и `tests/engine/{test_context,test_engine}.py` [FR-052]
+- [X] T084 ⭐ (M) [US8] `src/engine/api/types.py`: `StageData.step` и `reason`, `StageFailed.step`, `task` в `StepContext` и `StepGateInput`, правило повторного отчета о требованиях; параметр `env` действия `shell`; сценарии в `tests/engine/test_engine.py` [FR-050] [FR-051] [FR-053]
+
+### Workflow
+
+- [X] T085 ⭐ (L) [US8] `src/workflows/issue-dev/`: `task` и `plan-text`, свое чтение задачи в `review` и `verify`, возврат в `start`, `advice` в `ready`, одобренная голова в `finish`, контракты; `issue` у `Change` в `src/modules/git/types.py` [FR-050] [FR-053] [FR-054] [FR-055] [FR-056]
+- [X] T086 (M) [US8] `src/workflows/release/`: причина падения из места, `expects`, переменные `AH_VERSION`, `AH_REF`, `AH_MODE`; `src/workflows/{diagnose,reply}/`: первый разбор, числовые входы [FR-046] [FR-051] [FR-057]
+- [X] T087 (S) [US8] Входы из события хостинга: `src/modules/cicd/types.py`, `docs/maintainers/adr/0015-project-ci.md` [FR-055]
+
+### Документы
+
+- [X] T088 (M) [US8] ADR 0001, 0003, 0006, 0011, 0015, `docs/maintainers/architecture/`, `docs/engine/README.md` [FR-050] [FR-051] [FR-052] [FR-053] [FR-054] [FR-056]
+
 ## Dependencies & Execution Order
 
-Phase 1 блокирует остальное. T009 ждет T007. T013-T015 ждут T008 и T009. Фаза 7 идет после остальных: T018 и T019 ждут T017, T020 и T021 ждут T019. Фаза 8 ждет документов границы: T024 блокирует T025-T033, T027 ждет T025 и T026, T028 и T029 ждут T027. Фазы 9 и 10 ждут фазу 8, фаза 11 - фазу 10. Фаза 13 ждет фазу 12: тесты T061-T067 идут первыми, T068 и T069 блокируют остальной код, T070 блокирует T073. Фаза 13 - один набор: по частям схемы и файлы workflow не сходятся. T045 ждет T044, T051 и T052 идут последними в коде: тест границ зеленый, когда закрыты T023-T050.
+Phase 1 блокирует остальное. T009 ждет T007. T013-T015 ждут T008 и T009. Фаза 7 идет после остальных: T018 и T019 ждут T017, T020 и T021 ждут T019. Фаза 8 ждет документов границы: T024 блокирует T025-T033, T027 ждет T025 и T026, T028 и T029 ждут T027. Фазы 9 и 10 ждут фазу 8, фаза 11 - фазу 10. Фаза 13 ждет фазу 12: тесты T061-T067 идут первыми, T068 и T069 блокируют остальной код, T070 блокирует T073. Фаза 13 - один набор: по частям схемы и файлы workflow не сходятся. Фаза 14 ждет фазу 13, T085 и T086 ждут T080 и T084. T045 ждет T044, T051 и T052 идут последними в коде: тест границ зеленый, когда закрыты T023-T050.
