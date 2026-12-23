@@ -46,3 +46,11 @@ def test_scenario_outside_its_type_is_finding(project, scenario):
     project.write("scenarios/login.yaml", scenario if isinstance(scenario, str) else json.dumps(scenario))
     [line] = findings(project, {"agent": {"scenarios": "scenarios"}})
     assert "scenarios/login.yaml" in line
+
+
+def test_copy_of_the_workflow_checks_with_its_own_code(project):
+    assert project.ah("workflow", "eject", "issue-dev").code == 0
+    texts = project.root / ".ah" / "workflows" / "issue-dev" / "messages.env"
+    texts.write_text(texts.read_text(encoding="utf-8").replace("no scenarios <id>.yaml in %s", "nothing in %s"), encoding="utf-8")
+    [line] = findings(project, {"agent": {"scenarios": "no-such-dir"}})
+    assert "nothing in no-such-dir" in line

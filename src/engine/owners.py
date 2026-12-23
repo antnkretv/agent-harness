@@ -15,8 +15,13 @@ from .messages import msg
 from .places import places, section, stage_of, steps
 
 
+def name_of(directory: Path) -> str:
+    """Returns the workflow or the stage a directory stands for: it may have underscores for hyphens of the name."""
+    return directory.name.replace("_", "-")
+
+
 def _read(registry: Registry, path: Path, name: str | None = None) -> dict[str, Any]:
-    """Reads workflow.yaml or stage.yaml; name is the directory of the workflow, which its file repeats."""
+    """Reads workflow.yaml or stage.yaml; name is the one the directory of the workflow stands for, which its file repeats."""
     try:
         data: dict[str, Any] = yaml.load(path.read_text(encoding="utf-8"))
         problems = registry.release.schemas.check(data, path.stem)
@@ -30,7 +35,7 @@ def _read(registry: Registry, path: Path, name: str | None = None) -> dict[str, 
 
 
 def _workflow(registry: Registry, directory: Path) -> Mapping[str, Any]:
-    name = directory.name
+    name = name_of(directory)
     data = _read(registry, directory / "workflow.yaml", name)
     settings = {f"workflows.{name}.settings.{key}": setting for key, setting in data.get("settings", {}).items()}
     for key, declared in data.get("inputs", {}).items():
@@ -43,7 +48,7 @@ def _stage(registry: Registry, config: Mapping[str, Any], workflow: Owner, direc
     data = _read(registry, directory / "stage.yaml")
     changes = section(config, workflow.id)
     try:
-        own = [place["id"] for place in places(workflow.data, changes) if stage_of(place) == directory.name]
+        own = [place["id"] for place in places(workflow.data, changes) if stage_of(place) == name_of(directory)]
     except Refusal:   # негодный workflow.yaml называет сам workflow
         own = []
     found = [(place, step) for place in own for step in steps(data, changes, place)]
@@ -53,7 +58,19 @@ def _stage(registry: Registry, config: Mapping[str, Any], workflow: Owner, direc
 
 
 def _taken(path: Path, workflow: str) -> Mapping[str, Any]:
-    raise Refusal(INVALID, f"{path}: {msg('stage_taken', path.parent.name, workflow, workflow)}")
+    raise Refusal(INVALID, f"{path}: {msg('stage_taken', name_of(path.parent), workflow, workflow)}")
+
+
+def _twice(path: Path, other: Path) -> Mapping[str, Any]:
+    raise Refusal(INVALID, f"{path}: {msg('name_twice', name_of(path.parent), other)}")
+
+
+def _files(*bases: Path, file: str) -> dict[str, list[Path]]:
+    """Returns files <directory>/<file> of the bases by the name each directory stands for."""
+    found: dict[str, list[Path]] = {}
+    for path in (path for base in bases for path in sorted(base.glob(f"*/{file}"))):
+        found.setdefault(name_of(path.parent), []).append(path)
+    return found
 
 
 def owners(registry: Registry, config: Mapping[str, Any]) -> Iterator[Owner]:
@@ -62,14 +79,22 @@ def owners(registry: Registry, config: Mapping[str, Any]) -> Iterator[Owner]:
     A workflow of the project replaces the built-in one with its stages. Without such a copy the project adds stages
     of its own next to the built-in ones."""
     project = registry.project_dir / "workflows"
-    found = {path.parent.name: path.parent for base in (registry.release.dir / "workflows", project)
-             for path in sorted(base.glob("*/workflow.yaml"))}
-    for name, directory in found.items():
-        workflow = Owner(name, "workflow", directory, partial(_workflow, registry, directory))
+    found = {**_files(registry.release.dir / "workflows", file="workflow.yaml"), **_files(project, file="workflow.yaml")}
+    for name, [file, *same] in found.items():
+        workflow = Owner(name, "workflow", file.parent,
+                         partial(_twice, same[0], file) if same else partial(_workflow, registry, file.parent))
         yield workflow
-        stages = {path.parent.name: path for path in sorted(directory.glob("stages/*/stage.yaml"))}
-        added = {path.parent.name: path for path in sorted((project / name).glob("stages/*/stage.yaml"))}
-        for stage, path in {**stages, **added}.items():
-            declare = partial(_taken, path, name) if stages.get(stage, path) != path else \
-                partial(_stage, registry, config, workflow, path.parent)
+        own = _files(file.parent / "stages", file="stage.yaml")
+        beside = [path / "stages" for path in sorted(project.glob("*"))
+                  if name_of(path) == name and not (path / "workflow.yaml").is_file()]
+        added = _files(*beside, file="stage.yaml")
+        for stage in {**own, **added}:
+            path, *others = [*own.get(stage, []), *added.get(stage, [])]
+            if not others:
+                declare = partial(_stage, registry, config, workflow, path.parent)
+            elif path.is_relative_to(project):
+                declare = partial(_twice, others[0], path)
+            else:
+                path = others[0]
+                declare = partial(_taken, path, name)
             yield Owner(f"{name}.{stage}", "stage", path.parent, declare, parent=workflow)

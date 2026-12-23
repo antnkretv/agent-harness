@@ -46,13 +46,10 @@ def read(path: Path) -> dict:
 
 MODULES = {path.parent.name: read(path) for path in SRC.glob("modules/*/module.json")}
 EXTENSIONS = {path.parent.name: read(path) for path in SRC.glob("modules/*/extensions/*/extension.json")}
-WORKFLOWS = {path.parent.name: read(path) for path in SRC.glob("workflows/*/workflow.yaml")}
-STAGES = {f"{path.parents[2].name}.{path.parent.name}": read(path) for path in SRC.glob("workflows/*/stages/*/stage.yaml")}
-
-
-# Shared code of a workflow, a package of the top level named after it.
-WORKFLOW_PACKAGES = {name.replace("-", "_") for name in WORKFLOWS
-                     if (SRC / "workflows" / name / name.replace("-", "_")).is_dir()}
+WORKFLOWS = {read(path)["name"]: read(path) for path in SRC.glob("workflows/*/workflow.yaml")}
+# Directories with code are packages, so a hyphen of a name is an underscore there.
+STAGES = {f"{path.parents[2].name}.{path.parent.name}".replace("_", "-"): read(path)
+          for path in SRC.glob("workflows/*/stages/*/stage.yaml")}
 
 
 def upper_names() -> set[str]:
@@ -176,7 +173,7 @@ def foreign(text: str, own: str) -> set[str]:
 @pytest.mark.parametrize("owner", sorted([*WORKFLOWS, *STAGES]))
 def test_workflow_names_no_other_workflow_and_stage_no_other_stage(owner):
     workflow, _, stage = owner.partition(".")
-    directory = f"workflows/{workflow}/stages/{stage}" if stage else f"workflows/{workflow}"
+    directory = (f"workflows/{workflow}/stages/{stage}" if stage else f"workflows/{workflow}").replace("-", "_")
     found = {path.relative_to(SRC).as_posix(): names for path in files(directory)
              if (names := foreign(path.read_text(encoding="utf-8"), owner))}
     assert not found
@@ -199,9 +196,12 @@ def test_names_of_a_workflow_and_a_stage_are_told_from_words(own, text, found):
 
 
 def imports(path: Path) -> Iterator[str]:
-    """Returns modules a file imports by absolute names; relative imports become absolute."""
+    """Returns modules a file imports by absolute names; relative imports become absolute.
+
+    A workflow moves to the project with its package, so its own files are only reached relatively: the directory is
+    <own> for a relative import and its path for an absolute one."""
     package = path.relative_to(SRC).parent.parts
-    package = package[2:] if package[:1] == ("workflows",) else package
+    package = ("<own>", *package[2:]) if package[:1] == ("workflows",) else package
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.Import):
             yield from (alias.name for alias in node.names)
@@ -217,14 +217,13 @@ def allowed_imports(path: Path) -> tuple[str, ...]:
         return ("core.",)
     if layer in PARTS:
         return ("core.", f"{layer}.")
-    own = f"{owner.replace('-', '_')}." if layer == "workflows" else f"{layer}.{owner}."
+    own = "<own>." if layer == "workflows" else f"{layer}.{owner}."
     return ("core.api.", *(f"{part}.api." for part in PARTS), own)
 
 
 def test_imports_go_down():
     layers = ("core", *PARTS, "modules", "workflows")
-    known = {*layers, *WORKFLOW_PACKAGES}
     wrong = [f"{path.relative_to(SRC).as_posix()}: {name}" for layer in layers for path in files(layer)
              if path.suffix == ".py" for name in imports(path)
-             if name.partition(".")[0] in known and not name.startswith(allowed_imports(path))]
+             if name.partition(".")[0] in layers and not name.startswith(allowed_imports(path))]
     assert not wrong

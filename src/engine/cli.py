@@ -154,6 +154,8 @@ def workflow_eject(invocation: Invocation) -> int:
     """Copies a workflow of the release into .ah/."""
     config = current.valid()
     workflow = _workflow(config.registry.built_in, invocation)
-    copy = copy_of(config, "workflow", workflow.dir, config.project.ah / "workflows" / workflow.id)
+    own = config.owners[workflow.id].dir   # копию в папке другого написания повторить нельзя
+    target = config.project.ah / "workflows" / workflow.id if own == workflow.dir else own
+    copy = copy_of(config, "workflow", workflow.dir, target)
     print_copied(config, copy)
     return 0

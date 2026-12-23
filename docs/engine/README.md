@@ -52,7 +52,7 @@
 
 ## Свой workflow
 
-Файл `.ah/workflows/<имя>/workflow.yaml` добавляет workflow, одноименный - заменяет встроенный вместе с этапами. Этапы лежат в `stages/`. `contracts/`, `prompts/`, `templates/`, `gates/`, `hooks/` и `doctor/` бывают у этапа и у workflow: у workflow - общие для этапов. Поля описывают [workflow.schema.json](../../src/engine/schemas/workflow.schema.json) и [stage.schema.json](../../src/engine/schemas/stage.schema.json).
+Файл `.ah/workflows/<имя>/workflow.yaml` добавляет workflow, одноименный - заменяет встроенный вместе с этапами. Этапы лежат в `stages/`. `contracts/`, `prompts/`, `templates/`, `gates/`, `hooks/` и `doctor/` бывают у этапа и у workflow: у workflow - общие для этапов. Каталог workflow и этапа - его имя, дефис можно заменить подчеркиванием; два каталога одного имени - отказ. Код импортирует соседей относительно: `from ..words import WORD`. Поля описывают [workflow.schema.json](../../src/engine/schemas/workflow.schema.json) и [stage.schema.json](../../src/engine/schemas/stage.schema.json).
 
 - Владелец текста, гейта или события этапа - `<workflow>.<этап>`, общего - `<workflow>`.
 - Метка - id места: гейт с `on: [<место>]` в разделе `checks` идет на его шагах с `checks` в приемке, `<место>.<шаг>` - на одном, без `on` - на итоговом.

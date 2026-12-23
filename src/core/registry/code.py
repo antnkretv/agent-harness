@@ -1,8 +1,10 @@
-"""Import of owner code: parts and modules by name, other owners by file path."""
+"""Import of owner code: parts and modules by name, other owners from a package the loader makes of their directory."""
 
 import importlib
 import importlib.util
+import re
 import sys
+from importlib.machinery import ModuleSpec
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -11,12 +13,13 @@ from .declarations import Extension, Owner
 from ..messages import msg
 
 
-def _by_path(name: str, file: Path, package: Path | None = None) -> ModuleType:
+def package(extension: Extension) -> ModuleType:
+    """Imports the package of a built-in extension without its directory in sys.path."""
+    name, file = extension.package, extension.code / "__init__.py"
     loaded = sys.modules.get(name)
     if loaded is not None and loaded.__file__ == str(file):
         return loaded
-    spec = importlib.util.spec_from_file_location(
-        name, file, submodule_search_locations=[str(package)] if package else None)
+    spec = importlib.util.spec_from_file_location(name, file, submodule_search_locations=[str(extension.code)])
     if spec is None or spec.loader is None:
         raise ImportError(msg("not_python", file))
     module = importlib.util.module_from_spec(spec)
@@ -29,17 +32,30 @@ def _by_path(name: str, file: Path, package: Path | None = None) -> ModuleType:
     return module
 
 
-def package(extension: Extension) -> ModuleType:
-    """Imports the package of a built-in extension without its directory in sys.path."""
-    return _by_path(extension.package, extension.code / "__init__.py", extension.code)
+def _package(name: str, directory: Path) -> None:
+    """Makes a directory without __init__.py a package of this name, so its files import each other relatively."""
+    loaded = sys.modules.get(name)
+    if loaded is not None and list(loaded.__path__) == [str(directory)]:
+        return
+    for known in [known for known in sys.modules if known == name or known.startswith(f"{name}.")]:
+        del sys.modules[known]
+    spec = ModuleSpec(name, None, is_package=True)
+    spec.submodule_search_locations = [str(directory)]
+    sys.modules[name] = importlib.util.module_from_spec(spec)
 
 
-def _shared(owner: Owner) -> None:
-    """Imports the package an owner of a part keeps the code of its files in, so they find it by name."""
+def _root(owner: Owner) -> str:
+    """Returns the package of an owner; a piece lies in the package of its parent two directories deep."""
     root = owner.parent or owner
-    name = root.id.replace("-", "_")
-    if (root.dir / name / "__init__.py").is_file():
-        _by_path(name, root.dir / name / "__init__.py", root.dir / name)
+    name = f"_ah_{root.kind}_{re.sub(r'[.-]', '_', root.id)}"
+    _package(name, root.dir)
+    if owner is root:
+        return name
+    place = owner.dir.parts[-2:]
+    if owner.dir != root.dir.joinpath(*place):   # часть лежит в проекте, а ее владелец - в выпуске
+        importlib.import_module(f"{name}.{place[0]}")
+        _package(".".join((name, *place)), owner.dir)
+    return ".".join((name, *place))
 
 
 def file(owner: Owner, path: Path) -> ModuleType:
@@ -53,8 +69,7 @@ def file(owner: Owner, path: Path) -> ModuleType:
     if owner.kind in ("part", "module"):
         prefix = ("modules", owner.id) if owner.kind == "module" else (owner.id,)
         return importlib.import_module(".".join((*prefix, *path.relative_to(owner.dir).with_suffix("").parts)))
-    _shared(owner)
-    return _by_path(f"_ah_{owner.kind}_{owner.id}_{'_'.join(path.relative_to(owner.dir).with_suffix('').parts)}", path)
+    return importlib.import_module(".".join((_root(owner), *path.relative_to(owner.dir).with_suffix("").parts)))
 
 
 def function(owner: Owner, directory: str, name: str, attribute: str) -> Any:

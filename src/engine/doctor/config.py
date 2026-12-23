@@ -8,6 +8,7 @@ from core.install.checks import finding
 
 from ..checks import problems
 from ..messages import msg
+from ..owners import name_of
 from ..places import workflows
 
 
@@ -19,7 +20,7 @@ def check(config: Config) -> Iterator[Finding]:
     yield from (finding("engine/config", msg("workflow_section_unknown", f"workflows.{name}"))
                 for name in config.values.at(("workflows",)) or {} if name not in known)
     for path in sorted((config.project.ah / "workflows").glob("*/stages/*/stage.yaml")):
-        name = path.parents[2].name
+        name = name_of(path.parents[2])
         if name not in known:
             yield finding("engine/config", msg("workflow_section_unknown", name),
                           path=path.relative_to(config.project.root).as_posix())

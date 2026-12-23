@@ -30,7 +30,7 @@ only-include = ["src", "hatch_build.py", "README.md"]
 python_version = "3.11"
 strict = true
 files = ["src"]
-mypy_path = "src:src/workflows/issue-dev"
+mypy_path = "src"
 explicit_package_bases = true
 
 [tool.pytest.ini_options]

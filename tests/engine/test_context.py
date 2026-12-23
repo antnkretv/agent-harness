@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import shutil
 import textwrap
 
 import pytest
@@ -185,6 +186,51 @@ def test_own_stage_with_the_name_of_a_built_in_one_is_refused(project):
     [line] = [line for line in project.ah("doctor").lines() if "core/config" in line]
     assert stage in line and "eject" in line
     assert project.ah("workflow", "run", source.name).refused(2)
+
+
+FOUND = """\
+from {root}words import WORD
+
+
+def check():
+    yield {{"ruleId": "t/found", "message": {{"text": f"{where} {{WORD}}"}}}}
+"""
+
+
+def found(project):
+    """Words the doctor checks of FOUND say: their owner and the text of the code they import."""
+    return {line.partition("t/found: ")[2] for line in project.ah("doctor").lines() if "t/found" in line}
+
+
+@pytest.mark.parametrize("workflow, stage", [("t-own", "first-one"), ("t_own", "first_one")])
+def test_directory_with_underscores_stands_for_a_name_with_hyphens(project, workflow, stage):
+    base = f".ah/workflows/{workflow}"
+    project.write(f"{base}/workflow.yaml", json.dumps({"name": "t-own", "version": 1, "stages": [{"id": "first-one"}]}))
+    project.write(f"{base}/words.py", "WORD = 'shared'\n")
+    project.write(f"{base}/doctor/own.py", FOUND.format(root="..", where="workflow"))
+    project.write(f"{base}/stages/{stage}/stage.yaml", json.dumps({"description": "First", "steps": echo("a")}))
+    project.write(f"{base}/stages/{stage}/doctor/own.py", FOUND.format(root="....", where="stage"))
+    assert project.ah("workflow", "show", "t-own").lines()[0] == "- first-one"
+    assert not project.ah("doctor").findings() & {"core/config", "engine/config"}
+    assert found(project) == {"workflow shared", "stage shared"}
+
+
+def test_own_stage_next_to_the_built_in_ones_uses_the_code_of_the_workflow(project):
+    source, _ = built_in(project)
+    (source / "words.py").write_text("WORD = 'built-in'\n", encoding="utf-8")
+    own_stage(project, source.name, "own-stage")
+    project.write(f".ah/workflows/{source.name}/stages/own-stage/doctor/own.py", FOUND.format(root="....", where="stage"))
+    assert found(project) == {"stage built-in"}
+
+
+@pytest.mark.parametrize("directory", ["", "stages/first-one"])
+def test_two_directories_of_one_name_are_finding(project, directory):
+    project.workflow("t-own", {"first-one": echo("a")})
+    files = project.root / ".ah" / "workflows" / "t-own" / directory
+    shutil.copytree(files, files.with_name(files.name.replace("-", "_")))
+    [line] = [line for line in project.ah("doctor").lines() if "core/config" in line]
+    assert str(files) in line and files.name.replace("-", "_") in line
+    assert project.ah("workflow", "run", "t-own").refused(2)
 
 
 def test_stage_of_no_workflow_is_finding(project):

@@ -4,5 +4,5 @@ from pathlib import Path
 
 from core.api.messages import reader
 
-msg = reader(Path(__file__).parents[1])
+msg = reader(Path(__file__).parent)
 """Returns the text of a key of the workflow with its values."""

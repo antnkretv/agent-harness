@@ -9,7 +9,7 @@ import pytest
 
 from core.api import config
 from tests.conftest import KIT, SRC
-from tests.core.test_boundaries import WORKFLOW_PACKAGES, imports
+from tests.core.test_boundaries import imports
 
 SPEC = Path(__file__).resolve().parents[1] / "docs" / "maintainers" / "spec"
 
@@ -58,6 +58,6 @@ def test_cached_release_with_declaration_outside_schema_cannot_run(project, kit,
 
 
 def test_third_party_library_is_imported_only_by_its_wrapper():
-    known = {"core", *KIT["parts"], "modules", *WORKFLOW_PACKAGES, *sys.stdlib_module_names}
+    known = {"core", *KIT["parts"], "modules", "<own>", *sys.stdlib_module_names}
     assert {path.relative_to(SRC).as_posix() for path in SRC.rglob("*.py") for name in imports(path)
             if name.partition(".")[0] not in known} == {"core/lib/yaml.py"}

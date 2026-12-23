@@ -146,7 +146,7 @@ notify:
   engine/run.blocked: [change-comment]
 ```
 
-Вход в `src/workflows/issue-dev/workflow.yaml`:
+Вход в `src/workflows/issue_dev/workflow.yaml`:
 
 ```yaml
 inputs:
@@ -187,14 +187,15 @@ engine.api.workflows.start("issue-dev", inputs, stage="review", source="ci:123",
 Три уровня. **Workflow** - самодостаточный процесс с версией, входами и выходами, знает свои этапы и их порядок. **Этап** - его часть со своими входами, выходами и шагами, не знает ни соседей, ни порядка. **Шаг** - атомарное действие. Движок исполняет все три и ни одного имени workflow или этапа не знает.
 
 ```text
-src/workflows/issue-dev/
+src/workflows/issue_dev/  # имя workflow - issue-dev, в каталоге дефис - подчеркивание
 ├── workflow.yaml        # версия, входы, выходы, настройки, общие гейты, порядок этапов
 ├── gates/               # гейты нескольких этапов: requirements_traced.py и другие
 ├── prompts/             # промпты нескольких этапов: reuse.md, self-check.md и другие
 ├── templates/           # summary.md - итог сессии человеку
 ├── doctor/tests.py      # проверка видов тестирования
+├── types.py             # типы
+├── messages.py          # msg() над messages.env
 ├── messages.env         # тексты для людей
-├── issue_dev/           # общий код: types.py, messages.py
 └── stages/
     └── review/
         ├── stage.yaml   # входы, выходы, свои гейты, события, шаги

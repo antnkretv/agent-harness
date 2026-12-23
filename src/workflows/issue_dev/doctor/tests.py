@@ -5,8 +5,9 @@ from pathlib import PurePosixPath
 
 from core.api import Finding, config, context, data, process
 from core.api.types import DataError
-from issue_dev.messages import msg
-from issue_dev.types import AgentKind, RunKind, Scenario, TestKind
+
+from ..messages import msg
+from ..types import AgentKind, RunKind, Scenario, TestKind
 
 _SETTING = "workflows.issue-dev.settings.tests"
 

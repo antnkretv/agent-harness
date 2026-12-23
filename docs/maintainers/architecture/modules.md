@@ -271,12 +271,12 @@ agent-harness/                     ветка v2
       doctor/                      проверки doctor движка
       commands.json  events.json  hooks.json  messages.env   объявления движка
     workflows/
-      <workflow>/
+      <workflow>/                  дефис в имени - подчеркивание, у этапа так же
         workflow.yaml              версия, входы, выходы, настройки, порядок этапов
+        types.py  messages.py  messages.env   общий код и тексты, если есть
         gates/  hooks/  prompts/   общее для этапов: issue-dev/requirements-traced, промпты упрощения
         doctor/                    проверки doctor workflow, если есть
         templates/                 тексты workflow: итоговый отчет, заметка о выпуске
-        <workflow>/                общий код, подпакет Python; дефис в имени - подчеркивание
         stages/
           <stage>/
             stage.yaml             входы, выходы, гейты, события и шаги этапа
@@ -326,7 +326,7 @@ agent-harness/                     ветка v2
 
 ### Типы и язык исходника
 
-- Типы пакета лежат в `types.py` в его корне: `core/api/types.py`, `engine/api/types.py`, `modules/<m>/types.py`, `workflows/<w>/<w>/types.py`, `modules/<m>/extensions/<e>/<m>_<e>/types.py`. В нем `TypedDict`, `Literal`, `Protocol` и исключения, функции - в модулях пакета.
+- Типы пакета лежат в `types.py` в его корне: `core/api/types.py`, `engine/api/types.py`, `modules/<m>/types.py`, `workflows/<w>/types.py`, `modules/<m>/extensions/<e>/<m>_<e>/types.py`. В нем `TypedDict`, `Literal`, `Protocol` и исключения, функции - в модулях пакета.
 - Общие типы объявлены один раз: действий, находок и гейтов - в `core/api/types.py`, запуска, событий и хуков - в `engine/api/types.py`.
 - Свой код типизирован в `.py`, `core/api/` и `engine/api/` помечены `py.typed`. Файлов `.pyi` в `src/` нет: типы сторонней библиотеки дает пакет `types-*` из группы `dev` в `pyproject.toml`.
 - Тексты исключений, находок и вывода команд лежат в реестре `messages.env` владельца кода, форма - в [соглашениях](../spec/CONVENTIONS.md#реестр-сообщений).
@@ -369,8 +369,8 @@ ah                                     лаунчер в PATH, его стави
 | --- | --- | --- |
 | Контракт шага: цель, входные данные, форма отчета | этап | `src/workflows/<workflow>/stages/<этап>/contracts/<шаг>.md` |
 | Общая часть контракта: вход в workflow, сдача отчета, вопрос человеку, сообщение о доработке и о блокировке | движок | `src/engine/prompts/`, схема отчета - `src/engine/schemas/` |
-| Промпты проверяющих | этап, общие - workflow | `src/workflows/issue-dev/stages/review/prompts/`, `src/workflows/issue-dev/prompts/` |
-| Вердикт ревью, итоговый отчет | этап, workflow | `src/workflows/issue-dev/stages/review/templates/`, `src/workflows/issue-dev/templates/` |
+| Промпты проверяющих | этап, общие - workflow | `src/workflows/issue_dev/stages/review/prompts/`, `src/workflows/issue_dev/prompts/` |
+| Вердикт ревью, итоговый отчет | этап, workflow | `src/workflows/issue_dev/stages/review/templates/`, `src/workflows/issue_dev/templates/` |
 | Шаблоны сообщения коммита, тела PR и закрытия PR без мержа; имя ветки и заголовок коммита - строки настроек `git.branch-name` и `git.commit-title` | модуль `git`, путь шаблона - его настройка | `src/modules/git/templates/`: `commit-message.md`, `change-body.md`, `close-change.md` |
 | Текст заметки о выпуске | тот, кто объявил событие | `src/workflows/release/templates/notes.md` |
 | Процедуры `plan` и `implement` | расширение `methodology.*` | `src/modules/methodology/extensions/speckit/` |
@@ -387,7 +387,7 @@ ah                                     лаунчер в PATH, его стави
 - У текста есть имя `<владелец>/<имя>`, как у гейта: `issue-dev.implement/implement`, `git/commit-message`, `issue-dev.review/code`. Имя ветки, заголовок коммита и пути шаблонов `git/commit-message`, `git/change-body` и `git/close-change` - настройки модуля `git`: умолчание объявляет модуль, проект меняет строку в конфиге или текст файлом.
 - Умолчания `git` - Conventional Commits и Conventional Branch: заголовок `${Type}(${Scope})${Breaking}: ${IssueKey} ${Summary}`, ветка `${Flow}/${IssueKeyLower}-${Slug}`, ветки выпуска `release/${Version}`, `hotfix/${Version}` и `back-merge/${Tag}` (gitflow). Списки типов и flow - тоже настройки. Ветку и заголовок разбирает одно действие `git.parse-ref` по шаблону из настроек, его зовут этап `start` и гейт `git/commit-format`. Гейт сверяет коммиты PR не от `git.commit` на этапе `ready` и в `ah cicd check`: заголовок, пределы длины и трейлеры шаблона `git/commit-message`, в том числе `Task-Branch` своей ветки.
 - Промпт процедуры методологии не заменяет контракт шага: агент получает контракт `issue-dev.implement/procedure` и промпт процедуры вместе.
-- Файл проекта с тем же именем заменяет текст комплекта: `.ah/prompts/issue-dev.review/code.md` заменяет `src/workflows/issue-dev/stages/review/prompts/code.md`.
+- Файл проекта с тем же именем заменяет текст комплекта: `.ah/prompts/issue-dev.review/code.md` заменяет `src/workflows/issue_dev/stages/review/prompts/code.md`.
 - Порядок поиска: проект, подключенное расширение, владелец текста.
 - `ah eject prompt issue-dev.review/code` копирует текст комплекта в проект.
 

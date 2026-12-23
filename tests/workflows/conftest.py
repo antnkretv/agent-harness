@@ -45,7 +45,8 @@ class Workflow:
         found = set()
         for stage, step in self.steps():
             if "report" in step:
-                contract = self.directory / "stages" / stage / "contracts" / f"{step['report'].rpartition('/')[2]}.md"
+                contract = self.directory / "stages" / stage.replace("-", "_") / "contracts" / \
+                    f"{step['report'].rpartition('/')[2]}.md"
                 named = re.findall(r"^- `([a-z-]+)`", contract.read_text(encoding="utf-8"), re.MULTILINE)
                 found |= {f"{stage}.{step['id']}.{name}" for name in names if name in step["with"] and name not in named}
         return found
@@ -71,6 +72,7 @@ def workflow(request: pytest.FixtureRequest, project: Project) -> Workflow:
     name = request.path.parent.name
     directory = SRC / "workflows" / name
     data = yaml.load((directory / "workflow.yaml").read_text(encoding="utf-8"))
-    stages = {path.parent.name: yaml.load(path.read_text(encoding="utf-8")) for path in directory.glob("stages/*/stage.yaml")}
+    stages = {path.parent.name.replace("_", "-"): yaml.load(path.read_text(encoding="utf-8"))
+              for path in directory.glob("stages/*/stage.yaml")}
     lines = [line for line in project.ah("doctor").lines() if f"/workflows/{name}/" in line]
     return Workflow(directory, data, {place["id"]: place for place in data["stages"]}, stages, lines)

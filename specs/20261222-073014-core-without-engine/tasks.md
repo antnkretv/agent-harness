@@ -115,20 +115,20 @@
 - [X] T063 ⭐ (M) [US8] `tests/engine/test_hooks.py`: на шаге с процедурой `stop` не продолжает сессию, сообщение человека не становится `engine/human.reply`, заход не считается; `tests/engine/test_gates.py`: гейты шага с процедурой получают отчет и дифф, файлы методологии не разбирают [FR-044]
 - [X] T064 ⭐ (M) [US8] `tests/engine/{test_config,test_declarations}.py`: раздел `stages`, места `before` и `after`, `enabled: false` в проекте и в личном слое, у обязательного места, метки места и `<место>.<шаг>`, владелец-этап, свой этап проекта без копии и с занятым именем, расхождение версий копии; `eject` переносит этапы [FR-047] [FR-049]
 - [X] T065 ⭐ (M) [US8] `tests/core/test_boundaries.py`: имена workflow и этапов берутся из каталогов. Запрещены имя workflow и `<workflow>.<этап>` в `src/engine/`, id другого workflow в файлах `src/workflows/<w>/`, id другого этапа и `.stages` в `stages/<s>/`. Имя - id перед `/` или значение `workflow` в `with`; свое имя разрешено. Случаи правила - рядом с нынешними, список запрещенных слов движка обновить: `develop`, `deploy` и `review` больше не workflow [FR-037]
-- [X] T066 (M) [US8] `tests/workflows/develop/` - в `tests/workflows/issue-dev/`: `test_doctor.py` читает `workflows.issue-dev.settings.tests` и id `issue-dev/tests`, `test_workflow.py` проверяет этапы, `optional`, пределы и передачу данных. Новые `tests/workflows/{release,diagnose,reply}/test_workflow.py`: файлы проходят схемы, `with` совпадает со входами этапа, выражения читают объявленное [FR-036] [FR-045] [FR-046]
+- [X] T066 (M) [US8] `tests/workflows/develop/` - в `tests/workflows/issue_dev/`: `test_doctor.py` читает `workflows.issue-dev.settings.tests` и id `issue-dev/tests`, `test_workflow.py` проверяет этапы, `optional`, пределы и передачу данных. Новые `tests/workflows/{release,diagnose,reply}/test_workflow.py`: файлы проходят схемы, `with` совпадает со входами этапа, выражения читают объявленное [FR-036] [FR-045] [FR-046]
 - [X] T067 (S) [US8] `tests/test_kit.py` и новый `tests/modules/cicd/test_types.py`: пути `workflows/*/stages/*/`, строки `triggers` с `stage`, `skip` и `on: event` [FR-042] [FR-045]
 
 ### Код и объявления
 
 - [X] T068 ⭐ (L) [US8] `src/engine/schemas/{workflow,stage,config}.schema.json` из `plan.md`; в `src/engine/schemas/extension.schema.json` у процедуры остается только `prompt`; в `src/modules/methodology/types.py` уходит `StepsProcedure` [FR-036] [FR-044] [FR-049]
 - [X] T069 ⭐ (L) [US8] `src/engine/owners.py`: владелец-workflow и владельцы-этапы, свои этапы проекта, метки мест и `<место>.<шаг>`, приемка вставленных мест и шагов; проверка файлов, которой нет в схеме, - в `src/engine/doctor/config.py` [FR-036] [FR-038] [FR-049]
-- [X] T070 ⭐ (M) [US8] `src/core/registry/code.py`: общий код workflow - подпакет `<workflow>` с подчеркиванием, грузится раньше его гейтов и проверок; `mypy_path` в `pyproject.toml` получает `src/workflows/issue-dev`; поиск текста и промпта проверяющего - у этапа, затем у workflow - в `src/core/context/texts.py` [FR-036]
+- [X] T070 ⭐ (M) [US8] `src/core/registry/code.py`: общий код workflow - в корне его каталога, загрузчик делает каталог пакетом, импорты относительные; поиск текста и промпта проверяющего - у этапа, затем у workflow - в `src/core/context/texts.py` [FR-036]
 - [X] T071 (S) [US8] Имя встроенного этапа в `.ah/workflows/<w>/stages/` без копии - отказ, разные версии копии и встроенного - находка: `src/engine/doctor/` [FR-047] [FR-049]
 - [X] T072 (S) [US8] `src/engine/cli.py`: `ah workflow show` печатает порядок и этапы с источником каждого файла, `run` сверяет `--stage` и `--skip` с местами [FR-040] [FR-042]
 
 ### Workflow
 
-- [X] T073 ⭐ (L) [US8] `src/workflows/issue-dev/`: `workflow.yaml` из `plan.md`, 10 этапов, контракты шагов по новым id. Контракты `plan/procedure` и `implement/procedure` задают вход, отчет и запрет git на запись, имен методологий, ее шагов и файлов в них нет; поле `registry` уходит из всех контрактов. Каталоги `develop`, `accept`, `plan` и `review` удаляются вместе с записью плана в задачу [FR-036] [FR-039] [FR-043] [FR-044]
+- [X] T073 ⭐ (L) [US8] `src/workflows/issue_dev/`: `workflow.yaml` из `plan.md`, 10 этапов, контракты шагов по новым id. Контракты `plan/procedure` и `implement/procedure` задают вход, отчет и запрет git на запись, имен методологий, ее шагов и файлов в них нет; поле `registry` уходит из всех контрактов. Каталоги `develop`, `accept`, `plan` и `review` удаляются вместе с записью плана в задачу [FR-036] [FR-039] [FR-043] [FR-044]
 - [X] T074 ⭐ (M) [US8] `src/workflows/release/` с этапами `cut`, `prerelease`, `checks`, `merge`, `deploy`, `back-merge`, `finished`, `failed`; каталог `deploy` удаляется [FR-045] [FR-046]
 - [X] T075 (M) [US8] `src/workflows/diagnose/` и `src/workflows/reply/` из этапов [FR-036] [FR-045]
 - [X] T076 (M) [US8] `src/modules/cicd/`: в `types.py` у строки `triggers` поля `stage` и `skip` и вид `on: event` с полем `event`, в `module.json` общее действие `event`; шаблоны заданий в `extensions/*/files/` запускают этапы; текст события у `src/modules/notify/` без старых имен [FR-042] [FR-045]
@@ -153,7 +153,7 @@
 
 ### Workflow
 
-- [X] T085 ⭐ (L) [US8] `src/workflows/issue-dev/`: `task` и `plan-text`, свое чтение задачи в `review` и `verify`, возврат в `start`, `advice` в `ready`, одобренная голова в `finish`, контракты; `issue` у `Change` в `src/modules/git/types.py` [FR-050] [FR-053] [FR-054] [FR-055] [FR-056]
+- [X] T085 ⭐ (L) [US8] `src/workflows/issue_dev/`: `task` и `plan-text`, свое чтение задачи в `review` и `verify`, возврат в `start`, `advice` в `ready`, одобренная голова в `finish`, контракты; `issue` у `Change` в `src/modules/git/types.py` [FR-050] [FR-053] [FR-054] [FR-055] [FR-056]
 - [X] T086 (M) [US8] `src/workflows/release/`: причина падения из места, `expects`, переменные `AH_VERSION`, `AH_REF`, `AH_MODE`; `src/workflows/{diagnose,reply}/`: первый разбор, числовые входы [FR-046] [FR-051] [FR-057]
 - [X] T087 (S) [US8] Входы из события хостинга: `src/modules/cicd/types.py`, `docs/maintainers/adr/0015-project-ci.md` [FR-055]
 
