@@ -11,8 +11,8 @@ from urllib.parse import unquote, urlsplit
 
 from ..api.gates import NOT_STARTED
 from ..api.types import Finding, GateFormat, GateResult, Location, Region
+from ..lib.process import TAIL
 from ..messages import msg
-from ..process import TAIL
 
 
 def parse(gate: str, format: GateFormat, output: str, exit_code: int, pattern: str | None, *,

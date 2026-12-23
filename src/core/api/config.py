@@ -4,8 +4,8 @@ from collections.abc import Mapping
 from typing import Any
 
 from .types import ConfigError, InstallMode, SecretMissing, Sourced
+from ..lib.refusal import raised_as
 from ..messages import msg
-from ..refusal import raised_as
 
 # Пакеты ядра импортируют core.api.types, поэтому функции core.api импортируют их при вызове.
 

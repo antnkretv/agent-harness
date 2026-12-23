@@ -11,8 +11,8 @@ from typing import Any
 
 from ..config import machine
 from ..lib.json_schema import Schemas, describe
+from ..lib.refusal import INVALID, Refusal, damaged
 from ..messages import msg
-from ..refusal import INVALID, Refusal, damaged
 
 _ALL_MODES = ["local", "project"]
 _NAME = r"[a-z][a-z0-9-]*"
@@ -153,9 +153,9 @@ class Release:
     def _check_commands(self, file: str, directory: Path, commands: Iterable[str]) -> None:
         """Refuses a command without its file and a file without its command; a name with _ in front is not a command."""
         declared = {command_file(directory.name, command) for command in commands}
-        found = {f"cli/{path.name}" for path in directory.glob("cli/[!_]*.py")}
+        found = {path.relative_to(directory).as_posix() for path in directory.glob("commands/**/[!_]*.py")}
         missing = [(directory / path).relative_to(self.dir).as_posix() for path in sorted(declared - found)]
-        missing += [f"commands.{Path(path).stem}" for path in sorted(found - declared)]
+        missing += [path.removesuffix(".py").replace("/", ".", 1).replace("/", " ") for path in sorted(found - declared)]
         if missing:
             raise damaged(self.dir, file, msg("file_missing", missing[0]))
 
@@ -235,8 +235,8 @@ class Registry:
         without a checks entry, and config - settings by their path <section>.<owner>.<...>."""
         found = {}
         for part in self.release.parts.values():
-            if (part.dir / "owners.py").is_file():
-                owners = importlib.import_module(f"{part.id}.owners").owners(self, config)
+            if (part.dir / "definition" / "owners.py").is_file():
+                owners = importlib.import_module(f"{part.id}.definition.owners").owners(self, config)
                 found.update({owner.id: owner for owner in owners})
         return found
 
@@ -247,11 +247,11 @@ class Registry:
 
 
 def command_file(owner: str, command: str) -> str:
-    """Returns the file of a command in the directory of its owner, a part or a module: cli/<command>.py.
+    """Returns the file of a command in the directory of its owner, a part or a module: a directory per word, the last word is the file.
 
-    The first word names the owner and is not repeated in the file name; commands of the core have no such word."""
-    name = command if owner == "core" else command.partition(" ")[2]
-    return f"cli/{re.sub('[ -]', '_', name)}.py"
+    The first word names the owner and is not repeated in the path; commands of the core have no such word."""
+    words = command if owner == "core" else command.partition(" ")[2]
+    return f"commands/{words.replace(' ', '/').replace('-', '_')}.py"
 
 
 @lru_cache(maxsize=1)

@@ -7,7 +7,7 @@ import typing
 import pytest
 
 from engine.api import types as api_types
-from engine.expressions import FUNCTIONS
+from engine.definition.expressions import FUNCTIONS
 from tests.conftest import SRC, commands
 
 COMMANDS = commands("engine")

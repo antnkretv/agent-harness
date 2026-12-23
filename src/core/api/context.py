@@ -4,8 +4,8 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from .types import ApiError, ConfigError, TemplateMissing
+from ..lib.refusal import raised_as
 from ..messages import msg
-from ..refusal import raised_as
 
 
 # вместе с незакоммиченными и неотслеживаемыми

@@ -18,8 +18,8 @@ from ..config import machine
 from ..config.project import Project, read_lock
 from ..lib import yaml
 from ..lib.json_schema import Schemas, describe
+from ..lib.refusal import INVALID, UNAVAILABLE, Refusal, damaged
 from ..messages import msg
-from ..refusal import INVALID, UNAVAILABLE, Refusal, damaged
 
 _SUM_FILE = "agent-harness.sha256"
 _VERSION = r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?"

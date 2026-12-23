@@ -11,11 +11,10 @@ from typing import Any
 from ..api.protocol import PROTOCOL
 from ..api.types import ActionContext, ActionResult, ApiError
 from ..config.effective import Config
-from ..journal.mask import mask, mask_json
+from ..lib.mask import mask, mask_json
+from ..lib.process import CALLER_ENV, TAIL, execute
+from ..lib.refusal import Refusal
 from ..messages import msg
-from ..names import CALLER_ENV
-from ..process import TAIL, execute
-from ..refusal import Refusal
 from . import code
 from .declarations import Extension, Module, Owner
 from .typecheck import named, problem, short

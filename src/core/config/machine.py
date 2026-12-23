@@ -20,6 +20,11 @@ def cache() -> Path:
     return Path.home() / ".cache" / "agent-harness"
 
 
+def tools() -> Path:
+    """Returns the directory with cached tools."""
+    return cache() / "tools"
+
+
 def config_file() -> Path:
     """Returns the machine config."""
     return Path.home() / ".config" / "agent-harness" / "config.yaml"

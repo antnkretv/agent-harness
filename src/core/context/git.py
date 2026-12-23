@@ -4,8 +4,8 @@ import subprocess
 from pathlib import Path
 
 from ..config.effective import Config
+from ..lib.refusal import UNAVAILABLE, Refusal
 from ..messages import msg
-from ..refusal import UNAVAILABLE, Refusal
 
 
 def git(workdir: Path, *args: str) -> str | None:

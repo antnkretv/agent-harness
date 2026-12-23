@@ -7,8 +7,8 @@ from pathlib import Path
 
 from ..config.effective import Config
 from ..context.texts import KINDS, built_in
+from ..lib.refusal import INVALID, Refusal
 from ..messages import msg
-from ..refusal import INVALID, Refusal
 from ..registry.declarations import Owner
 
 

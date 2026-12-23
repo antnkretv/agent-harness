@@ -7,8 +7,8 @@ from pathlib import Path
 from typing import Any
 
 from ..lib import yaml
+from ..lib.refusal import INVALID, Refusal
 from ..messages import msg
-from ..refusal import INVALID, Refusal
 from . import current, machine
 from .effective import Config, Entry
 

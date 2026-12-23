@@ -13,7 +13,7 @@ def main() -> int:
     """Runs one ah command and returns its exit code."""
     args = sys.argv[1:]
     sys.path.insert(0, str(_OWN))
-    from core.refusal import UNAVAILABLE, Refusal
+    from core.lib.refusal import UNAVAILABLE, Refusal
 
     try:
         return _run(args)
@@ -36,14 +36,14 @@ def _run(args: list[str]) -> int:
     command = args[0] if args else ""
     runner = commands.get(command, {}).get("runner", "lock")
     if runner != "lock":
-        from core.cli.console.usage import parse
+        from core.cli.usage import parse
 
         if "--help" in args or "-h" in args:
             print(commands[command]["usage"])
             return 0
         invocation = parse(commands[command], args[1:])
         if runner == "launcher":
-            code: int = importlib.import_module(f"core.cli.{command}").run(invocation)
+            code: int = importlib.import_module(f"core.commands.{command}").run(invocation)
             return code
     if command in ("", "-h", "--help") and not pinned:
         return _hand_over(_OWN, args)
@@ -77,9 +77,9 @@ def _hand_over(release: Path, args: list[str]) -> int:
     """Runs the command by the code of a cached release in this process."""
     _forget_core()
     sys.path[:] = [str(release), *(path for path in sys.path if path != str(_OWN))]
-    from core import cli
+    from core.cli import dispatch
 
-    code: int = cli.main(args, lambda: _silent(args))
+    code: int = dispatch.main(args, lambda: _silent(args))
     return code
 
 

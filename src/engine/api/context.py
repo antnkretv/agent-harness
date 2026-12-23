@@ -1,7 +1,7 @@
 """Step context that the engine assembles for an agent task."""
 
 from core.api.types import ConfigError
-from core.refusal import raised_as
+from core.lib.refusal import raised_as
 
 from .types import StepContext
 

@@ -11,16 +11,15 @@ from typing import Any, NamedTuple
 from ..api.types import InstallMode, Sourced, ValueSource
 from ..lib import yaml
 from ..lib.json_schema import describe, member_schemas
+from ..lib.mask import HIDDEN
+from ..lib.refusal import INVALID, Refusal
 from ..messages import msg
-from ..refusal import INVALID, Refusal
 from ..registry.declarations import Extension, Module, Owner, Registry
 from ..registry.typecheck import problem, short
 from . import machine
 from .project import Project
 
 _Path = tuple[str, ...]
-
-HIDDEN = "***"
 
 
 class Layer(NamedTuple):

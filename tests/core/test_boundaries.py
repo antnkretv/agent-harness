@@ -33,7 +33,7 @@ ENGINE_WORDS = {
 # A string that is exactly a name would look up a module, so each one is listed with its file.
 CORE_STRINGS = {
     ("core/context/git.py", "git"),              # program
-    ("core/process.py", "tools"),                # cache directory
+    ("core/config/machine.py", "tools"),         # cache directory
     ("core/install/release.py", "linux"),        # platform
     ("core/schemas/kit.schema.json", "linux"),   # platform
     ("core/schemas/extension.schema.json", "tools"),  # section of an extension
@@ -254,24 +254,48 @@ def test_imports_go_down():
     assert not wrong
 
 
+def test_basic_tools_import_only_each_other_and_the_reader_of_texts():
+    wrong = [f"{path.name}: {name}" for path in files("core/lib") for name in imports(path)
+             if name.partition(".")[0] in ("core", *PARTS) and not f"{name}.".startswith(("core.lib.", "core.messages."))]
+    assert not wrong
+
+
 # The CLI of the core opens to modules through core.api.cli, which is a part of the CLI itself.
 CLI_DOOR = {"core/api/__init__.py", "core/api/cli.py"}
+COMMAND_LINE = {"cli", "commands"}
 
 
-def test_services_do_not_import_the_cli():
+def test_services_do_not_import_the_command_line():
     wrong = [f"{name}: {imported}" for path in SRC.glob("*/**/*.py") if (name := path.relative_to(SRC).as_posix()) not in CLI_DOOR
-             and "cli" not in path.relative_to(SRC).parts[:-1] for imported in imports(path) if "cli" in imported.split(".")]
+             and not COMMAND_LINE & set(path.relative_to(SRC).parts[:-1])
+             for imported in imports(path) if COMMAND_LINE & set(imported.split("."))]
     assert not wrong
 
 
 def test_nothing_imports_a_file_of_a_command():
-    commands = {".".join(path.relative_to(SRC).with_suffix("").parts) for path in SRC.rglob("cli/[!_]*.py")}
+    commands = {".".join(path.relative_to(SRC).with_suffix("").parts) for path in SRC.rglob("commands/**/[!_]*.py")}
     wrong = [f"{path.relative_to(SRC).as_posix()}: {name}" for path in SRC.rglob("*.py") for name in imports(path)
              if any(f"{name}.".startswith(f"{command}.") for command in commands)]
     assert commands and not wrong
 
 
-ADAPTER = "core/storage/database/"
+# What an owner keeps beside its directories: declarations, texts and types.
+OF_THE_OWNER = re.compile(r".+\.json|(workflow|stage)\.yaml|messages\.(env|py)|(__init__|types)\.py")
+
+
+def test_directory_holds_either_files_or_directories():
+    # A directory in commands/ is a word of a command, so it stands beside commands; the loader checks their names.
+    wrong = [path.relative_to(SRC).as_posix() for layer in ("core", *PARTS, "modules", "workflows")
+             for path in sorted((SRC / layer).rglob("*")) if path.is_file() and beside_directories(path)
+             and "commands" not in path.relative_to(SRC).parts[:-1] and not OF_THE_OWNER.fullmatch(path.name)]
+    assert not wrong
+
+
+def beside_directories(path: Path) -> bool:
+    return any(item.is_dir() and item.name != "__pycache__" for item in path.parent.iterdir())
+
+
+ADAPTER = "core/storage/database.py"
 SQL = re.compile(r"\b(SELECT\s.+\sFROM|INSERT\s(OR\s\w+\s)?INTO|UPDATE\s\w+\sSET|DELETE\sFROM|(CREATE|DROP|ALTER)\s(TABLE|INDEX|VIEW)|"
                  r"PRAGMA|BEGIN\sIMMEDIATE|VACUUM)\b", re.DOTALL)
 
@@ -290,13 +314,13 @@ def test_only_the_adapter_knows_the_database():
     wrong += [name for name, path in outside_the_adapter() if path.suffix == ".py"
               and any(imported.partition(".")[0] == "sqlite3" for imported in imports(path))]
     assert not wrong
-    assert SQL.search((SRC / ADAPTER / "storage.py").read_text(encoding="utf-8"))
+    assert SQL.search((SRC / ADAPTER).read_text(encoding="utf-8"))
 
 
 def test_storage_is_opened_by_services_only_and_its_adapter_is_chosen_once():
     found = {name: imported for name, path in outside_the_adapter() if path.suffix == ".py" for imported in imports(path)
              if imported.startswith("core.storage.") and not name.startswith("core/storage/")}
-    services = ("core/journal/", *(f"{part}/journal/" for part in PARTS))
+    services = ("core/install/sync_records.py", *(f"{part}/journal/" for part in PARTS))
     assert found and not {name for name in found if not name.startswith(services)}
     chosen = [name for name, path in outside_the_adapter() if path.suffix == ".py"
               and any(imported.startswith("core.storage.database.") for imported in imports(path))]

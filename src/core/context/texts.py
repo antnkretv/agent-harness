@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from ..config.effective import Config
-from ..refusal import INVALID, Refusal
+from ..lib.refusal import INVALID, Refusal
 from ..registry.declarations import Owner, Registry
 
 KINDS = {"prompt": ("prompts", ("contracts", "prompts")), "template": ("templates", ("templates",))}

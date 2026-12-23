@@ -6,8 +6,8 @@ from ..api.types import Finding
 from ..config.effective import Config
 from ..gates import gates
 from ..install.checks import finding, owners
+from ..lib.refusal import Refusal
 from ..messages import msg
-from ..refusal import Refusal
 
 NEEDS_VALID_CONFIG = False
 

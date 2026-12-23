@@ -5,7 +5,7 @@ from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any, Protocol
 
-from ..refusal import UNAVAILABLE, Refusal
+from ..lib.refusal import UNAVAILABLE, Refusal
 
 LOCK_WAIT = 30.0
 """Seconds a group waits for the groups of other processes."""

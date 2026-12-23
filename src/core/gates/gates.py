@@ -8,10 +8,10 @@ from typing import Any
 from ..api.types import ApiError, GateFormat, GateInput, GateResult
 from ..config.effective import Config
 from ..context import git, masks
-from ..journal.mask import mask
+from ..lib.mask import mask
+from ..lib.process import execute
+from ..lib.refusal import INVALID, Refusal
 from ..messages import msg
-from ..process import execute
-from ..refusal import INVALID, Refusal
 from ..registry import code
 from ..registry.calls import acting_as
 from ..registry.declarations import Owner

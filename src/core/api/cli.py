@@ -6,10 +6,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from .types import ActionFailure, ActionResult, ActionSuccess
+from ..lib.refusal import INVALID, NOT_CLEAN, UNAVAILABLE, Refusal
 from ..messages import msg
-from ..refusal import INVALID, NOT_CLEAN, UNAVAILABLE, Refusal
 
-# Команду исполняет файл cli/<команда>.py модуля: функция run получает Command, возвращает код выхода.
+# Команду исполняет файл commands/<команда>.py модуля: функция run получает Command, возвращает код выхода.
 # Отказ - исключение Refusal(код, текст): ядро печатает его одной строкой в stderr.
 
 __all__ = ["INVALID", "NOT_CLEAN", "UNAVAILABLE", "Command", "Refusal", "finish", "invoke", "parse", "sync", "write"]
@@ -26,7 +26,7 @@ class Command:
 # модуль со своей формой аргументов разбирает command.args сам
 def parse(command: Command) -> dict[str, Any]:
     """Parses the arguments by the usage string into values by name; a mismatch is a refusal."""
-    from ..cli.console import usage
+    from ..cli import usage
 
     return usage.parse({"usage": command.usage}, command.args).values
 
@@ -35,7 +35,7 @@ def parse(command: Command) -> dict[str, Any]:
 def invoke(action: str, input: Mapping[str, Any]) -> ActionSuccess[Any] | ActionFailure:
     """Executes an action of the module whose command is running."""
     from ..config import current
-    from ..journal.mask import mask_json
+    from ..lib.mask import mask_json
     from ..registry import calls
 
     config = current.valid()
@@ -58,7 +58,7 @@ def invoke(action: str, input: Mapping[str, Any]) -> ActionSuccess[Any] | Action
 # после правки конфига: команда, которая подключила расширение, сразу раскладывает его файлы
 def sync() -> int:
     """Does what ah sync does and returns its exit code."""
-    from ..cli.console.output import print_findings, warn
+    from ..cli.output import print_findings, warn
     from ..config import current
     from ..install.sync import sync
 
@@ -67,7 +67,7 @@ def sync() -> int:
 
 def write(value: Any) -> None:
     """Prints a text as is and any other value as JSON, secrets are masked."""
-    from ..cli.console.output import hide
+    from ..cli.output import hide
 
     shown = hide(value)
     print(shown if isinstance(shown, str) else json.dumps(shown, ensure_ascii=False))
@@ -75,7 +75,7 @@ def write(value: Any) -> None:
 
 def finish(result: ActionSuccess[Any] | ActionFailure) -> int:
     """Prints findings or data of an action and returns the exit code."""
-    from ..cli.console.output import print_findings
+    from ..cli.output import print_findings
 
     if result["status"] == "failure":
         print_findings(result["findings"])

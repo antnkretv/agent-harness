@@ -5,8 +5,8 @@ from typing import Any
 
 from ..api.types import ApiError, Finding
 from ..config.effective import Config
+from ..lib.refusal import Refusal
 from ..messages import msg
-from ..refusal import Refusal
 from ..registry import code
 from ..registry.calls import acting_as
 from ..registry.declarations import Owner

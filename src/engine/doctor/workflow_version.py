@@ -6,7 +6,7 @@ from core.api.types import Finding
 from core.config.effective import Config
 from core.install.checks import finding
 from core.install.eject import ejected_owners
-from core.refusal import Refusal
+from core.lib.refusal import Refusal
 
 from ..messages import msg
 

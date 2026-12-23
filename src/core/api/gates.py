@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from .types import ApiError, ConfigError, GateFormat, GateResult
-from ..refusal import raised_as
+from ..lib.refusal import raised_as
 
 # Своих гейтов у ядра нет.
 
@@ -29,7 +29,7 @@ def run(ids: Iterable[str] | None = None, *, on: str | None = None, files: Itera
     """Runs gates."""
     from ..config import current
     from ..gates import gates
-    from ..refusal import INVALID, Refusal
+    from ..lib.refusal import INVALID, Refusal
 
     try:
         return gates.run(current.valid(), ids, on=on, files=files)

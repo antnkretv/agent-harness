@@ -46,7 +46,7 @@ def probe(cached, parts, kit):
             "usage": "ah probe hello <name>", "description": "Say hello", "runner": "lock", "exit": [0]}}},
         "probe/schemas/config.schema.json": {"properties": {"probe": {
             "type": "object", "x-layer": "any", "properties": {"size": {"type": "integer", "default": 3}}}}},
-        "probe/cli/hello.py": CLI, "probe/doctor/size.py": DOCTOR, "probe/owners.py": OWNERS,
+        "probe/commands/hello.py": CLI, "probe/doctor/size.py": DOCTOR, "probe/definition/owners.py": OWNERS,
     })
     parts([*kit["parts"], "probe"])
     return cached
@@ -85,16 +85,16 @@ def test_damaged_part_makes_the_release_unusable(project, probe, file, content):
 
 @pytest.mark.parametrize("directory, lost, named", [
     ("core", "gate", "core/commands.json"), ("probe", "hello", "probe/commands.json"),
-    ("modules/hub", "show_link", "modules/hub/module.json"),
+    ("modules/hub", "show/link", "modules/hub/module.json"),
 ])
 def test_command_and_its_file_go_together(project, probe, directory, lost, named):
-    command = probe / directory / "cli" / f"{lost}.py"
-    command.rename(command.with_name("extra.py"))
+    command = probe / directory / "commands" / f"{lost}.py"
+    extra = command.rename(command.with_name("extra.py")).relative_to(probe / directory / "commands")
     result = project.ah("show", "config")
     assert result.refused(3)
-    assert f"{named}: {directory}/cli/{lost}.py is missing" in result.err
-    write_files(probe, {f"{directory}/cli/{lost}.py": ""})
-    assert f"{named}: commands.extra is missing" in project.ah("show", "config").err
+    assert f"{named}: {directory}/commands/{lost}.py is missing" in result.err
+    write_files(probe, {f"{directory}/commands/{lost}.py": ""})
+    assert f"{named}: commands.{' '.join(extra.with_suffix('').parts)} is missing" in project.ah("show", "config").err
 
 
 def test_missing_part_makes_the_release_unusable(project, parts, kit):

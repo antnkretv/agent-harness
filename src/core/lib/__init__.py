@@ -1,1 +1,1 @@
-"""Wrappers of external libraries."""
+"""Basic tools: YAML, JSON Schema, processes, refusals and masking."""

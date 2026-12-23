@@ -4,8 +4,8 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from ..api.types import InstallMode
+from ..lib.refusal import INVALID, Refusal
 from ..messages import msg
-from ..refusal import INVALID, Refusal
 from ..registry.declarations import Registry, running
 from .effective import Config
 from .project import Project, find

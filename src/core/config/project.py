@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Any
 
 from ..lib.json_schema import Schemas, describe
+from ..lib.refusal import INVALID, Refusal
 from ..messages import msg
-from ..refusal import INVALID, Refusal
 
 
 @dataclass(frozen=True)

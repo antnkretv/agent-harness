@@ -6,8 +6,8 @@ from core.api.types import Finding
 from core.config.effective import Config
 from core.install.checks import finding
 
-from ..inputs import input_needs
-from ..places import workflows
+from ..definition.inputs import input_needs
+from ..definition.places import workflows
 
 
 def check(config: Config) -> Iterator[Finding]:

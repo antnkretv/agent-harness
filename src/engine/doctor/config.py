@@ -6,10 +6,10 @@ from core.api.types import Finding
 from core.config.effective import Config
 from core.install.checks import finding
 
-from ..checks import problems
+from ..definition.checks import problems
+from ..definition.owners import name_of
+from ..definition.places import workflows
 from ..messages import msg
-from ..owners import name_of
-from ..places import workflows
 
 
 def check(config: Config) -> Iterator[Finding]:

@@ -10,7 +10,7 @@ import pytest
 from core.context.texts import substitute
 from core.lib import yaml
 from core.registry.typecheck import problem, short
-from engine.expressions import paths
+from engine.definition.expressions import paths
 from tests.conftest import SRC
 
 MODULES = {name: json.loads((SRC / f"modules/{name}/module.json").read_text(encoding="utf-8")) for name in ("git", "tracker")}

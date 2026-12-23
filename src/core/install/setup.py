@@ -15,8 +15,8 @@ from ..config.project import Project, write_lock
 from ..context.git import files, git
 from ..context.masks import matching
 from ..lib import yaml
+from ..lib.refusal import INVALID, UNAVAILABLE, Refusal
 from ..messages import msg
-from ..refusal import INVALID, UNAVAILABLE, Refusal
 from ..registry.calls import invoke
 from ..registry.declarations import Extension, Module, Registry
 from . import release

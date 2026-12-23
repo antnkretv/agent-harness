@@ -22,7 +22,7 @@ def sync(input):
     found = [{"ruleId": "hub/sync", "message": {"text": json.dumps(input)}}]
     return {"status": "success", "data": {"records": records, "findings": found}}
 """
-CHOICE = "from .database.storage import FORMAT, DatabaseStorage as open_storage"
+CHOICE = "from .database import FORMAT, DatabaseStorage as open_storage"
 
 
 @pytest.fixture(params=["database", "file"])
@@ -38,7 +38,7 @@ def syncing(request, project, cached):
         lines[lines.index(CHOICE)] = "from .file import FORMAT, FileStorage as open_storage"
         write_files(chosen, {"__init__.py": "\n".join(lines)})
         shutil.copyfile(file_storage.__file__, chosen / "file.py")
-        shutil.rmtree(chosen / "database")
+        (chosen / "database.py").unlink()
     return project
 
 

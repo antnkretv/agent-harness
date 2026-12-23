@@ -10,7 +10,7 @@ from core.context import git
 from core.context.masks import matching
 from core.lib import yaml
 from core.lib.json_schema import describe
-from core.refusal import INVALID, Refusal
+from core.lib.refusal import INVALID, Refusal
 
 from ..messages import msg
 

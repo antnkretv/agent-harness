@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 from ..messages import msg
-from ..refusal import damaged
+from .refusal import damaged
 
 Problem = tuple[str, str]
 """Dotted path of the value and what is wrong with it."""

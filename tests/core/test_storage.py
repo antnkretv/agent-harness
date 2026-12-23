@@ -9,8 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from core.storage import StorageError
-from core.storage.database import storage as database
+from core.storage import StorageError, database
 from tests.conftest import SRC
 from tests.core import file_storage
 

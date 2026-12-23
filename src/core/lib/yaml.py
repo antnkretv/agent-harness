@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from ..messages import msg
-from ..refusal import UNAVAILABLE, Refusal
+from .refusal import UNAVAILABLE, Refusal
 
 try:
     import yaml as _yaml

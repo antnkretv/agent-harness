@@ -1,0 +1,10 @@
+"""ah workflow log export: packs runs into an archive; the release cannot do it yet."""
+
+from core.cli.usage import Invocation
+
+from ...run.launch import refuse_without_runner
+
+
+def run(invocation: Invocation) -> int:
+    invocation.number("take", 1)
+    refuse_without_runner()

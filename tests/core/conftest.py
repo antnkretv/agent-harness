@@ -99,7 +99,7 @@ RELEASE: dict[str, Any] = {
     "kit.json": {**KIT, "parts": ["unit"]},
     "unit/commands.json": {"title": "Unit", "commands": {"unit next": {
         "usage": "ah unit next", "description": "Print the limit", "runner": "lock", "exit": [0]}}},
-    "unit/cli/next.py": NEXT,
+    "unit/commands/next.py": NEXT,
     "unit/schemas/config.schema.json": {"properties": {"unit": {
         "type": "object", "x-layer": "stricter", "additionalProperties": False, "properties": {"limits": {
             "type": "object", "additionalProperties": False, "properties": {
@@ -115,7 +115,7 @@ RELEASE: dict[str, Any] = {
         "commands": {"show link": {"usage": "show link <path> --token <text>", "description": "Show a link"},
                      "echo": {"usage": "echo [-n] key=value...", "description": "Print the arguments"}}},
     "modules/hub/types.py": TYPES,
-    "modules/hub/cli/show_link.py": SHOW_LINK, "modules/hub/cli/echo.py": ECHO,
+    "modules/hub/commands/show/link.py": SHOW_LINK, "modules/hub/commands/echo.py": ECHO,
     "modules/hub/actions/parts.py": "def parts(i):\n    return {'status': 'success', 'data': {'parts': ['hub']}}\n",
     "modules/hub/templates/note.md": "${Title}\n\n${Body}\n\nTask: ${Key}\n",
     "modules/bots/module.json": {
@@ -125,7 +125,7 @@ RELEASE: dict[str, Any] = {
         "commands": {"ping": {"usage": "ping <name>", "silent": True, "description": "Handle a signal"},
                      "add": {"usage": "add <name>", "description": "Add a bot to the local config"}}},
     "modules/bots/types.py": TYPES,
-    "modules/bots/cli/ping.py": PING, "modules/bots/cli/add.py": ADD,
+    "modules/bots/commands/ping.py": PING, "modules/bots/commands/add.py": ADD,
     "modules/bots/extensions/plain/extension.json": {
         "id": "bots.plain", "implements": "bots", "description": "Built-in bot"},
     "modules/board/module.json": {

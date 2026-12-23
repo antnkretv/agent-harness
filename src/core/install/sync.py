@@ -7,9 +7,9 @@ from ..api.types import Finding, SyncIn, SyncRecord
 from ..config import machine
 from ..config.effective import Config
 from ..config.project import read_lock, write_lock
-from ..journal.machine import SyncRecords
+from .sync_records import SyncRecords
+from ..lib.refusal import UNAVAILABLE, Refusal
 from ..messages import msg
-from ..refusal import UNAVAILABLE, Refusal
 from ..registry.calls import implementers, invoke
 from ..registry.declarations import Owner
 from . import release
