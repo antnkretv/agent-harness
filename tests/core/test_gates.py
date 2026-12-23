@@ -113,6 +113,16 @@ def test_run_by_label_takes_only_gates_that_have_it(in_project):
     assert len(gates.run()) == 4
 
 
+def test_changes_are_counted_from_the_base_that_is_named(in_project):
+    checks(in_project)
+    in_project.write("a.py", "x = 1\n")
+    in_project.commit("parent")
+    in_project.git("checkout", "-q", "-b", "child")
+    in_project.write("b.md", "# b\n")
+    assert [r["gate"] for r in gates.run()] == ["project/py", "project/md"]
+    assert [r["gate"] for r in gates.run(base="task")] == ["project/md"]
+
+
 def test_command_from_settings_runs_in_the_directory_the_gate_names(in_project):
     in_project.config({"board": {"use": "paper", "dir": "lists"}, "checks": {"board.paper/lines": {}}})
     in_project.write("lists/list.txt", "one\n")

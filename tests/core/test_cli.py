@@ -91,6 +91,11 @@ def test_number_below_the_least_or_not_a_number_is_refused(value):
         parse(USAGE, [f"--take={value}"]).number("take", 1)
 
 
+def test_option_the_usage_does_not_name_may_have_no_value():
+    given = parse({"usage": "do <what> [--<name> <value>]..."}, ["it", "--big", "--size", "2", "--text=--x", "--last"])
+    assert given.free == [("big", True), ("size", "2"), ("text", "--x"), ("last", True)]
+
+
 def test_number_is_an_integer_or_none():
     assert parse(USAGE, ["--take", "12", "--all"]).number("take", 1) == 12
     assert parse(USAGE, []).number("take", 1) is None

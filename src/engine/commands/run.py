@@ -10,7 +10,7 @@ from ..run.launch import check, refuse_without_runner
 def run(invocation: Invocation) -> int:
     config = current.valid()
     workflow = workflow_named(config.owners, invocation.text("workflow") or "")
-    flags = dict(invocation.free)
+    flags: dict[str, str | bool] = dict(invocation.free)
     if issue := invocation.text("issue"):
         flags["issue"] = issue
     skip = invocation.text("skip")

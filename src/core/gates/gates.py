@@ -112,7 +112,7 @@ def commands(config: Config, gate: Gate) -> list[tuple[str, Path]]:
 
 
 def run(config: Config, ids: Iterable[str] | None = None, *, on: str | None = None,
-        files: Iterable[str] | None = None) -> list[GateResult]:
+        files: Iterable[str] | None = None, base: str | None = None) -> list[GateResult]:
     """Runs gates by id, or the enabled ones whose paths cover the changed files."""
     if ids is None:
         gates = _enabled(config)
@@ -129,16 +129,16 @@ def run(config: Config, ids: Iterable[str] | None = None, *, on: str | None = No
         if wrong:
             raise Refusal(INVALID, wrong)
     workdir = config.project.workdir
-    base = ""
+    point = ""
     if any(gate.is_python for gate in gates) or (files is None and ids is None and gates):
-        base = git.branch_point(workdir, git.base_branch(config))
-    known = list(files) if files is not None else git.changed(workdir, base) if base else []
+        point = git.branch_point(workdir, base or git.base_branch(config))
+    known = list(files) if files is not None else git.changed(workdir, point) if point else []
     results = []
     for gate in gates:
         scope = gate._scope(known)
         if ids is None and gate.paths is not None and not scope:
             continue
-        results.append(_run_python(gate, scope, base) if gate.is_python else _run_command(config, gate))
+        results.append(_run_python(gate, scope, point) if gate.is_python else _run_command(config, gate))
     return results
 
 

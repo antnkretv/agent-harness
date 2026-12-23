@@ -27,13 +27,13 @@ class _Syntax:
     wildcard: bool = False  # --<name> <value>: имя ключа задает объявление владельца
 
 
-# free - параметры, имена которых usage не называет.
+# free - параметры, имена которых usage не называет; без значения - True.
 @dataclass
 class Invocation:
     """Parsed arguments by name without dashes."""
 
     values: dict[str, Any] = field(default_factory=dict)
-    free: list[tuple[str, str]] = field(default_factory=list)
+    free: list[tuple[str, str | bool]] = field(default_factory=list)
 
     def text(self, name: str) -> str | None:
         """Returns an argument."""
@@ -87,6 +87,9 @@ def parse(declaration: Mapping[str, Any], args: Sequence[str]) -> Invocation:
             result.values[name] = True
             continue
         if not has_value:
+            if option is None and (not rest or rest[0].startswith("--")):
+                result.free.append((name, True))
+                continue
             if not rest:
                 raise refuse(msg("option_needs_value", name))
             value = rest.pop(0)
