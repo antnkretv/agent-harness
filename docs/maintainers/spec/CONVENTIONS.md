@@ -14,10 +14,10 @@
 src/core/schemas/                      JSON Schema форматов файлов
 src/core/api/                          core.api: types.py и функции по темам
 src/kit.json                           версия выпуска, части, Python, системы, схемы
-src/core/                              commands.json, messages.env, doctor/
-src/engine/                            commands.json, events.json, hooks.json, messages.env, schemas/, prompts/, doctor/
+src/core/                              commands.json, messages.env, cli/, doctor/
+src/engine/                            commands.json, events.json, hooks.json, messages.env, schemas/, prompts/, cli/, doctor/
 src/engine/api/                        engine.api: types.py и функции по темам
-src/modules/<m>/                       module.json, types.py, cli.py, templates/, extensions/<e>/extension.json и files/
+src/modules/<m>/                       module.json, types.py, cli/, templates/, extensions/<e>/extension.json и files/
 src/workflows/<w>/                     workflow.yaml, types.py, messages.py, общие gates/, prompts/ и templates/
 src/workflows/<w>/stages/<s>/          stage.yaml, contracts/<шаг>.md, templates/<имя>.md, свои gates/ и prompts/
 docs/maintainers/spec/project/github/  файлы, которые уходят в git проекта на GitHub в режиме project
@@ -46,7 +46,7 @@ docs/maintainers/spec/machine/         файл машины, локальный
 
 - `by: extension` - действие реализует расширение. `by: module` - общий код модуля.
 - `requires: [<модуль>.<действие>]` - действия других модулей, которые код модуля или расширения зовет через `core.api.call`. Импортов между модулями нет, подключение модуля сверяет проверка doctor `core/requires`.
-- `commands` - команды `ah <модуль> <команда>`. Ключ - имя команды, `usage` начинается с него же, без `ah` и имени модуля: `"mcp add": {"usage": "mcp add <name>", ...}`. Код - функция `mcp_add(command)` в `cli.py` модуля: пробел и дефис заменяются подчеркиванием, `command` - `Command` из `core.api.cli` с аргументами как их набрали. Разбор по `usage` - `cli.parse(command)`. Модуль без команд `cli.py` не заводит.
+- `commands` - команды `ah <модуль> <команда>`. Ключ - имя команды, `usage` начинается с него же, без `ah` и имени модуля: `"mcp add": {"usage": "mcp add <name>", ...}`. Код - [файл команды](#файл-команды) `cli/mcp_add.py` с функцией `run(command)`, `command` - `Command` из `core.api.cli` с аргументами как их набрали. Разбор по `usage` - `cli.parse(command)`. Модуль без команд `cli/` не заводит.
 - Общее действие модуль объявляет, если оно ему нужно, вызывающий имени модуля не знает. Список - раздел "Общие действия" [system.md](../architecture/system.md). `detect` - условие в `extension.json`, у методологии - действие, его движок зовет перед запуском.
 - `extensions.layers: merge` - список расширений складывается по слоям конфига. `ask` - вопрос `ah init` о выборе расширения. `labels` - метки, которые модуль вносит в поле `on` записей `checks`. `silent: true` у команды - при отказе она молчит с кодом 0.
 - У расширений трекера `detect` нет: трекер задает человек ответом `ah init` или записью `tracker` в конфиге.
@@ -74,6 +74,16 @@ docs/maintainers/spec/machine/         файл машины, локальный
 - Общий код нескольких проверок лежит вне `doctor/`. Файл с подчеркиванием в начале имени проверкой не считается.
 - Проверка без кода - заготовка: docstring и `raise NotImplementedError` в `check`.
 
+## Файл команды
+
+Команда `ah` - файл `cli/<команда>.py` в каталоге владельца: `src/core/`, `src/engine/` или `src/modules/<m>/`. Имя файла - команда без слова, которое называет владельца, пробел и дефис заменяются подчеркиванием: `ah gate` - `core/cli/gate.py`, `ah workflow requirement defer` - `engine/cli/requirement_defer.py`, `ah tools mcp add` - `modules/tools/cli/mcp_add.py`.
+
+- Объявление - в `commands.json` части или `module.json` модуля. Команда без файла и файл без объявления - неисправный выпуск. Файл с `_` в начале имени командой не считается.
+- Точка входа - `run`: у ядра и движка она получает `Invocation` с разобранными аргументами, у модуля - `Command`. Возвращает код выхода. Docstring файла - имя команды и что она делает.
+- Файл команды тонкий: разобрать аргументы, позвать службу, напечатать, вернуть код. Правила и данные - в пакете своей темы.
+- Служба - любой код вне `cli/`: `cli` она не импортирует, `argv` не читает, отказывает исключением `Refusal`. Вопрос человеку она получает функцией от вызывающего, как `set_up` в `src/core/install/setup.py`.
+- Файл команды импортирует только загрузчик, `ah version` и `ah install` - лаунчер. Общее для команд ядра и движка - в `src/core/cli/console/`, для модулей - в `core.api.cli`, общая работа двух команд - в службе.
+
 ## Типы
 
 - Типы пакета лежат в `types.py` в его корне: `core/api/types.py`, `engine/api/types.py`, `modules/<m>/types.py`, `modules/<m>/extensions/<e>/<m>_<e>/types.py`, `workflows/<w>/types.py`. Функции - в модулях пакета, `core/api/<тема>.py` и `engine/api/<тема>.py`.
@@ -81,7 +91,7 @@ docs/maintainers/spec/machine/         файл машины, локальный
 - Файл гейта на Python экспортирует функцию `gate`, правило хука - файл `hooks/<имя>.py` с функцией `rule`, дефис в имени заменяется подчеркиванием. Сигнатуры - `Gate` в `core/api/types.py` и `HookRule` в `engine/api/types.py`. Каталог кода владельца: у движка `engine/`, у модуля `modules/<m>/`, у встроенного расширения подпакет `<m>_<e>/`, у своего расширения, workflow и этапа - их каталог. Правило хука своего расширения - файл Python при любом языке его `run`, движок загружает его в своем процессе.
 - Каталог `<w>` и `<s>` в `src/workflows/` - имя workflow и этапа, дефис заменяется подчеркиванием: `workflows/issue_dev/`, `stages/back_merge/`. Имя в `workflow.yaml`, конфиге, id гейтов и событий - с дефисом. В проекте каталог может быть и с дефисом.
 - Общий код workflow лежит в корне его каталога. Гейты, правила и проверки workflow и его этапов импортируют его относительно: `from ..messages import msg`, из этапа - `from ....messages import msg`. Полное имя пакета дает загрузчик ядра, в коде его нет: копия workflow в проекте получает свое.
-- Имя верхнего уровня и метод, которыми пользуется только свой файл, начинаются с `_`. Без `_` - то, что зовут другие файлы, тип результата публичной функции и то, что ядро находит по объявлению: `check`, функции `cli.py`, действия, гейты, типы `types.py` и `api/`. Члены класса с `_` в имени второй раз не помечаются.
+- Имя верхнего уровня и метод, которыми пользуется только свой файл, начинаются с `_`. Без `_` - то, что зовут другие файлы, тип результата публичной функции и то, что ядро находит по объявлению: `check`, `run` файла команды, действия, гейты, типы `types.py` и `api/`. Члены класса с `_` в имени второй раз не помечаются.
 - Внутри подпакета импорты относительные, снаружи - `core.api`, `engine.api` и `modules.<m>.types`. По имени подпакет импортирует только загрузчик ядра: по пути файла, без каталога расширения в `sys.path`. Тесты расширения получают код через загрузчик ядра.
 - `src/core/api/` и `src/engine/api/` - то, что модулям и коду workflow разрешено импортировать. Ядро не импортирует движок, движок не импортирует модули.
 - Вход и выход действий - `TypedDict`. Интерфейс расширения - `Protocol` с методом на каждое действие `by: extension` в `types.py` модуля: метод принимает тип `in` и возвращает `ActionResult[<тип out>]`. Необязательное действие - отдельный `Protocol`. Модуль без действий `by: extension` `Protocol` не объявляет.

@@ -42,7 +42,7 @@ writes:
 
 ## Команды
 
-Аргументы печатает `ah workflow --help`, коды выхода каждой команды - [commands.json](../../src/engine/commands.json).
+Аргументы печатает `ah workflow --help`, коды выхода каждой команды - [commands.json](../../src/engine/commands.json). Код команды - файл `src/engine/cli/<команда>.py` без слова `workflow` в имени: `requirement_defer.py`. Проверки до первого шага - в `src/engine/launch.py`: их зовет не только командная строка.
 
 | Команда | Что делает |
 | --- | --- |

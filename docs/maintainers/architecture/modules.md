@@ -252,7 +252,8 @@ agent-harness/                     ветка v2
       context/                     дифф от базы, маски путей, поиск текстов
       install/                     init, install, sync, upgrade, doctor, eject
       doctor/                      проверки doctor ядра, файл на проверку
-      cli/                         разбор команд, справка, команды комплекта, вызов cli.py частей и модулей
+      cli/                         поиск команды у владельца, справка, отказы; команды комплекта, файл на команду
+        console/                   разбор аргументов и вывод, общие для команд
       api/                         все, что модулям разрешено импортировать: types.py, функции по темам, py.typed
       lib/                         обертки внешних библиотек, одна обертка на библиотеку
       schemas/                     JSON Schema: config, kit, core, module, extension, lock
@@ -264,7 +265,8 @@ agent-harness/                     ветка v2
       hooks/                       диспетчер хуков и файлы правил движка
       journal/                     журнал запуска: адаптер событий, база SQLite задачи
       context/                     контекст шага: реестр правил проекта, отбор правил по маскам
-      cli.py                       команды ah workflow
+      launch.py                    проверки до первого шага: входы, места, пропуски
+      cli/                         команды ah workflow, файл на команду
       api/                         все, что модулям и коду workflow разрешено импортировать: types.py, функции по темам
       schemas/                     workflow, stage, step-report, event, registry и дополнения config, core, module, extension
       prompts/                     общая часть контракта шага: вход в workflow, отчет, вопрос человеку, доработка
@@ -286,7 +288,7 @@ agent-harness/                     ветка v2
       <module>/
         module.json                контракт, объявления команд CLI, настройки, сколько расширений включает проект
         types.py                   типы входа и выхода действий, Protocol расширения
-        cli.py                     команды CLI модуля: функция на команду, есть у модуля с командами
+        cli/                       команды CLI модуля, файл на команду, есть у модуля с командами
         actions/  gates/  hooks/  doctor/   общий код модуля: один файл на действие, гейт, правило хука, проверку doctor
         servers/                   код серверов MCP модуля, если есть
         prompts/  templates/  rules/  skills/  agents/   тексты; agents/ - субагенты в общей форме у модуля agents
