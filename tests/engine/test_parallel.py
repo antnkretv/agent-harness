@@ -96,3 +96,9 @@ def test_flags_of_a_run_do_not_pass_to_the_runs_started_from_it(tasked):
 def test_agent_step_is_told_the_base_of_its_run(tasked, in_project):
     begun(tasked.ah("workflow", "run", "t-task", "--issue", "1", "--base", "develop"))
     assert context.current()["base"] == "develop"
+
+
+def test_agent_step_may_name_a_base_of_its_own(tasked, in_project):
+    tasked.workflow("t-base", {"main": [agent("t-base.main/work", base="develop")]})
+    begun(tasked.ah("workflow", "run", "t-base"))
+    assert context.current()["base"] == "develop"

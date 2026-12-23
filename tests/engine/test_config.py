@@ -287,6 +287,8 @@ ALSO = "${{ .run.attended && .run.id == \"\" }}"
     ([{"id": "other", "if": NEVER}, {"id": "takes"}], {"after": {"other": [{"id": "own", "stage": "gives"}]}}, False),
     ([{"id": "other"}, {"id": "takes"}], {"after": {"other": [{"id": "own", "stage": "gives"}]}}, True),
     ([{"id": "gives"}, {"id": "clears"}, {"id": "takes"}], {}, False),
+    ([{"id": "gives"}, {"id": "clears", "if": NEVER}, {"id": "takes"}], {}, False),
+    ([{"id": "gives"}, {"id": "clears", "optional": True}, {"id": "takes"}], {"stages": {"clears": {"enabled": False}}}, True),
     ([{"id": "other", "next": "end"}, {"id": "takes"}], {}, True),
 ], ids=str)
 def test_required_data_have_a_source_on_every_way_to_the_place(project, places, config, sound):

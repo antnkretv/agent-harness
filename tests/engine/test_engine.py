@@ -484,6 +484,33 @@ def test_last_write_is_read_and_the_earlier_ones_stay_in_the_journal(flow):
         {"word": 1}, {"word": 2}, {"word": 3}]
 
 
+# clears закрывает значение и пропущенный. Отключенного в конфиге места для запуска нет.
+@pytest.mark.parametrize("args, place, enabled, by, left", [
+    (("--skip", "clears"), {}, True, "flag", "none"),
+    ((), {"if": "${{ .data.word == null }}"}, True, "condition", "none"),
+    ((), {}, False, "config", "given"),
+], ids=["flag", "condition", "config"])
+def test_skipped_place_leaves_no_value_it_would_have_closed(flow, args, place, enabled, by, left):
+    flow.workflow("t-skips", {"gives": GIVES, "clears": {"writes": {"word": None}, "steps": echo("clears")}, "reads": READS},
+                  [{"id": "gives"}, {"id": "clears", "optional": True, **place}, {"id": "reads"}], data=WORD)
+    flow.config({"workflows": {"t-skips": {"stages": {"clears": {"enabled": enabled}}}}})
+    flow.commit("config")
+    assert flow.ah("workflow", "run", "t-skips", *args).code == 0
+    assert seen(flow) == [left]
+    [skipped] = flow.data("engine/stage.skipped")
+    assert skipped["by"] == by
+    assert (skipped.get("data"), skipped.get("versions")) == (({"word": None}, {"word": 2}) if left == "none" else (None, None))
+
+
+def test_steps_of_the_visit_before_are_not_seen(flow):
+    once = {"reads": {"word": "optional"}, "writes": {"word": '${{ .steps.first != null ? "first" : "none" }}'},
+            "steps": [{"id": "first", "if": "${{ .data.word == null }}", "uses": "shell", "with": {"run": "true"}}]}
+    back = {**READS, "steps": [*READS["steps"], {"id": "back", "switch": [{"if": '${{ .data.word == "first" }}', "next": "fail"}]}]}
+    flow.workflow("t-visits", {"once": once, "back": back}, [{"id": "once"}, {"id": "back", "onFailure": "once"}], data=WORD)
+    assert flow.ah("workflow", "run", "t-visits").code == 0
+    assert seen(flow) == ["first", "none"]
+
+
 def test_failed_stage_writes_too(flow):
     breaks = {"writes": {"word": "${{ .run.id }}"}, "steps": [{"id": "a", "uses": "shell", "with": {"run": FAIL}}]}
     flow.workflow("t-fails", {"breaks": breaks, "reads": READS}, [{"id": "breaks", "onFailure": "reads"}, {"id": "reads"}], data=WORD)
@@ -793,6 +820,13 @@ def test_place_off_in_the_config_is_skipped(flow):
     assert flow.ah("workflow", "run", "t-skip").code == 0
     assert seen(flow) == ["must", "asks", "asks"]
     assert [data["by"] for data in flow.data("engine/stage.skipped")] == ["config"]
+
+
+def test_unattended_run_does_not_wait_itself(flow, in_project):
+    flow.workflow("t-hold", {"main": [{"id": "hold", "uses": "wait", "with": {"event": "engine/human.reply"}}]})
+    assert workflows.start("t-hold", {}, attended=False) == "waiting"
+    assert flow.ah("workflow", "accept").code == 0
+    assert flow.events("engine/run.finished")
 
 
 def test_unattended_run_skips_places_that_need_a_human(accepting, in_project):

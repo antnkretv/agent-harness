@@ -158,7 +158,7 @@ class StepContext(TypedDict):
     mode: RoleMode                        # режим роли
     inputs: dict[str, Any]                # входы этапа
     data: dict[str, Any]                  # данные из reads этапа по имени; значения нет - null
-    base: str                             # база запуска: данные с kind: base, без них - настройка base
+    base: str                             # база диффа: параметр base шага агента, без него данные с kind: base, затем настройка base
     branch: str                           # ветка запуска
     workdir: str                          # рабочая копия запуска, в ней стоит его ветка: основной клон или tree/
     session: NotRequired[str]             # сессия агента, привязанная к запуску
@@ -176,7 +176,7 @@ class StepContext(TypedDict):
 
 # --- expression data ${{ ... }} in workflow.yaml and stage.yaml ---
 
-# шаг, который за запуск не шел, - null целиком
+# шаг, который в этом проходе места не шел, - null целиком
 class StepData(TypedDict):
     outcome: StepStatus                   # статус шага
     # Выход действия, у шага wait - данные события. У шага агента - принятый отчет одним уровнем: поля формы из data рядом с общими
@@ -190,7 +190,7 @@ class LastData(StepData):
     step: str                             # id прошлого шага
 
 
-# Место, которое не шло или пропущено, дает null. Что этап сделал, говорят данные.
+# Итог последнего входа: место, которое не шло или на последнем входе пропущено, дает null. Что этап сделал, говорят данные.
 class StageData(TypedDict):
     outcome: Literal["success", "failure"] | None   # статус этапа
 
@@ -240,8 +240,9 @@ class WorkflowExprContext(_ExprContext):
 class StageExprContext(_ExprContext):
     """Root of a stage.yaml expression."""
 
-    steps: dict[str, StepData]            # последний результат каждого шага этого места за запуск
-    last: LastData                        # прошлый исполненный шаг этого места
+    # результаты текущего прохода места; прошлый заход и проход до смены флага не видны, нужное между заходами - данные
+    steps: dict[str, StepData]
+    last: LastData                        # прошлый исполненный шаг этого прохода
 
 
 # --- journal ---
@@ -379,9 +380,19 @@ class StageFailed(TypedDict):
     files: NotRequired[dict[str, TextRef]]   # как у StageFinished
 
 
+# Идущее место начато сначала: новое значение флага изменило его if, with или данные, которые оно читает. Номер захода прежний,
+# выходы прошлого прохода не действуют. Незаконченный шаг называет поле step события, поля нет - шаг не шел.
+class StageRestarted(TypedDict):
+    inputs: list[str]                        # изменившиеся входы
+    attempt: NotRequired[str]                # снятая попытка шага агента, отчет по ней отклоняется
+
+
 class StageSkipped(TypedDict):
     by: Literal["condition", "flag", "config", "command"]  # if места, --skip, enabled: false, ah workflow skip
     reason: str                                            # условие, имя из флага или причина от человека
+    # null из writes этапа, как у StageFinished: пропуск закрывает то, что закрыло бы место; by: config не закрывает ничего
+    data: NotRequired[dict[str, None]]
+    versions: NotRequired[dict[str, int]]
 
 
 class StepStarted(TypedDict):
@@ -514,6 +525,7 @@ class AgentTaskAssigned(TypedDict):
     mode: RoleMode   # режим роли
     prompt: str      # контракт шага <владелец>/<имя>
     text: TextRef    # задание целиком, как его получил агент
+    head: str        # HEAD рабочей копии; после stage.restarted дифф шагов считается от HEAD первого задания захода
 
 
 class AgentReportAccepted(TypedDict):
@@ -537,7 +549,7 @@ class AgentSubagent(TypedDict):
 # Модуль, который ведет агентов, переводит их формат в эти типы.
 # Правила хуков действуют только внутри запуска: вне его команда хука завершается с кодом 0 и пустым выводом.
 # Исключение - вход в запуск: run-inputs разбирает сообщение со скиллом запуска, от человека или нет, до ah workflow run, session-bind
-# привязывает сессию ее первым tool.after после engine/run.started или engine/run.resumed от ah workflow run.
+# привязывает сессию, которая вызвала ah workflow run: в output ее tool.after стоит строка Correlation ID этого запуска.
 
 HookEvent = Literal[
     "session.start", "prompt.submit", "tool.before", "tool.after",
@@ -578,6 +590,7 @@ class ToolAfterHookIn(_HookInBase):
     tool: str                              # инструмент
     input: dict[str, Any]                  # вход инструмента
     exitCode: NotRequired[int]             # код выхода, только у команды оболочки
+    output: NotRequired[str]               # вывод команды оболочки; агент его не отдает - поля нет
     subagent: NotRequired[str]             # идентификатор субагента
 
 

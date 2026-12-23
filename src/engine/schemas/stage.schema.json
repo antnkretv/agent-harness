@@ -473,6 +473,10 @@
         "capability": {
           "type": "string",
           "description": "Capability of the agent the step uses"
+        },
+        "base": {
+          "type": "string",
+          "description": "Base of the diff"
         }
       },
       "additionalProperties": true,

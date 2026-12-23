@@ -29,10 +29,10 @@ class _Fact(NamedTuple):
 class _Flow:
     """What is written on every way to a place, by the names its stages declare."""
 
-    def __init__(self, config: Config, workflow: Owner, places: _Places, off: Collection[str]) -> None:
+    def __init__(self, config: Config, workflow: Owner, places: _Places, off: Collection[str], skipped: Collection[str]) -> None:
         self._ways = ways(workflow.data["stages"], section(config.values.tree, workflow.id))
         self._stages = {place["id"]: stage.data if stage else {} for place, stage in places}
-        self._off = off
+        self._off, self._skipped = off, skipped
         data = declared(config, workflow)
         self._failure = [name for name, spec in data.items() if spec.get("kind") == "failure"]
         self._elsewhere = {name for name, spec in data.items() if "input" in spec or spec.get("kind") == "failure"}
@@ -57,6 +57,8 @@ class _Flow:
             before = inside[way.item["id"]]
             if way.item["id"] in self._off:
                 exits = [(way.skip or following, before)]
+            elif way.item["id"] in self._skipped:
+                exits = [(way.skip or following, self._closed(way.item["id"], before))]
             else:
                 ran, skipped = self._after(way.item, before)
                 exits = [(way.next or following, ran), (way.on_failure, ran | _certain(self._failure))]
@@ -67,7 +69,7 @@ class _Flow:
                 if inside[target] != known:
                     waiting.append(order.index(target))
         return ((way.item, inside[way.item["id"]]) for way in self._ways if way.item["id"] in inside and
-                way.item["id"] not in self._off)
+                way.item["id"] not in {*self._off, *self._skipped})
 
     def _writes(self, place: str, cleared: bool = False) -> set[str]:
         """Returns names a place gives a value to, or the ones it leaves without a value."""
@@ -90,10 +92,16 @@ class _Flow:
     def _after(self, place: Mapping[str, Any], inside: set[_Fact]) -> tuple[set[_Fact], set[_Fact]]:
         """Returns the facts after a place that ran and after a place that was skipped."""
         name, terms = place["id"], _terms(place.get("if"))
-        gives, clears = self._writes(name), self._writes(name, cleared=True)
+        gives = self._writes(name)
         under = {_Fact(given, terms) for given in gives} if terms else set()
-        ran = {fact for fact in inside | _certain(self.present(place, inside)) if fact.name not in clears}
-        return ran | _certain(gives) | under, inside | under
+        ran = self._closed(name, inside | _certain(self.present(place, inside)))
+        return ran | _certain(gives) | under, self._closed(name, inside) | under
+
+    # Пропущенное место закрывает то же, что закрыло бы пройденное.
+    def _closed(self, place: str, inside: set[_Fact]) -> set[_Fact]:
+        """Returns the facts without the names the place leaves without a value."""
+        clears = self._writes(place, cleared=True)
+        return {fact for fact in inside if fact.name not in clears}
 
 
 def declared(config: Config, workflow: Owner) -> dict[str, Mapping[str, Any]]:
@@ -155,10 +163,11 @@ def stage_problems(stage: Owner, names: Collection[str]) -> Iterator[str]:
     yield from (f"{file}: inputs.{msg('data_and_input', name)}" for name in stage.data.get("inputs", {}) if name in reads)
 
 
-# off - места, которые не идут.
-def source_problems(config: Config, workflow: Owner, places: _Places, off: Collection[str], file: str) -> Iterator[str]:
+# off - места, которые отключил конфиг, skipped - которые пропустил флаг.
+def source_problems(config: Config, workflow: Owner, places: _Places, off: Collection[str], skipped: Collection[str],
+                    file: str) -> Iterator[str]:
     """Names data a place requires while a way to it leaves them without a value."""
-    flow = _Flow(config, workflow, places, off)
+    flow = _Flow(config, workflow, places, off, skipped)
     stages = {place["id"]: stage for place, stage in places}
     for place, facts in flow.facts():
         stage = stages[place["id"]]

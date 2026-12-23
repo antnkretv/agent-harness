@@ -55,9 +55,9 @@ def _places(config: Config, workflow: Owner, skipped: Collection[str]) -> Iterat
     yield from _expects(inputs, inputs, f"{file}: inputs")
     yield from data.section_problems(config, workflow, file)
     if sound:
-        off = {name for name, change in changes.items() if change.get("enabled") is False}
-        off = {place["id"] for place, _ in found if place.get("optional") and place["id"] in {*off, *skipped}}
-        yield from data.source_problems(config, workflow, found, off, file)
+        optional = {place["id"] for place, _ in found if place.get("optional")}
+        off = {name for name, change in changes.items() if change.get("enabled") is False and name in optional}
+        yield from data.source_problems(config, workflow, found, off, optional & {*skipped} - off, file)
     given = [{key: change.get(key) for key in ("with", "maxIterations")} for change in changes.values()]
     unknown = _unknown([[place for place, _ in found], given, workflow.data.get("outputs", {})], WorkflowExprContext,
                        inputs=dict.fromkeys(inputs), stages=dict.fromkeys(names, typing.get_type_hints(StageData)), data=shared)

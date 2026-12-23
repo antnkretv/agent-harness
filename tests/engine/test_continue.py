@@ -66,6 +66,23 @@ def test_several_runs_of_a_branch_are_named_and_told_apart_by_their_id(tasked):
     assert begun(run(tasked)) == second
 
 
+def test_task_named_in_part_fits_every_run_with_these_values(flow):
+    text = {"type": "string", "default": "", "task": True}
+    flow.workflow("t-two", {"ask": ASK}, [{"id": "ask", "with": {"subject": "The alert"}}],
+                  inputs={"place": text, "alert": text}, data={"feedback": {"type": "string"}})
+
+    def two(*args):
+        return flow.ah("workflow", "run", "t-two", *args)
+
+    first = begun(two("--place", "prod", "--alert", "a"))
+    assert begun(two("--place", "prod")) == first
+    second = begun(two("--place", "prod", "--alert", "b"))
+    result = two("--place", "prod")
+    assert result.refused(2) and first in result.err and second in result.err
+    assert begun(two("--alert", "b")) == second
+    assert begun(two("--place", "test")) not in (first, second)
+
+
 def test_run_goes_on_in_its_own_branch(tasked):
     first = working(tasked, "--issue", "A")
     assert tasked.events()[-1]["branch"] == "task-A"
@@ -142,6 +159,48 @@ def test_run_that_goes_on_takes_a_new_value_of_a_flag(tasked):
     assert tasked.report(tasked.attempt()).code == 0
     assert (tasked.root / "seen.txt").read_text(encoding="utf-8").split() == ["look-two-seen"]
     assert [event["step"] for event in tasked.events("engine/step.started")].count("make") == 1
+    assert not tasked.events("engine/stage.restarted")   # work этих флагов не читает
+
+
+def modes(flow, **place):
+    """Workflow whose place asks one agent or another by its flag and then tells who worked."""
+    mode = {"type": "string", "default": "own"}
+    chosen = [{**agent(f"t-mode.main/{name}"), "if": f'${{{{ .inputs.mode == "{name}" }}}}'} for name in ("own", "other")]
+    who = '${{ .steps.own != null ? "own" : "other" }}'
+    flow.workflow("t-mode", {"main": {"inputs": {"mode": mode}, "steps": [*echo("begins"), *chosen, {
+        "id": "tell", "uses": "shell", "with": {"run": "echo $WHO >> seen.txt", "env": {"WHO": who}}}]}},
+        [{"id": "main", "maxIterations": 1, "with": {"mode": "${{ .inputs.mode }}"}, **place}],
+        inputs={"mode": mode, "limit": mode})
+
+
+# Шаг own стоит раньше: без повтора места запуск к нему не вернулся бы.
+def test_place_that_reads_the_flag_starts_over_with_its_new_value(flow):
+    modes(flow)
+    old = flow.start("t-mode", "--mode", "other")
+    new = flow.start("t-mode", "--mode", "own")
+    [restarted] = flow.events("engine/stage.restarted")
+    assert (restarted["stage"], restarted["step"], restarted["data"]) == ("main", "other", {"inputs": ["mode"], "attempt": old})
+    assert flow.report(old).code != 0
+    assert flow.report(new).code == 0
+    assert (flow.root / "seen.txt").read_text(encoding="utf-8").split() == ["begins", "begins", "own"]
+    assert [started["iteration"] for started in flow.data("engine/stage.started")] == [1]   # не новый заход
+    assert flow.events("engine/run.finished")
+
+
+@pytest.mark.parametrize("args", [(), ("--mode", "other"), ("--limit", "2")], ids=str)
+def test_place_goes_on_when_nothing_it_reads_has_changed(flow, args):
+    modes(flow)
+    attempt = flow.start("t-mode", "--mode", "other")
+    assert flow.start("t-mode", *args) == attempt
+    assert not flow.events("engine/stage.restarted")
+
+
+def test_place_whose_condition_no_longer_holds_is_skipped(flow):
+    modes(flow, **{"if": '${{ .inputs.limit != "none" }}'})
+    flow.start("t-mode")
+    assert flow.ah("workflow", "run", "t-mode", "--limit", "none").code == 0
+    assert flow.data("engine/stage.skipped")[-1]["by"] == "condition"
+    assert flow.events("engine/run.finished")
 
 
 def test_new_value_that_comes_too_late_is_named(tasked):

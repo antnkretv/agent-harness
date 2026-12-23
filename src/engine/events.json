@@ -11,6 +11,7 @@
   "stage.started":           {"version": 1, "data": "StageStarted"},
   "stage.finished":          {"version": 1, "data": "StageFinished"},
   "stage.failed":            {"version": 1, "data": "StageFailed"},
+  "stage.restarted":         {"version": 1, "data": "StageRestarted"},
   "stage.skipped":           {"version": 1, "data": "StageSkipped"},
 
   "step.started":            {"version": 1, "data": "StepStarted"},

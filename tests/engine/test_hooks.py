@@ -16,11 +16,21 @@ def hook(project, event, session="s1"):
     return json.loads(result.out) if result.out.strip() else None
 
 
+def shell(command, output=""):
+    """Event of a finished shell call with what the call printed."""
+    return {"event": "tool.after", "tool": "Shell", "input": {"command": command}, "exitCode": 0, "output": output}
+
+
+def leads(flow, workflow="t-flow", session="s1"):
+    """Runs a workflow the way the agent of a session does, ah workflow run and tool.after of that call, and returns the run."""
+    result = flow.ah("workflow", "run", workflow)
+    hook(flow, shell(f"ah workflow run {workflow}", result.out), session)
+    return begun(result)
+
+
 def bound(flow, workflow="t-flow", session="s1"):
-    """Runs a workflow the way the agent of a session does: ah workflow run, then tool.after of that shell call."""
-    assert flow.ah("workflow", "run", workflow).code == 0
-    hook(flow, {"event": "tool.after", "tool": "Shell", "input": {"command": f"ah workflow run {workflow}"},
-                "exitCode": 0}, session)
+    """Binds a session to a run and returns the attempt of its agent step."""
+    leads(flow, workflow, session)
     assigned = flow.events("engine/agent.task.assigned")
     return assigned[-1]["data"]["attempt"] if assigned else None
 
@@ -29,13 +39,23 @@ def read(path):
     return {"event": "tool.before", "tool": "Read", "input": {"path": path}}
 
 
-LS = {"event": "tool.after", "tool": "Shell", "input": {"command": "ls"}, "exitCode": 0}
+LS = shell("ls")
 
 
-def test_first_tool_after_binds_the_session_once(flow):
-    bound(flow)
+def test_only_the_session_that_called_the_run_is_bound(flow):
+    result = flow.ah("workflow", "run", "t-flow")
     hook(flow, LS, "other")
+    assert not flow.events("engine/session.bound")
+    hook(flow, shell("ah workflow run t-flow", result.out))
+    hook(flow, shell("cat notes.txt", result.out), "other")
     assert flow.data("engine/session.bound") == [{"session": "s1"}]
+
+
+def test_agent_that_gives_no_output_binds_nobody(flow):
+    assert flow.ah("workflow", "run", "t-flow").code == 0
+    hook(flow, {key: value for key, value in shell("ah workflow run t-flow").items() if key != "output"})
+    assert not flow.events("engine/session.bound")
+    assert hook(flow, {"event": "stop"}) is None
 
 
 def test_skill_in_a_new_session_moves_the_run_to_it(flow):
@@ -139,11 +159,9 @@ def test_accepting_message_names_its_source(accepting):
 
 
 def test_command_of_a_session_goes_to_its_run(flow):
-    first = begun(flow.ah("workflow", "run", "t-flow"))
-    hook(flow, LS, "s1")
+    first = leads(flow)
     flow.workflow("t-hold", {"main": [{"id": "hold", "uses": "wait", "with": {"event": "engine/human.reply"}}]})
-    second = begun(flow.ah("workflow", "run", "t-hold"))
-    hook(flow, LS, "s2")
+    second = leads(flow, "t-hold", "s2")
     hook(flow, {"event": "prompt.submit", "prompt": "ah workflow cancel", "human": True}, "s1")
     assert [event["run"] for event in flow.events("engine/run.cancelled")] == [first]
     hook(flow, {"event": "prompt.submit", "prompt": "ah workflow cancel", "human": True}, "s2")
@@ -207,19 +225,20 @@ def parent(flow):
 
 
 def test_session_that_leads_a_run_does_not_take_the_run_it_starts_for_another(parent):
-    child = begun(parent.ah("workflow", "run", "t-child"))
-    hook(parent, LS, "s1")
+    child = leads(parent, "t-child", "s1")
     assert parent.data("engine/session.bound") == [{"session": "s1"}]
     assert hook(parent, {"event": "stop"}, "s1")["decision"] == "continue"
-    hook(parent, LS, "s2")
+    hook(parent, LS, "s2")   # занята в том же клоне другим делом
+    assert parent.data("engine/session.bound") == [{"session": "s1"}]
+    assert hook(parent, {"event": "stop"}, "s2") is None
+    assert leads(parent, "t-child", "s2") == child
     assert [(event["run"] == child, event["data"]) for event in parent.events("engine/session.bound")] == [
         (False, {"session": "s1"}), (True, {"session": "s2"})]
 
 
 def test_message_with_the_skill_moves_its_session_to_the_run_it_starts(parent):
     hook(parent, {"event": "prompt.submit", "prompt": "/ah-t-child", "human": True}, "s1")
-    child = begun(parent.ah("workflow", "run", "t-child"))
-    hook(parent, LS, "s1")
+    child = leads(parent, "t-child", "s1")
     assert parent.events("engine/session.bound")[-1]["run"] == child
 
 
