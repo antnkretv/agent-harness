@@ -2,7 +2,7 @@
 
 **Input**: [spec.md](spec.md), [plan.md](plan.md)
 
-**Tests**: красные тесты уже в `tests/core/`. Тесты пишут фаза 7 и фазы 8-10: владелец разрешил их для разделения CLI и границы ядра.
+**Tests**: красные тесты уже в `tests/core/`. Тесты пишут фазы 7-10 и 13: владелец разрешил их для разделения CLI, границы ядра и этапов workflow.
 
 ## Phase 1: Основа
 
@@ -97,6 +97,48 @@
 - [X] T055 (S) [US4] Заготовки ненаписанных проверок модулей и расширений в `src/modules/**/doctor/`, описания из объявлений - в docstring файлов [FR-012]
 - [X] T056 (S) [US4] Сценарий "файл в папке владельца становится проверкой" в `tests/core/test_install.py`; справки, соглашения, ADR 0001 и 0002 [FR-012]
 
+## Phase 12: US8 - формат workflow из этапов: документы и контракт (P1)
+
+- [X] T057 ⭐ (L) [US8] Три уровня, порядок этапов, `accept`, пропуск, один этап, методология и запуск по событию в `docs/maintainers/adr/` [FR-036] [FR-037] [FR-039] [FR-040] [FR-044] [FR-045]
+- [X] T058 ⭐ (L) [US8] Схемы `workflow.yaml` и `stage.yaml`, раздел `workflows` конфига, пример `issue-dev` в `specs/20261222-073014-core-without-engine/plan.md` [FR-036] [FR-038] [FR-047] [FR-049]
+- [X] T059 (M) [US8] События `engine/stage.*` в `src/engine/events.json`, поле `stage` в `src/engine/schemas/event.schema.json`, типы и `workflows.start` в `src/engine/api/`, флаги `--stage` и `--skip` в `src/engine/commands.json` [FR-040] [FR-042] [FR-048]
+- [X] T060 (L) [US8] `docs/maintainers/architecture/`, диаграммы, `docs/maintainers/spec/README.md` и `docs/maintainers/spec/CONVENTIONS.md` [FR-036]
+
+## Phase 13: US8 - перенос на этапы (P1)
+
+Вторая часть того же PR. Схемы, файлы workflow, владельцы, конфиг и тесты меняются вместе: старый `workflow.yaml` новая схема не принимает. Исполнитель этапов, `--stage` и `--skip` остаются #280.
+
+### Тесты
+
+- [ ] T061 ⭐ (L) [US8] `tests/engine/conftest.py`: `flow` пишет `workflow.yaml` и `stages/<этап>/stage.yaml` с контрактами, тестовые `t-flow` и другие собраны из этапов. По нему - `tests/engine/{test_engine,test_context,test_gates,test_hooks,test_journal,test_protocol,test_cli,test_install}.py`: владелец `t-flow.<этап>`, путь `stages/<этап>/contracts/`, метка `on` - место [FR-036] [FR-038]
+- [ ] T062 ⭐ (M) [US8] Новые сценарии исполнителя в `tests/engine/test_engine.py`: данные между этапами, один этап в двух местах, возврат из `accept` и предел `replies`, пять кругов двух мест, `next: end` и `fail`, `null` пропущенного места, `--skip` этапа, места и обязательного места, `--stage` с входами и без обязательного входа, событие на каждый пропуск, версия в `engine/run.started`. До #280 они красные, список назвать в PR [FR-038] [FR-039] [FR-040] [FR-041] [FR-042] [FR-047] [FR-048]
+- [ ] T063 ⭐ (M) [US8] `tests/engine/test_hooks.py`: на шаге с процедурой `stop` не продолжает сессию, сообщение человека не становится `engine/human.reply`, заход не считается; `tests/engine/test_gates.py`: гейты шага с процедурой получают отчет и дифф, файлы методологии не разбирают [FR-044]
+- [ ] T064 ⭐ (M) [US8] `tests/engine/{test_config,test_declarations}.py`: раздел `stages`, места `before` и `after`, `enabled: false` в проекте и в личном слое, у обязательного места, метки места и `<место>.<шаг>`, владелец-этап, свой этап проекта без копии и с занятым именем, расхождение версий копии; `eject` переносит этапы [FR-047] [FR-049]
+- [ ] T065 ⭐ (M) [US8] `tests/core/test_boundaries.py`: имена workflow и этапов берутся из каталогов. Запрещены имя workflow и `<workflow>.<этап>` в `src/engine/`, id другого workflow в файлах `src/workflows/<w>/`, id другого этапа и `.stages` в `stages/<s>/`. Имя - id перед `/` или значение `workflow` в `with`; свое имя разрешено. Случаи правила - рядом с нынешними, список запрещенных слов движка обновить: `develop`, `deploy` и `review` больше не workflow [FR-037]
+- [ ] T066 (M) [US8] `tests/workflows/develop/` - в `tests/workflows/issue-dev/`: `test_doctor.py` читает `workflows.issue-dev.settings.tests` и id `issue-dev/tests`, `test_workflow.py` проверяет этапы, `optional`, пределы и передачу данных. Новые `tests/workflows/{release,diagnose,reply}/test_workflow.py`: файлы проходят схемы, `with` совпадает со входами этапа, выражения читают объявленное [FR-036] [FR-045] [FR-046]
+- [ ] T067 (S) [US8] `tests/test_kit.py` и новый `tests/modules/cicd/test_types.py`: пути `workflows/*/stages/*/`, строки `triggers` с `stage`, `skip` и `on: event` [FR-042] [FR-045]
+
+### Код и объявления
+
+- [ ] T068 ⭐ (L) [US8] `src/engine/schemas/{workflow,stage,config}.schema.json` из `plan.md`; в `src/engine/schemas/extension.schema.json` у процедуры остается только `prompt`; в `src/modules/methodology/types.py` уходит `StepsProcedure` [FR-036] [FR-044] [FR-049]
+- [ ] T069 ⭐ (L) [US8] `src/engine/owners.py`: владелец-workflow и владельцы-этапы, свои этапы проекта, метки мест и `<место>.<шаг>`, приемка вставленных мест и шагов; проверка файлов, которой нет в схеме, - в `src/engine/doctor/config.py` [FR-036] [FR-038] [FR-049]
+- [ ] T070 ⭐ (M) [US8] `src/core/registry/code.py`: общий код workflow - подпакет `<workflow>` с подчеркиванием, грузится раньше его гейтов и проверок; `mypy_path` в `pyproject.toml` получает `src/workflows/issue-dev`; поиск текста и промпта проверяющего - у этапа, затем у workflow - в `src/core/context/texts.py` [FR-036]
+- [ ] T071 (S) [US8] Имя встроенного этапа в `.ah/workflows/<w>/stages/` без копии - отказ, разные версии копии и встроенного - находка: `src/engine/doctor/` [FR-047] [FR-049]
+- [ ] T072 (S) [US8] `src/engine/cli.py`: `ah workflow show` печатает порядок и этапы с источником каждого файла, `run` сверяет `--stage` и `--skip` с местами [FR-040] [FR-042]
+
+### Workflow
+
+- [ ] T073 ⭐ (L) [US8] `src/workflows/issue-dev/`: `workflow.yaml` из `plan.md`, 10 этапов, контракты шагов по новым id. Контракты `plan/procedure` и `implement/procedure` задают вход, отчет и запрет git на запись, имен методологий, ее шагов и файлов в них нет; поле `registry` уходит из всех контрактов. Каталоги `develop`, `accept`, `plan` и `review` удаляются вместе с записью плана в задачу [FR-036] [FR-039] [FR-043] [FR-044]
+- [ ] T074 ⭐ (M) [US8] `src/workflows/release/` с этапами `cut`, `prerelease`, `checks`, `merge`, `deploy`, `back-merge`, `finished`, `failed`; каталог `deploy` удаляется [FR-045] [FR-046]
+- [ ] T075 (M) [US8] `src/workflows/diagnose/` и `src/workflows/reply/` из этапов [FR-036] [FR-045]
+- [ ] T076 (M) [US8] `src/modules/cicd/`: в `types.py` у строки `triggers` поля `stage` и `skip` и вид `on: event` с полем `event`, в `module.json` общее действие `event`; шаблоны заданий в `extensions/*/files/` запускают этапы; текст события у `src/modules/notify/` без старых имен [FR-042] [FR-045]
+- [ ] T077 (S) [US8] `src/modules/methodology/module.json`: описание гейта `requirements-registry`, который сам сверяет строки реестра с диффом [FR-044]
+
+### Документы
+
+- [ ] T078 (M) [US8] `docs/engine/README.md`: этапы, места, `--stage`, `--skip`, раздел `stages` конфига, свой этап; `docs/core/README.md`: каталоги `doctor/` этапов. Примеры `docs/maintainers/spec/machine/effective-config.yaml` и `docs/maintainers/spec/project/{github,gitlab}/.ah/config.yaml` - по новым ключам [FR-036] [FR-049]
+- [ ] T079 (S) [US8] Старых имен нет в `src/`, `docs/` и `tests/`: `workflow develop`, `develop/`, `review/round`, `uses: workflow`, `skill: false`. Остаются ветка `develop` и сравнение с 1.x [FR-037]
+
 ## Dependencies & Execution Order
 
-Phase 1 блокирует остальное. T009 ждет T007. T013-T015 ждут T008 и T009. Фаза 7 идет после остальных: T018 и T019 ждут T017, T020 и T021 ждут T019. Фаза 8 ждет документов границы: T024 блокирует T025-T033, T027 ждет T025 и T026, T028 и T029 ждут T027. Фазы 9 и 10 ждут фазу 8, фаза 11 - фазу 10. T045 ждет T044, T051 и T052 идут последними в коде: тест границ зеленый, когда закрыты T023-T050.
+Phase 1 блокирует остальное. T009 ждет T007. T013-T015 ждут T008 и T009. Фаза 7 идет после остальных: T018 и T019 ждут T017, T020 и T021 ждут T019. Фаза 8 ждет документов границы: T024 блокирует T025-T033, T027 ждет T025 и T026, T028 и T029 ждут T027. Фазы 9 и 10 ждут фазу 8, фаза 11 - фазу 10. Фаза 13 ждет фазу 12: тесты T061-T067 идут первыми, T068 и T069 блокируют остальной код, T070 блокирует T073. Фаза 13 - один набор: по частям схемы и файлы workflow не сходятся. T045 ждет T044, T051 и T052 идут последними в коде: тест границ зеленый, когда закрыты T023-T050.

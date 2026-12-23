@@ -18,7 +18,8 @@ src/core/                              commands.json, messages.env, doctor/
 src/engine/                            commands.json, events.json, hooks.json, messages.env, schemas/, prompts/, doctor/
 src/engine/api/                        engine.api: types.py и функции по темам
 src/modules/<m>/                       module.json, types.py, cli.py, templates/, extensions/<e>/extension.json и files/
-src/workflows/<w>/                     workflow.yaml, types.py, contracts/<шаг>.md и templates/<имя>.md
+src/workflows/<w>/                     workflow.yaml, общие gates/, prompts/ и templates/, код в <w>/
+src/workflows/<w>/stages/<s>/          stage.yaml, contracts/<шаг>.md, templates/<имя>.md, свои gates/ и prompts/
 docs/maintainers/spec/project/github/  файлы, которые уходят в git проекта на GitHub в режиме project
 docs/maintainers/spec/project/gitlab/  то же для GitLab
 docs/maintainers/spec/project/local/   что меняется в режиме local: ничего в git
@@ -59,11 +60,11 @@ docs/maintainers/spec/machine/         файл машины, локальный
 - `actions` перечисляет действия контракта модуля, которые расширение реализует. `settings`, `gates`, `hooks` и `events` - как в `module.json`.
 - `tools` - внешние программы с закрепленной версией, `files` - файлы, которые расширение пишет в проект или пользователю, `presets` - пресеты `ah init` с гейтами расширения.
 - Гейт с `run: settings.<имя>` берет команду из настройки, каталог запуска - из поля `cwd`: `"cwd": "settings.dir"`.
-- `capabilities` - что расширение дает другим, ключи задает тип, который называет поле `capabilities` в `module.json`. `procedures` - процедуры шагов у методологии.
+- `capabilities` - что расширение дает другим, ключи задает тип, который называет поле `capabilities` в `module.json`. `procedures` - процедуры методологии.
 
 ## Проверка doctor
 
-Проверка - файл `doctor/<имя>.py` в каталоге кода владельца: `src/core/`, `src/engine/`, `modules/<m>/`, подпакет `<m>_<e>/` встроенного расширения, каталог своего расширения или workflow. Объявлять ее нигде не нужно, ядро находит файлы само.
+Проверка - файл `doctor/<имя>.py` в каталоге кода владельца: `src/core/`, `src/engine/`, `modules/<m>/`, подпакет `<m>_<e>/` встроенного расширения, каталог своего расширения, workflow или этапа. Объявлять ее нигде не нужно, ядро находит файлы само.
 
 - Id - `<владелец>/<имя>`, подчеркивание в имени файла заменяется дефисом: `src/core/doctor/gate_tools.py` - `core/gate-tools`.
 - Docstring файла - описание: что верно, когда находок нет.
@@ -75,9 +76,10 @@ docs/maintainers/spec/machine/         файл машины, локальный
 
 ## Типы
 
-- Типы пакета лежат в `types.py` в его корне: `core/api/types.py`, `engine/api/types.py`, `modules/<m>/types.py`, `modules/<m>/extensions/<e>/<m>_<e>/types.py`, `workflows/<w>/types.py`. Функции - в модулях пакета, `core/api/<тема>.py` и `engine/api/<тема>.py`.
+- Типы пакета лежат в `types.py` в его корне: `core/api/types.py`, `engine/api/types.py`, `modules/<m>/types.py`, `modules/<m>/extensions/<e>/<m>_<e>/types.py`, `workflows/<w>/<w>/types.py`. Функции - в модулях пакета, `core/api/<тема>.py` и `engine/api/<тема>.py`.
 - Весь код встроенного расширения, включая `gates/`, `hooks/` и `doctor/`, - подпакет `<m>_<e>` в каталоге расширения, дефис заменяется подчеркиванием: `modules/agents/extensions/claude-code/agents_claude_code/`. Пути `run` гейтов расширения идут от его каталога: `cicd_gitlab_ci/gates/ci_shell.py`. Имя подпакета уникально среди имен верхнего уровня, поэтому mypy проверяет `src/` одним вызовом.
-- Файл гейта на Python экспортирует функцию `gate`, правило хука - файл `hooks/<имя>.py` с функцией `rule`, дефис в имени заменяется подчеркиванием. Сигнатуры - `Gate` в `core/api/types.py` и `HookRule` в `engine/api/types.py`. Каталог кода владельца: у движка `engine/`, у модуля `modules/<m>/`, у встроенного расширения подпакет `<m>_<e>/`, у своего расширения и workflow - их каталог. Правило хука своего расширения - файл Python при любом языке его `run`, движок загружает его в своем процессе.
+- Файл гейта на Python экспортирует функцию `gate`, правило хука - файл `hooks/<имя>.py` с функцией `rule`, дефис в имени заменяется подчеркиванием. Сигнатуры - `Gate` в `core/api/types.py` и `HookRule` в `engine/api/types.py`. Каталог кода владельца: у движка `engine/`, у модуля `modules/<m>/`, у встроенного расширения подпакет `<m>_<e>/`, у своего расширения, workflow и этапа - их каталог. Правило хука своего расширения - файл Python при любом языке его `run`, движок загружает его в своем процессе.
+- Общий код workflow - подпакет с его именем, дефис заменяется подчеркиванием: `workflows/issue-dev/issue_dev/`. Гейты, правила и проверки workflow и его этапов лежат в `gates/`, `hooks/` и `doctor/` и импортируют подпакет по имени: `from issue_dev.types import Scenario`. Загрузчик ядра импортирует его первым, `mypy_path` в `pyproject.toml` называет каталог workflow.
 - Внутри подпакета импорты относительные, снаружи - `core.api`, `engine.api` и `modules.<m>.types`. По имени подпакет импортирует только загрузчик ядра: по пути файла, без каталога расширения в `sys.path`. Тесты расширения получают код через загрузчик ядра.
 - `src/core/api/` и `src/engine/api/` - то, что модулям и коду workflow разрешено импортировать. Ядро не импортирует движок, движок не импортирует модули.
 - Вход и выход действий - `TypedDict`. Интерфейс расширения - `Protocol` с методом на каждое действие `by: extension` в `types.py` модуля: метод принимает тип `in` и возвращает `ActionResult[<тип out>]`. Необязательное действие - отдельный `Protocol`. Модуль без действий `by: extension` `Protocol` не объявляет.
@@ -88,13 +90,21 @@ docs/maintainers/spec/machine/         файл машины, локальный
 
 ## Workflow
 
-Поля шага - `src/engine/schemas/workflow.schema.json`. Действия `<модуль>.<действие>` в `uses` должны существовать в `module.json` этого модуля.
+Workflow состоит из этапов, этап - из шагов ([ADR 0003](../adr/0003-workflow-format-and-runner.md)). Поля `workflow.yaml` - `src/engine/schemas/workflow.schema.json`, поля `stage.yaml` - `src/engine/schemas/stage.schema.json`.
 
-Контракт шага агента - `contracts/<шаг>.md`, на него ссылается поле `report` шага. Пример - [develop/fix](../../../src/workflows/develop/contracts/fix.md). Разделы тела: "Цель", "Входы", "Вопросы человеку", "Как закончить".
+- Файл workflow не называет другой workflow, файл этапа - другой этап и корень `.stages`. Проверяет тест границ.
+- Id владельца этапа - `<workflow>.<этап>`: `issue-dev.review/round`. Гейт, промпт и событие одного этапа лежат у этапа, нескольких - у workflow.
+- Место, где этап стоит дважды, получает свой `id` вида `<предмет>-<этап>`: `plan-accept`.
+- Комментарий у места говорит, зачем оно и куда ведет возврат, у шага - чего не видно по полям.
+
+Действия `<модуль>.<действие>` в `uses` должны существовать в `module.json` этого модуля.
+
+Контракт шага агента - `stages/<этап>/contracts/<шаг>.md`, на него ссылается поле `report` шага: `issue-dev.fix/fix`. Разделы тела: "Цель", "Входы", "Вопросы человеку", "Как закончить".
 
 - В шапке только `id` и `report`. Тело - текст задания агенту; раздел "Вопросы человеку" - только если шагу есть что спросить.
 - `common` в `report` называет общие поля `step-report.schema.json`: `requirements`, `added`, `conflicts`, `commit`. Содержимое `commit` движок не разбирает: форму `CommitFields` (type, scope, breaking, summary, body) сверяет `git.commit`. Поле сдает шаг, который правит файлы: агент не коммитит и git на запись не трогает, коммит делает следующий шаг `git.commit`.
-- Приемка (`acceptance`) - только у шага в `workflow.yaml`.
+- Контракт шага, который оборачивает методологию, задает вход, отчет и запрет git на запись. Ее имен, шагов и файлов в нем нет.
+- Приемка (`acceptance`) - только у шага в `stage.yaml`.
 
 ## Общие имена (не менять)
 

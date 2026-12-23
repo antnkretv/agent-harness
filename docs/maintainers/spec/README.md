@@ -17,7 +17,7 @@
 | `src/core/doctor/` | Проверки doctor ядра, файл на проверку |
 | `src/engine/` | Объявления движка: команды `ah workflow`, события журнала, правила хуков |
 | `src/engine/doctor/` | Проверки doctor движка |
-| `src/engine/schemas/` | JSON Schema движка: `workflow`, `step-report`, `event`, `registry` и дополнения схем ядра |
+| `src/engine/schemas/` | JSON Schema движка: `workflow`, `stage`, `step-report`, `event`, `registry` и дополнения схем ядра |
 | `src/engine/api/` | Типы `engine.api`: запуск, журнал, событие, хук, контекст и отчет шага, `workflows.start` |
 | `src/modules/<модуль>/module.json` | Контракт модуля: настройки с умолчаниями, действия, команды, события, гейты, хуки |
 | `src/modules/<модуль>/types.py` | Вход и выход действий, `Protocol` расширения |
@@ -26,9 +26,10 @@
 | `src/modules/<модуль>/extensions/<имя>/extension.json` | Контракт расширения: detect (у трекера нет), настройки, реализованные действия, гейты, инструменты, возможности |
 | `src/modules/cicd/extensions/*/files/` | Шаблоны файлов CI, которые расширение пишет в проект |
 | `src/modules/git/templates/` | Тексты коммита, тела PR, закрытия PR |
-| `src/workflows/<имя>/workflow.yaml` | Шаги, входы, гейты приемки, события, хуки workflow |
-| `src/workflows/<имя>/contracts/<шаг>.md` | Контракт шага агента: шапка YAML с id и полями отчета, тело - задание агенту |
-| `src/workflows/<имя>/templates/` | Тексты workflow со слотами `${имя}` - поля отчета шага: отчет плана, ответ, диагноз, вердикт, заметка выпуска, итог сессии develop |
+| `src/workflows/<имя>/workflow.yaml` | Версия, входы, выходы, настройки, общие гейты и порядок этапов |
+| `src/workflows/<имя>/stages/<этап>/stage.yaml` | Входы, выходы, шаги, гейты приемки и события этапа |
+| `src/workflows/<имя>/stages/<этап>/contracts/<шаг>.md` | Контракт шага агента: шапка YAML с id и полями отчета, тело - задание агенту |
+| `templates/` этапа и workflow | Тексты со слотами `${имя}` - поля отчета шага: ответ, диагноз, вердикт, заметка выпуска, итог сессии `issue-dev` |
 | `project/` | Что попадает в git проекта, по режимам; [project/README.md](project/README.md) |
 | `machine/` | Файл машины `~/.config/agent-harness/config.yaml`, локальный конфиг, итог `ah show config` |
 
@@ -48,7 +49,7 @@
 - observability: alertmanager, prometheus, loki, tempo;
 - methodology: speckit, superpowers.
 
-Workflow: develop, accept, plan, review, reply, release, deploy, diagnose.
+Workflow: issue-dev, release, diagnose, reply.
 
 ## Как читать
 
@@ -60,7 +61,7 @@ Workflow: develop, accept, plan, review, reply, release, deploy, diagnose.
 ## Проверено
 
 - Все YAML и JSON разбираются, mypy по всем `.py` чистый.
-- `kit.json`, `module.json`, `extension.json`, `workflow.yaml`, конфиги и `lock.json` проходят схемы ядра и движка.
+- `kit.json`, `module.json`, `extension.json`, `workflow.yaml`, `stage.yaml`, конфиги и `lock.json` проходят схемы ядра и движка.
 - Каждый `uses: <модуль>.<действие>` есть в `module.json`. Каждое действие `by: extension` перечислено у расширений, кроме необязательных:
   - `capture-plan` у codex: нет родного режима плана;
   - `init` у superpowers;
