@@ -30,7 +30,7 @@ steps:
   - id: ci               # итог задания CI проекта на голове
     if: ${{ .settings.cicd != null && .inputs.checks != "none" }}
     uses: cicd.get-checks
-    with: {headSha: "${{ .steps.push.output.head }}"}
+    with: {headSha: "${{ .steps.push.output.head }}", wait: 2700}   # срок вышел - blocked, дальше ведет ah workflow resume
     onFailure: ready
   - id: mark-ready
     uses: git.mark-ready

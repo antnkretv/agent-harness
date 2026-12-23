@@ -138,7 +138,7 @@ class AnnotateIn(TypedDict):
 
 class GetChecksIn(TypedDict):
     headSha: str
-    wait: NotRequired[int]            # срок ожидания итога, секунды
+    wait: NotRequired[int]            # срок ожидания итога, секунды; к сроку итога нет - error
 
 
 class CheckJob(TypedDict):
