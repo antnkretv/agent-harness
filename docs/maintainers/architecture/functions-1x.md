@@ -244,7 +244,7 @@
 
 | Функция 1.x | Место в 2.0 | Статус |
 | --- | --- | --- |
-| Правила агентам `ah-text`, `ah-documentation`, `ah-adr`, `ah-log-messages`, `product-terms` | Собственные правила репозитория комплекта без префикса `ah-`: `text-style`, `doc-structure`, `doc-adr`, `log-messages`, `text-glossary` | Только в репозитории комплекта. `log-messages` и `text-glossary` - с 1.2.0 |
+| Правила агентам `ah-text`, `ah-documentation`, `ah-adr`, `ah-log-messages`, `product-terms` | Собственные правила репозитория комплекта без префикса `ah-`: `text-style`, `doc-structure`, `doc-adr`, `log-messages`. Глоссария у репозитория нет: своих терминов продукта в нем не было | Только в репозитории комплекта. `log-messages` - с 1.2.0 |
 | Правила `ah-code-comments`, `ah-test-usefulness` | Собственные правила репозитория комплекта `code-comments`, `test-usefulness` | Только в репозитории комплекта |
 | Правило `ah-scope-findings` | Настройка workflow `issue-dev` и гейт `issue-dev.ready/findings-in-pr` | Меняется. Правила нет, политику находок задает настройка |
 | Правило `ah-specs` | Сам Spec Kit, расширение `methodology.speckit` | Меняется. Своего правила комплекта нет |
