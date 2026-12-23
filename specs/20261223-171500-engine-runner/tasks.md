@@ -44,5 +44,5 @@
 ## Phase 7: Завершение
 
 - [X] T020 (S) Шесть ожиданий тестов в `tests/engine/test_cli.py`, `tests/engine/test_engine.py` [SC-001]
-- [ ] T021 (S) Документация: `docs/engine/README.md`, ADR 0003 и 0009, `system.md`, `functions-1x.md` [FR-030]
-- [ ] T022 (S) Проба `issue-dev` на заглушках и замер хука [SC-002]
+- [X] T021 (S) Документация: `docs/engine/README.md`, ADR 0003 и 0009, `system.md`, `functions-1x.md` [FR-030]
+- [X] T022 (S) Проба `issue-dev` на заглушках и замер хука [SC-002]
