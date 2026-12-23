@@ -25,9 +25,9 @@ def config_file() -> Path:
     return Path.home() / ".config" / "agent-harness" / "config.yaml"
 
 
-def state_file() -> Path:
-    """Returns the machine state database."""
-    return Path.home() / ".local" / "state" / "agent-harness" / "state.db"
+def state() -> Path:
+    """Returns the directory of the machine state."""
+    return Path.home() / ".local" / "state" / "agent-harness"
 
 
 def kit() -> dict[str, Any]:

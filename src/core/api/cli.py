@@ -58,11 +58,11 @@ def invoke(action: str, input: Mapping[str, Any]) -> ActionSuccess[Any] | Action
 # после правки конфига: команда, которая подключила расширение, сразу раскладывает его файлы
 def sync() -> int:
     """Does what ah sync does and returns its exit code."""
-    from ..cli.console.output import print_findings
+    from ..cli.console.output import print_findings, warn
     from ..config import current
     from ..install.sync import sync
 
-    return print_findings(sync(current.valid()))
+    return print_findings(sync(current.valid(), warn))
 
 
 def write(value: Any) -> None:

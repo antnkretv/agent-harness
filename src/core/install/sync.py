@@ -1,12 +1,13 @@
 """ah sync and ah upgrade: files modules keep outside .ah/ and the move to a new release."""
 
+from collections.abc import Callable
 from pathlib import Path
 
 from ..api.types import Finding, SyncIn, SyncRecord
 from ..config import machine
 from ..config.effective import Config
 from ..config.project import read_lock, write_lock
-from ..journal.machine import save_sync, synced
+from ..journal.machine import SyncRecords
 from ..messages import msg
 from ..refusal import UNAVAILABLE, Refusal
 from ..registry.calls import implementers, invoke
@@ -35,10 +36,11 @@ def _left(config: Config, records: list[SyncRecord]) -> list[SyncRecord]:
     return [record for record in records if any((place / Path(record["path"]).expanduser()).exists() for place in places)]
 
 
-def sync(config: Config, *, remove: bool = False) -> list[Finding]:
+# warn получает предупреждение: прежние записи отложены в копию
+def sync(config: Config, warn: Callable[[str], None], *, remove: bool = False) -> list[Finding]:
     """Runs sync of enabled modules and remembers what each one wrote; remove also covers disabled owners."""
-    root = config.project.root
-    before = synced(root)
+    synced = SyncRecords(config.project.root, warn)
+    before = synced.read()
     findings: list[Finding] = []
     failed = []
     owners = list(implementers(config, "sync").values())
@@ -54,7 +56,7 @@ def sync(config: Config, *, remove: bool = False) -> list[Finding]:
             findings += result["findings"]
         elif result["status"] == "success":
             findings += result["data"]["findings"]
-            save_sync(root, owner.id, [] if remove else result["data"]["records"])
+            synced.save(owner.id, [] if remove else result["data"]["records"])
         else:
             failed.append(msg("action_no_result", owner.id, "sync", result["status"]))
     for owner_id, records in before.items():
@@ -65,7 +67,7 @@ def sync(config: Config, *, remove: bool = False) -> list[Finding]:
                 msg("sync_owner_gone", owner_id, files)
             findings.append(finding(f"{owner_id}/sync", text))
         # Без кода владельца убрать записанное некому, поэтому --remove называет файлы последний раз.
-        save_sync(root, owner_id, [] if remove else left)
+        synced.save(owner_id, [] if remove else left)
     if failed:
         raise Refusal(UNAVAILABLE, failed[0])
     return findings

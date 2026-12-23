@@ -1,6 +1,7 @@
 """One line forms of findings and values."""
 
 import json
+import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,11 @@ _WIDTH = 300
 def hide(value: Any) -> Any:
     """Masks secret values in what a command prints."""
     return mask_json(value, current.load().secret_values())
+
+
+def warn(text: str) -> None:
+    """Prints a warning that does not change the exit code."""
+    print(f"ah: {text}", file=sys.stderr)
 
 
 def print_findings(findings: Sequence[Finding]) -> int:

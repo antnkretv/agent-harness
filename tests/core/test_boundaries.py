@@ -269,3 +269,33 @@ def test_nothing_imports_a_file_of_a_command():
     wrong = [f"{path.relative_to(SRC).as_posix()}: {name}" for path in SRC.rglob("*.py") for name in imports(path)
              if any(f"{name}.".startswith(f"{command}.") for command in commands)]
     assert commands and not wrong
+
+
+ADAPTER = "core/storage/database/"
+SQL = re.compile(r"\b(SELECT\s.+\sFROM|INSERT\s(OR\s\w+\s)?INTO|UPDATE\s\w+\sSET|DELETE\sFROM|(CREATE|DROP|ALTER)\s(TABLE|INDEX|VIEW)|"
+                 r"PRAGMA|BEGIN\sIMMEDIATE|VACUUM)\b", re.DOTALL)
+
+
+def outside_the_adapter() -> Iterator[tuple[str, Path]]:
+    for path in sorted(SRC.rglob("*")):
+        name = path.relative_to(SRC).as_posix()
+        if path.is_file() and "__pycache__" not in path.parts and not name.startswith(ADAPTER):
+            yield name, path
+
+
+def test_only_the_adapter_knows_the_database():
+    wrong = [name for name, path in outside_the_adapter() if SQL.search(path.read_text(encoding="utf-8"))]
+    wrong += [name for name, path in outside_the_adapter() if path.suffix == ".py"
+              and any(imported.partition(".")[0] == "sqlite3" for imported in imports(path))]
+    assert not wrong
+    assert SQL.search((SRC / ADAPTER / "storage.py").read_text(encoding="utf-8"))
+
+
+def test_storage_is_opened_by_services_only_and_its_adapter_is_chosen_once():
+    found = {name: imported for name, path in outside_the_adapter() if path.suffix == ".py" for imported in imports(path)
+             if imported.startswith("core.storage.") and not name.startswith("core/storage/")}
+    services = ("core/journal/", *(f"{part}/journal/" for part in PARTS))
+    assert found and not {name for name in found if not name.startswith(services)}
+    chosen = [name for name, path in outside_the_adapter() if path.suffix == ".py"
+              and any(imported.startswith("core.storage.database.") for imported in imports(path))]
+    assert chosen == ["core/storage/__init__.py"]
