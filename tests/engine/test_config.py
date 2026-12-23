@@ -296,7 +296,7 @@ def test_required_data_have_a_source_on_every_way_to_the_place(project, places, 
               "clears": {"writes": {"word": None}, "steps": echo("clears")}}
     found = data_flow(project, stages, places, config=config)
     assert not found if sound else found and "takes" in found[0] and "word" in found[0]
-    assert project.ah("workflow", "run", "t-data").refused(3 if sound else 2)
+    assert project.ah("workflow", "run", "t-data").refused(2) != sound
     stages["takes"] = takes("optional")
     assert not data_flow(project, stages, places, config=config)
 

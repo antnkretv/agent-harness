@@ -23,6 +23,8 @@ GUID = r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 
 def matches(value: Any, hint: Any) -> bool:
     """Light check of a JSON value against a type hint from engine/api/types.py."""
+    if hint is api_types.TextRef:   # ah workflow log show добавляет к длинному тексту путь в архиве
+        hint = api_types.ExportedText
     origin = get_origin(hint)
     if hint is Any:
         return True
