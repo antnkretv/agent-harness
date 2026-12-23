@@ -15,6 +15,7 @@ from typing import IO, Any
 from urllib.parse import unquote
 
 from ..config import machine
+from ..config.project import Project, read_lock
 from ..lib import yaml
 from ..lib.json_schema import Schemas, describe
 from ..messages import msg
@@ -72,6 +73,14 @@ def latest() -> tuple[str, str]:
 def cached(version: str) -> Path:
     """Returns the cache directory of a release, present or not."""
     return machine.cache() / "kit" / version
+
+
+def pinned(project: Project | None) -> tuple[Path, str]:
+    """Returns the cache directory of the release pinned by lock.json and the checksum of its archive."""
+    if project is None:
+        raise Refusal(INVALID, msg("no_project"))
+    lock = read_lock(project, machine.RELEASE)
+    return cached(lock["kit"]), lock["sha256"]
 
 
 def checksum(release: Path) -> str:

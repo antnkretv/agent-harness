@@ -1,8 +1,7 @@
 """ah init: answers, detection of extensions and the files of .ah/."""
 
 import re
-import sys
-from collections.abc import Container, Iterator, Mapping, Sequence
+from collections.abc import Callable, Container, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -23,22 +22,26 @@ from ..registry.declarations import Extension, Module, Registry
 from . import release
 from .checks import preset_gates
 
+Prompt = Callable[[str, Sequence[str], str | None], str | None]
+"""Asks a person: a question, its options and the default; None when there is no answer."""
+
 _NONE = "none"
 _GITIGNORE = "# agent-harness: the personal config stays out of git\nconfig.local.yaml\n"
 
 
 @dataclass
 class _Answers:
-    """Answers from --answer, the terminal and defaults, in this order."""
+    """Answers given beforehand, then the ones of a person and defaults, in this order."""
 
     given: dict[str, str]
+    prompt: Prompt
     used: set[str] = field(default_factory=set)
 
     def ask(self, key: str, text: str, options: Sequence[str] = (), default: str | None = None) -> str:
         self.used.add(key)
         value = self.given.get(key)
-        if value is None and sys.stdin.isatty():
-            value = self._prompt(text, options, default)
+        if value is None:
+            value = self.prompt(text, options, default)
         if value is None:
             value = default
         if value is None:
@@ -47,26 +50,9 @@ class _Answers:
             raise Refusal(INVALID, f"{key} {msg('must_be_one_of', ', '.join(options))}")
         return value
 
-    @staticmethod
-    def _prompt(text: str, options: Sequence[str], default: str | None) -> str | None:
-        hint = f" ({', '.join(options)})" if options else ""
-        print(f"{text}{hint}{f' [{default}]' if default is not None else ''}: ", end="", file=sys.stderr, flush=True)
-        return sys.stdin.readline().strip() or None
-
     def refuse(self, unknown: Sequence[str]) -> None:
         if unknown:
             raise Refusal(INVALID, msg("question_unknown", unknown[0], ", ".join(sorted(self.used))))
-
-
-def parse_answers(pairs: Sequence[str]) -> dict[str, str]:
-    """Parses <question>=<answer> arguments."""
-    answers = {}
-    for pair in pairs:
-        key, equals, value = pair.partition("=")
-        if not equals or not key:
-            raise Refusal(INVALID, msg("answer_form", pair))
-        answers[key] = value
-    return answers
 
 
 def _host(origin: str) -> str:
@@ -177,7 +163,7 @@ def _exclude(project: Project) -> None:
         project.exclude_file.write_bytes(old + gap + b".ah/\n")
 
 
-def set_up(project: Project, registry: Registry, given: dict[str, str]) -> list[Finding]:
+def set_up(project: Project, registry: Registry, given: dict[str, str], prompt: Prompt) -> list[Finding]:
     """Asks the questions and writes .ah/; nothing is written before the last answer. Returns module findings."""
     kit = registry.release.dir
     checksum = release.checksum(kit)
@@ -185,7 +171,7 @@ def set_up(project: Project, registry: Registry, given: dict[str, str]) -> list[
         raise Refusal(UNAVAILABLE, msg("release_no_sum", kit.name, kit, "init"))
     findings: list[Finding] = []
     if not project.config_file.exists():
-        mode, draft, writes, findings = _collect(project, registry, _Answers(given))
+        mode, draft, writes, findings = _collect(project, registry, _Answers(given, prompt))
         text = yaml.dump(draft)
         config = current.load({project.config_file: text}, mode)
         # Нарушения своих слоев разработчика видит doctor, а в новом файле их быть не может: там бывает секрет.

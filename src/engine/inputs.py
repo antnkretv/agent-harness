@@ -53,8 +53,8 @@ def default_problems(inputs: Mapping[str, Any], where: str) -> Iterator[str]:
             yield text
 
 
-def typed(types: Mapping[str, str], given: Mapping[str, str]) -> dict[str, Any]:
-    """Turns texts of the command line into values of the types in the short notation.
+def typed(types: Mapping[str, str], given: Mapping[str, object]) -> dict[str, Any]:
+    """Turns texts into values of the types in the short notation; a value that is not a text stays as it is.
 
     A value of a type with parts is JSON. A text that does not fit stays for the check."""
     def convert(type_: str | None, text: str) -> Any:
@@ -69,7 +69,7 @@ def typed(types: Mapping[str, str], given: Mapping[str, str]) -> dict[str, Any]:
         except ValueError:
             return text
 
-    return {name: convert(types.get(name), text) for name, text in given.items()}
+    return {name: convert(types.get(name), value) if isinstance(value, str) else value for name, value in given.items()}
 
 
 def input_values(config: Config, workflow: Owner, given: Mapping[str, Any]) -> dict[str, Any]:

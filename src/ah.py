@@ -1,13 +1,10 @@
 """Entry point ah: finds the release pinned by the project and hands the command over to it."""
 
+import importlib
 import json
 import re
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from core.config.project import Project
 
 _OWN = Path(__file__).resolve().parent
 
@@ -41,37 +38,6 @@ def _silent(args: list[str]) -> bool:
                for name, data in module.get("commands", {}).items())
 
 
-def _pinned(project: "Project | None") -> tuple[Path, str]:
-    from core.config.project import read_lock
-    from core.install import release
-    from core.messages import msg
-    from core.refusal import INVALID, Refusal
-
-    if project is None:
-        raise Refusal(INVALID, msg("no_project"))
-    lock = read_lock(project, _OWN)
-    return release.cached(lock["kit"]), lock["sha256"]
-
-
-def _version(project: "Project | None") -> int:
-    from core.messages import msg
-
-    own = json.loads((_OWN / "kit.json").read_text(encoding="utf-8"))["version"]
-    pinned = _pinned(project)[0].name if project and project.lock_file.exists() else "none"
-    print(msg("version_line", own, pinned))
-    return 0
-
-
-def _install(project: "Project | None") -> int:
-    from core.install import release
-    from core.messages import msg
-
-    target, checksum = _pinned(project)
-    release.install(target.name, checksum)
-    print(msg("release_installed", target.name))
-    return 0
-
-
 def _latest(command: str) -> Path:
     from core.install import release
 
@@ -80,7 +46,6 @@ def _latest(command: str) -> Path:
 
 
 def _run(args: list[str]) -> int:
-    from core.cli.usage import parse
     from core.config.project import find
     from core.install import release
 
@@ -90,12 +55,15 @@ def _run(args: list[str]) -> int:
     command = args[0] if args else ""
     runner = commands.get(command, {}).get("runner", "lock")
     if runner != "lock":
+        from core.cli.console.usage import parse
+
         if "--help" in args or "-h" in args:
             print(commands[command]["usage"])
             return 0
-        parse(commands[command], args[1:])
-    if runner == "launcher":
-        return _version(project) if command == "version" else _install(project)
+        invocation = parse(commands[command], args[1:])
+        if runner == "launcher":
+            code: int = importlib.import_module(f"core.cli.{command}").run(invocation)
+            return code
     if command in ("", "-h", "--help") and not pinned:
         return _hand_over(_OWN, args)
     # init ставит выпуск проекту без lock.json, upgrade - проекту с ним; остальное идет по закрепленному.
@@ -103,9 +71,9 @@ def _run(args: list[str]) -> int:
         target = _latest(command)
         if command == "upgrade":
             # Зеркало бывает старше проекта, а sync исполняет только закрепленный или новый выпуск.
-            target = max(_pinned(project)[0], target, key=lambda path: release.order(path.name))
+            target = max(release.pinned(project)[0], target, key=lambda path: release.order(path.name))
     else:
-        target = _pinned(project)[0]
+        target = release.pinned(project)[0]
     release.usable(target)
     return _hand_over(target, args)
 

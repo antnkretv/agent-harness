@@ -5,13 +5,13 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from ..api.types import Finding, GateResult
-from ..config import current
-from ..config.effective import Config
-from ..context.texts import Part
-from ..journal.mask import mask_json
-from ..messages import msg
-from ..refusal import NOT_CLEAN
+from ...api.types import Finding, GateResult
+from ...config import current
+from ...config.effective import Config
+from ...context.texts import Part
+from ...journal.mask import mask_json
+from ...messages import msg
+from ...refusal import NOT_CLEAN
 
 _WIDTH = 300
 
@@ -21,28 +21,18 @@ def hide(value: Any) -> Any:
     return mask_json(value, current.load().secret_values())
 
 
-def _short(text: str) -> str:
-    line = " ".join(text.split())
-    return line if len(line) <= _WIDTH else line[:_WIDTH] + "..."
-
-
-def _finding_line(finding: Finding) -> str:
-    """Returns a finding as one line: check, place, message and fix command."""
-    place = ""
-    for location in finding.get("locations", [])[:1]:
-        physical = location["physicalLocation"]
-        line = physical.get("region", {}).get("startLine")
-        place = f" {physical['artifactLocation']['uri']}{f':{line}' if line else ''}:"
-    fix = finding.get("properties", {}).get("fix")
-    shown = f"{finding['ruleId']}:{place} {_short(finding['message']['text'])}"
-    return msg("finding_fix", shown, fix) if fix else shown
-
-
 def print_findings(findings: Sequence[Finding]) -> int:
     """Prints findings with secrets masked and returns the exit code."""
     for finding in hide(findings) if findings else []:
         print(_finding_line(finding))
     return NOT_CLEAN if findings else 0
+
+
+def print_check(findings: Sequence[Finding]) -> int:
+    """Prints findings of ah doctor, or ok, and returns the exit code."""
+    if not findings:
+        print("ok")
+    return print_findings(findings)
 
 
 def result_lines(result: GateResult) -> list[str]:
@@ -70,3 +60,20 @@ def value_text(value: Any) -> str:
     if isinstance(value, str) and value and value == value.strip() and "\n" not in value:
         return value
     return json.dumps(value, ensure_ascii=False)
+
+
+def _finding_line(finding: Finding) -> str:
+    """Returns a finding as one line: check, place, message and fix command."""
+    place = ""
+    for location in finding.get("locations", [])[:1]:
+        physical = location["physicalLocation"]
+        line = physical.get("region", {}).get("startLine")
+        place = f" {physical['artifactLocation']['uri']}{f':{line}' if line else ''}:"
+    fix = finding.get("properties", {}).get("fix")
+    shown = f"{finding['ruleId']}:{place} {_short(finding['message']['text'])}"
+    return msg("finding_fix", shown, fix) if fix else shown
+
+
+def _short(text: str) -> str:
+    line = " ".join(text.split())
+    return line if len(line) <= _WIDTH else line[:_WIDTH] + "..."

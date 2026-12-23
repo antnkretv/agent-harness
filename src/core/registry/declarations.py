@@ -3,7 +3,7 @@
 import importlib
 import json
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property, lru_cache
 from pathlib import Path
@@ -103,6 +103,14 @@ class Extension(Owner):
         return declared
 
 
+def command_file(owner: str, command: str) -> str:
+    """Returns the file of a command in the directory of its owner, a part or a module: cli/<command>.py.
+
+    The first word names the owner and is not repeated in the file name; commands of the core have no such word."""
+    name = command if owner == "core" else command.partition(" ")[2]
+    return f"cli/{re.sub('[ -]', '_', name)}.py"
+
+
 def _read(path: Path, schemas: Schemas, ref: str) -> dict[str, Any]:
     try:
         data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
@@ -132,14 +140,25 @@ class Release:
         except ValueError as error:
             raise damaged(self.dir, path, error) from None
 
+    def _check_commands(self, file: str, directory: Path, commands: Iterable[str]) -> None:
+        """Refuses a command without its file and a file without its command; a name with _ in front is not a command."""
+        declared = {command_file(directory.name, command) for command in commands}
+        found = {f"cli/{path.name}" for path in directory.glob("cli/[!_]*.py")}
+        missing = [(directory / path).relative_to(self.dir).as_posix() for path in sorted(declared - found)]
+        missing += [f"commands.{Path(path).stem}" for path in sorted(found - declared)]
+        if missing:
+            raise damaged(self.dir, file, msg("file_missing", missing[0]))
+
     def _part(self, name: str) -> Owner:
         directory = self.dir / name
         if not directory.is_dir():
             raise damaged(self.dir, "kit.json", msg("file_missing", f"{name}/"))
 
         def read() -> Mapping[str, Any]:
-            declared = (directory / "commands.json").exists()
-            return self.declaration(f"{name}/commands.json", "core#/$defs/commands") if declared else {"commands": {}}
+            file = f"{name}/commands.json"
+            data = self.declaration(file, "core#/$defs/commands") if (self.dir / file).exists() else {"commands": {}}
+            self._check_commands(file, directory, data["commands"])
+            return data
 
         return Owner(name, "part", directory, read)
 
@@ -163,7 +182,10 @@ class Release:
                      if any(name.partition(" ")[0] == word for name in part.data["commands"])), None)
 
     def _module(self, name: str) -> Module:
-        return Module(name, "module", self.dir / "modules" / name, self.declaration(f"modules/{name}/module.json", "module"))
+        file, directory = f"modules/{name}/module.json", self.dir / "modules" / name
+        data = self.declaration(file, "module")
+        self._check_commands(file, directory, (f"{name} {command}" for command in data.get("commands", {})))
+        return Module(name, "module", directory, data)
 
     @cached_property
     def modules(self) -> dict[str, Module]:

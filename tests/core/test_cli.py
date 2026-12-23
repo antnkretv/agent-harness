@@ -3,6 +3,7 @@
 import pytest
 
 from tests.conftest import commands
+from tests.core.conftest import write_files
 
 COMMANDS = commands("core")
 
@@ -48,12 +49,17 @@ def test_module_cli_may_parse_arguments_itself(project):
     assert project.ah("hub", "echo", "-n", "a=1", "--", "--b").lines() == ["-n|a=1|--|--b"]
 
 
-@pytest.mark.parametrize("text", ["x = 1 / 0", "", "def show_link(command): raise KeyError(command.usage)"])
-def test_broken_module_cli_breaks_only_its_commands(project, hub_cli, text):
-    hub_cli(text)
-    assert project.ah("hub", "show", "link", "README.md", "--token", "t").refused(3)
-    assert project.ah("gate").code == 0
-    assert project.ah("doctor").err == ""
+@pytest.mark.parametrize("text", ["x = 1 / 0", "", "def run(command): raise KeyError(command)"])
+@pytest.mark.parametrize("command, file, others", [
+    (["hub", "show", "link", "README.md", "--token", "t"], "modules/hub/cli/show_link.py", [["hub", "echo"], ["doctor"]]),
+    (["unit", "next"], "unit/cli/next.py", [["hub", "echo"], ["doctor"]]),
+    (["gate"], "core/cli/gate.py", [["hub", "echo"], ["unit", "next"], ["doctor"]]),
+], ids=["module", "part", "core"])
+def test_broken_file_of_a_command_breaks_only_this_command(project, cached, command, file, others, text):
+    write_files(cached, {file: text})
+    assert project.ah(*command).refused(3)
+    assert command == ["gate"] or project.ah("gate").code == 0
+    assert [project.ah(*other).err for other in others] == [""] * len(others)
 
 
 @pytest.mark.parametrize("break_it", [

@@ -1,4 +1,4 @@
-"""Command dispatch of a release: declarations of parts and modules, exit codes and refusals."""
+"""Commands ah: every other file here is a command of the kit. This one finds, runs and refuses commands of all owners."""
 
 import itertools
 import os
@@ -7,30 +7,48 @@ import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any
 
+from ..api.cli import Command
 from ..api.types import ApiError, ConfigError, SecretMissing, TemplateMissing
+from ..config import current
 from ..messages import msg
 from ..refusal import INVALID, UNAVAILABLE, Refusal
-from ..registry.declarations import Release, running
-from . import commands, modules
-from .output import hide
-from .usage import parse
+from ..registry import code
+from ..registry.calls import acting_as
+from ..registry.declarations import Module, Owner, Release, command_file, running
+from .console.output import hide
+from .console.usage import Invocation, parse
 
 _HELP = ("-h", "--help")
 
 
-def _print_usage(declarations: Iterable[Mapping[str, Any]]) -> None:
-    for data in declarations:
-        print(f"{data['usage']}\n    {data['description']}")
-
-
-def _help(release: Release) -> int:
-    """Prints all commands by owner."""
-    for owner in (*release.parts.values(), *release.modules.values()):
-        declarations = modules.declared(owner)
-        if declarations:
-            print(f"{owner.data.get('title') or msg('help_module', owner.id)}:")
-            _print_usage(declarations.values())
-    return 0
+def main(args: Sequence[str], silent: Callable[[], bool] = lambda: False) -> int:
+    """Runs a command and returns its exit code; a refusal is one stderr line, or nothing when silent says so."""
+    # Без обработчика отмена завершает только ah, а команда гейта в своей группе работает дальше.
+    signal.signal(signal.SIGTERM, lambda number, _: sys.exit(128 + number))
+    try:
+        exit_code = _dispatch(args)
+        sys.stdout.flush()
+        return exit_code
+    except BrokenPipeError:
+        # Читатель вывода закрылся раньше, например head; иначе Python допишет трассировку при выходе.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 0
+    except KeyboardInterrupt:
+        return 128 + signal.SIGINT
+    except Refusal as refusal:
+        exit_code, text = refusal.code, str(refusal)
+    except (ConfigError, SecretMissing, TemplateMissing) as error:
+        exit_code, text = INVALID, str(error)
+    except (ApiError, OSError) as error:
+        exit_code, text = UNAVAILABLE, str(error)
+    if silent():
+        return 0
+    try:
+        text = hide(text)
+    except (Refusal, OSError):
+        pass  # без проекта или конфига секреты не прочитаны, и в текст отказа они не попали
+    print(f"ah: {' '.join(text.split())}", file=sys.stderr)
+    return exit_code
 
 
 def _dispatch(args: Sequence[str]) -> int:
@@ -38,7 +56,7 @@ def _dispatch(args: Sequence[str]) -> int:
     if not args or args[0] in _HELP:
         return _help(release)
     owner = release.commanded(args[0]) or release.core
-    names = {tuple(name.split()): data for name, data in modules.declared(owner).items()}
+    names = {tuple(name.split()): data for name, data in _declared(owner).items()}
     name = max((name for name in names if name == tuple(args[:len(name)])), key=len, default=None)
     asks_help = any(arg in _HELP for arg in args)
     if name is None:
@@ -52,37 +70,56 @@ def _dispatch(args: Sequence[str]) -> int:
     if asks_help:
         print(names[name]["usage"])
         return 0
-    rest = args[len(name):]
-    if owner is release.core:
-        return commands.HANDLERS[" ".join(name)](parse(names[name], rest))
-    return modules.run(owner, name, names[name], rest)
+    return _run(owner, " ".join(name), names[name], args[len(name):])
 
 
-def main(args: Sequence[str], silent: Callable[[], bool] = lambda: False) -> int:
-    """Runs a command and returns its exit code; a refusal is one stderr line, or nothing when silent says so."""
-    # Без обработчика отмена завершает только ah, а команда гейта в своей группе работает дальше.
-    signal.signal(signal.SIGTERM, lambda number, _: sys.exit(128 + number))
+def _help(release: Release) -> int:
+    """Prints all commands by owner."""
+    for owner in (*release.parts.values(), *release.modules.values()):
+        declarations = _declared(owner)
+        if declarations:
+            print(f"{owner.data.get('title') or msg('help_module', owner.id)}:")
+            _print_usage(declarations.values())
+    return 0
+
+
+def _declared(owner: Owner) -> Mapping[str, Any]:
+    """Returns command declarations by name; the module name becomes the first word of a command."""
+    commands: Mapping[str, Any] = owner.data.get("commands", {})
+    if not isinstance(owner, Module):
+        return commands
+    return {f"{owner.id} {name}": {**data, "usage": f"ah {owner.id} {data['usage']}"} for name, data in commands.items()}
+
+
+def _print_usage(declarations: Iterable[Mapping[str, Any]]) -> None:
+    for data in declarations:
+        print(f"{data['usage']}\n    {data['description']}")
+
+
+def _run(owner: Owner, name: str, declaration: Mapping[str, Any], args: Sequence[str]) -> int:
+    """Runs a command by its file; a module parses the arguments itself."""
+    call: Command | Invocation
+    if isinstance(owner, Module):
+        # Молчащую команду часто зовут чужие программы: конфиг прочитает первый вызов действия, если до него дойдет.
+        if not declaration.get("silent"):
+            _check_enabled(owner, declaration["usage"])
+        call = Command(declaration["usage"], tuple(args))
+    else:
+        call = parse(declaration, args)
     try:
-        code = _dispatch(args)
-        sys.stdout.flush()
-        return code
-    except BrokenPipeError:
-        # Читатель вывода закрылся раньше, например head; иначе Python допишет трассировку при выходе.
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-        return 0
-    except KeyboardInterrupt:
-        return 128 + signal.SIGINT
-    except Refusal as refusal:
-        code, text = refusal.code, str(refusal)
-    except (ConfigError, SecretMissing, TemplateMissing) as error:
-        code, text = INVALID, str(error)
-    except (ApiError, OSError) as error:
-        code, text = UNAVAILABLE, str(error)
-    if silent():
-        return 0
-    try:
-        text = hide(text)
-    except (Refusal, OSError):
-        pass  # без проекта или конфига секреты не прочитаны, и в текст отказа они не попали
-    print(f"ah: {' '.join(text.split())}", file=sys.stderr)
-    return code
+        with acting_as(owner.id):
+            exit_code: int = code.file(owner, owner.code / command_file(owner.id, name)).run(call)
+    except (Refusal, ApiError, OSError):
+        raise
+    # Без перехвата трассировка дала бы код 1, то есть находки.
+    except Exception as error:
+        raise Refusal(UNAVAILABLE, msg("owner_no_cli", owner.id, code.failure(error))) from None
+    return exit_code
+
+
+def _check_enabled(module: Module, usage: str) -> None:
+    config = current.valid()
+    if not module.works_in(config.mode):
+        raise Refusal(INVALID, msg("module_wrong_mode", module.id, config.mode))
+    if module.id not in config.enabled:
+        raise Refusal(INVALID, msg("command_needs_module", usage, module.id, module.id))

@@ -7,7 +7,7 @@ board - optional, works only in the project mode, gives the label nightly. unit 
 import json
 import shutil
 import sys
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -48,41 +48,49 @@ class PartsOut(TypedDict):
     parts: NotRequired[list[str]]
 """
 
-HUB_CLI = """\
+SHOW_LINK = """\
 from core.api import cli
 
 
-def show_link(command):
+def run(command):
     args = cli.parse(command)
     result = cli.invoke("file-url", {"path": args["path"]})
     cli.write(f"link={result['data']['url']} token={args['token']}")
     return cli.NOT_CLEAN
+"""
+
+ECHO = """\
+from core.api import cli
 
 
-def echo(command):
+def run(command):
     cli.write("|".join(command.args))
     return 0
 """
 
-UNIT_CLI = """\
+NEXT = """\
 from core.config import current
 
 
-def unit_next(invocation):
+def run(invocation):
     print(current.valid().sourced("unit.limits.size")["value"])
     return 0
 """
 
-BOTS_CLI = """\
+PING = """\
+from core.api import config
+
+
+def run(command):
+    config.effective()
+    return 0
+"""
+
+ADD = """\
 from core.api import cli, config
 
 
-def ping(command):
-    config.effective()
-    return 0
-
-
-def add(command):
+def run(command):
     config.add_extension("bots", cli.parse(command)["name"])
     return 0
 """
@@ -91,7 +99,7 @@ RELEASE: dict[str, Any] = {
     "kit.json": {**KIT, "parts": ["unit"]},
     "unit/commands.json": {"title": "Unit", "commands": {"unit next": {
         "usage": "ah unit next", "description": "Print the limit", "runner": "lock", "exit": [0]}}},
-    "unit/cli.py": UNIT_CLI,
+    "unit/cli/next.py": NEXT,
     "unit/schemas/config.schema.json": {"properties": {"unit": {
         "type": "object", "x-layer": "stricter", "additionalProperties": False, "properties": {"limits": {
             "type": "object", "additionalProperties": False, "properties": {
@@ -107,7 +115,7 @@ RELEASE: dict[str, Any] = {
         "commands": {"show link": {"usage": "show link <path> --token <text>", "description": "Show a link"},
                      "echo": {"usage": "echo [-n] key=value...", "description": "Print the arguments"}}},
     "modules/hub/types.py": TYPES,
-    "modules/hub/cli.py": HUB_CLI,
+    "modules/hub/cli/show_link.py": SHOW_LINK, "modules/hub/cli/echo.py": ECHO,
     "modules/hub/actions/parts.py": "def parts(i):\n    return {'status': 'success', 'data': {'parts': ['hub']}}\n",
     "modules/hub/templates/note.md": "${Title}\n\n${Body}\n\nTask: ${Key}\n",
     "modules/bots/module.json": {
@@ -117,7 +125,7 @@ RELEASE: dict[str, Any] = {
         "commands": {"ping": {"usage": "ping <name>", "silent": True, "description": "Handle a signal"},
                      "add": {"usage": "add <name>", "description": "Add a bot to the local config"}}},
     "modules/bots/types.py": TYPES,
-    "modules/bots/cli.py": BOTS_CLI,
+    "modules/bots/cli/ping.py": PING, "modules/bots/cli/add.py": ADD,
     "modules/bots/extensions/plain/extension.json": {
         "id": "bots.plain", "implements": "bots", "description": "Built-in bot"},
     "modules/board/module.json": {
@@ -205,9 +213,3 @@ def in_project(in_project: CoreProject, cached: Path, monkeypatch: pytest.Monkey
     forget()
     yield in_project
     forget()
-
-
-@pytest.fixture
-def hub_cli(cached: Path) -> Callable[[str], int]:
-    """Writer of cli.py of the module hub in the cached release."""
-    return lambda text: (cached / "modules" / "hub" / "cli.py").write_text(text, encoding="utf-8")

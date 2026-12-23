@@ -4,7 +4,10 @@ from collections.abc import Iterator, Mapping, Sequence
 from typing import Any, NamedTuple
 
 from core.config.effective import Config
+from core.refusal import INVALID, Refusal
 from core.registry.declarations import Owner
+
+from .messages import msg
 
 
 def section(config: Mapping[str, Any], workflow: str) -> Mapping[str, Any]:
@@ -78,6 +81,15 @@ def steps(stage: Mapping[str, Any], changes: Mapping[str, Any], place: str) -> l
 def workflows(owners: Mapping[str, Owner]) -> dict[str, Owner]:
     """Returns the owners that are workflows."""
     return {name: owner for name, owner in owners.items() if owner.kind == "workflow"}
+
+
+def workflow_named(owners: Mapping[str, Owner], name: str) -> Owner:
+    """Returns a workflow by name; reading its data refuses an unusable one."""
+    known = workflows(owners)
+    if name not in known:
+        raise Refusal(INVALID, msg("workflow_unknown", name, ", ".join(known)))
+    known[name].data
+    return known[name]
 
 
 def stages(config: Config, workflow: Owner) -> Iterator[tuple[Mapping[str, Any], Owner | None]]:

@@ -8,7 +8,7 @@ CLI = """\
 from core.config import current
 
 
-def probe_hello(invocation):
+def run(invocation):
     print(invocation.text("name"), current.valid().sourced("probe.size")["value"])
     return 0
 """
@@ -46,7 +46,7 @@ def probe(cached, parts, kit):
             "usage": "ah probe hello <name>", "description": "Say hello", "runner": "lock", "exit": [0]}}},
         "probe/schemas/config.schema.json": {"properties": {"probe": {
             "type": "object", "x-layer": "any", "properties": {"size": {"type": "integer", "default": 3}}}}},
-        "probe/cli.py": CLI, "probe/doctor/size.py": DOCTOR, "probe/owners.py": OWNERS,
+        "probe/cli/hello.py": CLI, "probe/doctor/size.py": DOCTOR, "probe/owners.py": OWNERS,
     })
     parts([*kit["parts"], "probe"])
     return cached
@@ -73,14 +73,28 @@ def test_personal_layer_may_not_change_what_an_owner_leaves_to_the_project(proje
     ("probe/schemas/config.schema.json", {"title": "Twice"}),
     ("probe/schemas/config.schema.json", "{"),
     ("probe/commands.json", {"commands": {}}),
-    ("probe/commands.json", {"title": "Probe", "commands": {"doctor all": {
-        "usage": "ah doctor all", "description": "Taken word", "runner": "lock", "exit": [0]}}}),
+    ("probe/commands.json", {"title": "Probe", "commands": {"doctor hello": {
+        "usage": "ah doctor hello", "description": "Taken word", "runner": "lock", "exit": [0]}}}),
 ])
 def test_damaged_part_makes_the_release_unusable(project, probe, file, content):
     write_files(probe, {file: content})
     result = project.ah("show", "config")
     assert result.refused(3)
     assert file in result.err
+
+
+@pytest.mark.parametrize("directory, lost, named", [
+    ("core", "gate", "core/commands.json"), ("probe", "hello", "probe/commands.json"),
+    ("modules/hub", "show_link", "modules/hub/module.json"),
+])
+def test_command_and_its_file_go_together(project, probe, directory, lost, named):
+    command = probe / directory / "cli" / f"{lost}.py"
+    command.rename(command.with_name("extra.py"))
+    result = project.ah("show", "config")
+    assert result.refused(3)
+    assert f"{named}: {directory}/cli/{lost}.py is missing" in result.err
+    write_files(probe, {f"{directory}/cli/{lost}.py": ""})
+    assert f"{named}: commands.extra is missing" in project.ah("show", "config").err
 
 
 def test_missing_part_makes_the_release_unusable(project, parts, kit):

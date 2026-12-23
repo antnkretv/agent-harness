@@ -115,7 +115,7 @@
     },
     "commands": {
       "type": "object",
-      "description": "Commands ah <module> <command>, run by cli.py of the module, see docs/core/README.md.",
+      "description": "Commands ah <module> <command>, run by cli/<command>.py of the module, see docs/core/README.md.",
       "propertyNames": {
         "pattern": "^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$"
       },

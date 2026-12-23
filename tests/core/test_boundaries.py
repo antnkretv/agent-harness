@@ -252,3 +252,20 @@ def test_imports_go_down():
              if path.suffix == ".py" for name in imports(path)
              if name.partition(".")[0] in layers and not name.startswith(allowed_imports(path))]
     assert not wrong
+
+
+# The CLI of the core opens to modules through core.api.cli, which is a part of the CLI itself.
+CLI_DOOR = {"core/api/__init__.py", "core/api/cli.py"}
+
+
+def test_services_do_not_import_the_cli():
+    wrong = [f"{name}: {imported}" for path in SRC.glob("*/**/*.py") if (name := path.relative_to(SRC).as_posix()) not in CLI_DOOR
+             and "cli" not in path.relative_to(SRC).parts[:-1] for imported in imports(path) if "cli" in imported.split(".")]
+    assert not wrong
+
+
+def test_nothing_imports_a_file_of_a_command():
+    commands = {".".join(path.relative_to(SRC).with_suffix("").parts) for path in SRC.rglob("cli/[!_]*.py")}
+    wrong = [f"{path.relative_to(SRC).as_posix()}: {name}" for path in SRC.rglob("*.py") for name in imports(path)
+             if any(f"{name}.".startswith(f"{command}.") for command in commands)]
+    assert commands and not wrong

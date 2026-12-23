@@ -5,8 +5,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..messages import msg
-from ..refusal import INVALID, Refusal
+from ...messages import msg
+from ...refusal import INVALID, Refusal
 
 _TOKEN = re.compile(r"\[[^\]]+\](?:\.\.\.)?|--[a-z-]+ <[^>]+>|\S+")
 
@@ -41,26 +41,6 @@ class Invocation:
     def flag(self, name: str) -> bool:
         """Tells whether an option without a value is given."""
         return bool(self.values.get(name))
-
-
-def _syntax(declaration: Mapping[str, Any]) -> _Syntax:
-    usage: str = declaration["usage"]
-    args: Mapping[str, Any] = declaration.get("args", {})
-    syntax = _Syntax()
-    command = re.split(r" (?:<|\[|--)", usage)[0]
-    for token in _TOKEN.findall(usage.removeprefix(command)):
-        optional, repeat = token.startswith("["), token.endswith("...")
-        for form in token.removesuffix("...").strip("[]").split(" | "):
-            name, _, value = form.partition(" ")
-            if name.startswith("--<"):
-                syntax.wildcard = True
-            elif name.startswith("--"):
-                literal = [value] if value and not value.startswith("<") else None
-                syntax.options[name[2:]] = _Option(bool(value), not optional, repeat,
-                                                   args.get(name, {}).get("values") or literal)
-            else:
-                syntax.positionals.append((re.sub(r"[<>]", "", name), not optional))
-    return syntax
 
 
 def parse(declaration: Mapping[str, Any], args: Sequence[str]) -> Invocation:
@@ -114,3 +94,23 @@ def parse(declaration: Mapping[str, Any], args: Sequence[str]) -> Invocation:
     if missing:
         raise refuse(f"{missing[0]} {msg('is_required')}")
     return result
+
+
+def _syntax(declaration: Mapping[str, Any]) -> _Syntax:
+    usage: str = declaration["usage"]
+    args: Mapping[str, Any] = declaration.get("args", {})
+    syntax = _Syntax()
+    command = re.split(r" (?:<|\[|--)", usage)[0]
+    for token in _TOKEN.findall(usage.removeprefix(command)):
+        optional, repeat = token.startswith("["), token.endswith("...")
+        for form in token.removesuffix("...").strip("[]").split(" | "):
+            name, _, value = form.partition(" ")
+            if name.startswith("--<"):
+                syntax.wildcard = True
+            elif name.startswith("--"):
+                literal = [value] if value and not value.startswith("<") else None
+                syntax.options[name[2:]] = _Option(bool(value), not optional, repeat,
+                                                   args.get(name, {}).get("values") or literal)
+            else:
+                syntax.positionals.append((re.sub(r"[<>]", "", name), not optional))
+    return syntax
