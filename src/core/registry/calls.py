@@ -38,17 +38,6 @@ def acting_as(owner: str) -> Iterator[None]:
         _caller.reset(token)
 
 
-def _error(cause: str) -> ActionResult[Any]:
-    return {"status": "error", "cause": cause}
-
-
-def _providers(config: Config, module: Module, action: str) -> list[Owner]:
-    """Returns who implements an action: the module or its enabled extensions that have it."""
-    if module.actions[action]["by"] == "module":
-        return [module]
-    return [extension for extension in config.of(module.id) if action in extension.actions]
-
-
 def provider(config: Config, module: Module, action: str) -> Owner | None:
     """Returns who executes a call of an action: its first implementer."""
     return next(iter(_providers(config, module, action)), None)
@@ -58,64 +47,6 @@ def implementers(config: Config, action: str) -> dict[str, Owner]:
     """Returns who implements a common action in enabled modules that work in the install mode, by id."""
     return {owner.id: owner for module in config.enabled.values() if action in module.actions and module.works_in(config.mode)
             for owner in _providers(config, module, action)}
-
-
-def _context(config: Config, owner: Owner) -> ActionContext:
-    return {"root": str(config.project.root), "workdir": str(config.project.workdir), "mode": config.mode,
-            "source": "local", "settings": config.settings(owner.id) if config.has(owner) else {}}
-
-
-def _environment(config: Config, extension: Extension) -> dict[str, str]:
-    """Returns the environment of an extension without secrets of other extensions."""
-    foreign: set[str] = set()
-    # ah call исполняет чужое действие в дочернем процессе, и его секрет приходит тем же окружением.
-    if not extension.data.get("requires"):
-        own = {setting.get("env") for setting in extension.settings.values()}
-        foreign = {setting["env"] for setting in config.secret_paths().values() if "env" in setting} - own
-    return {name: value for name, value in os.environ.items() if name not in foreign} | {CALLER_ENV: extension.id}
-
-
-def _run_process(config: Config, extension: Extension, request: Mapping[str, Any]) -> Any:
-    program = extension.dir / extension.data["run"]
-    command = [sys.executable, str(program)] if program.suffix == ".py" else [str(program)]
-    done = execute(command, cwd=request["context"]["workdir"], env=_environment(config, extension),
-                   stdin=json.dumps(request).encode())
-    try:
-        return json.loads(done.output)
-    except ValueError:
-        tail = mask(done.errors or done.output, config.secret_values()).strip()[-TAIL:]
-        return _error(msg("extension_no_result", extension.id, done.code, tail))
-
-
-def _run_code(owner: Owner, action: str, data: Mapping[str, Any]) -> Any:
-    name = action.replace("-", "_")
-    run = getattr(code.package(owner), name) if isinstance(owner, Extension) else \
-        code.function(owner, "actions", action, name)
-    return run(data)
-
-
-def _event_problem(owner: Owner, event: Mapping[str, Any]) -> str | None:
-    owners: list[Owner] = [owner, *([owner.module] if isinstance(owner, Extension) else [])]
-    prefix, _, name = event["type"].partition("/")
-    declared = next((o.data.get("events", {}).get(name) for o in owners if o.id == prefix), None)
-    if declared is None:
-        return msg("event_undeclared", event["type"])
-    module = owner.module.id if isinstance(owner, Extension) else owner.id
-    return _data_problem(event["data"], declared["data"], module)
-
-
-def _data_problem(data: Any, declared: str | Mapping[str, str], module: str | None) -> str | None:
-    """Checks event data against its declaration: a type name or a map of fields to types."""
-    if isinstance(declared, str):
-        return problem(data, named(declared, module))
-    extra = next((name for name in data if name not in declared), None)
-    if extra is not None:
-        return f"{extra} {msg('key_unknown')}"
-    for name, spec in declared.items():
-        text = problem(data[name], short(spec, module), name) if name in data else f"{name} {msg('is_required')}"
-        if text:
-            return text
-    return None
 
 
 def invoke(config: Config, owner: Owner, action: str, data: Mapping[str, Any], *,
@@ -180,3 +111,72 @@ def call_each(config: Config, action: str, data: Mapping[str, Any]) -> dict[str,
     secrets = config.secret_values()
     return {name: mask_json(invoke(config, owner, action, data), secrets)
             for name, owner in implementers(config, action).items()}
+
+
+def _providers(config: Config, module: Module, action: str) -> list[Owner]:
+    """Returns who implements an action: the module or its enabled extensions that have it."""
+    if module.actions[action]["by"] == "module":
+        return [module]
+    return [extension for extension in config.of(module.id) if action in extension.actions]
+
+
+def _error(cause: str) -> ActionResult[Any]:
+    return {"status": "error", "cause": cause}
+
+
+def _context(config: Config, owner: Owner) -> ActionContext:
+    return {"root": str(config.project.root), "workdir": str(config.project.workdir), "mode": config.mode,
+            "source": "local", "settings": config.settings(owner.id) if config.has(owner) else {}}
+
+
+def _run_process(config: Config, extension: Extension, request: Mapping[str, Any]) -> Any:
+    program = extension.dir / extension.data["run"]
+    command = [sys.executable, str(program)] if program.suffix == ".py" else [str(program)]
+    done = execute(command, cwd=request["context"]["workdir"], env=_environment(config, extension),
+                   stdin=json.dumps(request).encode())
+    try:
+        return json.loads(done.output)
+    except ValueError:
+        tail = mask(done.errors or done.output, config.secret_values()).strip()[-TAIL:]
+        return _error(msg("extension_no_result", extension.id, done.code, tail))
+
+
+def _run_code(owner: Owner, action: str, data: Mapping[str, Any]) -> Any:
+    name = action.replace("-", "_")
+    run = getattr(code.package(owner), name) if isinstance(owner, Extension) else \
+        code.function(owner, "actions", action, name)
+    return run(data)
+
+
+def _event_problem(owner: Owner, event: Mapping[str, Any]) -> str | None:
+    owners: list[Owner] = [owner, *([owner.module] if isinstance(owner, Extension) else [])]
+    prefix, _, name = event["type"].partition("/")
+    declared = next((o.data.get("events", {}).get(name) for o in owners if o.id == prefix), None)
+    if declared is None:
+        return msg("event_undeclared", event["type"])
+    module = owner.module.id if isinstance(owner, Extension) else owner.id
+    return _data_problem(event["data"], declared["data"], module)
+
+
+def _environment(config: Config, extension: Extension) -> dict[str, str]:
+    """Returns the environment of an extension without secrets of other extensions."""
+    foreign: set[str] = set()
+    # ah call исполняет чужое действие в дочернем процессе, и его секрет приходит тем же окружением.
+    if not extension.data.get("requires"):
+        own = {setting.get("env") for setting in extension.settings.values()}
+        foreign = {setting["env"] for setting in config.secret_paths().values() if "env" in setting} - own
+    return {name: value for name, value in os.environ.items() if name not in foreign} | {CALLER_ENV: extension.id}
+
+
+def _data_problem(data: Any, declared: str | Mapping[str, str], module: str | None) -> str | None:
+    """Checks event data against its declaration: a type name or a map of fields to types."""
+    if isinstance(declared, str):
+        return problem(data, named(declared, module))
+    extra = next((name for name in data if name not in declared), None)
+    if extra is not None:
+        return f"{extra} {msg('key_unknown')}"
+    for name, spec in declared.items():
+        text = problem(data[name], short(spec, module), name) if name in data else f"{name} {msg('is_required')}"
+        if text:
+            return text
+    return None

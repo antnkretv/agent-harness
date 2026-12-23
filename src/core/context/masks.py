@@ -8,6 +8,21 @@ from ..messages import msg
 from ..refusal import INVALID, Refusal
 
 
+def problem(masks: Iterable[str]) -> str | None:
+    """Returns what is wrong with the first invalid mask."""
+    try:
+        matching((), masks)
+    except Refusal as refusal:
+        return str(refusal)
+    return None
+
+
+def matching(files: Iterable[str], masks: Iterable[str]) -> list[str]:
+    """Returns files that match any of the masks."""
+    patterns = [_compiled(mask) for mask in masks]
+    return [file for file in files if any(pattern.fullmatch(file) for pattern in patterns)]
+
+
 @lru_cache(maxsize=None)
 def _compiled(mask: str) -> re.Pattern[str]:
     result = ""
@@ -37,18 +52,3 @@ def _compiled(mask: str) -> re.Pattern[str]:
         return re.compile(result)
     except re.error:
         raise Refusal(INVALID, msg("mask_invalid", mask)) from None
-
-
-def problem(masks: Iterable[str]) -> str | None:
-    """Returns what is wrong with the first invalid mask."""
-    try:
-        matching((), masks)
-    except Refusal as refusal:
-        return str(refusal)
-    return None
-
-
-def matching(files: Iterable[str], masks: Iterable[str]) -> list[str]:
-    """Returns files that match any of the masks."""
-    patterns = [_compiled(mask) for mask in masks]
-    return [file for file in files if any(pattern.fullmatch(file) for pattern in patterns)]

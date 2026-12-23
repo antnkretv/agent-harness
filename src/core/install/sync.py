@@ -17,25 +17,6 @@ from .checks import finding
 from .eject import diff, ejected_owners, owner_files
 
 
-def _former(config: Config, owner_id: str) -> Owner | None:
-    """Returns who implements sync under this id although the config does not enable it."""
-    name, _, extension = owner_id.partition(".")
-    module = config.registry.release.modules.get(name)
-    owner: Owner | None = module
-    if module and extension:
-        try:
-            owner = config.registry.extension(module, extension)
-        except Refusal:
-            return None  # расширение удалено или его объявление испорчено
-    return owner if owner and "sync" in owner.data.get("actions", {}) else None
-
-
-def _left(config: Config, records: list[SyncRecord]) -> list[SyncRecord]:
-    """Returns records whose files still exist."""
-    places = (config.project.root, config.project.workdir)
-    return [record for record in records if any((place / Path(record["path"]).expanduser()).exists() for place in places)]
-
-
 # warn получает предупреждение: прежние записи отложены в копию
 def sync(config: Config, warn: Callable[[str], None], *, remove: bool = False) -> list[Finding]:
     """Runs sync of enabled modules and remembers what each one wrote; remove also covers disabled owners."""
@@ -91,3 +72,22 @@ def upgrade(config: Config) -> tuple[str, list[str]]:
             for file in owner_files(old / directory, original.dir):
                 diffs += diff(old / directory / file, original.dir / file, (directory / file).as_posix())
     return new.name, diffs
+
+
+def _former(config: Config, owner_id: str) -> Owner | None:
+    """Returns who implements sync under this id although the config does not enable it."""
+    name, _, extension = owner_id.partition(".")
+    module = config.registry.release.modules.get(name)
+    owner: Owner | None = module
+    if module and extension:
+        try:
+            owner = config.registry.extension(module, extension)
+        except Refusal:
+            return None  # расширение удалено или его объявление испорчено
+    return owner if owner and "sync" in owner.data.get("actions", {}) else None
+
+
+def _left(config: Config, records: list[SyncRecord]) -> list[SyncRecord]:
+    """Returns records whose files still exist."""
+    places = (config.project.root, config.project.workdir)
+    return [record for record in records if any((place / Path(record["path"]).expanduser()).exists() for place in places)]

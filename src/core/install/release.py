@@ -26,40 +26,6 @@ _VERSION = r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?"
 _TIMEOUT = 60
 
 
-def _source() -> str:
-    default: str = machine.kit()["releases"]
-    try:
-        data = yaml.load(machine.config_file().read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return default
-    except (OSError, ValueError) as error:
-        raise Refusal(INVALID, f"{machine.config_file()}: {error}") from None
-    mirror = data.get("mirror") if isinstance(data, dict) else None
-    return mirror.rstrip("/") if isinstance(mirror, str) and mirror else default
-
-
-@contextmanager
-def _open(url: str) -> Iterator[IO[bytes]]:
-    # Импорт HTTP занимает десятую часть времени короткой команды, а нужен только загрузке.
-    import http.client
-    import urllib.request
-
-    # В адресе зеркала бывает пароль: urllib его не понимает, в сообщение и на другой хост он не попадает.
-    found = re.fullmatch(r"([^:/]+://)([^/]*)@(.*)", url)
-    address, login = (found[1] + found[3], unquote(found[2])) if found else (url, "")
-    try:
-        request = urllib.request.Request(address)
-        if login:
-            request.add_unredirected_header("Authorization", f"Basic {base64.b64encode(login.encode()).decode()}")
-        with urllib.request.urlopen(request, timeout=_TIMEOUT) as response:
-            yield response
-    except (OSError, ValueError, http.client.HTTPException) as error:
-        # Отказ разбора адреса повторяет его кусками, в том числе пароль.
-        wrong = isinstance(error, (ValueError, http.client.InvalidURL))
-        cause = msg("address_invalid") if wrong else getattr(error, "reason", error)
-        raise Refusal(UNAVAILABLE, msg("download_failed", machine.without_login(address), cause)) from None
-
-
 def latest() -> tuple[str, str]:
     """Returns the version and the archive checksum of the latest published release."""
     with _open(f"{_source()}/latest/download/{_SUM_FILE}") as response:
@@ -127,25 +93,6 @@ def usable(release: Path) -> None:
         raise Refusal(UNAVAILABLE, msg("release_wrong_system", version, system))
 
 
-def _unpack(archive: Path, target: Path) -> None:
-    """Unpacks files of the single top directory; links and paths outside of it are refused."""
-    with tarfile.open(archive, "r:gz") as tar:
-        for member in tar:
-            path = PurePosixPath(member.name)
-            if path.is_absolute() or ".." in path.parts or re.search(r"[\\:]", member.name) or \
-                    not (member.isdir() or member.isreg()):
-                raise Refusal(UNAVAILABLE, msg("archive_unsafe", member.name))
-            inner = target.joinpath(*path.parts[1:])
-            if member.isdir():
-                inner.mkdir(parents=True, exist_ok=True)
-                continue
-            inner.parent.mkdir(parents=True, exist_ok=True)
-            source = tar.extractfile(member)
-            assert source is not None
-            with source, inner.open("wb") as out:
-                shutil.copyfileobj(source, out)
-
-
 def install(version: str, expected: str) -> Path:
     """Puts a release into the cache unless it is there with the expected checksum."""
     release = cached(version)
@@ -178,3 +125,56 @@ def install(version: str, expected: str) -> Path:
             if checksum(release) != expected:
                 raise
     return release
+
+
+@contextmanager
+def _open(url: str) -> Iterator[IO[bytes]]:
+    # Импорт HTTP занимает десятую часть времени короткой команды, а нужен только загрузке.
+    import http.client
+    import urllib.request
+
+    # В адресе зеркала бывает пароль: urllib его не понимает, в сообщение и на другой хост он не попадает.
+    found = re.fullmatch(r"([^:/]+://)([^/]*)@(.*)", url)
+    address, login = (found[1] + found[3], unquote(found[2])) if found else (url, "")
+    try:
+        request = urllib.request.Request(address)
+        if login:
+            request.add_unredirected_header("Authorization", f"Basic {base64.b64encode(login.encode()).decode()}")
+        with urllib.request.urlopen(request, timeout=_TIMEOUT) as response:
+            yield response
+    except (OSError, ValueError, http.client.HTTPException) as error:
+        # Отказ разбора адреса повторяет его кусками, в том числе пароль.
+        wrong = isinstance(error, (ValueError, http.client.InvalidURL))
+        cause = msg("address_invalid") if wrong else getattr(error, "reason", error)
+        raise Refusal(UNAVAILABLE, msg("download_failed", machine.without_login(address), cause)) from None
+
+
+def _source() -> str:
+    default: str = machine.kit()["releases"]
+    try:
+        data = yaml.load(machine.config_file().read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return default
+    except (OSError, ValueError) as error:
+        raise Refusal(INVALID, f"{machine.config_file()}: {error}") from None
+    mirror = data.get("mirror") if isinstance(data, dict) else None
+    return mirror.rstrip("/") if isinstance(mirror, str) and mirror else default
+
+
+def _unpack(archive: Path, target: Path) -> None:
+    """Unpacks files of the single top directory; links and paths outside of it are refused."""
+    with tarfile.open(archive, "r:gz") as tar:
+        for member in tar:
+            path = PurePosixPath(member.name)
+            if path.is_absolute() or ".." in path.parts or re.search(r"[\\:]", member.name) or \
+                    not (member.isdir() or member.isreg()):
+                raise Refusal(UNAVAILABLE, msg("archive_unsafe", member.name))
+            inner = target.joinpath(*path.parts[1:])
+            if member.isdir():
+                inner.mkdir(parents=True, exist_ok=True)
+                continue
+            inner.parent.mkdir(parents=True, exist_ok=True)
+            source = tar.extractfile(member)
+            assert source is not None
+            with source, inner.open("wb") as out:
+                shutil.copyfileobj(source, out)

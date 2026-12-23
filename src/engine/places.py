@@ -10,12 +10,6 @@ from core.registry.declarations import Owner
 from .messages import msg
 
 
-def section(config: Mapping[str, Any], workflow: str) -> Mapping[str, Any]:
-    """Returns the config section of a workflow from the merged layers."""
-    found: Mapping[str, Any] = config.get("workflows", {}).get(workflow, {})
-    return found
-
-
 class Way(NamedTuple):
     """Place or step with its transitions; without them it goes to the next one in the order and has no way for a failure.
 
@@ -25,6 +19,12 @@ class Way(NamedTuple):
     next: list[str]
     on_failure: list[str]
     skip: list[str]
+
+
+def section(config: Mapping[str, Any], workflow: str) -> Mapping[str, Any]:
+    """Returns the config section of a workflow from the merged layers."""
+    found: Mapping[str, Any] = config.get("workflows", {}).get(workflow, {})
+    return found
 
 
 def targets(item: Mapping[str, Any]) -> list[str]:

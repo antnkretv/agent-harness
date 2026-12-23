@@ -103,25 +103,6 @@ class Extension(Owner):
         return declared
 
 
-def command_file(owner: str, command: str) -> str:
-    """Returns the file of a command in the directory of its owner, a part or a module: cli/<command>.py.
-
-    The first word names the owner and is not repeated in the file name; commands of the core have no such word."""
-    name = command if owner == "core" else command.partition(" ")[2]
-    return f"cli/{re.sub('[ -]', '_', name)}.py"
-
-
-def _read(path: Path, schemas: Schemas, ref: str) -> dict[str, Any]:
-    try:
-        data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
-        raise ValueError(str(error)) from None
-    problems = schemas.check(data, ref)
-    if problems:
-        raise ValueError(describe(problems))
-    return data
-
-
 class Release:
     """Declarations of one kit release."""
 
@@ -139,6 +120,35 @@ class Release:
             return _read(self.dir / path, self.schemas, ref)
         except ValueError as error:
             raise damaged(self.dir, path, error) from None
+
+    def commanded(self, word: str) -> Owner | None:
+        """Returns the module or the part whose commands start with a word."""
+        # Команду с пометкой silent зовут часто: ей нужно объявление одного владельца.
+        if re.fullmatch(_NAME, word) and (self.dir / "modules" / word / "module.json").is_file():
+            return self._module(word)
+        return next((part for part in self.parts.values()
+                     if any(name.partition(" ")[0] == word for name in part.data["commands"])), None)
+
+    @cached_property
+    def modules(self) -> dict[str, Module]:
+        """Modules by id."""
+        found = {path.parent.name: self._module(path.parent.name) for path in sorted(self.dir.glob("modules/*/module.json"))}
+        taken = next((name for name in found if name in self._first_words), None)
+        if taken:
+            raise damaged(self.dir, f"modules/{taken}/module.json",
+                          msg("first_word_taken", taken, self._first_words[taken]))
+        return found
+
+    @cached_property
+    def extensions(self) -> dict[str, Extension]:
+        """Built-in extensions by id."""
+        found = {}
+        for module in self.modules.values():
+            for path in sorted(module.dir.glob("extensions/*/extension.json")):
+                relative = path.relative_to(self.dir).as_posix()
+                data = self.declaration(relative, "extension")
+                found[data["id"]] = Extension(data["id"], "extension", path.parent, data, module, custom=False)
+        return found
 
     def _check_commands(self, file: str, directory: Path, commands: Iterable[str]) -> None:
         """Refuses a command without its file and a file without its command; a name with _ in front is not a command."""
@@ -173,62 +183,11 @@ class Release:
                 found[word] = part.id
         return found
 
-    def commanded(self, word: str) -> Owner | None:
-        """Returns the module or the part whose commands start with a word."""
-        # Команду с пометкой silent зовут часто: ей нужно объявление одного владельца.
-        if re.fullmatch(_NAME, word) and (self.dir / "modules" / word / "module.json").is_file():
-            return self._module(word)
-        return next((part for part in self.parts.values()
-                     if any(name.partition(" ")[0] == word for name in part.data["commands"])), None)
-
     def _module(self, name: str) -> Module:
         file, directory = f"modules/{name}/module.json", self.dir / "modules" / name
         data = self.declaration(file, "module")
         self._check_commands(file, directory, (f"{name} {command}" for command in data.get("commands", {})))
         return Module(name, "module", directory, data)
-
-    @cached_property
-    def modules(self) -> dict[str, Module]:
-        """Modules by id."""
-        found = {path.parent.name: self._module(path.parent.name) for path in sorted(self.dir.glob("modules/*/module.json"))}
-        taken = next((name for name in found if name in self._first_words), None)
-        if taken:
-            raise damaged(self.dir, f"modules/{taken}/module.json",
-                          msg("first_word_taken", taken, self._first_words[taken]))
-        return found
-
-    @cached_property
-    def extensions(self) -> dict[str, Extension]:
-        """Built-in extensions by id."""
-        found = {}
-        for module in self.modules.values():
-            for path in sorted(module.dir.glob("extensions/*/extension.json")):
-                relative = path.relative_to(self.dir).as_posix()
-                data = self.declaration(relative, "extension")
-                found[data["id"]] = Extension(data["id"], "extension", path.parent, data, module, custom=False)
-        return found
-
-
-@lru_cache(maxsize=1)
-def running() -> Release:
-    """Returns the declarations of the running release."""
-    return Release(machine.RELEASE)
-
-
-def _contract_problem(data: Mapping[str, Any], module: Module | None, directory: Path) -> str | None:
-    if module is None:
-        return msg("declaration_module", data["implements"])
-    if data["id"].partition(".")[0] != module.id:
-        return msg("declaration_id", module.id)
-    declared = {name for name, action in module.actions.items() if action["by"] == "extension"}
-    unknown = sorted(set(data.get("actions", [])) - declared)
-    if unknown:
-        return msg("declaration_action", unknown[0], module.id)
-    if data.get("actions") and "run" not in data:
-        return msg("declaration_no_run")
-    if "run" in data and not (directory / data["run"]).is_file():
-        return msg("file_missing", data["run"])
-    return None
 
 
 class Registry:
@@ -285,3 +244,44 @@ class Registry:
     def built_in(self) -> dict[str, Owner]:
         """Returns owners of parts as the release has them, without copies of the project."""
         return Registry(self.release, self.release.dir).owners({})
+
+
+def command_file(owner: str, command: str) -> str:
+    """Returns the file of a command in the directory of its owner, a part or a module: cli/<command>.py.
+
+    The first word names the owner and is not repeated in the file name; commands of the core have no such word."""
+    name = command if owner == "core" else command.partition(" ")[2]
+    return f"cli/{re.sub('[ -]', '_', name)}.py"
+
+
+@lru_cache(maxsize=1)
+def running() -> Release:
+    """Returns the declarations of the running release."""
+    return Release(machine.RELEASE)
+
+
+def _read(path: Path, schemas: Schemas, ref: str) -> dict[str, Any]:
+    try:
+        data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ValueError(str(error)) from None
+    problems = schemas.check(data, ref)
+    if problems:
+        raise ValueError(describe(problems))
+    return data
+
+
+def _contract_problem(data: Mapping[str, Any], module: Module | None, directory: Path) -> str | None:
+    if module is None:
+        return msg("declaration_module", data["implements"])
+    if data["id"].partition(".")[0] != module.id:
+        return msg("declaration_id", module.id)
+    declared = {name for name, action in module.actions.items() if action["by"] == "extension"}
+    unknown = sorted(set(data.get("actions", [])) - declared)
+    if unknown:
+        return msg("declaration_action", unknown[0], module.id)
+    if data.get("actions") and "run" not in data:
+        return msg("declaration_no_run")
+    if "run" in data and not (directory / data["run"]).is_file():
+        return msg("file_missing", data["run"])
+    return None

@@ -36,38 +36,6 @@ def reference(text: str) -> TextRef:
     return {"sha256": hashlib.sha256(text.encode()).hexdigest(), "tail": text[-TAIL:]}
 
 
-def _signal(process: subprocess.Popen[bytes], number: int) -> bool:
-    """Signals the group of a command; False when the group is gone."""
-    try:
-        os.killpg(process.pid, number)
-    except (ProcessLookupError, PermissionError):
-        return False
-    return True
-
-
-def _grace() -> float:
-    """Returns the seconds a cancelled command has to finish by itself."""
-    return float(os.environ.get(GRACE_ENV, 4))
-
-
-def _kill(process: subprocess.Popen[bytes]) -> None:
-    if sys.platform == "win32":
-        subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True, check=False)
-    else:
-        deadline = time.monotonic() + _grace()
-        left = True
-        try:
-            left = _signal(process, signal.SIGTERM)
-            while left and time.monotonic() < deadline:
-                time.sleep(0.02)
-                process.poll()
-                left = _signal(process, 0)
-        finally:
-            if left:
-                _signal(process, signal.SIGKILL)
-    process.wait()
-
-
 def execute(command: str | Sequence[str], *, cwd: str | None = None, env: Mapping[str, str] | None = None,
             timeout: float | None = None, stdin: bytes | None = None) -> Completed:
     """Runs a command, a string through the shell; a program that did not start gives 126 or 127."""
@@ -115,3 +83,35 @@ def missing(command: str, directory: Path) -> str | None:
     found = subprocess.run(["sh", "-c", 'command -v "$1"', "sh", program], cwd=directory if directory.is_dir() else None,
                            capture_output=True, check=False)
     return None if found.returncode == 0 else program
+
+
+def _grace() -> float:
+    """Returns the seconds a cancelled command has to finish by itself."""
+    return float(os.environ.get(GRACE_ENV, 4))
+
+
+def _kill(process: subprocess.Popen[bytes]) -> None:
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True, check=False)
+    else:
+        deadline = time.monotonic() + _grace()
+        left = True
+        try:
+            left = _signal(process, signal.SIGTERM)
+            while left and time.monotonic() < deadline:
+                time.sleep(0.02)
+                process.poll()
+                left = _signal(process, 0)
+        finally:
+            if left:
+                _signal(process, signal.SIGKILL)
+    process.wait()
+
+
+def _signal(process: subprocess.Popen[bytes], number: int) -> bool:
+    """Signals the group of a command; False when the group is gone."""
+    try:
+        os.killpg(process.pid, number)
+    except (ProcessLookupError, PermissionError):
+        return False
+    return True

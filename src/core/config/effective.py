@@ -67,11 +67,6 @@ class Values:
         node[path[-1]] = value
         self.origin[path] = (source, file)
 
-    def _drop(self, path: _Path) -> None:
-        """Forgets the origin of a value and of everything inside it."""
-        for known in [known for known in self.origin if known[:len(path)] == path]:
-            del self.origin[known]
-
     def find(self, key: str) -> _Path | None:
         """Splits a dotted key by the keys of the tree, which may have dots themselves."""
         def walk(node: Any, rest: str, path: _Path) -> _Path | None:
@@ -90,6 +85,11 @@ class Values:
     def at(self, path: _Path) -> Any:
         return _at(self.tree, path)
 
+    def _drop(self, path: _Path) -> None:
+        """Forgets the origin of a value and of everything inside it."""
+        for known in [known for known in self.origin if known[:len(path)] == path]:
+            del self.origin[known]
+
     def _sourced(self, path: _Path) -> Sourced:
         """Returns the value; the source of an object is the last layer that set something in it."""
         found = [origin for known, origin in self.origin.items() if known[:len(path)] == path]
@@ -99,29 +99,6 @@ class Values:
         if file is not None:
             result["file"] = file
         return result
-
-
-def _defaults(schema: Mapping[str, Any], path: _Path = ()) -> Iterator[tuple[_Path, Any]]:
-    if "default" in schema:
-        yield path, schema["default"]
-    for name, sub in schema.get("properties", {}).items():
-        yield from _defaults(sub, (*path, name))
-
-
-def _strings(value: Any) -> Iterator[str]:
-    if isinstance(value, str):
-        yield value
-    elif isinstance(value, (dict, list)):
-        for item in value.values() if isinstance(value, dict) else value:
-            yield from _strings(item)
-
-
-def _at(tree: Any, path: _Path) -> Any:
-    for name in path:
-        if not isinstance(tree, dict) or name not in tree:
-            return None
-        tree = tree[name]
-    return tree
 
 
 class Config:
@@ -157,6 +134,124 @@ class Config:
             if layer.source == "project":
                 self._team = copy.deepcopy(self.values)
         self._add_modules()
+
+    # --- владельцы частей ---
+
+    @cached_property
+    def owners(self) -> dict[str, Owner]:
+        """Owners that parts of the kit find themselves, by id."""
+        return self.registry.owners(self.values.tree)
+
+    def sound_owners(self, names: Container[str] | None = None) -> Iterator[Owner]:
+        """Iterates over owners of parts with a usable declaration; the others are findings of core/config."""
+        for name, owner in self.owners.items():
+            if names is None or name in names:
+                try:
+                    owner.data
+                except Refusal:
+                    continue
+                yield owner
+
+    def always(self) -> list[str]:
+        """Returns ids of gates that work without a checks entry."""
+        return list(dict.fromkeys(gate for owner in self.sound_owners() for gate in owner.data["always"]))
+
+    # --- секреты ---
+
+    def secret_path(self, env: str) -> _Path:
+        """Returns the key path of a secret in the machine file: the one of the project if it is already there."""
+        own = ("projects", str(self.project.root))
+        found = self._machine_secrets().get(own[0], {}).get(own[1], {})
+        return ("secrets", *own, env) if env in found else ("secrets", env)
+
+    def secret_paths(self) -> dict[_Path, Mapping[str, Any]]:
+        """Returns declared secret settings of enabled extensions by their path."""
+        return {(*entry.prefix, name): setting for entry in self.entries
+                for name, setting in entry.extension.settings.items() if setting.get("secret")}
+
+    def secret_values(self) -> set[str]:
+        """Returns every secret value known on the machine, also from a section that fails the schema."""
+        found = set(_strings(self.layer("machine").get("secrets")))
+        found |= {str(value) for path in self.secret_paths() if (value := self.values.at(path))}
+        return found - {""}
+
+    # --- чтение ---
+
+    def layer(self, source: ValueSource) -> dict[str, Any]:
+        """Returns the content of a config file."""
+        return next(layer.data for layer in self.layers if layer.source == source)
+
+    def checks(self) -> dict[str, Any]:
+        """Returns checks entries of all layers by gate."""
+        return self.values.at(("checks",)) or {}
+
+    def active(self, module: str) -> Module | None:
+        """Returns an enabled module that works in the install mode."""
+        found = self.enabled.get(module)
+        return found if found and found.works_in(self.mode) else None
+
+    def with_owners(self, names: Container[str] | None = None) -> "Config":
+        """Adds defaults that owners of parts declare below the values of the layers."""
+        for name, owner in self.owners.items():
+            if names is None or name in names:
+                for key, setting in owner.data["config"].items():
+                    self._fill(tuple(key.split(".")), setting.get("default"))
+        return self
+
+    def require_valid(self) -> "Config":
+        """Refuses a config with problems or with values in a wrong layer."""
+        found = [*self.problems, *self.violations]
+        if found:
+            raise Refusal(INVALID, msg("more_problems", found[0], len(found) - 1) if found[1:] else found[0])
+        return self
+
+    def of(self, module: str) -> list[Extension]:
+        """Returns enabled extensions of a module in config order."""
+        return [entry.extension for entry in self.entries if entry.extension.module.id == module]
+
+    def entry(self, owner: str) -> Entry | None:
+        return next((entry for entry in self.entries if entry.extension.id == owner), None)
+
+    def owner(self, name: str) -> Owner | None:
+        """Returns the owner that works under an id: an enabled extension, an enabled module, then an owner of a part."""
+        entry = self.entry(name)
+        return entry.extension if entry else self.enabled.get(name) or self.owners.get(name)
+
+    def has(self, owner: Owner) -> bool:
+        """Tells whether the config enables a module or an extension."""
+        return owner.id in self.enabled or self.entry(owner.id) is not None
+
+    def settings(self, owner: str) -> dict[str, Any]:
+        """Returns the settings of an enabled module or extension; secrets only for their extension."""
+        entry = self.entry(owner)
+        if entry:
+            found: dict[str, Any] = {name: value for name, value in self.values.at(entry.prefix).items()
+                                     if name in entry.extension.settings or name in entry.extension.module.settings}
+            return found
+        if owner in self.enabled:
+            return self._module_settings(self.enabled[owner])
+        raise Refusal(INVALID, msg("owner_not_enabled", owner))
+
+    def missing(self, owner: Owner, prefix: _Path | None = None) -> list[str]:
+        """Returns names of required settings without a value, by default in the first section of the owner."""
+        if prefix is None:
+            entry = self.entry(owner.id)
+            prefix = entry.prefix if entry else (owner.id,)
+        return [name for name, setting in owner.settings.items()
+                if setting.get("required") and self.values.at((*prefix, name)) is None]
+
+    def sourced(self, key: str) -> Sourced:
+        """Returns the value at a dotted key with its source; an unset key gives null. Secrets are hidden."""
+        path = self.values.find(key)
+        section, *names = key.split(".")
+        # Объявления владельцев частей разбираются долго, готовому значению настройки они не нужны.
+        if section in self._own and (path is None or isinstance(self.values.at(path), dict)):
+            path = self.with_owners(names[:1] or None).values.find(key)
+        return self._shown(path) if path else Sourced(value=None, source="default")
+
+    def effective(self) -> dict[str, Sourced]:
+        """Returns every leaf value by its dotted key; secrets are hidden."""
+        return {".".join(path): self._shown(path) for path in self.values.origin}
 
     def _read(self, file: Path) -> dict[str, Any]:
         try:
@@ -237,27 +332,6 @@ class Config:
             elif (owner := gate.partition("/")[0]) in self.owners or \
                     owner != "project" and gate in self.always():
                 self._violation(layer, ("checks", gate), msg("always_only_project"))
-
-    # --- владельцы частей ---
-
-    @cached_property
-    def owners(self) -> dict[str, Owner]:
-        """Owners that parts of the kit find themselves, by id."""
-        return self.registry.owners(self.values.tree)
-
-    def sound_owners(self, names: Container[str] | None = None) -> Iterator[Owner]:
-        """Iterates over owners of parts with a usable declaration; the others are findings of core/config."""
-        for name, owner in self.owners.items():
-            if names is None or name in names:
-                try:
-                    owner.data
-                except Refusal:
-                    continue
-                yield owner
-
-    def always(self) -> list[str]:
-        """Returns ids of gates that work without a checks entry."""
-        return list(dict.fromkeys(gate for owner in self.sound_owners() for gate in owner.data["always"]))
 
     # --- модули и расширения ---
 
@@ -427,51 +501,13 @@ class Config:
         found: dict[str, Any] = self.layer("machine").get("secrets", {})
         return found
 
-    def secret_path(self, env: str) -> _Path:
-        """Returns the key path of a secret in the machine file: the one of the project if it is already there."""
-        own = ("projects", str(self.project.root))
-        found = self._machine_secrets().get(own[0], {}).get(own[1], {})
-        return ("secrets", *own, env) if env in found else ("secrets", env)
-
     def _put_secrets(self, entry: Entry) -> None:
         for name, setting in entry.extension.settings.items():
             found = self._secret(setting["env"]) if setting.get("secret") and "env" in setting else None
             if found:
                 self.values.put((*entry.prefix, name), *found)
 
-    def secret_paths(self) -> dict[_Path, Mapping[str, Any]]:
-        """Returns declared secret settings of enabled extensions by their path."""
-        return {(*entry.prefix, name): setting for entry in self.entries
-                for name, setting in entry.extension.settings.items() if setting.get("secret")}
-
-    def secret_values(self) -> set[str]:
-        """Returns every secret value known on the machine, also from a section that fails the schema."""
-        found = set(_strings(self.layer("machine").get("secrets")))
-        found |= {str(value) for path in self.secret_paths() if (value := self.values.at(path))}
-        return found - {""}
-
     # --- чтение ---
-
-    def layer(self, source: ValueSource) -> dict[str, Any]:
-        """Returns the content of a config file."""
-        return next(layer.data for layer in self.layers if layer.source == source)
-
-    def checks(self) -> dict[str, Any]:
-        """Returns checks entries of all layers by gate."""
-        return self.values.at(("checks",)) or {}
-
-    def active(self, module: str) -> Module | None:
-        """Returns an enabled module that works in the install mode."""
-        found = self.enabled.get(module)
-        return found if found and found.works_in(self.mode) else None
-
-    def with_owners(self, names: Container[str] | None = None) -> "Config":
-        """Adds defaults that owners of parts declare below the values of the layers."""
-        for name, owner in self.owners.items():
-            if names is None or name in names:
-                for key, setting in owner.data["config"].items():
-                    self._fill(tuple(key.split(".")), setting.get("default"))
-        return self
 
     def _fill(self, path: _Path, default: Any) -> None:
         """Puts a default below the values that are already set."""
@@ -481,40 +517,6 @@ class Config:
                 self._fill((*path, name), item)
         elif value is None and default is not None:
             self.values.put(path, default, "default")
-
-    def require_valid(self) -> "Config":
-        """Refuses a config with problems or with values in a wrong layer."""
-        found = [*self.problems, *self.violations]
-        if found:
-            raise Refusal(INVALID, msg("more_problems", found[0], len(found) - 1) if found[1:] else found[0])
-        return self
-
-    def of(self, module: str) -> list[Extension]:
-        """Returns enabled extensions of a module in config order."""
-        return [entry.extension for entry in self.entries if entry.extension.module.id == module]
-
-    def entry(self, owner: str) -> Entry | None:
-        return next((entry for entry in self.entries if entry.extension.id == owner), None)
-
-    def owner(self, name: str) -> Owner | None:
-        """Returns the owner that works under an id: an enabled extension, an enabled module, then an owner of a part."""
-        entry = self.entry(name)
-        return entry.extension if entry else self.enabled.get(name) or self.owners.get(name)
-
-    def has(self, owner: Owner) -> bool:
-        """Tells whether the config enables a module or an extension."""
-        return owner.id in self.enabled or self.entry(owner.id) is not None
-
-    def settings(self, owner: str) -> dict[str, Any]:
-        """Returns the settings of an enabled module or extension; secrets only for their extension."""
-        entry = self.entry(owner)
-        if entry:
-            found: dict[str, Any] = {name: value for name, value in self.values.at(entry.prefix).items()
-                                     if name in entry.extension.settings or name in entry.extension.module.settings}
-            return found
-        if owner in self.enabled:
-            return self._module_settings(self.enabled[owner])
-        raise Refusal(INVALID, msg("owner_not_enabled", owner))
 
     def _module_settings(self, module: Module) -> dict[str, Any]:
         section: dict[str, Any] = self.values.at((module.id,)) or {}
@@ -529,27 +531,6 @@ class Config:
                               if name in module.settings}
         return found
 
-    def missing(self, owner: Owner, prefix: _Path | None = None) -> list[str]:
-        """Returns names of required settings without a value, by default in the first section of the owner."""
-        if prefix is None:
-            entry = self.entry(owner.id)
-            prefix = entry.prefix if entry else (owner.id,)
-        return [name for name, setting in owner.settings.items()
-                if setting.get("required") and self.values.at((*prefix, name)) is None]
-
-    def sourced(self, key: str) -> Sourced:
-        """Returns the value at a dotted key with its source; an unset key gives null. Secrets are hidden."""
-        path = self.values.find(key)
-        section, *names = key.split(".")
-        # Объявления владельцев частей разбираются долго, готовому значению настройки они не нужны.
-        if section in self._own and (path is None or isinstance(self.values.at(path), dict)):
-            path = self.with_owners(names[:1] or None).values.find(key)
-        return self._shown(path) if path else Sourced(value=None, source="default")
-
-    def effective(self) -> dict[str, Sourced]:
-        """Returns every leaf value by its dotted key; secrets are hidden."""
-        return {".".join(path): self._shown(path) for path in self.values.origin}
-
     def _shown(self, path: _Path) -> Sourced:
         found = self.values._sourced(path)
         found["value"] = self._hidden(found["value"], path, set(self.secret_paths()))
@@ -563,3 +544,26 @@ class Config:
         if isinstance(value, dict):
             return {name: self._hidden(item, (*path, name), secrets) for name, item in value.items()}
         return value
+
+
+def _at(tree: Any, path: _Path) -> Any:
+    for name in path:
+        if not isinstance(tree, dict) or name not in tree:
+            return None
+        tree = tree[name]
+    return tree
+
+
+def _defaults(schema: Mapping[str, Any], path: _Path = ()) -> Iterator[tuple[_Path, Any]]:
+    if "default" in schema:
+        yield path, schema["default"]
+    for name, sub in schema.get("properties", {}).items():
+        yield from _defaults(sub, (*path, name))
+
+
+def _strings(value: Any) -> Iterator[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, (dict, list)):
+        for item in value.values() if isinstance(value, dict) else value:
+            yield from _strings(item)

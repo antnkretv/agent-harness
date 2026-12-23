@@ -15,29 +15,31 @@ from ..messages import msg
 from ..process import TAIL
 
 
-def _finding(gate: str, text: str, uri: str | None = None, line: int | None = None) -> Finding:
-    finding: Finding = {"ruleId": gate, "message": {"text": text}}
-    if uri:
-        finding["locations"] = [_location(uri, {"startLine": line} if line else {})]
-    return finding
-
-
-def _location(uri: str, region: Region) -> Location:
-    if uri.startswith("file:"):
-        uri = Path(unquote(urlsplit(uri).path)).as_posix()
-    location: Location = {"physicalLocation": {"artifactLocation": {"uri": uri}}}
-    if region:
-        location["physicalLocation"]["region"] = region
-    return location
-
-
-def _relate(finding: Finding, root: Path, directory: Path) -> None:
-    """Turns paths of a finding from the directory of the command to the root."""
-    for location in finding.get("locations", []):
-        file = location["physicalLocation"]["artifactLocation"]
-        if "://" not in file["uri"]:
-            path = Path(os.path.normpath(directory / file["uri"]))
-            file["uri"] = (path.relative_to(root) if path.is_relative_to(root) else path).as_posix()
+def parse(gate: str, format: GateFormat, output: str, exit_code: int, pattern: str | None, *,
+          root: Path, directory: Path) -> GateResult:
+    """Turns the output and the exit code of a command run in the directory into a gate result with paths from the root."""
+    if exit_code in NOT_STARTED:
+        return {"gate": gate, "status": "error", "cause": msg("tool_not_started", output.strip()[-TAIL:])}
+    findings: list[Finding] = []
+    try:
+        if format == "lines":
+            findings = list(_lines(gate, output))
+        elif format == "pattern":
+            findings = list(_pattern(gate, output, pattern or ""))
+        elif format == "sarif":
+            findings = list(_sarif(gate, output))
+        elif format == "junit":
+            findings = list(_junit(gate, output))
+    except (ValueError, KeyError, TypeError, AttributeError, ET.ParseError, re.error) as error:
+        cause = msg("report_unreadable", exit_code, format, error)
+        return {"gate": gate, "status": "error", "cause": cause}
+    if exit_code and not findings:
+        findings = [_finding(gate, msg("gate_exit_code", exit_code, output.strip()[-TAIL:]))]
+    for finding in findings:
+        _relate(finding, root, directory)
+    if findings:
+        return {"gate": gate, "status": "failure", "findings": findings}
+    return {"gate": gate, "status": "success"}
 
 
 def _lines(gate: str, output: str) -> Iterator[Finding]:
@@ -73,14 +75,6 @@ def _sarif(gate: str, output: str) -> Iterator[Finding]:
         yield finding
 
 
-def _region(source: dict[str, Any]) -> Region:
-    region: Region = {}
-    for key in ("startLine", "startColumn", "endLine"):
-        if key in source:
-            region[key] = source[key]
-    return region
-
-
 def _junit(gate: str, output: str) -> Iterator[Finding]:
     # Разбор XML без внешних сущностей: DTD в отчете JUnit не бывает, а вложенные сущности раздувают память.
     if "<!DOCTYPE" in output or "<!ENTITY" in output:
@@ -97,28 +91,34 @@ def _junit(gate: str, output: str) -> Iterator[Finding]:
                            int(line) if line.isdigit() else None)
 
 
-def parse(gate: str, format: GateFormat, output: str, exit_code: int, pattern: str | None, *,
-          root: Path, directory: Path) -> GateResult:
-    """Turns the output and the exit code of a command run in the directory into a gate result with paths from the root."""
-    if exit_code in NOT_STARTED:
-        return {"gate": gate, "status": "error", "cause": msg("tool_not_started", output.strip()[-TAIL:])}
-    findings: list[Finding] = []
-    try:
-        if format == "lines":
-            findings = list(_lines(gate, output))
-        elif format == "pattern":
-            findings = list(_pattern(gate, output, pattern or ""))
-        elif format == "sarif":
-            findings = list(_sarif(gate, output))
-        elif format == "junit":
-            findings = list(_junit(gate, output))
-    except (ValueError, KeyError, TypeError, AttributeError, ET.ParseError, re.error) as error:
-        cause = msg("report_unreadable", exit_code, format, error)
-        return {"gate": gate, "status": "error", "cause": cause}
-    if exit_code and not findings:
-        findings = [_finding(gate, msg("gate_exit_code", exit_code, output.strip()[-TAIL:]))]
-    for finding in findings:
-        _relate(finding, root, directory)
-    if findings:
-        return {"gate": gate, "status": "failure", "findings": findings}
-    return {"gate": gate, "status": "success"}
+def _finding(gate: str, text: str, uri: str | None = None, line: int | None = None) -> Finding:
+    finding: Finding = {"ruleId": gate, "message": {"text": text}}
+    if uri:
+        finding["locations"] = [_location(uri, {"startLine": line} if line else {})]
+    return finding
+
+
+def _relate(finding: Finding, root: Path, directory: Path) -> None:
+    """Turns paths of a finding from the directory of the command to the root."""
+    for location in finding.get("locations", []):
+        file = location["physicalLocation"]["artifactLocation"]
+        if "://" not in file["uri"]:
+            path = Path(os.path.normpath(directory / file["uri"]))
+            file["uri"] = (path.relative_to(root) if path.is_relative_to(root) else path).as_posix()
+
+
+def _location(uri: str, region: Region) -> Location:
+    if uri.startswith("file:"):
+        uri = Path(unquote(urlsplit(uri).path)).as_posix()
+    location: Location = {"physicalLocation": {"artifactLocation": {"uri": uri}}}
+    if region:
+        location["physicalLocation"]["region"] = region
+    return location
+
+
+def _region(source: dict[str, Any]) -> Region:
+    region: Region = {}
+    for key in ("startLine", "startColumn", "endLine"):
+        if key in source:
+            region[key] = source[key]
+    return region

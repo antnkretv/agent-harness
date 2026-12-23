@@ -55,114 +55,6 @@ class _Answers:
             raise Refusal(INVALID, msg("question_unknown", unknown[0], ", ".join(sorted(self.used))))
 
 
-def _host(origin: str) -> str:
-    """Returns the host of a URL or of an scp-like address user@host:path."""
-    return urlsplit(origin).hostname or origin.partition(":")[0].rpartition("@")[2]
-
-
-def _detected(project: Project, registry: Registry, mode: InstallMode, origin: str,
-              asked: Container[str]) -> Iterator[Extension]:
-    """Returns extensions whose product is seen in the origin address or in the files."""
-    known = files(project.workdir)
-    for module in registry.release.modules.values():
-        if module.id in asked or not module.works_in(mode):
-            continue
-        found = []
-        for extension in registry.available(module).values():
-            detect = extension.data.get("detect", {})
-            if (detect.get("remote") and detect["remote"] in _host(origin)) or matching(known, detect.get("files", [])):
-                found.append(extension)
-        if not found and module.data.get("required"):
-            if not origin:
-                raise Refusal(INVALID, msg("origin_missing", module.id))
-            raise Refusal(INVALID, msg("origin_no_extension", module.id, _host(origin) or origin,
-                                       machine.kit()["schema"], module.id, " | ".join(registry.available(module))))
-        yield from found[:module.limit]
-
-
-def _from_presets(registry: Registry, mode: InstallMode, preset: str) -> Iterator[Extension]:
-    """Returns extensions whose own presets list puts their gates into the preset."""
-    for module in registry.release.modules.values():
-        if module.works_in(mode):
-            yield from (extension for extension in registry.available(module).values()
-                        if preset in extension.data.get("presets", {}))
-
-
-def _section(names: Sequence[str], module: Module) -> Any:
-    return names[0] if module.single or (len(names) == 1 and not module.merges) else list(names)
-
-
-def _module_questions(project: Project, draft: dict[str, Any], chosen: Sequence[Extension], answers: _Answers,
-                      detected: dict[str, Any], mode: InstallMode) -> tuple[list[FileWrite], list[Finding]]:
-    """Runs init of chosen extensions until they have no questions; adds their settings to the draft."""
-    writes: list[FileWrite] = []
-    findings: list[Finding] = []
-    config = current.load({project.config_file: yaml.dump(draft)}, mode)
-    for extension in chosen:
-        module = extension.module
-        if "init" not in module.actions or "init" not in extension.actions:
-            continue
-        replies: dict[str, str] = {}
-        while True:
-            data: InitIn = {"mode": mode, "answers": replies, "detected": detected}
-            result = invoke(config, extension, "init", data)
-            if result["status"] != "success":
-                raise Refusal(UNAVAILABLE, f"{extension.id}: {result['cause']}" if result["status"] == "error" else
-                              msg("action_no_result", extension.id, "init", result["status"]))
-            questions: list[Question] = [item for item in result["data"]["questions"] if item["id"] not in replies]
-            if not questions:
-                break
-            for question in questions:
-                replies[question["id"]] = answers.ask(f"{module.id}.{question['id']}", question["text"],
-                                                      question.get("options", []),
-                                                      question.get("recommended", question.get("default")))
-        out = result["data"]
-        findings += out["findings"]
-        writes += out["files"]
-        if out["config"]:
-            _add_settings(draft, extension, out["config"])
-    return writes, findings
-
-
-def _add_settings(draft: dict[str, Any], extension: Extension, settings: Mapping[str, Any]) -> None:
-    module = extension.module
-    entry = {"use": extension.name, **settings}
-    section = draft[module.id]
-    if module.single or not isinstance(section, list):
-        draft[module.id] = entry if module.single else [entry]
-    else:
-        draft[module.id] = [entry if item == extension.name else item for item in section]
-
-
-def _holds(file: Path, text: str) -> bool:
-    try:
-        return file.read_bytes() == text.encode()
-    except (OSError, ValueError):
-        return False
-
-
-def _targets(project: Project, writes: Sequence[FileWrite]) -> list[tuple[Path, str]]:
-    """Resolves files of modules; a path outside of the project and a file that is already there are refused."""
-    found: dict[Path, str] = {}
-    for item in writes:
-        target = (project.workdir / item["path"]).resolve()
-        if not target.is_relative_to(project.workdir.resolve()):
-            raise Refusal(INVALID, msg("init_outside", item["path"]))
-        # Такой же файл оставила прерванная установка: повтор пишет его снова.
-        if target in found or target.exists() and not _holds(target, item["content"]):
-            raise Refusal(INVALID, msg("init_file_exists", item["path"]))
-        found[target] = item["content"]
-    return list(found.items())
-
-
-def _exclude(project: Project) -> None:
-    if not project.is_local():
-        project.exclude_file.parent.mkdir(parents=True, exist_ok=True)
-        old = project.exclude_file.read_bytes() if project.exclude_file.exists() else b""
-        gap = b"\n" if old and not old.endswith(b"\n") else b""
-        project.exclude_file.write_bytes(old + gap + b".ah/\n")
-
-
 def set_up(project: Project, registry: Registry, given: dict[str, str], prompt: Prompt) -> list[Finding]:
     """Asks the questions and writes .ah/; nothing is written before the last answer. Returns module findings."""
     kit = registry.release.dir
@@ -237,6 +129,28 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
     return mode, draft, writes, findings
 
 
+def _targets(project: Project, writes: Sequence[FileWrite]) -> list[tuple[Path, str]]:
+    """Resolves files of modules; a path outside of the project and a file that is already there are refused."""
+    found: dict[Path, str] = {}
+    for item in writes:
+        target = (project.workdir / item["path"]).resolve()
+        if not target.is_relative_to(project.workdir.resolve()):
+            raise Refusal(INVALID, msg("init_outside", item["path"]))
+        # Такой же файл оставила прерванная установка: повтор пишет его снова.
+        if target in found or target.exists() and not _holds(target, item["content"]):
+            raise Refusal(INVALID, msg("init_file_exists", item["path"]))
+        found[target] = item["content"]
+    return list(found.items())
+
+
+def _exclude(project: Project) -> None:
+    if not project.is_local():
+        project.exclude_file.parent.mkdir(parents=True, exist_ok=True)
+        old = project.exclude_file.read_bytes() if project.exclude_file.exists() else b""
+        gap = b"\n" if old and not old.endswith(b"\n") else b""
+        project.exclude_file.write_bytes(old + gap + b".ah/\n")
+
+
 def _owner_settings(registry: Registry, answers: _Answers) -> dict[str, Any]:
     """Asks settings of owners of parts marked ask; returns the ones that differ from defaults."""
     found = Values()
@@ -249,3 +163,89 @@ def _owner_settings(registry: Registry, answers: _Answers) -> dict[str, Any]:
                 if value != str(default):
                     found.put(tuple(key.split(".")), value, "project")
     return found.tree
+
+
+def _detected(project: Project, registry: Registry, mode: InstallMode, origin: str,
+              asked: Container[str]) -> Iterator[Extension]:
+    """Returns extensions whose product is seen in the origin address or in the files."""
+    known = files(project.workdir)
+    for module in registry.release.modules.values():
+        if module.id in asked or not module.works_in(mode):
+            continue
+        found = []
+        for extension in registry.available(module).values():
+            detect = extension.data.get("detect", {})
+            if (detect.get("remote") and detect["remote"] in _host(origin)) or matching(known, detect.get("files", [])):
+                found.append(extension)
+        if not found and module.data.get("required"):
+            if not origin:
+                raise Refusal(INVALID, msg("origin_missing", module.id))
+            raise Refusal(INVALID, msg("origin_no_extension", module.id, _host(origin) or origin,
+                                       machine.kit()["schema"], module.id, " | ".join(registry.available(module))))
+        yield from found[:module.limit]
+
+
+def _from_presets(registry: Registry, mode: InstallMode, preset: str) -> Iterator[Extension]:
+    """Returns extensions whose own presets list puts their gates into the preset."""
+    for module in registry.release.modules.values():
+        if module.works_in(mode):
+            yield from (extension for extension in registry.available(module).values()
+                        if preset in extension.data.get("presets", {}))
+
+
+def _section(names: Sequence[str], module: Module) -> Any:
+    return names[0] if module.single or (len(names) == 1 and not module.merges) else list(names)
+
+
+def _module_questions(project: Project, draft: dict[str, Any], chosen: Sequence[Extension], answers: _Answers,
+                      detected: dict[str, Any], mode: InstallMode) -> tuple[list[FileWrite], list[Finding]]:
+    """Runs init of chosen extensions until they have no questions; adds their settings to the draft."""
+    writes: list[FileWrite] = []
+    findings: list[Finding] = []
+    config = current.load({project.config_file: yaml.dump(draft)}, mode)
+    for extension in chosen:
+        module = extension.module
+        if "init" not in module.actions or "init" not in extension.actions:
+            continue
+        replies: dict[str, str] = {}
+        while True:
+            data: InitIn = {"mode": mode, "answers": replies, "detected": detected}
+            result = invoke(config, extension, "init", data)
+            if result["status"] != "success":
+                raise Refusal(UNAVAILABLE, f"{extension.id}: {result['cause']}" if result["status"] == "error" else
+                              msg("action_no_result", extension.id, "init", result["status"]))
+            questions: list[Question] = [item for item in result["data"]["questions"] if item["id"] not in replies]
+            if not questions:
+                break
+            for question in questions:
+                replies[question["id"]] = answers.ask(f"{module.id}.{question['id']}", question["text"],
+                                                      question.get("options", []),
+                                                      question.get("recommended", question.get("default")))
+        out = result["data"]
+        findings += out["findings"]
+        writes += out["files"]
+        if out["config"]:
+            _add_settings(draft, extension, out["config"])
+    return writes, findings
+
+
+def _holds(file: Path, text: str) -> bool:
+    try:
+        return file.read_bytes() == text.encode()
+    except (OSError, ValueError):
+        return False
+
+
+def _host(origin: str) -> str:
+    """Returns the host of a URL or of an scp-like address user@host:path."""
+    return urlsplit(origin).hostname or origin.partition(":")[0].rpartition("@")[2]
+
+
+def _add_settings(draft: dict[str, Any], extension: Extension, settings: Mapping[str, Any]) -> None:
+    module = extension.module
+    entry = {"use": extension.name, **settings}
+    section = draft[module.id]
+    if module.single or not isinstance(section, list):
+        draft[module.id] = entry if module.single else [entry]
+    else:
+        draft[module.id] = [entry if item == extension.name else item for item in section]

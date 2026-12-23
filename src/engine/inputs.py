@@ -15,11 +15,6 @@ from .messages import msg
 _TYPES = {"boolean": "bool", "integer": "int"}
 
 
-def _rule(spec: Any) -> Mapping[str, Any]:
-    """Returns the fields of an input; the short form is the type alone."""
-    return spec if isinstance(spec, dict) else {"type": spec}
-
-
 def short_type(spec: Any) -> str:
     """Returns the type of an input in the short notation."""
     name: str = _rule(spec)["type"]
@@ -95,3 +90,8 @@ def input_expects(inputs: Mapping[str, Any], values: Mapping[str, Any]) -> Itera
         for other, pattern in expects.get(values.get(name), {}).items() if expects else ():
             if not re.search(pattern, str(values.get(other) or "")):
                 yield msg("input_expected", f"--{other}", pattern, name, values[name])
+
+
+def _rule(spec: Any) -> Mapping[str, Any]:
+    """Returns the fields of an input; the short form is the type alone."""
+    return spec if isinstance(spec, dict) else {"type": spec}

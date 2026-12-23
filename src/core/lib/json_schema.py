@@ -49,27 +49,6 @@ _FORMATS: dict[str, Callable[[str], bool]] = {
 }
 
 
-# true и 1 в JSON разные значения, а в Python равны
-def _same(left: Any, right: Any) -> bool:
-    return bool(left == right) and isinstance(left, bool) == isinstance(right, bool)
-
-
-def _extended(base: dict[str, Any], extra: Any, path: tuple[str, ...] = ()) -> dict[str, Any]:
-    """Adds keys to a schema; a key of properties and a keyword that are already there may not be repeated."""
-    if not isinstance(extra, dict):
-        raise ValueError(msg("must_be", "object"))
-    result = dict(base)
-    for key, value in extra.items():
-        old = result.get(key)
-        if key not in result:
-            result[key] = value
-        elif isinstance(old, dict) and isinstance(value, dict) and path[-1:] != ("properties",):
-            result[key] = _extended(old, value, (*path, key))
-        else:
-            raise ValueError(msg("schema_key_twice", ".".join((*path, key))))
-    return result
-
-
 class Schemas:
     """Schemas of one release, addressed by $id; a part adds its own schemas and keys to schemas of the same name."""
 
@@ -77,20 +56,6 @@ class Schemas:
         self._release = release
         self._parts = ("core", *parts)
         self._load = lru_cache(maxsize=None)(self._read)
-
-    def _read(self, name: str) -> dict[str, Any]:
-        schema: dict[str, Any] = {}
-        for part in self._parts:
-            file = f"{part}/schemas/{name}.schema.json"
-            try:
-                schema = _extended(schema, json.loads((self._release / file).read_text(encoding="utf-8")))
-            except FileNotFoundError:
-                continue
-            except (OSError, ValueError) as error:
-                raise damaged(self._release, file, error) from None
-        if not schema:
-            raise damaged(self._release, "core/schemas", msg("file_missing", f"{name}.schema.json"))
-        return schema
 
     def resolve(self, ref: str, root: str) -> tuple[dict[str, Any], str]:
         """Returns the schema a $ref points to and the name of its file."""
@@ -105,6 +70,20 @@ class Schemas:
         """Returns problems of the value against <file>#<pointer>, for example config or core#/$defs/events."""
         schema, root = self.resolve(f":{ref}", "")
         return list(self._check(value, schema, root, ""))
+
+    def _read(self, name: str) -> dict[str, Any]:
+        schema: dict[str, Any] = {}
+        for part in self._parts:
+            file = f"{part}/schemas/{name}.schema.json"
+            try:
+                schema = _extended(schema, json.loads((self._release / file).read_text(encoding="utf-8")))
+            except FileNotFoundError:
+                continue
+            except (OSError, ValueError) as error:
+                raise damaged(self._release, file, error) from None
+        if not schema:
+            raise damaged(self._release, "core/schemas", msg("file_missing", f"{name}.schema.json"))
+        return schema
 
     def _passes(self, value: Any, schema: Any, root: str) -> bool:
         return next(self._check(value, schema, root, ""), None) is None
@@ -263,3 +242,24 @@ def describe(problems: list[Problem]) -> str:
     """Returns the first problem as one phrase."""
     path, text = problems[0]
     return f"{path} {text}" if path else text
+
+
+def _extended(base: dict[str, Any], extra: Any, path: tuple[str, ...] = ()) -> dict[str, Any]:
+    """Adds keys to a schema; a key of properties and a keyword that are already there may not be repeated."""
+    if not isinstance(extra, dict):
+        raise ValueError(msg("must_be", "object"))
+    result = dict(base)
+    for key, value in extra.items():
+        old = result.get(key)
+        if key not in result:
+            result[key] = value
+        elif isinstance(old, dict) and isinstance(value, dict) and path[-1:] != ("properties",):
+            result[key] = _extended(old, value, (*path, key))
+        else:
+            raise ValueError(msg("schema_key_twice", ".".join((*path, key))))
+    return result
+
+
+# true и 1 в JSON разные значения, а в Python равны
+def _same(left: Any, right: Any) -> bool:
+    return bool(left == right) and isinstance(left, bool) == isinstance(right, bool)

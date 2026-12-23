@@ -22,22 +22,6 @@ class Part(NamedTuple):
     text: str
 
 
-def _chain(owners: Mapping[str, Owner], name: str) -> list[str]:
-    """Returns ids of an owner and of the one it is a piece of: a text missing in the piece is looked up there."""
-    parent = owners[name].parent if name in owners else None
-    return [name, parent.id] if parent else [name]
-
-
-def _owner_dirs(config: Config, name: str) -> list[Path]:
-    """Returns directories of an owner, the one of the project first."""
-    entry = config.entry(name)
-    release = config.registry.release
-    found = [entry.extension.dir] if entry else []
-    found += [release.modules[name].dir] if name in release.modules else []
-    found += [config.owners[name].dir] if name in config.owners else []
-    return found + ([release.parts[name].dir] if name in release.parts else [])
-
-
 def built_in(registry: Registry, kind: str, name: str) -> Path | None:
     """Returns the kit file of a text <owner>/<name>."""
     if not _NAME.fullmatch(name):
@@ -68,13 +52,6 @@ def find(config: Config, kind: str, name: str) -> list[Part]:
     return []
 
 
-def _read(file: Path) -> str:
-    try:
-        return file.read_text(encoding="utf-8")
-    except (OSError, ValueError) as error:
-        raise Refusal(INVALID, f"{file}: {error}") from None
-
-
 def joined(parts: Sequence[Part]) -> str:
     """Returns the whole text."""
     return "\n".join(part.text.rstrip("\n") + "\n" for part in parts)
@@ -83,3 +60,26 @@ def joined(parts: Sequence[Part]) -> str:
 def substitute(text: str, values: Mapping[str, str]) -> str:
     """Replaces ${Name} with values; an unknown name stays as is."""
     return re.sub(r"\$\{(\w+)\}", lambda found: values.get(found[1], found[0]), text)
+
+
+def _chain(owners: Mapping[str, Owner], name: str) -> list[str]:
+    """Returns ids of an owner and of the one it is a piece of: a text missing in the piece is looked up there."""
+    parent = owners[name].parent if name in owners else None
+    return [name, parent.id] if parent else [name]
+
+
+def _owner_dirs(config: Config, name: str) -> list[Path]:
+    """Returns directories of an owner, the one of the project first."""
+    entry = config.entry(name)
+    release = config.registry.release
+    found = [entry.extension.dir] if entry else []
+    found += [release.modules[name].dir] if name in release.modules else []
+    found += [config.owners[name].dir] if name in config.owners else []
+    return found + ([release.parts[name].dir] if name in release.parts else [])
+
+
+def _read(file: Path) -> str:
+    try:
+        return file.read_text(encoding="utf-8")
+    except (OSError, ValueError) as error:
+        raise Refusal(INVALID, f"{file}: {error}") from None

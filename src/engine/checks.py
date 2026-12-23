@@ -21,110 +21,9 @@ _ENDS = {"end", "fail"}
 _Fields = Mapping[str, Collection[str] | None]
 
 
-def _unknown(values: Any, context: type, **known: _Fields) -> Iterator[str]:
-    """Names paths that start with no root of the context, or with a name or a field nothing gives.
-
-    known holds names under a root with the fields of each; None where the fields are not checked."""
-    roots = typing.get_type_hints(context)
-    for path in dict.fromkeys(paths(values)):
-        names = known.get(path.root)
-        found = path.root in roots and (names is None or path.name in names)
-        allowed = names.get(path.name) if names and found else None
-        if not found or allowed is not None and path.field and path.field not in allowed:
-            yield msg("path_unknown", path)
-
-
-def _repeated(items: Collection[Mapping[str, Any]], where: str) -> Iterator[str]:
-    names = [item["id"] for item in items]
-    yield from (f"{where}: {msg('id_twice', name)}" for name in dict.fromkeys(names) if names.count(name) > 1)
-
-
-def _targets(item: Mapping[str, Any], known: Collection[str], where: str) -> Iterator[str]:
-    yield from (f"{where}: {msg('target_unknown', name)}" for name in (*targets(item), *failures(item))
-                if name not in {*known, *_ENDS})
-
-
-def _declared(config: Config, kind: str, name: str) -> bool:
-    """Tells whether the owner of a gate or an event declares it; a broken owner is a finding of its own."""
-    prefix, _, key = name.partition("/")
-    if prefix == "project":
-        return isinstance(config.checks().get(name), dict)
-    release = config.registry.release
-    if kind == "events" and prefix in release.parts:
-        file = f"{prefix}/events.json"
-        return (release.dir / file).exists() and key in release.declaration(file, "module#/$defs/events")
-    # Выключенный модуль гейт и событие тоже объявляет: чего не хватает запуску, говорит другая проверка.
-    owner = config.owner(prefix) or release.modules.get(prefix) or release.extensions.get(prefix)
-    try:
-        return owner is not None and key in owner.data.get(kind, {})
-    except Refusal:
-        return True
-
-
-def _step(config: Config, step: Mapping[str, Any], where: str) -> Iterator[str]:
-    """Names actions, gates, events and prompts of a step that nobody declares."""
-    given = step.get("with", {})
-    uses = step.get("uses", "")
-    for action in filter(None, [uses if "." in uses else None, given.get("action") if uses == "wait" else None]):
-        module, _, name = action.partition(".")
-        declared = getattr(config.registry.release.modules.get(module), "actions", {})
-        if name not in declared:
-            yield f"{where}: {msg('action_unknown', action)}"
-        elif ("input" if uses == "wait" else "with") not in (given if uses == "wait" else step):
-            text = problem({}, short(declared[name]["in"], module), "with.input" if uses == "wait" else "with")
-            yield from [f"{where}: {text}"] if text else []
-    gates = [item if isinstance(item, str) else item["gate"] for item in step.get("acceptance", [])]
-    gates += [given["id"]] if uses == "gate" and "id" in given else []
-    yield from (f"{where}: {msg('gate_missing', gate)}" for gate in gates
-                if gate != "checks" and not _declared(config, "gates", gate))
-    event = given.get({"emit": "type", "wait": "event"}.get(uses, ""))
-    if event and not _declared(config, "events", event):
-        yield f"{where}: {msg('event_missing', event)}"
-    for name in dict.fromkeys(filter(None, [step.get("report"), given.get("prompt") if uses == "agent" else None])):
-        if not texts.find(config, "prompt", name):
-            yield f"{where}: {msg('step_prompt_missing', name)}"
-
-
-def _expects(inputs: Mapping[str, Any], known: Collection[str], where: str) -> Iterator[str]:
-    yield from (msg("input_unknown", f"{where}.{name}.expects.{value}.{other}") for name, spec in inputs.items()
-                if isinstance(spec, dict) for value, others in spec.get("expects", {}).items()
-                for other in others if other not in known)
-
-
-def _stage(config: Config, workflow: Owner, stage: Owner, place: str, shared: _Fields) -> Iterator[str]:
-    """Checks steps of a stage in a place, the ones the config inserts included."""
-    file = str(stage.dir / "stage.yaml")
-    changes = section(config.values.tree, workflow.id)
-    found = steps(stage.data, changes, place)
-    given = [step.get("with", {}) for step in changes.get("stages", {}).get(place, {}).get("steps", {}).values()]
-    names = {step["id"] for step in found}
-    inputs, reads = stage.data.get("inputs", {}), stage.data.get("reads", {})
-    yield from default_problems(inputs, f"{file}: inputs")
-    yield from _expects(inputs, {*inputs, *reads}, f"{file}: inputs")
-    yield from data.stage_problems(stage, shared)
-    yield from _repeated(found, file)
-    for step in found:
-        where = f"{file}: {step['id']}"
-        yield from _targets(step, names, where)
-        yield from _step(config, step, where)
-    unknown = _unknown([found, given, stage.data.get("writes", {})], StageExprContext, inputs=dict.fromkeys(inputs),
-                       steps=dict.fromkeys(names, typing.get_type_hints(StepData)), data={name: shared.get(name) for name in reads})
-    yield from (f"{file}: {text}" for text in unknown)
-
-
-def _given(place: Mapping[str, Any], stage: Owner, changes: Mapping[str, Any], where: str) -> Iterator[str]:
-    """Checks values a place gives to the inputs of its stage."""
-    inputs = stage.data.get("inputs", {})
-    given = {**place.get("with", {}), **changes.get("with", {})}
-    yield from (msg("input_unknown", f"{where}.with.{name}") for name in given if name not in inputs)
-    for name, spec in inputs.items():
-        value = given.get(name)
-        if value is None:
-            text = None if "default" in spec else msg("input_missing", f"{where}.with.{name}")
-        else:
-            text = None if is_expression(value) else input_problem(inputs, name, value, f"{where}.with.{name}")
-        if text:
-            yield text
+def problems(config: Config, workflow: Owner, skipped: Collection[str] = ()) -> list[str]:
+    """Returns what is wrong in the files of a workflow, its stages and its config section; skipped are places a flag turns off."""
+    return list(dict.fromkeys([*_places(config, workflow, skipped), *_section(config, workflow)]))
 
 
 def _places(config: Config, workflow: Owner, skipped: Collection[str]) -> Iterator[str]:
@@ -164,27 +63,6 @@ def _places(config: Config, workflow: Owner, skipped: Collection[str]) -> Iterat
     yield from (f"{file}: {text}" for text in unknown)
 
 
-def _place_section(config: Config, workflow: Owner, place: Mapping[str, Any], stage: Owner,
-                   change: Mapping[str, Any]) -> Iterator[str]:
-    """Checks the config section of one place."""
-    key = f"workflows.{workflow.id}.stages.{place['id']}"
-    if change.get("enabled") is False and not place.get("optional"):
-        yield msg("place_required", f"{key}.enabled", place["id"])
-    names = {step["id"] for step in stage.data["steps"]}
-    known = {"before": names, "after": names,
-             "steps": {step["id"] for step in steps(stage.data, section(config.values.tree, workflow.id), place["id"])}}
-    yield from (msg("step_unknown", f"{key}.{part}.{name}") for part, steps_ in known.items()
-                for name in change.get(part, {}) if name not in steps_)
-    for step, settings in change.get("steps", {}).items():
-        for reviewer in settings.get("reviewers", []):
-            name = reviewer if "/" in reviewer else f"{stage.id}/{reviewer}"
-            try:
-                if not texts.find(config, "prompt", name):
-                    yield msg("reviewer_no_prompt", f"{key}.steps.{step}", name)
-            except Refusal as refusal:
-                yield str(refusal)
-
-
 def _section(config: Config, workflow: Owner) -> Iterator[str]:
     """Checks the config section of a workflow."""
     key = f"workflows.{workflow.id}"
@@ -212,6 +90,128 @@ def _section(config: Config, workflow: Owner) -> Iterator[str]:
             yield text
 
 
-def problems(config: Config, workflow: Owner, skipped: Collection[str] = ()) -> list[str]:
-    """Returns what is wrong in the files of a workflow, its stages and its config section; skipped are places a flag turns off."""
-    return list(dict.fromkeys([*_places(config, workflow, skipped), *_section(config, workflow)]))
+def _repeated(items: Collection[Mapping[str, Any]], where: str) -> Iterator[str]:
+    names = [item["id"] for item in items]
+    yield from (f"{where}: {msg('id_twice', name)}" for name in dict.fromkeys(names) if names.count(name) > 1)
+
+
+def _targets(item: Mapping[str, Any], known: Collection[str], where: str) -> Iterator[str]:
+    yield from (f"{where}: {msg('target_unknown', name)}" for name in (*targets(item), *failures(item))
+                if name not in {*known, *_ENDS})
+
+
+def _given(place: Mapping[str, Any], stage: Owner, changes: Mapping[str, Any], where: str) -> Iterator[str]:
+    """Checks values a place gives to the inputs of its stage."""
+    inputs = stage.data.get("inputs", {})
+    given = {**place.get("with", {}), **changes.get("with", {})}
+    yield from (msg("input_unknown", f"{where}.with.{name}") for name in given if name not in inputs)
+    for name, spec in inputs.items():
+        value = given.get(name)
+        if value is None:
+            text = None if "default" in spec else msg("input_missing", f"{where}.with.{name}")
+        else:
+            text = None if is_expression(value) else input_problem(inputs, name, value, f"{where}.with.{name}")
+        if text:
+            yield text
+
+
+def _stage(config: Config, workflow: Owner, stage: Owner, place: str, shared: _Fields) -> Iterator[str]:
+    """Checks steps of a stage in a place, the ones the config inserts included."""
+    file = str(stage.dir / "stage.yaml")
+    changes = section(config.values.tree, workflow.id)
+    found = steps(stage.data, changes, place)
+    given = [step.get("with", {}) for step in changes.get("stages", {}).get(place, {}).get("steps", {}).values()]
+    names = {step["id"] for step in found}
+    inputs, reads = stage.data.get("inputs", {}), stage.data.get("reads", {})
+    yield from default_problems(inputs, f"{file}: inputs")
+    yield from _expects(inputs, {*inputs, *reads}, f"{file}: inputs")
+    yield from data.stage_problems(stage, shared)
+    yield from _repeated(found, file)
+    for step in found:
+        where = f"{file}: {step['id']}"
+        yield from _targets(step, names, where)
+        yield from _step(config, step, where)
+    unknown = _unknown([found, given, stage.data.get("writes", {})], StageExprContext, inputs=dict.fromkeys(inputs),
+                       steps=dict.fromkeys(names, typing.get_type_hints(StepData)), data={name: shared.get(name) for name in reads})
+    yield from (f"{file}: {text}" for text in unknown)
+
+
+def _expects(inputs: Mapping[str, Any], known: Collection[str], where: str) -> Iterator[str]:
+    yield from (msg("input_unknown", f"{where}.{name}.expects.{value}.{other}") for name, spec in inputs.items()
+                if isinstance(spec, dict) for value, others in spec.get("expects", {}).items()
+                for other in others if other not in known)
+
+
+def _unknown(values: Any, context: type, **known: _Fields) -> Iterator[str]:
+    """Names paths that start with no root of the context, or with a name or a field nothing gives.
+
+    known holds names under a root with the fields of each; None where the fields are not checked."""
+    roots = typing.get_type_hints(context)
+    for path in dict.fromkeys(paths(values)):
+        names = known.get(path.root)
+        found = path.root in roots and (names is None or path.name in names)
+        allowed = names.get(path.name) if names and found else None
+        if not found or allowed is not None and path.field and path.field not in allowed:
+            yield msg("path_unknown", path)
+
+
+def _place_section(config: Config, workflow: Owner, place: Mapping[str, Any], stage: Owner,
+                   change: Mapping[str, Any]) -> Iterator[str]:
+    """Checks the config section of one place."""
+    key = f"workflows.{workflow.id}.stages.{place['id']}"
+    if change.get("enabled") is False and not place.get("optional"):
+        yield msg("place_required", f"{key}.enabled", place["id"])
+    names = {step["id"] for step in stage.data["steps"]}
+    known = {"before": names, "after": names,
+             "steps": {step["id"] for step in steps(stage.data, section(config.values.tree, workflow.id), place["id"])}}
+    yield from (msg("step_unknown", f"{key}.{part}.{name}") for part, steps_ in known.items()
+                for name in change.get(part, {}) if name not in steps_)
+    for step, settings in change.get("steps", {}).items():
+        for reviewer in settings.get("reviewers", []):
+            name = reviewer if "/" in reviewer else f"{stage.id}/{reviewer}"
+            try:
+                if not texts.find(config, "prompt", name):
+                    yield msg("reviewer_no_prompt", f"{key}.steps.{step}", name)
+            except Refusal as refusal:
+                yield str(refusal)
+
+
+def _step(config: Config, step: Mapping[str, Any], where: str) -> Iterator[str]:
+    """Names actions, gates, events and prompts of a step that nobody declares."""
+    given = step.get("with", {})
+    uses = step.get("uses", "")
+    for action in filter(None, [uses if "." in uses else None, given.get("action") if uses == "wait" else None]):
+        module, _, name = action.partition(".")
+        declared = getattr(config.registry.release.modules.get(module), "actions", {})
+        if name not in declared:
+            yield f"{where}: {msg('action_unknown', action)}"
+        elif ("input" if uses == "wait" else "with") not in (given if uses == "wait" else step):
+            text = problem({}, short(declared[name]["in"], module), "with.input" if uses == "wait" else "with")
+            yield from [f"{where}: {text}"] if text else []
+    gates = [item if isinstance(item, str) else item["gate"] for item in step.get("acceptance", [])]
+    gates += [given["id"]] if uses == "gate" and "id" in given else []
+    yield from (f"{where}: {msg('gate_missing', gate)}" for gate in gates
+                if gate != "checks" and not _declared(config, "gates", gate))
+    event = given.get({"emit": "type", "wait": "event"}.get(uses, ""))
+    if event and not _declared(config, "events", event):
+        yield f"{where}: {msg('event_missing', event)}"
+    for name in dict.fromkeys(filter(None, [step.get("report"), given.get("prompt") if uses == "agent" else None])):
+        if not texts.find(config, "prompt", name):
+            yield f"{where}: {msg('step_prompt_missing', name)}"
+
+
+def _declared(config: Config, kind: str, name: str) -> bool:
+    """Tells whether the owner of a gate or an event declares it; a broken owner is a finding of its own."""
+    prefix, _, key = name.partition("/")
+    if prefix == "project":
+        return isinstance(config.checks().get(name), dict)
+    release = config.registry.release
+    if kind == "events" and prefix in release.parts:
+        file = f"{prefix}/events.json"
+        return (release.dir / file).exists() and key in release.declaration(file, "module#/$defs/events")
+    # Выключенный модуль гейт и событие тоже объявляет: чего не хватает запуску, говорит другая проверка.
+    owner = config.owner(prefix) or release.modules.get(prefix) or release.extensions.get(prefix)
+    try:
+        return owner is not None and key in owner.data.get(kind, {})
+    except Refusal:
+        return True

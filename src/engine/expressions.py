@@ -17,13 +17,13 @@ class ExprPath(NamedTuple):
     name: str
     rest: str
 
+    def __str__(self) -> str:
+        return f".{self.root}.{self.name}{self.rest}" if self.name else f".{self.root}"
+
     @property
     def field(self) -> str:
         """First field after the name."""
         return self.rest.partition(".")[2].partition(".")[0]
-
-    def __str__(self) -> str:
-        return f".{self.root}.{self.name}{self.rest}" if self.name else f".{self.root}"
 
 
 def is_expression(value: object) -> bool:

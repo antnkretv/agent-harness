@@ -32,32 +32,6 @@ def package(extension: Extension) -> ModuleType:
     return module
 
 
-def _package(name: str, directory: Path) -> None:
-    """Makes a directory without __init__.py a package of this name, so its files import each other relatively."""
-    loaded = sys.modules.get(name)
-    if loaded is not None and list(loaded.__path__) == [str(directory)]:
-        return
-    for known in [known for known in sys.modules if known == name or known.startswith(f"{name}.")]:
-        del sys.modules[known]
-    spec = ModuleSpec(name, None, is_package=True)
-    spec.submodule_search_locations = [str(directory)]
-    sys.modules[name] = importlib.util.module_from_spec(spec)
-
-
-def _root(owner: Owner) -> str:
-    """Returns the package of an owner; a piece lies in the package of its parent two directories deep."""
-    root = owner.parent or owner
-    name = f"_ah_{root.kind}_{re.sub(r'[.-]', '_', root.id)}"
-    _package(name, root.dir)
-    if owner is root:
-        return name
-    place = owner.dir.parts[-2:]
-    if owner.dir != root.dir.joinpath(*place):   # часть лежит в проекте, а ее владелец - в выпуске
-        importlib.import_module(f"{name}.{place[0]}")
-        _package(".".join((name, *place)), owner.dir)
-    return ".".join((name, *place))
-
-
 def file(owner: Owner, path: Path) -> ModuleType:
     """Imports a Python file of an owner."""
     if not path.is_file():
@@ -81,3 +55,29 @@ def function(owner: Owner, directory: str, name: str, attribute: str) -> Any:
 def failure(error: Exception) -> str:
     """Returns the cause of a failure in owner code, which may raise anything."""
     return ": ".join(filter(None, (type(error).__name__, str(error))))
+
+
+def _root(owner: Owner) -> str:
+    """Returns the package of an owner; a piece lies in the package of its parent two directories deep."""
+    root = owner.parent or owner
+    name = f"_ah_{root.kind}_{re.sub(r'[.-]', '_', root.id)}"
+    _package(name, root.dir)
+    if owner is root:
+        return name
+    place = owner.dir.parts[-2:]
+    if owner.dir != root.dir.joinpath(*place):   # часть лежит в проекте, а ее владелец - в выпуске
+        importlib.import_module(f"{name}.{place[0]}")
+        _package(".".join((name, *place)), owner.dir)
+    return ".".join((name, *place))
+
+
+def _package(name: str, directory: Path) -> None:
+    """Makes a directory without __init__.py a package of this name, so its files import each other relatively."""
+    loaded = sys.modules.get(name)
+    if loaded is not None and list(loaded.__path__) == [str(directory)]:
+        return
+    for known in [known for known in sys.modules if known == name or known.startswith(f"{name}.")]:
+        del sys.modules[known]
+    spec = ModuleSpec(name, None, is_package=True)
+    spec.submodule_search_locations = [str(directory)]
+    sys.modules[name] = importlib.util.module_from_spec(spec)

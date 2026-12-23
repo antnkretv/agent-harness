@@ -60,18 +60,6 @@ def _input_problems(declared: Mapping[str, Any], given: Mapping[str, Any]) -> li
     return [text for text in found if text]
 
 
-def _one_place(found: _Places, name: str) -> tuple[Mapping[str, Any], Owner]:
-    """Returns the place of --stage with its stage."""
-    if not name:
-        raise Refusal(INVALID, msg("name_empty", "--stage"))
-    place, stage = next((item for item in found if item[0]["id"] == name), (None, None))
-    if place is None:
-        raise Refusal(INVALID, msg("place_none", "--stage", name, ", ".join(item["id"] for item, _ in found)))
-    if stage is None:
-        raise Refusal(INVALID, f"--stage {name}: {msg('stage_unknown', stage_of(place))}")
-    return place, stage
-
-
 def _place_problems(config: Config, workflow: Owner, place: Mapping[str, Any], stage: Owner,
                     flags: Mapping[str, object]) -> Iterator[str]:
     """Names what a run of one place lacks: other places do not run, so neither their data nor their outcome counts."""
@@ -104,6 +92,18 @@ def _place_problems(config: Config, workflow: Owner, place: Mapping[str, Any], s
             yield text
     yield from input_expects(inputs, values)
     yield from input_needs(config, workflow, same)
+
+
+def _one_place(found: _Places, name: str) -> tuple[Mapping[str, Any], Owner]:
+    """Returns the place of --stage with its stage."""
+    if not name:
+        raise Refusal(INVALID, msg("name_empty", "--stage"))
+    place, stage = next((item for item in found if item[0]["id"] == name), (None, None))
+    if place is None:
+        raise Refusal(INVALID, msg("place_none", "--stage", name, ", ".join(item["id"] for item, _ in found)))
+    if stage is None:
+        raise Refusal(INVALID, f"--stage {name}: {msg('stage_unknown', stage_of(place))}")
+    return place, stage
 
 
 def _skip_problems(found: _Places, names: Sequence[str]) -> Iterator[str]:

@@ -14,6 +14,16 @@ from ..registry.typecheck import problem
 from .checks import finding, owners
 
 
+def check_all(config: Config) -> list[Finding]:
+    """Runs every doctor check; with a broken config only the ones of parts that do not need it."""
+    found = [item for part in config.registry.release.parts.values()
+             for item in _of(part, config, valid=not config.problems)]
+    if not config.problems and not config.violations:
+        for owner in (*config.sound_owners(), *owners(config)):
+            found += _of(owner)
+    return found
+
+
 def _of(owner: Owner, *given: Any, valid: bool = True) -> Iterator[Finding]:
     """Runs checks of an owner; without a valid config only files with NEEDS_VALID_CONFIG = False."""
     for path in sorted((owner.code / "doctor").glob("[!_]*.py")):
@@ -32,13 +42,3 @@ def _of(owner: Owner, *given: Any, valid: bool = True) -> Iterator[Finding]:
             continue
         wrong = problem(found, list[Finding])
         yield from [finding(rule, msg("finding_invalid", wrong))] if wrong else found
-
-
-def check_all(config: Config) -> list[Finding]:
-    """Runs every doctor check; with a broken config only the ones of parts that do not need it."""
-    found = [item for part in config.registry.release.parts.values()
-             for item in _of(part, config, valid=not config.problems)]
-    if not config.problems and not config.violations:
-        for owner in (*config.sound_owners(), *owners(config)):
-            found += _of(owner)
-    return found

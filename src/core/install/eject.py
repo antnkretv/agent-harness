@@ -47,6 +47,16 @@ def owner_files(*directories: Path) -> list[Path]:
                    if path.is_file() and "__pycache__" not in path.parts})
 
 
+def differing(config: Config) -> Iterator[tuple[Path, Path]]:
+    """Returns copies that differ from the kit text."""
+    yield from ((copy, original) for copy, original in _pairs(config) if _lines(copy) != _lines(original))
+
+
+def diff(old: Path, new: Path, name: str) -> list[str]:
+    """Returns a unified diff of two versions of one file."""
+    return list(difflib.unified_diff(_lines(old), _lines(new), f"a/{name}", f"b/{name}", lineterm=""))
+
+
 def _pairs(config: Config) -> Iterator[tuple[Path, Path]]:
     """Returns project copies with their kit originals."""
     own = [owner.dir for name, owner in config.owners.items() if owner.parent and name not in config.registry.built_in]
@@ -62,13 +72,3 @@ def _pairs(config: Config) -> Iterator[tuple[Path, Path]]:
 
 def _lines(path: Path) -> list[str]:
     return path.read_text(encoding="utf-8", errors="replace").splitlines() if path.is_file() else []
-
-
-def differing(config: Config) -> Iterator[tuple[Path, Path]]:
-    """Returns copies that differ from the kit text."""
-    yield from ((copy, original) for copy, original in _pairs(config) if _lines(copy) != _lines(original))
-
-
-def diff(old: Path, new: Path, name: str) -> list[str]:
-    """Returns a unified diff of two versions of one file."""
-    return list(difflib.unified_diff(_lines(old), _lines(new), f"a/{name}", f"b/{name}", lineterm=""))

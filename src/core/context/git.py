@@ -8,38 +8,10 @@ from ..messages import msg
 from ..refusal import UNAVAILABLE, Refusal
 
 
-def _run(workdir: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
-    try:
-        return subprocess.run(["git", *args], cwd=workdir, capture_output=True, check=False)
-    except FileNotFoundError:
-        raise Refusal(UNAVAILABLE, msg("git_missing")) from None
-
-
-def _output(workdir: Path, *args: str) -> bytes | None:
-    done = _run(workdir, *args)
-    return done.stdout if done.returncode == 0 else None
-
-
 def git(workdir: Path, *args: str) -> str | None:
     """Returns the output of a git command; None when it fails."""
     output = _output(workdir, *args)
     return None if output is None else output.decode("utf-8", "replace")
-
-
-def _files(workdir: Path, *args: str) -> set[str]:
-    """Returns files that a git command lists; its failure is a refusal, not an empty list."""
-    done = _run(workdir, *args)
-    if done.returncode:
-        raise Refusal(UNAVAILABLE, msg("git_command_failed", args[0], done.stderr.decode("utf-8", "replace").strip()))
-    return set(filter(None, done.stdout.decode("utf-8", "replace").split("\0")))
-
-
-def _default_branch(workdir: Path) -> str:
-    """Returns the default branch of origin, otherwise the current branch."""
-    remote = git(workdir, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
-    if remote:
-        return remote.strip().removeprefix("origin/")
-    return (git(workdir, "symbolic-ref", "--short", "HEAD") or "HEAD").strip()
 
 
 def base_branch(config: Config) -> str:
@@ -79,3 +51,31 @@ def files(workdir: Path) -> list[str]:
 def read_at(workdir: Path, ref: str, path: str) -> bytes | None:
     """Returns a file at a commit; None when it is not there."""
     return _output(workdir, "cat-file", "blob", f"{ref}:{path}")
+
+
+def _output(workdir: Path, *args: str) -> bytes | None:
+    done = _run(workdir, *args)
+    return done.stdout if done.returncode == 0 else None
+
+
+def _default_branch(workdir: Path) -> str:
+    """Returns the default branch of origin, otherwise the current branch."""
+    remote = git(workdir, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    if remote:
+        return remote.strip().removeprefix("origin/")
+    return (git(workdir, "symbolic-ref", "--short", "HEAD") or "HEAD").strip()
+
+
+def _files(workdir: Path, *args: str) -> set[str]:
+    """Returns files that a git command lists; its failure is a refusal, not an empty list."""
+    done = _run(workdir, *args)
+    if done.returncode:
+        raise Refusal(UNAVAILABLE, msg("git_command_failed", args[0], done.stderr.decode("utf-8", "replace").strip()))
+    return set(filter(None, done.stdout.decode("utf-8", "replace").split("\0")))
+
+
+def _run(workdir: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
+    try:
+        return subprocess.run(["git", *args], cwd=workdir, capture_output=True, check=False)
+    except FileNotFoundError:
+        raise Refusal(UNAVAILABLE, msg("git_missing")) from None

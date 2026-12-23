@@ -12,6 +12,11 @@ from ..refusal import Refusal
 NEEDS_VALID_CONFIG = False
 
 
+def check(config: Config) -> Iterator[Finding]:
+    """Names problems of the layers, owners of parts that cannot be read and wrong checks entries."""
+    yield from (finding("core/config", text) for text in _problems(config))
+
+
 def _problems(config: Config) -> Iterator[str]:
     yield from config.problems
     if config.problems:
@@ -34,8 +39,3 @@ def _problems(config: Config) -> Iterator[str]:
             yield text
         yield from (msg("check_no_label", name, label) for label in (gate.labels if gate else [])
                     if label not in labels)
-
-
-def check(config: Config) -> Iterator[Finding]:
-    """Names problems of the layers, owners of parts that cannot be read and wrong checks entries."""
-    yield from (finding("core/config", text) for text in _problems(config))

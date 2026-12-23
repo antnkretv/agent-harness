@@ -72,16 +72,6 @@ _Loader.add_constructor(_TAG + "float", _float)
 _Loader.add_constructor(_TAG + "bool", _bool)
 
 
-def _describe(error: _yaml.YAMLError) -> str:
-    if isinstance(error, _yaml.MarkedYAMLError):
-        text = " ".join((error.problem or msg("yaml_invalid")).split())
-        # Значение без кавычек, которое начинается с ! или *, читается тегом или ссылкой: это бывает секрет.
-        if text.startswith(("could not determine a constructor", "found undefined")):
-            text = msg("yaml_quotes")
-        return msg("yaml_line", error.problem_mark.line + 1, text) if error.problem_mark else text
-    return " ".join(str(error).split())
-
-
 def load(text: str) -> Any:
     """Returns the single document of the text."""
     try:
@@ -100,10 +90,26 @@ def dump(data: Any) -> str:
                       sort_keys=False)
 
 
-def _inline(value: Any) -> str:
-    text = _yaml.dump(value, Dumper=_Dumper, default_flow_style=True, width=float("inf"), allow_unicode=True,
-                      sort_keys=False)
-    return text.removesuffix("\n").removesuffix("\n...")
+def set_value(text: str, path: Sequence[str], value: Any) -> str:
+    """Returns the text with the value at the key path; comments stay unless the layout cannot be edited in place."""
+    expected = _merged(load(text), path, value)
+    try:
+        edited = _edited(text, path, value)
+        if load(edited) == expected:
+            return edited
+    except (YamlError, _yaml.YAMLError):
+        pass
+    return dump(expected)
+
+
+def _describe(error: _yaml.YAMLError) -> str:
+    if isinstance(error, _yaml.MarkedYAMLError):
+        text = " ".join((error.problem or msg("yaml_invalid")).split())
+        # Значение без кавычек, которое начинается с ! или *, читается тегом или ссылкой: это бывает секрет.
+        if text.startswith(("could not determine a constructor", "found undefined")):
+            text = msg("yaml_quotes")
+        return msg("yaml_line", error.problem_mark.line + 1, text) if error.problem_mark else text
+    return " ".join(str(error).split())
 
 
 def _merged(data: Any, path: Sequence[str], value: Any) -> dict[str, Any]:
@@ -144,13 +150,7 @@ def _edited(text: str, path: Sequence[str], value: Any) -> str:
     return f"{head}\n{' ' * node.start_mark.column}{entry}\n{tail}"
 
 
-def set_value(text: str, path: Sequence[str], value: Any) -> str:
-    """Returns the text with the value at the key path; comments stay unless the layout cannot be edited in place."""
-    expected = _merged(load(text), path, value)
-    try:
-        edited = _edited(text, path, value)
-        if load(edited) == expected:
-            return edited
-    except (YamlError, _yaml.YAMLError):
-        pass
-    return dump(expected)
+def _inline(value: Any) -> str:
+    text = _yaml.dump(value, Dumper=_Dumper, default_flow_style=True, width=float("inf"), allow_unicode=True,
+                      sort_keys=False)
+    return text.removesuffix("\n").removesuffix("\n...")

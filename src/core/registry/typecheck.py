@@ -13,10 +13,6 @@ _NAMES: dict[str, Any] = {"string": str, "int": int, "bool": bool, "list": list[
                           "Any": Any}
 
 
-def _at(path: str, text: str) -> str:
-    return f"{path} {text}" if path else text
-
-
 def problem(value: Any, hint: Any, path: str = "") -> str | None:
     """Returns the first mismatch between a JSON value and a type; None when the value fits."""
     origin, args = get_origin(hint), get_args(hint)
@@ -46,42 +42,6 @@ def problem(value: Any, hint: Any, path: str = "") -> str | None:
     return None if fits else _at(path, msg("must_be", "null" if hint is None else getattr(hint, "__name__", hint)))
 
 
-def _first(problems: typing.Iterable[str | None]) -> str | None:
-    return next((text for text in problems if text), None)
-
-
-def _dict_problem(value: Any, hint: Any, variables: dict[Any, Any], path: str) -> str | None:
-    if not isinstance(value, dict):
-        return _at(path, msg("must_be", "object"))
-    hints = typing.get_type_hints(hint)
-    prefix = f"{path}." if path else ""
-    for key in sorted(hint.__required_keys__):
-        if key not in value:
-            return _at(f"{prefix}{key}", msg("is_required"))
-    for key, item in value.items():
-        if key not in hints:
-            return _at(f"{prefix}{key}", msg("key_unknown"))
-        found = problem(item, variables.get(hints[key], hints[key]), f"{prefix}{key}")
-        if found:
-            return found
-    return None
-
-
-def _union_problem(value: Any, variants: tuple[Any, ...], path: str) -> str | None:
-    found = [problem(value, variant, path) for variant in variants]
-    if None in found:
-        return None
-    if isinstance(value, dict):
-        # У объединения с тегом причину называет вариант, чей тег совпал.
-        for variant, text in zip(variants, found, strict=True):
-            hints = typing.get_type_hints(get_origin(variant) or variant) if isinstance(variant, type) or \
-                get_origin(variant) else {}
-            tags = {key: hint for key, hint in hints.items() if get_origin(hint) is Literal and key in value}
-            if tags and all(problem(value[key], hint) is None for key, hint in tags.items()):
-                return text
-    return _at(path, msg("no_form"))
-
-
 def named(name: str, module: str | types.ModuleType | None) -> Any:
     """Returns a type by its name from the API of a part or from types.py of the module, given by its id or imported."""
     # Общие типы первыми: types.py модуля может импортировать часть, которой в выпуске нет.
@@ -108,3 +68,43 @@ def short(spec: str, module: str | types.ModuleType | None = None) -> Any:
     if kind == "list":
         return list[short(found[2], module)]  # type: ignore[misc]
     return dict[str, short(found[2].partition(",")[2].strip(), module)]  # type: ignore[misc]
+
+
+def _union_problem(value: Any, variants: tuple[Any, ...], path: str) -> str | None:
+    found = [problem(value, variant, path) for variant in variants]
+    if None in found:
+        return None
+    if isinstance(value, dict):
+        # У объединения с тегом причину называет вариант, чей тег совпал.
+        for variant, text in zip(variants, found, strict=True):
+            hints = typing.get_type_hints(get_origin(variant) or variant) if isinstance(variant, type) or \
+                get_origin(variant) else {}
+            tags = {key: hint for key, hint in hints.items() if get_origin(hint) is Literal and key in value}
+            if tags and all(problem(value[key], hint) is None for key, hint in tags.items()):
+                return text
+    return _at(path, msg("no_form"))
+
+
+def _at(path: str, text: str) -> str:
+    return f"{path} {text}" if path else text
+
+
+def _dict_problem(value: Any, hint: Any, variables: dict[Any, Any], path: str) -> str | None:
+    if not isinstance(value, dict):
+        return _at(path, msg("must_be", "object"))
+    hints = typing.get_type_hints(hint)
+    prefix = f"{path}." if path else ""
+    for key in sorted(hint.__required_keys__):
+        if key not in value:
+            return _at(f"{prefix}{key}", msg("is_required"))
+    for key, item in value.items():
+        if key not in hints:
+            return _at(f"{prefix}{key}", msg("key_unknown"))
+        found = problem(item, variables.get(hints[key], hints[key]), f"{prefix}{key}")
+        if found:
+            return found
+    return None
+
+
+def _first(problems: typing.Iterable[str | None]) -> str | None:
+    return next((text for text in problems if text), None)

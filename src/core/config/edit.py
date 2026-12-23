@@ -27,32 +27,6 @@ def write_whole(file: Path, text: str, mode: int = 0o666) -> None:
         raise
 
 
-def _text(file: Path) -> str:
-    try:
-        text = file.read_text(encoding="utf-8")
-        yaml.load(text)
-    except FileNotFoundError:
-        return f"schema: {machine.kit()['schema']}\n"
-    except (OSError, ValueError) as error:
-        raise Refusal(INVALID, f"{file}: {error}") from None
-    return text
-
-
-def _save(file: Path, path: Sequence[str], value: Any) -> None:
-    """Writes a value after the whole config with it is checked."""
-    known = current.load().violations
-    text = yaml.set_value(_text(file), path, value)
-    after = current.load({file: text})
-    # При ошибке схемы слои не сверяются, поэтому запись отклоняет и та, что была до нее.
-    fresh = [*after.problems, *(problem for problem in after.violations if problem not in known)]
-    if fresh:
-        raise Refusal(INVALID, fresh[0])
-    if file == machine.config_file():
-        write_whole(file, text, 0o600)
-    else:
-        file.write_text(text, encoding="utf-8")
-
-
 def secret_setting(config: Config, key: str) -> Mapping[str, Any] | None:
     """Returns the declaration of a secret setting by its key."""
     return next((setting for path, setting in config.secret_paths().items() if ".".join(path) == key), None)
@@ -70,19 +44,6 @@ def add_extension(config: Config, module: str, name: str) -> None:
         return
     section = config.layer("local").get(module, [])
     _save(config.project.local_file, [module], [*(section if isinstance(section, list) else [section]), name])
-
-
-def _new_path(config: Config, key: str) -> tuple[str, ...]:
-    """Splits the key of a setting without a value; gate ids and event names have dots themselves."""
-    gate = re.fullmatch(r"checks\.([^/]+/[^./]+)(?:\.(.+))?", key)
-    if gate:
-        return "checks", gate[1], *(gate[2].split(".") if gate[2] else ())
-    section, _, name = key.partition(".")
-    module = config.registry.release.modules.get(section)
-    if module and module.is_map and module.settings["*"]["type"] == "list[string]" and \
-            name.partition(".")[0] not in config.registry.available(module):
-        return section, name
-    return tuple(key.split("."))
 
 
 def set_value(config: Config, key: str, text: str, *, to_machine: bool) -> None:
@@ -104,12 +65,32 @@ def set_value(config: Config, key: str, text: str, *, to_machine: bool) -> None:
             raise
 
 
-def _saved(file: Path, path: Sequence[str], value: Any) -> bool:
-    try:
-        _save(file, path, value)
-    except Refusal:
-        return False
-    return True
+def _save(file: Path, path: Sequence[str], value: Any) -> None:
+    """Writes a value after the whole config with it is checked."""
+    known = current.load().violations
+    text = yaml.set_value(_text(file), path, value)
+    after = current.load({file: text})
+    # При ошибке схемы слои не сверяются, поэтому запись отклоняет и та, что была до нее.
+    fresh = [*after.problems, *(problem for problem in after.violations if problem not in known)]
+    if fresh:
+        raise Refusal(INVALID, fresh[0])
+    if file == machine.config_file():
+        write_whole(file, text, 0o600)
+    else:
+        file.write_text(text, encoding="utf-8")
+
+
+def _new_path(config: Config, key: str) -> tuple[str, ...]:
+    """Splits the key of a setting without a value; gate ids and event names have dots themselves."""
+    gate = re.fullmatch(r"checks\.([^/]+/[^./]+)(?:\.(.+))?", key)
+    if gate:
+        return "checks", gate[1], *(gate[2].split(".") if gate[2] else ())
+    section, _, name = key.partition(".")
+    module = config.registry.release.modules.get(section)
+    if module and module.is_map and module.settings["*"]["type"] == "list[string]" and \
+            name.partition(".")[0] not in config.registry.available(module):
+        return section, name
+    return tuple(key.split("."))
 
 
 def _target(config: Config, file: Path, path: tuple[str, ...], value: Any) -> tuple[tuple[str, ...], Any]:
@@ -124,8 +105,23 @@ def _target(config: Config, file: Path, path: tuple[str, ...], value: Any) -> tu
     return ((path[0],), {"use": section, path[-1]: value}) if isinstance(section, str) else (path, value)
 
 
-def _layer(config: Config, file: Path) -> dict[str, Any]:
-    return config.layer("local" if file == config.project.local_file else "machine")
+def _saved(file: Path, path: Sequence[str], value: Any) -> bool:
+    try:
+        _save(file, path, value)
+    except Refusal:
+        return False
+    return True
+
+
+def _text(file: Path) -> str:
+    try:
+        text = file.read_text(encoding="utf-8")
+        yaml.load(text)
+    except FileNotFoundError:
+        return f"schema: {machine.kit()['schema']}\n"
+    except (OSError, ValueError) as error:
+        raise Refusal(INVALID, f"{file}: {error}") from None
+    return text
 
 
 def _entry_value(config: Config, file: Path, entry: Entry, name: str, value: Any) -> tuple[tuple[str, ...], Any]:
@@ -145,3 +141,7 @@ def _entry_value(config: Config, file: Path, entry: Entry, name: str, value: Any
         items.append(own)
     own[name] = value
     return (module.id,), items
+
+
+def _layer(config: Config, file: Path) -> dict[str, Any]:
+    return config.layer("local" if file == config.project.local_file else "machine")

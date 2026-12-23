@@ -46,15 +46,6 @@ class Gate:
         found: str | list[str] = self.entry.get("on", [])
         return [found] if isinstance(found, str) else found
 
-    def _scope(self, files: Iterable[str]) -> list[str]:
-        return list(files) if self.paths is None else masks.matching(files, self.paths)
-
-    def _params(self) -> dict[str, Any]:
-        """Returns gate parameters: declared defaults under the values of the checks entry."""
-        declared = self.spec.get("params", {})
-        given = {name: value for name, value in self.entry.items() if name not in _ENTRY_KEYS} if self.owner else {}
-        return {name: spec["default"] for name, spec in declared.items() if "default" in spec} | given
-
     def problem(self) -> str | None:
         """Checks globs and parameters of the checks entry."""
         wrong = masks.problem(self.paths or [])
@@ -69,6 +60,15 @@ class Gate:
                 return text
         return None
 
+    def _scope(self, files: Iterable[str]) -> list[str]:
+        return list(files) if self.paths is None else masks.matching(files, self.paths)
+
+    def _params(self) -> dict[str, Any]:
+        """Returns gate parameters: declared defaults under the values of the checks entry."""
+        declared = self.spec.get("params", {})
+        given = {name: value for name, value in self.entry.items() if name not in _ENTRY_KEYS} if self.owner else {}
+        return {name: spec["default"] for name, spec in declared.items() if "default" in spec} | given
+
 
 def find(config: Config, gate: str) -> Gate | None:
     """Returns a gate of an enabled owner or a project check."""
@@ -80,11 +80,6 @@ def find(config: Config, gate: str) -> Gate | None:
     owner = config.owner(prefix)
     spec = owner.data.get("gates", {}).get(name) if owner else None
     return Gate(gate, spec, owner, settings) if spec else None
-
-
-def _enabled(config: Config) -> list[Gate]:
-    """Returns gates turned on by checks entries; entries of unknown gates are left to doctor."""
-    return [gate for name, entry in config.checks().items() if entry != "off" and (gate := find(config, name))]
 
 
 def sound(config: Config, names: Iterable[str]) -> list[Gate]:
@@ -110,6 +105,42 @@ def commands(config: Config, gate: Gate) -> list[tuple[str, Path]]:
     found = [config.values.at(entry.prefix) for entry in entries]
     directory = gate.spec.get("cwd", "").removeprefix("settings.")
     return [(values[name], workdir / values.get(directory, ".")) for values in found if values.get(name)]
+
+
+def run(config: Config, ids: Iterable[str] | None = None, *, on: str | None = None,
+        files: Iterable[str] | None = None) -> list[GateResult]:
+    """Runs gates by id, or the enabled ones whose paths cover the changed files."""
+    if ids is None:
+        gates = _enabled(config)
+    else:
+        gates = []
+        for name in ids:
+            gate = find(config, name)
+            if gate is None:
+                raise Refusal(INVALID, msg("gate_unknown", name))
+            gates.append(gate)
+    gates = [gate for gate in gates if on is None or on in gate.labels]
+    for gate in gates:
+        wrong = gate.problem()
+        if wrong:
+            raise Refusal(INVALID, wrong)
+    workdir = config.project.workdir
+    base = ""
+    if any(gate.is_python for gate in gates) or (files is None and ids is None and gates):
+        base = git.branch_point(workdir, git.base_branch(config))
+    known = list(files) if files is not None else git.changed(workdir, base) if base else []
+    results = []
+    for gate in gates:
+        scope = gate._scope(known)
+        if ids is None and gate.paths is not None and not scope:
+            continue
+        results.append(_run_python(gate, scope, base) if gate.is_python else _run_command(config, gate))
+    return results
+
+
+def _enabled(config: Config) -> list[Gate]:
+    """Returns gates turned on by checks entries; entries of unknown gates are left to doctor."""
+    return [gate for name, entry in config.checks().items() if entry != "off" and (gate := find(config, name))]
 
 
 def _run_python(gate: Gate, files: list[str], base: str) -> GateResult:
@@ -144,34 +175,3 @@ def _run_command(config: Config, gate: Gate) -> GateResult:
         return errored
     findings = [finding for result in results if result["status"] == "failure" for finding in result["findings"]]
     return {"gate": gate.id, "status": "failure", "findings": findings} if findings else results[0]
-
-
-def run(config: Config, ids: Iterable[str] | None = None, *, on: str | None = None,
-        files: Iterable[str] | None = None) -> list[GateResult]:
-    """Runs gates by id, or the enabled ones whose paths cover the changed files."""
-    if ids is None:
-        gates = _enabled(config)
-    else:
-        gates = []
-        for name in ids:
-            gate = find(config, name)
-            if gate is None:
-                raise Refusal(INVALID, msg("gate_unknown", name))
-            gates.append(gate)
-    gates = [gate for gate in gates if on is None or on in gate.labels]
-    for gate in gates:
-        wrong = gate.problem()
-        if wrong:
-            raise Refusal(INVALID, wrong)
-    workdir = config.project.workdir
-    base = ""
-    if any(gate.is_python for gate in gates) or (files is None and ids is None and gates):
-        base = git.branch_point(workdir, git.base_branch(config))
-    known = list(files) if files is not None else git.changed(workdir, base) if base else []
-    results = []
-    for gate in gates:
-        scope = gate._scope(known)
-        if ids is None and gate.paths is not None and not scope:
-            continue
-        results.append(_run_python(gate, scope, base) if gate.is_python else _run_command(config, gate))
-    return results

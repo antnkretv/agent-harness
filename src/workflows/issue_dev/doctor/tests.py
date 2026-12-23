@@ -12,6 +12,30 @@ from ..types import AgentKind, RunKind, Scenario, TestKind
 _SETTING = "workflows.issue-dev.settings.tests"
 
 
+def check() -> Iterator[Finding]:
+    """Names test kinds that cannot run."""
+    for name, kind in (config.get(_SETTING) or {}).items():
+        where = f"{_SETTING}.{name}"
+        run = isinstance(kind, dict) and "run" in kind
+        text = data.problem(kind, RunKind if run else AgentKind, where)
+        for found in [text] if text else _kind(kind, where):
+            yield {"ruleId": "issue-dev/tests", "message": {"text": found}}
+
+
+def _kind(kind: TestKind, where: str) -> Iterator[str]:
+    names = {"environments": [kind["env"]] if "env" in kind else []}
+    if "run" in kind:
+        program = process.missing(kind["run"])
+        if program:
+            yield msg("kind_program_missing", where, program)
+    else:
+        names["tools"] = kind["agent"].get("tools", [])
+        yield from _scenarios(kind["agent"]["scenarios"], where)
+    for section, used in names.items():
+        known = config.get(section) or {}
+        yield from (msg("name_unknown", where, section, name) for name in used if name not in known)
+
+
 def _scenarios(directory: str, where: str) -> Iterator[str]:
     # Внешний источник сверяет только роль tester.
     if "://" in directory:
@@ -32,27 +56,3 @@ def _scenarios(directory: str, where: str) -> Iterator[str]:
             yield f"{name}: {text}"
         elif not scenario["steps"]:
             yield msg("steps_empty", name)
-
-
-def _kind(kind: TestKind, where: str) -> Iterator[str]:
-    names = {"environments": [kind["env"]] if "env" in kind else []}
-    if "run" in kind:
-        program = process.missing(kind["run"])
-        if program:
-            yield msg("kind_program_missing", where, program)
-    else:
-        names["tools"] = kind["agent"].get("tools", [])
-        yield from _scenarios(kind["agent"]["scenarios"], where)
-    for section, used in names.items():
-        known = config.get(section) or {}
-        yield from (msg("name_unknown", where, section, name) for name in used if name not in known)
-
-
-def check() -> Iterator[Finding]:
-    """Names test kinds that cannot run."""
-    for name, kind in (config.get(_SETTING) or {}).items():
-        where = f"{_SETTING}.{name}"
-        run = isinstance(kind, dict) and "run" in kind
-        text = data.problem(kind, RunKind if run else AgentKind, where)
-        for found in [text] if text else _kind(kind, where):
-            yield {"ruleId": "issue-dev/tests", "message": {"text": found}}
