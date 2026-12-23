@@ -33,7 +33,7 @@
 
 ## Phase 5: US4 - команды журнала (P2)
 
-- [ ] T016 (M) Показ, архив и удаление в `src/engine/journal/{records,export,prune}.py` [FR-041]
+- [X] T016 (M) Показ, архив и удаление в `src/engine/journal/{records,export,prune}.py` [FR-041]
 
 ## Phase 6: US5 - хуки (P2)
 

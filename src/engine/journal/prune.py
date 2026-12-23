@@ -4,6 +4,8 @@ from typing import NamedTuple
 
 from core.storage import Storage
 
+from .log import STARTED, Record, unfinished
+
 
 class Pruned(NamedTuple):
     """What the deletion did."""
@@ -19,4 +21,15 @@ class Pruned(NamedTuple):
 # Архивы и состояние машины не трогает
 def prune(storage: Storage, *, keep: int = 0) -> Pruned:
     """Deletes finished runs but the last ones by their start."""
-    raise NotImplementedError
+    before = storage.size()
+    with storage.writing() as group:
+        left = unfinished(group)
+        found = (Record(*body).event["run"] for body in group.records(labels={"type": [STARTED]}))
+        finished = [run for run in found if run not in left]
+        gone = finished[:-keep] if keep else finished
+        for run in gone:
+            group.drop(run)
+    storage.compact()
+    if len(finished) >= keep:
+        storage.discard_copies()
+    return Pruned(len(gone), len(finished) - len(gone), left, max(before - storage.size(), 0))
