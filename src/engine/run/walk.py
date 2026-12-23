@@ -44,7 +44,7 @@ def go(live: Live) -> None:
 # Место или шаг, которых больше нет, запуск не меняют.
 def refuse_lost(live: Live) -> None:
     """Refuses a run whose place or step the project has taken away."""
-    run, places = live.run, [way.item["id"] for way in live.scope.places]
+    run, places = live.run, live.scope.ids
     place = run.visit.place if run.visit else run.to or (run.left[0] if run.left else None)
     if place and place not in (*places, _END, _FAIL):
         raise Refusal(INVALID, msg("position_lost", run.id, place))
@@ -68,10 +68,9 @@ def position(live: Live) -> tuple[str | None, str | None]:
 # Пропуск закрывает то, что закрыло бы место.
 def skip_place(live: Live, place: str, by: str, reason: str) -> None:
     """Leaves out a place."""
-    stage = live.scope.stage(place)
-    writes = stage.data.get("writes", {}) if stage and by != "config" else {}
+    writes = live.scope.part(place, "writes") if by != "config" else {}
     closed = {name: None for name, value in writes.items() if value is None}
-    live.emit(Draft("engine/stage.skipped", {"by": by, "reason": reason, **_versioned(live, closed)}, place))
+    live.emit(Draft("engine/stage.skipped", {"by": by, "reason": reason, **live.versioned(closed)}, place))
 
 
 # Отчет CLI сдает сама, поэтому здесь смотрят, что стало с заданием.
@@ -82,7 +81,7 @@ def settle(live: Live, result: Mapping[str, Any]) -> None:
         return
     if result["status"] == "success":
         result = {"status": "error", "cause": msg("agent_no_report", step.attempt)}
-    if _retried(live, visit, _item(live, visit, step.step), step, result):
+    if _retried(live, visit, live.scope.step(visit.place, step.step), step, result):
         step.attempt = step.waiting = None
     else:
         _close(live, visit, step, result)
@@ -97,18 +96,16 @@ def _step(live: Live) -> bool:
     if live.only:
         return False
     try:
-        at, via, again = _at(live, visit)
+        at, via = _at(live, visit)
         if via:
             assert visit.last
             live.emit(Draft("engine/step.branched", {"to": at, "via": via}, visit.place, visit.last.step))
             return True
         while at not in (_END, _FAIL):
-            way, _ = _way(scope.steps(visit.place), at)
-            item = scope.step(visit.place, way.item)
-            roots = scope.inside(visit, at)
-            if item.get("enabled") is not False and scope.holds(item.get("if"), roots):
-                return _enter(live, visit, item, again)
-            at = way.passed
+            item = scope.step(visit.place, at)
+            if item.get("enabled") is not False and scope.holds(item.get("if"), scope.inside(visit, at)):
+                return _enter(live, visit, item)
+            at = scope.way(visit.place, at).passed
     except ExpressionError as error:
         live.emit(blocked(live.run.id, "error", f"{visit.place}: {error}", visit.place))
         return False
@@ -130,7 +127,7 @@ def _place(live: Live) -> bool:
     if place in (_END, _FAIL):
         _finish(live, place)
         return False
-    item = next(way.item for way in scope.places if way.item["id"] == place)
+    item = scope.place(place)
     try:
         if run.stage is None:
             if scope.change(place).get("enabled") is False:
@@ -150,8 +147,7 @@ def _place(live: Live) -> bool:
     except ExpressionError as error:
         live.emit(blocked(run.id, "error", f"{place}: {error}", place))
         return False
-    stage = scope.stage(place)
-    reads = stage.data.get("reads", {}) if stage else {}
+    reads = scope.part(place, "reads")
     empty = next((name for name, need in reads.items() if need == "required" and run.data.get(name) in (None, "")), None)
     if empty:
         live.emit(blocked(run.id, "error", msg("data_empty", place, empty), place))
@@ -181,34 +177,25 @@ def _next_place(live: Live) -> tuple[str | None, tuple[str, bool] | None]:
     return (targets[0], ("next", False)) if targets and targets[0] != following else (following, None)
 
 
-# Второе - переход, который надо записать, третье - заход, который идет заново.
-def _at(live: Live, visit: Visit) -> tuple[str, str | None, StepRun | None]:
+# Второе - переход, который надо записать.
+def _at(live: Live, visit: Visit) -> tuple[str, str | None]:
     """Returns the step a place goes on with."""
     steps = live.scope.steps(visit.place)
     last = visit.steps[-1] if visit.steps else None
     if last is None:
-        return steps[0].item["id"], None, None
+        return steps[0].item["id"], None
     if isinstance(last, Return):
-        return last.to, None, None
+        return last.to, None
     if last.to:
-        return last.to, None, None
+        return last.to, None
     if last.status in (None, "error"):
-        return last.step, None, last
+        return last.step, None
     way, following = _way(steps, last.step)
     if last.status == "failure":
-        return (way.on_failure[0], "onFailure", None) if way.on_failure else (_FAIL, None, None)
+        return (way.on_failure[0], "onFailure") if way.on_failure else (_FAIL, None)
     if last.status == "skipped":
-        return way.passed, None, None
-    return _transition(live, visit, way, last.step) or (following, None, None)
-
-
-def _versioned(live: Live, writes: dict[str, Any]) -> dict[str, Any]:
-    """Returns the data a place writes with their versions and the contents of their files."""
-    if not writes:
-        return {}
-    files = live.files(writes)
-    return {"data": writes, "versions": {name: live.run.versions.get(name, 0) + 1 for name in writes},
-            **({"files": files} if files else {})}
+        return way.passed, None
+    return _transition(live, visit, way) or (following, None)
 
 
 def _retried(live: Live, visit: Visit, item: Mapping[str, Any], step: StepRun, result: Mapping[str, Any]) -> bool:
@@ -217,11 +204,6 @@ def _retried(live: Live, visit: Visit, item: Mapping[str, Any], step: StepRun, r
         return False
     live.emit(Draft("engine/step.retried", {"retry": step.retries + 1, "cause": result["cause"]}, visit.place, step.step))
     return True
-
-
-def _item(live: Live, visit: Visit, name: str) -> dict[str, Any]:
-    """Returns a step of a place with the settings of the project."""
-    return live.scope.step(visit.place, next(way.item for way in live.scope.steps(visit.place) if way.item["id"] == name))
 
 
 def _close(live: Live, visit: Visit, step: StepRun, result: Mapping[str, Any]) -> bool:
@@ -249,7 +231,7 @@ def _close(live: Live, visit: Visit, step: StepRun, result: Mapping[str, Any]) -
 # fresh - шаг начал этот процесс; иначе он ждет или его оборвали.
 def _go_on(live: Live, visit: Visit, step: StepRun, fresh: bool = False) -> bool:
     """Goes on with a step that is not finished."""
-    item = _item(live, visit, step.step)
+    item = live.scope.step(visit.place, step.step)
     if step.uses == "agent":
         return _agent(live, visit, item, step)
     if not fresh and step.waiting is None:
@@ -265,29 +247,19 @@ def _go_on(live: Live, visit: Visit, step: StepRun, fresh: bool = False) -> bool
             return _close(live, visit, step, result)
 
 
-def _way(ways: Sequence[Way], name: str) -> tuple[Way, str]:
-    """Returns a place or a step with what stands after it."""
-    ids = [way.item["id"] for way in ways]
-    number = ids.index(name)
-    return ways[number], [*ids[1:], _END][number]
-
-
-def _enter(live: Live, visit: Visit, item: Mapping[str, Any], again: StepRun | None) -> bool:
+def _enter(live: Live, visit: Visit, item: Mapping[str, Any]) -> bool:
     """Starts a step."""
     run, scope, name = live.run, live.scope, item["id"]
     roots = scope.inside(visit, name)
-    iteration, repeated = (again.iteration, True) if again else visit.next_iteration(name)
+    iteration, repeated = visit.next_iteration(name)
     limit = scope.limit(item.get("maxIterations"), roots)
     if not repeated and limit is not None and visit.counted[name] >= limit:
         live.emit(blocked(run.id, "maxIterations", msg("step_limit", f"{visit.place}.{name}", visit.counted[name]), visit.place, name))
         return False
     if "uses" not in item:
-        for way in scope.steps(visit.place):
-            if way.item["id"] == name and (found := _transition(live, visit, way, name)):
-                live.emit(Draft("engine/step.branched", {"to": found[0], "via": found[1]}, visit.place, name))
-                return True
-        # Ни одно условие не подошло: дальше по порядку.
-        live.emit(Draft("engine/step.branched", {"to": _way(scope.steps(visit.place), name)[1], "via": "switch"}, visit.place, name))
+        way, following = _way(scope.steps(visit.place), name)
+        to, via = _transition(live, visit, way) or (following, "switch")
+        live.emit(Draft("engine/step.branched", {"to": to, "via": via}, visit.place, name))
         return True
     given = scope.render({key: value for key, value in item.get("with", {}).items() if (item["uses"], key) != ("wait", "if")}, roots)
     _start(live, visit.place, name, item["uses"], iteration, given)
@@ -299,12 +271,11 @@ def _enter(live: Live, visit: Visit, item: Mapping[str, Any], again: StepRun | N
 def _leave(live: Live, visit: Visit, how: str) -> bool:
     """Ends a place with the data it writes."""
     run, scope, place = live.run, live.scope, visit.place
-    stage = scope.stage(place)
     given = live.journal.given(run.id)
     writes: dict[str, Any] = {}
     try:
         roots = scope.inside(visit, how if how == _END else None)
-        for name, value in (stage.data.get("writes", {}) if stage else {}).items():
+        for name, value in scope.part(place, "writes").items():
             writes[name] = given.get(name) if value is None else scope.render(value, roots)
             wrong = writes[name] is not None and problem(writes[name], data.hint(live.workflow, scope.data[name]), name)
             if wrong:
@@ -314,14 +285,14 @@ def _leave(live: Live, visit: Visit, how: str) -> bool:
         return False
     branch = run.branch
     if how == _END:
-        live.emit(Draft("engine/stage.finished", _versioned(live, writes), place))
+        live.emit(Draft("engine/stage.finished", live.versioned(writes), place))
     else:
         failed = next((step for step in reversed(visit.steps) if isinstance(step, StepRun) and step.status == "failure"), visit.last)
         assert failed
         reason = failed.cause or msg("step_fail", f"{place}.{failed.step}")
-        if name := scope.kind_name("failure"):
-            writes[name] = {"place": place, "step": failed.step, "reason": reason}
-        live.emit(Draft("engine/stage.failed", {"step": failed.step, "reason": reason, **_versioned(live, writes)}, place))
+        if kind := scope.kind_name("failure"):
+            writes[kind] = {"place": place, "step": failed.step, "reason": reason}
+        live.emit(Draft("engine/stage.failed", {"step": failed.step, "reason": reason, **live.versioned(writes)}, place))
     if run.branch != branch:
         live.move()
     return True
@@ -341,14 +312,21 @@ def _finish(live: Live, how: str) -> None:
     live.emit(Draft("engine/run.finished", {"output": found} if outputs else {}))
 
 
-def _transition(live: Live, visit: Visit, way: Way, step: str) -> tuple[str, str, None] | None:
+def _way(ways: Sequence[Way], name: str) -> tuple[Way, str]:
+    """Returns a place or a step with what stands after it."""
+    ids = [way.item["id"] for way in ways]
+    number = ids.index(name)
+    return ways[number], [*ids[1:], _END][number]
+
+
+def _transition(live: Live, visit: Visit, way: Way) -> tuple[str, str] | None:
     """Returns the transition of a step that has succeeded."""
     if "next" in way.leads:
-        return way.next[0], "next", None
+        return way.next[0], "next"
     roots = live.scope.inside(visit)
     for target, found in zip(way.next, way.leads.get("switch", []), strict=False):
         if live.scope.holds(found.get("if"), roots):
-            return target, "switch", None
+            return target, "switch"
     return None
 
 

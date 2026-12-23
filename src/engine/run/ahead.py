@@ -33,7 +33,7 @@ def check_steps(config: Config, workflow: Owner, launch: Launch, *, stage: str |
     scope = Scope(config, workflow, run)
     asked: dict[tuple[str, str], str] = {}
     for place, way, sure in _steps(scope, launch.skip):
-        item = scope.step(place, way.item)
+        item = scope.step(place, way.item["id"])
         uses, step = item.get("uses", ""), f"{place}.{item['id']}"
         action, given = _action(item)
         module = config.active(action.partition(".")[0]) if action else None
@@ -66,7 +66,7 @@ def _steps(scope: Scope, skip: Collection[str]) -> Iterator[tuple[str, Way, bool
         sure = bool(goes) and (single is not None or not _jumped(places, number))
         steps = scope.steps(name)
         for index, step in enumerate(steps):
-            does = scope.step(name, step.item).get("enabled") is not False and _known(scope, step.item.get("if"), name)
+            does = scope.step(name, step.item["id"]).get("enabled") is not False and _known(scope, step.item.get("if"), name)
             if does is not False:
                 yield name, step, sure and bool(does) and not _jumped(steps, index)
 
@@ -128,8 +128,7 @@ def _known(scope: Scope, condition: str | None, place: str | None) -> bool | Non
     try:
         if place is None:
             return scope.holds(condition, scope.outside())
-        given: Mapping[str, Any] = {**next(way.item for way in scope.places if way.item["id"] == place).get("with", {}),
-                                    **scope.change(place).get("with", {})}
+        given = scope.parameters(place)
         for path in taken:
             if path.root == "inputs" and is_expression(given.get(path.name)) and any(
                     inner.root not in _CERTAIN for inner in paths(given[path.name])):

@@ -1,6 +1,5 @@
 """Answers of the hook rules for the module whose command the hooks call."""
 
-import sys
 from collections.abc import Mapping
 from typing import Any
 
@@ -22,6 +21,7 @@ def answer(agent: str, event: str, payload: Mapping[str, Any]) -> tuple[str, int
     from core.lib.refusal import raised_as
 
     from ..run import hooks
+    from ..run.answer import warn
 
     with raised_as(ConfigError):
-        return hooks.answer(agent, event, payload, lambda text: print(f"ah: {text}", file=sys.stderr))
+        return hooks.answer(agent, event, payload, warn)

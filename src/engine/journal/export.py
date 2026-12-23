@@ -134,9 +134,9 @@ def _about(recorded: Recorded, records: Sequence[Record], files: dict[str, str])
     requirements: list[DataVersion] = []
     data: dict[str, list[DataVersion]] = {}
     for record in records:
-        event, before = record.event, json.dumps(run.requirements)
+        event, before = record.event, run.requirements
         run.apply([record])
-        if json.dumps(run.requirements) != before:
+        if run.requirements != before:
             name = f"requirements/{len(requirements) + 1}.json"
             files[name] = _json(run.requirements)
             requirements.append(_version(event, name))

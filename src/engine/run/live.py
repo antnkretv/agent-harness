@@ -1,6 +1,6 @@
 """Run in work: its state, its files with the present config and its events."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -13,12 +13,10 @@ from core.registry.declarations import Owner
 from ..api.types import Event
 from ..definition.places import workflow_named
 from ..definition.snapshot import restore
-from ..journal.log import Draft, Journal, Record
+from ..journal.log import Draft, Journal, Warn
 from .copy import enter
 from .scope import Scope
 from .state import Run
-
-Warn = Callable[[str], None]
 
 
 class Live:
@@ -66,10 +64,14 @@ class Live:
         """Stores a long text."""
         return self.journal.keep(self.run.id, text)
 
-    # Содержимое берется сразу: файл позже изменится.
-    def files(self, data: dict[str, Any]) -> dict[str, TextRef]:
-        """Returns the contents of the files the data point to."""
-        return {name: self.keep(text) for name, text in contents(self.scope.data, data, self.workdir).items()}
+    # Содержимое файлов берется сразу: файл позже изменится.
+    def versioned(self, values: dict[str, Any]) -> dict[str, Any]:
+        """Returns new values of the data with their versions and the contents of their files."""
+        if not values:
+            return {}
+        files = {name: self.keep(text) for name, text in contents(self.scope.data, values, self.workdir).items()}
+        return {"data": values, "versions": {name: self.run.versions.get(name, 0) + 1 for name in values},
+                **({"files": files} if files else {})}
 
     # Ветка могла переехать, а конфиг и файлы проекта - измениться.
     def move(self) -> None:
@@ -85,13 +87,6 @@ class Live:
         refs = self.run.snapshot
         restore(config, self.run.workflow, {path: self.journal.text(ref) or "" for path, ref in refs.items()})
         self.scope = Scope(config, workflow_named(config.owners, self.run.workflow), self.run)
-
-
-def opened(config: Config, journal: Journal, records: Sequence[Record], warn: Warn) -> Live:
-    """Opens a run by its events."""
-    run = Run(records[0].event["run"])
-    run.apply(records)
-    return Live(config, journal, run, warn)
 
 
 def contents(declared: Any, data: dict[str, Any], workdir: Path) -> dict[str, str]:

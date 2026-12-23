@@ -6,7 +6,6 @@ from typing import Any
 
 from core.config.effective import Config
 from core.lib.refusal import INVALID, Refusal
-from core.registry.declarations import Owner
 
 from ..api.types import InputsSource
 from ..definition.inputs import input_problem, short_type, typed

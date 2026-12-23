@@ -1,27 +1,32 @@
-"""State directories of runs on other machines."""
+"""Runs a journal command asks for with the ones of the same tasks on other machines."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 
 from core.config.effective import Config
 from core.registry import calls
 
 from ..api.types import RemoteState
-from .log import of_project
-from .records import Recorded
+from ..run.state import Run
+from .log import Warn, of_project
+from .records import Recorded, chosen
+
+
+def everywhere(config: Config, run: str | None, take: int, warn: Warn) -> list[Recorded]:
+    """Returns the runs a command asks for, each with the runs of its task outside this machine."""
+    own = chosen(config.project, [], run=run, take=take)
+    return chosen(config.project, _of_tasks(config, own, warn), run=run, take=take)
 
 
 # Чужие запуски - дополнение к своим: их отказ команду не останавливает.
-def of_tasks(config: Config, runs: Sequence[Recorded], warn: Callable[[str], None]) -> list[RemoteState]:
+def _of_tasks(config: Config, runs: Sequence[Recorded], warn: Warn) -> list[RemoteState]:
     """Asks modules for the runs of the same tasks outside this machine."""
-    from ..run.state import Run
-
     owners = calls.implementers(config, "logs")
     if not owners:
         return []
+    journal = of_project(config)
     asked: list[dict[str, str | int]] = []
     for recorded in runs:
-        run = Run(recorded.run)
-        run.apply(of_project(config).records(recorded.run))
+        run = Run(recorded.run, journal.records(recorded.run))
         given: dict[str, str | int] = {name: value for name, value in (("change", run.change), ("branch", run.branch)) if value}
         if given not in asked:
             asked.append(given)

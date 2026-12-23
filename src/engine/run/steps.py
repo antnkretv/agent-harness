@@ -16,7 +16,7 @@ from ..journal.log import Draft
 from ..messages import msg
 from .gates import judged, turned_on, verdict
 from .live import Live
-from .state import StepRun
+from .state import StepRun, summary
 
 Result = dict[str, Any]
 """Result of a step the way a module action gives it, with the kind of its artifact."""
@@ -107,7 +107,7 @@ def _wait(live: Live, item: Mapping[str, Any], step: StepRun) -> Result:
         candidates = [(data, None) for data in _events(live, step, given["event"])]
     else:
         result = called(live, given["action"], given.get("input", {}), visit.place, step.step)
-        cause = result.get("cause") or "; ".join(finding["message"]["text"] for finding in result.get("findings", [])) or None
+        cause = result.get("cause") or summary(result.get("findings", [])) or None
         candidates = [(result.get("data"), result.get("artifact"))] if result["status"] == "success" else []
     for data, artifact in candidates:
         if live.scope.holds(condition, live.scope.inside(visit, step.step, last=data)):
@@ -126,7 +126,7 @@ def _error(cause: str) -> Result:
 def _events(live: Live, step: StepRun, type_: str) -> list[dict[str, Any]]:
     """Returns the data of the events that came since a step began."""
     found: list[dict[str, Any]] = []
-    for record in live.journal.whole(live.journal.records(live.run.id)):
+    for record in live.journal.whole(live.run.id):
         event = record.event
         if event["type"] == "engine/step.started" and event.get("step") == step.step:
             found = []

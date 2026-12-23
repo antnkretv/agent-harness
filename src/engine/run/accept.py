@@ -11,7 +11,6 @@ from core.registry import calls
 
 from ..api.types import Requirement, RoleMode
 from ..context import step as context
-from ..context.form import contract
 from ..journal.log import Draft, new_id
 from ..messages import msg
 from .copy import head_of
@@ -111,9 +110,8 @@ def blocked(run: str, cause: str, reason: str, place: str | None, step: str | No
 # params - посчитанные, None - гейт не идет.
 def entries(scope: Scope, visit: Visit, step: str) -> Iterator[tuple[str, dict[str, Any] | None, str | None]]:
     """Returns the acceptance of a step: a gate or checks, its parameters and the condition that turned it off."""
-    item = next(way.item for way in scope.steps(visit.place) if way.item["id"] == step)
     roots = scope.inside(visit)
-    for entry in item.get("acceptance", []):
+    for entry in scope.way(visit.place, step).item.get("acceptance", []):
         gate, condition, params = (entry, None, {}) if isinstance(entry, str) else (
             entry["gate"], entry.get("if"), entry.get("params", {}))
         if scope.holds(condition, roots):

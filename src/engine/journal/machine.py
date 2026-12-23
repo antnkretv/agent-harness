@@ -1,5 +1,6 @@
 """State of the machine: which session leads which run, calls that wait for their session and flags of messages."""
 
+from pathlib import Path
 from typing import Any, Literal, TypedDict
 
 from core.config import machine
@@ -102,7 +103,7 @@ def asked(session: str) -> str | None:
     return found
 
 
-def _directory() -> Any:
+def _directory() -> Path:
     return machine.state() / f"v{FORMAT}"
 
 

@@ -6,10 +6,11 @@ from core.config import current
 
 from ..api.types import HookIn, HookOut, RunView
 from ..journal import machine
-from ..journal.log import Draft, of_project, records_in
+from ..journal.log import Draft, of_project
 from ..messages import msg
 from ..run.gates import agent_of
-from ..run.live import opened
+from ..run.live import Live
+from ..run.state import Run
 
 _ID = re.compile(rf"^{re.escape(machine.CORRELATION)}([0-9a-f-]{{36}})\s*$", re.MULTILINE)
 
@@ -23,11 +24,10 @@ def rule(event: HookIn, run: RunView | None) -> HookOut | None:
         return None
     config = current.valid()
     journal = of_project(config)
-    with journal.reading() as group:
-        records = records_in(group, found[1]) if group else []
+    records = journal.whole(found[1])
     if not records:
         return None
-    live, session = opened(config, journal, records, lambda text: None), event["session"]
+    live, session = Live(config, journal, Run(found[1], records), lambda text: None), event["session"]
     agent = agent_of(config, event["agent"])
     live.agent = agent.id if agent else None
     workflow, prefix = live.run.workflow, agent.data["capabilities"].get("skillPrefix", "/") if agent else "/"

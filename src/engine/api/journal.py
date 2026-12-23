@@ -18,8 +18,8 @@ def emit(type: str, data: Mapping[str, Any], *, step: str | None = None) -> Even
     from ..run.here import live
 
     here = live()
-    visit, open_ = here.run.visit, here.run.step
-    found, wrong = draft(here.config, type, data, visit.place if visit else None, step or (open_.step if open_ else None))
+    place, open_ = here.run.at
+    found, wrong = draft(here.config, type, data, place, step or open_)
     if wrong:
         raise EventError(wrong)
     return here.emit(found)[0]
@@ -32,8 +32,7 @@ def read(*, run: str | None = None, types: Iterable[str] | None = None, step: st
     from ..run.here import live
 
     here = live()
-    visit, wanted = here.run.visit, None if types is None else set(types)
-    place = visit.place if visit else None
+    place, wanted = here.run.at[0], None if types is None else set(types)
     for event, _, _ in here.journal.records(run or here.run.id):
         own = run not in (None, here.run.id) or event.get("stage") in (None, place)
         if own and (wanted is None or event["type"] in wanted) and step in (None, event.get("step")):

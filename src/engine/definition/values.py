@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from ..messages import msg
+from .expressions import EXPRESSION
 
 Roots = Mapping[str, Callable[[], Any]]
 """Root of a path to what gives its value, which is asked only when an expression takes it."""
@@ -14,7 +15,6 @@ Roots = Mapping[str, Callable[[], Any]]
 Functions = Mapping[str, Callable[..., Any]]
 """Functions that need the run."""
 
-_EXPRESSION = re.compile(r"\$\{\{(.+?)\}\}", re.DOTALL)
 _TOKEN = re.compile(r"""\s*(?:(?P<string>"(?:[^"\\]|\\.)*")|(?P<number>[0-9]+)|(?P<path>(?:\.[A-Za-z][\w-]*)+)|(?P<name>[A-Za-z_]\w*)
                         |(?P<sign>&&|\|\||[=!<>]=|[!<>?:+(),]))""", re.VERBOSE)
 _UNITS = {"s": "seconds", "m": "minutes", "h": "hours", "d": "days"}
@@ -193,10 +193,10 @@ def render(value: Any, roots: Roots, functions: Functions) -> Any:
         return [render(item, roots, functions) for item in value]
     if not isinstance(value, str) or "${{" not in value:
         return value
-    whole = _EXPRESSION.fullmatch(value.strip())
+    whole = EXPRESSION.fullmatch(value.strip())
     if whole and "${{" not in whole[1]:
         return _Expression(whole[1], roots, functions).value()
-    return _EXPRESSION.sub(lambda found: text(_Expression(found[1], roots, functions).value()), value)
+    return EXPRESSION.sub(lambda found: text(_Expression(found[1], roots, functions).value()), value)
 
 
 def holds(condition: str | None, roots: Roots, functions: Functions) -> bool:

@@ -13,14 +13,10 @@ from .live import Live
 from .service import Service, cancel, decide, reply, resume, skip
 
 
-def _skip(live: Live, given: Mapping[str, Any], source: CommandSource) -> None:
-    skip(live, given["stage"], given["reason"], source)
-
-
 _MOVES: dict[str, machine.Command] = {"resume": "resume", "skip": "skip", "cancel": "cancel"}
 _ACTIONS: dict[str, Callable[[Live, Mapping[str, Any], CommandSource], None]] = {
     "resume": lambda live, given, source: resume(live, source),
-    "skip": _skip,
+    "skip": lambda live, given, source: skip(live, given["stage"], given["reason"], source),
     "cancel": lambda live, given, source: cancel(live, given.get("reason"), source),
     "accept": lambda live, given, source: reply(live, given.get("changes"), source),
     "requirement defer": lambda live, given, source: decide(live, number(given["number"], 1), "deferred", given.get("reason", "")),

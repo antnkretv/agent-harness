@@ -23,7 +23,7 @@ def draft(config: Config, type_: str, data: Mapping[str, Any], stage: str | None
     spec = owner.data.get("events", {}).get(name) if owner else None
     if owner is None or spec is None:
         return Draft(type_, data), msg("event_missing", type_)
-    text = _problem(data, spec["data"], _types(config, owner))
+    text = _problem(data, spec["data"], _types(owner))
     return Draft(type_, data, stage, step, version=spec["version"]), f"{type_}: {text}" if text else None
 
 
@@ -41,7 +41,7 @@ def _problem(data: Mapping[str, Any], declared: str | Mapping[str, str], types: 
     return None
 
 
-def _types(config: Config, owner: Owner) -> str | ModuleType | None:
+def _types(owner: Owner) -> str | ModuleType | None:
     """Returns where the type names of an owner stand."""
     if isinstance(owner, Extension):
         return owner.module.id

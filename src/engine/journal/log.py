@@ -3,7 +3,7 @@
 import hashlib
 import json
 import uuid
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from functools import cache
 from pathlib import Path
@@ -98,21 +98,16 @@ class Journal:
         with self.reading() as group:
             return _records(group, run)
 
-    def whole(self, records: Sequence[Record]) -> list[Record]:
-        """Returns events with the long strings the journal has replaced."""
+    def whole(self, run: str) -> list[Record]:
+        """Returns the events of a run in order with the long strings the journal has replaced."""
         with self.reading() as group:
-            return [whole(group, record) for record in records] if group else [*records]
+            return records_in(group, run) if group else []
 
     # Порядок - по началу запуска.
     def started(self) -> list[Event]:
         """Returns the first event of every run."""
         with self.reading() as group:
             return [Record(*body).event for body in group.records(labels={"type": [STARTED]})] if group else []
-
-    def unfinished(self) -> list[str]:
-        """Returns ids of runs without an end in the order of their start."""
-        with self.reading() as group:
-            return unfinished(group) if group else []
 
     def keep(self, run: str, text: str) -> TextRef:
         """Stores a long text of a run."""
@@ -188,7 +183,7 @@ def of_project(config: Config, warn: Warn = lambda text: None) -> Journal:
 
 
 def unfinished(group: Reader) -> list[str]:
-    """Returns ids of runs without an end inside a group."""
+    """Returns ids of runs without an end in the order of their start."""
     ended = {Record(*body).event["run"] for body in group.records(labels={"type": ENDED})}
     found = (Record(*body).event["run"] for body in group.records(labels={"type": [STARTED]}))
     return [run for run in found if run not in ended]

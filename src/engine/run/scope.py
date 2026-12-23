@@ -10,7 +10,7 @@ from core.registry.declarations import Extension, Owner
 from ..definition import data
 from ..definition.expressions import paths
 from ..definition.inputs import input_problem
-from ..definition.places import Way, places, section, stage_of, ways
+from ..definition.places import Way, section, stage_of, ways
 from ..definition.values import ExpressionError, Functions, Roots, holds, render
 from ..messages import msg
 from .state import Run, StepRun, Visit
@@ -35,6 +35,11 @@ class Scope:
         found: str | None = self.kind("base")
         return found or git.base_branch(self.config)
 
+    @property
+    def ids(self) -> list[str]:
+        """Ids of the places in their order."""
+        return [way.item["id"] for way in self.places]
+
     def kind(self, kind: str) -> Any:
         """Returns the value of the data the engine itself understands."""
         name = self.kind_name(kind)
@@ -44,6 +49,10 @@ class Scope:
         """Returns the name of the data of a kind."""
         return next((name for name, spec in self.data.items() if spec.get("kind") == kind), None)
 
+    def place(self, name: str) -> Mapping[str, Any]:
+        """Returns a place."""
+        return next(way.item for way in self.places if way.item["id"] == name)
+
     def change(self, place: str) -> Mapping[str, Any]:
         """Returns what the project config changes in a place."""
         found: Mapping[str, Any] = self.changes.get("stages", {}).get(place, {})
@@ -51,8 +60,17 @@ class Scope:
 
     def stage(self, place: str) -> Owner | None:
         """Returns the stage that stands in a place."""
-        item = next((way.item for way in self.places if way.item["id"] == place), None)
-        return self.config.owners.get(f"{self.workflow.id}.{stage_of(item)}") if item else None
+        return self.config.owners.get(f"{self.workflow.id}.{stage_of(self.place(place))}") if place in self.ids else None
+
+    def part(self, place: str, name: str) -> Mapping[str, Any]:
+        """Returns the inputs, reads or writes of the stage in a place."""
+        stage = self.stage(place)
+        found: Mapping[str, Any] = stage.data.get(name, {}) if stage else {}
+        return found
+
+    def parameters(self, place: str) -> dict[str, Any]:
+        """Returns what a place passes to its stage."""
+        return {**self.place(place).get("with", {}), **self.change(place).get("with", {})}
 
     def steps(self, place: str) -> list[Way]:
         """Returns the steps of a place in their order."""
@@ -63,14 +81,18 @@ class Scope:
         """Returns the ids of the steps of a place."""
         return [way.item["id"] for way in self.steps(place)]
 
+    def way(self, place: str, step: str) -> Way:
+        """Returns a step of a place with its transitions."""
+        return next(way for way in self.steps(place) if way.item["id"] == step)
+
     # Проверяющих шага проект называет рядом с with, задание берет их из with.
-    def step(self, place: str, item: Mapping[str, Any]) -> dict[str, Any]:
+    def step(self, place: str, name: str) -> dict[str, Any]:
         """Returns a step with the settings of the project."""
-        settings = self.change(place).get("steps", {}).get(item["id"], {})
+        item, settings = self.way(place, name).item, self.change(place).get("steps", {}).get(name, {})
         given = {**item.get("with", {}), **settings.get("with", {})}
         if "reviewers" in settings:
             given["reviewers"] = settings["reviewers"]
-        found = {**item, **{name: settings[name] for name in ("enabled", "maxIterations", "timeout", "retry") if name in settings}}
+        found = {**item, **{key: settings[key] for key in ("enabled", "maxIterations", "timeout", "retry") if key in settings}}
         return found | {"with": given} if given else found
 
     def outside(self) -> Roots:
@@ -81,8 +103,7 @@ class Scope:
     # last - событие или ответ, о котором спрашивает условие шага wait.
     def inside(self, visit: Visit, at: str | None = None, last: Any = None) -> Roots:
         """Returns the roots of the stage of a place when the run comes to a step."""
-        stage = self.stage(visit.place)
-        reads = stage.data.get("reads", {}) if stage else {}
+        reads = self.part(visit.place, "reads")
         order = self.order(visit.place)
 
         def previous() -> dict[str, Any] | None:
@@ -99,10 +120,7 @@ class Scope:
     # null - значения нет: берется умолчание.
     def inputs(self, place: str) -> dict[str, Any]:
         """Returns the inputs of the stage in a place."""
-        stage = self.stage(place)
-        item = next(way.item for way in self.places if way.item["id"] == place)
-        declared = stage.data.get("inputs", {}) if stage else {}
-        given = {**item.get("with", {}), **self.change(place).get("with", {})}
+        declared, given = self.part(place, "inputs"), self.parameters(place)
         found = {}
         for name, spec in declared.items():
             # Запуск одного места получает входы этапа флагами.
@@ -143,8 +161,7 @@ class Scope:
 
     def uses_input(self, place: str, name: str) -> bool:
         """Tells whether a place takes an input of the workflow."""
-        item = next(way.item for way in self.places if way.item["id"] == place)
-        return any(path.root == "inputs" and path.name == name for path in paths([dict(item), dict(self.change(place))]))
+        return any(path.root == "inputs" and path.name == name for path in paths([dict(self.place(place)), dict(self.change(place))]))
 
     def _common(self) -> dict[str, Callable[[], Any]]:
         """Returns the roots both files have."""
@@ -189,11 +206,6 @@ def declaring(config: Config, name: str, procedure: str) -> Extension | None:
     """Returns the connected extension that declares a procedure."""
     return next((entry.extension for entry in config.entries
                  if entry.extension.name == name and procedure in entry.extension.data.get("procedures", {})), None)
-
-
-def order_of(workflow: Owner, config: Config) -> list[str]:
-    """Returns the ids of the places of a workflow."""
-    return [place["id"] for place in places(workflow.data, section(config.values.tree, workflow.id))]
 
 
 def result(run: StepRun) -> dict[str, Any]:

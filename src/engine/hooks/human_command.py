@@ -2,7 +2,6 @@
 
 import re
 import shlex
-import sys
 from collections.abc import Mapping, Sequence
 from contextlib import redirect_stdout
 from io import StringIO
@@ -15,6 +14,7 @@ from core.registry.declarations import running
 from ..api.types import HookIn, HookOut, RunView
 from ..journal.prune import told
 from ..messages import msg
+from ..run.answer import warn
 from ..run.human import number, obey
 from ..run.service import Service
 
@@ -50,9 +50,9 @@ def _executed(text: str, run: str | None) -> bool:
         return False
     given = _arguments(declaration["usage"], words[size + 1:])
     if name == "workflow log prune":
-        told(current.project(), number(given.get("skip", "0"), 0), _warn)
+        told(current.project(), number(given.get("skip", "0"), 0), warn)
     else:
-        obey(Service(current.valid(), _warn), name.removeprefix("workflow "), given, "message", run=run, wait=0)
+        obey(Service(current.valid(), warn), name.removeprefix("workflow "), given, "message", run=run, wait=0)
     return True
 
 
@@ -78,7 +78,3 @@ def _arguments(usage: str, words: Sequence[str]) -> Mapping[str, Any]:
     if missing:
         raise Refusal(INVALID, msg("usage_wrong", missing, usage))
     return given
-
-
-def _warn(text: str) -> None:
-    print(f"ah: {text}", file=sys.stderr)

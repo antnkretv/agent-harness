@@ -11,7 +11,7 @@ from core.lib.refusal import INVALID, Refusal
 
 from ..api.types import Event, RemoteState
 from ..messages import msg
-from .log import STARTED, Record, records_in
+from .log import STARTED, Record, whole
 from .state import directory, opened
 
 _RESERVED = re.compile(r"(?i)(con|prn|aux|nul|com\d|lpt\d)(\.|$)")
@@ -63,7 +63,7 @@ def read(recorded: Recorded) -> Read:
                 return name
 
             printed.append(json.dumps({**record.event, "data": _filed(record.event["data"], (), named)}, ensure_ascii=False))
-        full = records_in(group, recorded.run)
+        full = [whole(group, record) for record in records]
     return Read(full, printed, texts)
 
 
@@ -82,7 +82,8 @@ def _filed(value: Any, path: tuple[str, ...], named: Any) -> Any:
 # За каждым запуском идут запуски той же задачи из remote: их каталоги состояния скачаны с других машин
 def chosen(project: Project, remote: Sequence[RemoteState], *, run: str | None = None, take: int = 1) -> list[Recorded]:
     """Returns the runs a command asks for."""
-    own, state = _started(directory(project)), directory(project)
+    state = directory(project)
+    own = _started(state)
     if run is not None:
         names = [event for event in own if event["run"] == run]
         if not names:

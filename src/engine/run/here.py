@@ -9,7 +9,7 @@ from ..api.types import NoRun
 from ..journal.log import of_project
 from ..messages import msg
 from .copy import branch_of
-from .live import Live, opened
+from .live import Live
 from .select import runs
 from .walk import current
 
@@ -23,13 +23,13 @@ def live() -> Live:
         project = config.project()
     with raised_as(ConfigError):
         present = config.valid()
-    journal = of_project(present)
+    journal, branch = of_project(present), branch_of(project.workdir)
     with journal.reading() as group:
-        here = [records for run, records in runs(group) if run.branch == branch_of(project.workdir)] if group else []
+        here = [run for run in runs(group) if run.branch == branch] if group else []
     if len(here) != 1:
         raise NoRun(msg("no_run"))
     try:
-        return opened(present, journal, here[0], lambda text: None)
+        return Live(present, journal, here[0], lambda text: None)
     except Refusal as error:
         raise NoRun(str(error)) from None
 

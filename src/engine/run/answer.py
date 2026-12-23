@@ -1,10 +1,18 @@
 """Answers of the commands about a run."""
 
+import sys
+
 from core.lib.refusal import NOT_CLEAN, UNAVAILABLE
 
 from ..journal.machine import CORRELATION
 from ..messages import msg
 from .live import Live
+
+
+# Службы командную строку ядра не импортируют, поэтому печать предупреждения у движка своя.
+def warn(text: str) -> None:
+    """Prints a warning that does not change the exit code."""
+    print(f"ah: {text}", file=sys.stderr)
 
 
 # Первая строка run, resume, skip и cancel: по ней хук узнает запуск.

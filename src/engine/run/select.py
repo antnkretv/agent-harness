@@ -6,19 +6,14 @@ from typing import Any
 from core.lib.refusal import INVALID, Refusal
 from core.registry.declarations import Owner
 
-from ..journal.log import Reader, Record, records_in, unfinished
+from ..journal.log import Reader, records_in, unfinished
 from ..messages import msg
 from .state import Run
 
 
-def runs(group: Reader) -> list[tuple[Run, list[Record]]]:
+def runs(group: Reader) -> list[Run]:
     """Returns the unfinished runs in the order of their start."""
-    found = []
-    for name in unfinished(group):
-        run, records = Run(name), records_in(group, name)
-        run.apply(records)
-        found.append((run, records))
-    return found
+    return [Run(name, records_in(group, name)) for name in unfinished(group)]
 
 
 # Не назван ни один вход с task - задачу называет текст, вход данных с kind: task.

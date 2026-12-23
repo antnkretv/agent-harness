@@ -40,7 +40,7 @@ def given(live: Live, visit: Visit, step: StepRun, attempt: str, mode: RoleMode)
     found: StepContext = {
         "run": run.id, "workflow": run.workflow, "stage": visit.place, "step": step.step, "attempt": attempt,
         "role": role, "mode": mode, "inputs": scope.inputs(visit.place),
-        "data": {name: run.data.get(name) for name in _reads(live, visit)}, "base": base, "branch": run.branch,
+        "data": {name: run.data.get(name) for name in scope.part(visit.place, "reads")}, "base": base, "branch": run.branch,
         "workdir": str(live.workdir), "taskDir": str(task_directory(project, run.branch)), "paths": paths,
         "prompts": prompt_files(live, step), "rules": [], "overrides": [],
         "requirements": [item for item in run.requirements if place in item.get("steps", [place])],
@@ -72,7 +72,7 @@ def task_text(live: Live) -> str | None:
 
 def prompt_files(live: Live, step: StepRun) -> list[str]:
     """Returns the files the text of a step is made of."""
-    names = ["engine/step", step.input["prompt"], *_reviewers(live, step)]
+    names = ["engine/step", step.input["prompt"], *_reviewers(step)]
     parts = [part for name in names for part in texts.find(live.config, "prompt", name)]
     return [str(part.file) for part in [*parts, *_procedure(live.config, step)]]
 
@@ -88,7 +88,7 @@ def text(live: Live, step: StepRun, context: StepContext, findings: str | None) 
         more.insert(0, _part(config, "rework", Findings=findings))
     for part in _procedure(config, step):
         more.append(_part(config, "procedure", Procedure=step.input["procedure"]["name"], Text=part.text.strip()))
-    reviewers = _reviewers(live, step)
+    reviewers = _reviewers(step)
     if reviewers:
         bodies = [texts.joined(texts.find(config, "prompt", name)).strip() for name in reviewers]
         more.append(_part(config, "reviewers", Text="\n\n".join(
@@ -98,12 +98,6 @@ def text(live: Live, step: StepRun, context: StepContext, findings: str | None) 
     return _part(config, "step", Step=f"{context['stage']}.{context['step']}", Attempt=context["attempt"], Role=context["role"],
                  Mode=context["mode"], Contract="\n\n".join(more), Input=_json({**context["data"], **parameters}),
                  Context=_json(shown), Form=_json(_form(form, context["attempt"])))
-
-
-def _reads(live: Live, visit: Visit) -> Mapping[str, str]:
-    stage = live.scope.stage(visit.place)
-    found: Mapping[str, str] = stage.data.get("reads", {}) if stage else {}
-    return found
 
 
 def _rules(registry: Mapping[str, Any], files: Sequence[str], paths: Sequence[str], role: str) -> Iterator[RuleRef]:
@@ -136,7 +130,7 @@ def _overrides(registry: Mapping[str, Any], paths: Sequence[str], step: set[str]
 
 
 # Промпт проверяющего лежит у этапа, а без него - у workflow.
-def _reviewers(live: Live, step: StepRun) -> list[str]:
+def _reviewers(step: StepRun) -> list[str]:
     """Returns the prompts of the reviewers of a step."""
     owner = step.input["prompt"].partition("/")[0]
     return [name if "/" in name else f"{owner}/{name}" for name in step.input.get("reviewers") or []]

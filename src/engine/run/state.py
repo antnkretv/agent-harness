@@ -67,9 +67,11 @@ class Visit:
         """Returns every visit to a step."""
         return [run for run in self.steps if isinstance(run, StepRun) and run.step == step]
 
-    # После возврата шаг идет снова тем же заходом.
+    # После ошибки и после возврата шаг идет снова тем же заходом.
     def next_iteration(self, step: str) -> tuple[int, bool]:
         """Returns the number of the next visit to a step and whether it repeats a former one."""
+        if self.last and self.last.step == step and self.last.status == "error":
+            return self.last.iteration, True
         last = max((run.iteration for run in self.runs(step)), default=0)
         returned = max((number for number, run in enumerate(self.steps) if isinstance(run, Return)), default=-1)
         repeated = last > 0 and not any(isinstance(run, StepRun) and run.step == step for run in self.steps[returned + 1:])
@@ -111,7 +113,7 @@ class Rejected:
 class Run:
     """Run as its events tell it."""
 
-    def __init__(self, id_: str) -> None:
+    def __init__(self, id_: str, records: Iterable[Record] = ()) -> None:
         self.id = id_
         self.workflow = ""
         self.source = "local"
@@ -137,7 +139,6 @@ class Run:
         self.ended: RunState | None = None
         self.reason: str | None = None
         self.failure: str | None = None            # причина последнего упавшего места
-        self.taken = 0                             # сколько событий учтено
         self.rejected: Rejected | None = None
         self.sessions: list[str] = []
         self.starter: str | None = None
@@ -150,6 +151,7 @@ class Run:
         self.moved = False                         # ветку создал сам запуск
         self.change: int | None = None             # открытый PR
         self.procedures: set[tuple[str, str]] = set()   # процедуры, которые запуск прошел
+        self.apply(records)
 
     @property
     def status(self) -> RunState:
@@ -158,13 +160,17 @@ class Run:
             return self.ended
         if self.blocked:
             return "blocked"
-        step = self.visit.open if self.visit else None
-        return "waiting" if step and step.waiting is not None else "running"
+        return "waiting" if self.step and self.step.waiting is not None else "running"
 
     @property
     def step(self) -> StepRun | None:
         """Step that is not finished."""
         return self.visit.open if self.visit else None
+
+    @property
+    def at(self) -> tuple[str | None, str | None]:
+        """Place the run is in and its step that is not finished."""
+        return self.visit.place if self.visit else None, self.step.step if self.step else None
 
     @property
     def deferred(self) -> list[int]:
@@ -175,7 +181,6 @@ class Run:
         """Adds events to the state."""
         for record in records:
             event = record.event
-            self.taken += 1
             prefix, _, name = event["type"].partition("/")
             self.moved = self.moved or bool(self.branch and event.get("branch", "") != self.branch)
             self.branch, self.issue = event.get("branch", ""), event.get("issue", self.issue)

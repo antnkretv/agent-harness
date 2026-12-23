@@ -76,8 +76,7 @@ def _results(scope: Scope, step: str, number: int, run: StepRun | None) -> dict[
     """Returns what the values of a run give a step: whether it goes, its parameters, its transition and its gates."""
     visit = scope.run.visit
     assert visit
-    way = next(way for way in scope.steps(visit.place) if way.item["id"] == step)
-    item = scope.step(visit.place, way.item)
+    way, item = scope.way(visit.place, step), scope.step(visit.place, step)
     came, left = replace(visit, steps=visit.steps[:number]), replace(visit, steps=visit.steps[:number + 1])
 
     def value(count: Callable[[], Any]) -> Any:

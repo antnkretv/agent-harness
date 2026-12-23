@@ -13,10 +13,11 @@ from core.registry.declarations import Extension, Owner, running
 
 from ..api.types import HookIn, HookOut, RunView
 from ..journal import machine
-from ..journal.log import Draft, of_project, records_in
+from ..journal.log import Draft, Warn, of_project
 from ..messages import msg
 from .gates import agent_of
-from .live import Live, Warn, opened
+from .live import Live
+from .state import Run
 from .walk import current
 
 _WITHOUT_RUN = {"run-inputs", "human-command", "session-bind"}
@@ -56,7 +57,7 @@ def decide(present: Config, event: HookIn, warn: Warn) -> HookOut | None:
                 found.append(decision)
                 if decision["decision"] == "deny" and live:
                     live.emit(Draft("engine/hook.denied", {
-                        "event": event["event"], "rule": f"{owner.id}/{name}", "reason": decision["reason"]}, *_step(live)))
+                        "event": event["event"], "rule": f"{owner.id}/{name}", "reason": decision["reason"]}, *live.run.at))
     finally:
         current.reset(token)
     return _joined(found)
@@ -77,16 +78,16 @@ def _led(present: Config, event: HookIn, warn: Warn) -> Live | None:
     if name is None:
         return None
     journal = of_project(present, warn)
-    with journal.reading() as group:
-        records = records_in(group, name) if group else []
+    records = journal.whole(name)
     if not records:
         return None
-    live = opened(present, journal, records, warn)
-    if live.run.ended:
+    run = Run(name, records)
+    if run.ended:
         machine.release(event["session"])
         return None
-    if live.run.sessions[-1:] != [event["session"]]:
+    if run.sessions[-1:] != [event["session"]]:
         return None
+    live = Live(present, journal, run, warn)
     agent = agent_of(present, event["agent"])
     live.agent = agent.id if agent else None
     return live
@@ -112,11 +113,6 @@ def _asked(owner: Owner, name: str, event: HookIn, live: Live | None, warn: Warn
         return None
 
 
-def _step(live: Live) -> tuple[str | None, str | None]:
-    run = live.run
-    return run.visit.place if run.visit else None, run.step.step if run.step else None
-
-
 # Отказ сильнее продолжения, продолжение - текста, текст - разрешения.
 def _joined(found: list[HookOut]) -> HookOut | None:
     """Returns one decision for all rules."""
@@ -129,7 +125,7 @@ def _joined(found: list[HookOut]) -> HookOut | None:
 
 def _view(live: Live) -> RunView:
     """Returns what a rule knows about the run."""
-    place, step = _step(live)
+    place, step = live.run.at
     view: RunView = {"run": live.run.id, "state": live.run.status, "stage": place or "", "step": step or "", "inputs": live.run.inputs}
     found = live.run.step
     if found and found.attempt:

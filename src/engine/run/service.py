@@ -3,7 +3,6 @@
 import copy
 import os
 import platform
-import sys
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal, NamedTuple
@@ -18,14 +17,15 @@ from ..definition import data
 from ..definition.inputs import input_values, short_type, typed
 from ..definition.places import section, stages, workflow_named
 from ..definition.snapshot import files
-from ..journal.log import Draft, Journal, Record, new_id, of_project, records_in
+from ..journal.log import Draft, Journal, Record, Warn, new_id, of_project
 from ..messages import msg
 from . import select
 from .accept import headless
 from .ahead import check_steps
+from .answer import warn
 from .copy import branch_of, enter
 from .launch import check, check_code, check_release
-from .live import Live, Warn, contents, opened
+from .live import Live, contents
 from .lock import forget, held
 from .returns import Change, restarted
 from .state import Run
@@ -45,6 +45,9 @@ class Call(NamedTuple):
     agent: str | None = None
     stage: str | None = None
     skip: Sequence[str] | None = None      # None - вызов skip не назвал
+
+
+_SAME = Call({}, {})   # вызов новых значений не назвал
 
 
 class Service:
@@ -70,8 +73,7 @@ class Service:
         except Refusal as error:
             ready = error
         with self.journal.writing() as group:
-            found = select.runs(group)
-            runs = [run for run, _ in found]
+            runs = select.runs(group)
             run = select.to_continue(runs, workflow, call.stage, given, branch)
             if run:
                 return run.id, False
@@ -118,7 +120,7 @@ class Service:
     def find(self, name: str | None) -> str:
         """Returns the run a command inside a run is for."""
         with self.journal.reading() as group:
-            runs = [run for run, _ in select.runs(group)] if group else []
+            runs = select.runs(group) if group else []
             finished = bool(name and group and group.records(name)) and name not in [run.id for run in runs]
         if finished:
             raise Refusal(INVALID, msg("run_ended", name))
@@ -135,39 +137,33 @@ class Service:
 
     def _open(self, run: str, move: bool) -> Live:
         """Opens a run by its events in the working copy of its branch."""
-        with self.journal.reading() as group:
-            records = records_in(group, run) if group else []
+        records = self.journal.whole(run)
         if not records:
             raise Refusal(INVALID, msg("run_unknown", run))
-        config = self.config
+        config, state = self.config, Run(run, records)
+        if state.ended:
+            raise Refusal(NOT_CLEAN, msg("run_ended", run))
         if move:
-            state = Run(run)
-            state.apply(records)
-            if state.ended:
-                raise Refusal(NOT_CLEAN, msg("run_ended", run))
             told = enter(config.project, state.branch)
             if told:
                 self._warn(told)
             config = current.valid()
-        live = opened(config, Journal(self.journal.directory, config.secret_values(), self._warn), records, self._warn)
-        if live.run.ended:
-            raise Refusal(NOT_CLEAN, msg("run_ended", run))
-        return live
+        return Live(config, Journal(self.journal.directory, config.secret_values(), self._warn), state, self._warn)
 
     def _workflow(self, run: Run) -> Owner | None:
         return self.config.owners.get(run.workflow)
 
     def _started(self, workflow: Owner, call: Call, branch: str) -> dict[str, Any]:
         """Checks a new run and returns the data of its first event with its texts."""
-        config = self.config
+        config, places = self.config, list(stages(self.config, workflow))
         last = self._last(workflow, branch) if call.stage else {}
         launch = check(config, workflow, call.flags, stage=call.stage, skip=call.skip or (), last=last)
         check_code(config, workflow, launch.skip, call.stage)
         check_steps(config, workflow, launch, stage=call.stage, attended=call.attended, source=call.source,
                     agent=call.agent)
         changes = section(config.values.tree, workflow.id).get("stages", {})
-        off = {place["id"] for place, _ in stages(config, workflow) if changes.get(place["id"], {}).get("enabled") is False}
-        skip = [place["id"] for place, _ in stages(config, workflow) if place["id"] in {*launch.skip, *off}] if not call.stage else []
+        skip = [] if call.stage else [name for name in (place["id"] for place, _ in places)
+                                      if name in launch.skip or changes.get(name, {}).get("enabled") is False]
         sources: dict[str, InputsSource] = {name: call.sources.get(name, "caller") if name in launch.given else "config"
                                             for name in launch.inputs}
         sources |= {name: call.sources.get(name, "caller") for name, value in (("stage", call.stage), ("skip", call.skip)) if value}
@@ -175,24 +171,25 @@ class Service:
             "kit": machine.kit()["version"],
             "system": {"os": " ".join((platform.system(), platform.release(), platform.machine())), "python": platform.python_version()},
             "workflow": workflow.id, "version": workflow.data["version"], "inputs": launch.inputs, "sources": sources,
-            "config": {path: {"value": found["value"], "source": found["source"]} for path, found in config.effective().items()}, **({"stage": call.stage} if call.stage else {}), **({"skip": skip} if skip else {}),
+            "config": {path: {"value": found["value"], "source": found["source"]} for path, found in config.effective().items()},
+            **({"stage": call.stage} if call.stage else {}), **({"skip": skip} if skip else {}),
             **({"data": launch.data} if launch.data else {})}
-        owners = (owner for place, owner in stages(config, workflow) if call.stage in (None, place["id"]))
+        owners = (owner for place, owner in places if call.stage in (None, place["id"]))
         return {"data": started, "texts": {path: file.read_text(encoding="utf-8") for path, file in files(workflow, owners).items()},
                 "files": contents(data.declared(config, workflow), launch.data, config.project.workdir)}
 
     # Запуск этой ветки ближе: у другой ветки другая задача.
     def _last(self, workflow: Owner, branch: str) -> Mapping[str, Any]:
         """Returns the data of the last run of a workflow."""
-        started = [event for event in self.journal.started() if event.get("workflow") == workflow.id]
-        found: list[Run] = []
-        for event in started:
-            run = Run(event["run"])
-            run.apply(self.journal.whole(self.journal.records(event["run"])))
-            if run.data:
-                found.append(run)
-        near = [run for run in found if run.branch == branch] or found
-        return near[-1].data if near else {}
+        latest: Mapping[str, Any] = {}
+        for event in reversed(self.journal.started()):
+            if event.get("workflow") != workflow.id:
+                continue
+            run = Run(event["run"], self.journal.whole(event["run"]))
+            if run.data and run.branch == branch:
+                return run.data
+            latest = latest or run.data
+        return latest
 
 
 # Шаг называют вместе с местом: одно имя бывает у шагов разных мест.
@@ -201,7 +198,7 @@ def skip(live: Live, target: str, reason: str, source: CommandSource) -> None:
     run = live.run
     place, _, step = target.partition(".")
     here, at = position(live)
-    known = [way.item["id"] for way in live.scope.places]
+    known = live.scope.ids
     if place not in known or (step and step not in live.scope.order(place)):
         raise Refusal(INVALID, msg("place_unknown", target))
     if not run.blocked:
@@ -222,7 +219,7 @@ def from_code(workflow: str, inputs: Mapping[str, object], *, inputs_source: Inp
     here = Path.cwd()
     call = Call(inputs, dict.fromkeys((*inputs, "stage", "skip"), inputs_source), source, attended, agent, stage, skip or None)
     try:
-        service = Service(current.valid(), lambda text: print(f"ah: {text}", file=sys.stderr))
+        service = Service(current.valid(), warn)
         name, started = service.begin(workflow, call)
 
         def act(live: Live) -> None:
@@ -235,13 +232,10 @@ def from_code(workflow: str, inputs: Mapping[str, object], *, inputs_source: Inp
 
 
 # Новое значение не меняет запуск, пока его не приняли все проверки.
-def renew(live: Live, by: By, call: Call | None = None) -> None:
+def renew(live: Live, by: By, call: Call = _SAME) -> None:
     """Takes new values of a run and returns it to the step they change."""
-    run, config, workflow = live.run, live.config, live.workflow
-    if run.stage is None:
-        changes, sources, skip = _changed(live, call or Call({}, {}))
-    else:
-        changes, sources, skip = _changed_place(live, call or Call({}, {}))
+    run = live.run
+    changes, sources, skip = (_changed if run.stage is None else _changed_place)(live, call)
     if not changes and skip is None and by in ("next", "report") and run.status != "running":
         return
     inputs: dict[str, Any] = {name: {"value": value, "was": run.inputs.get(name), "source": sources[name]}
@@ -250,12 +244,9 @@ def renew(live: Live, by: By, call: Call | None = None) -> None:
         inputs["skip"] = {"value": skip, "was": run.skip, "source": sources["skip"]}
     given = {name: changes[spec["input"]] if changes[spec["input"]] != "" else None for name, spec in live.scope.data.items()
              if spec.get("input") in changes and (name in run.given or name not in run.versions)}
-    written = {"data": given, "versions": {name: run.versions.get(name, 0) + 1 for name in given}} if given else {}
-    kept = live.files(given) if given else {}
     before = copy.deepcopy(run)
     live.emit(Draft("engine/run.resumed", {
-        "by": by, "kit": machine.kit()["version"], **({"inputs": inputs} if inputs else {}), **written,
-        **({"files": kept} if kept else {})}))
+        "by": by, "kit": machine.kit()["version"], **({"inputs": inputs} if inputs else {}), **live.versioned(given)}))
 
     def change(name: str) -> Change:
         def put(state: Run) -> None:
@@ -273,8 +264,7 @@ def decide(live: Live, number: int, decision: Literal["deferred", "dropped"], re
     if found is None:
         raise Refusal(NOT_CLEAN, msg("requirement_none", number))
     before = copy.deepcopy(live.run)
-    place, step = live.run.visit.place if live.run.visit else None, live.run.step.step if live.run.step else None
-    live.emit(Draft(f"engine/requirement.{decision}", {"number": number, "reason": reason}, place, step))
+    live.emit(Draft(f"engine/requirement.{decision}", {"number": number, "reason": reason}, *live.run.at))
     after = live.run.requirements
 
     def put(state: Run) -> None:
@@ -329,7 +319,7 @@ def _changed(live: Live, call: Call) -> tuple[dict[str, Any], dict[str, InputsSo
     return changes, sources | {"skip": call.sources.get("skip", "caller")}, skip
 
 
-def _changed_place(live: Live, call: Call) -> tuple[dict[str, Any], dict[str, InputsSource], None]:
+def _changed_place(live: Live, call: Call) -> tuple[dict[str, Any], dict[str, InputsSource], list[str] | None]:
     """Returns the new values of a run of one place."""
     if not call.flags:
         return {}, {}, None
@@ -348,7 +338,7 @@ def _return(live: Live, before: Run, changes: Mapping[str, Change]) -> None:
     if place in run.skip:
         skip_place(live, place, "flag", place)
         return
-    condition = next(way.item for way in scope.places if way.item["id"] == place).get("if")
+    condition = scope.place(place).get("if")
     if changes and not scope.holds(condition, scope.outside()):
         skip_place(live, place, "condition", str(condition))
         return
@@ -359,7 +349,7 @@ def _return(live: Live, before: Run, changes: Mapping[str, Change]) -> None:
 
 def _tell_late(live: Live, names: Sequence[str]) -> None:
     """Names new values that only the places behind would take."""
-    ids = [way.item["id"] for way in live.scope.places]
+    ids = live.scope.ids
     here = position(live)[0]
     ahead = ids[ids.index(here):] if here in ids else []
     for name in names:
