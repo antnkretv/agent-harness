@@ -24,7 +24,7 @@
   },
   "capabilities": {
     "servers": {
-      "csharp-ls": {"kind": "language", "run": "csharp-ls", "paths": ["**/*.cs"]}
+      "csharp-ls": {"kind": "lsp", "run": "csharp-ls", "paths": ["**/*.cs"]}
     }
   },
   "tools": {

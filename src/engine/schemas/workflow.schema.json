@@ -500,7 +500,7 @@
         "action": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$",
-          "description": "Module action that every ah workflow next calls until the condition holds; its output is the output of the step. An error of the action does not fail the step and does not block the run: the step keeps waiting until the deadline and the next call asks again."
+          "description": "Module action that every ah workflow next calls until the condition holds; its output is the output of the step. An error of the action does not fail the step and does not block the run: the step keeps waiting until the deadline and the next call asks again. The cause goes to engine/step.waiting and ah workflow next prints it."
         },
         "input": {
           "type": "object",
@@ -512,7 +512,7 @@
         },
         "deadline": {
           "$ref": "#/$defs/duration",
-          "description": "Wait limit; when it passes, the step fails."
+          "description": "Wait limit; when it passes, the step fails and names the last error of the action, if there was one."
         }
       },
       "oneOf": [

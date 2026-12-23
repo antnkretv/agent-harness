@@ -28,16 +28,22 @@ steps:
     with: {number: "${{ .inputs.change }}"}   # пусто - PR текущей ветки
     maxIterations: ${{ .inputs.rounds }}
 
-  - id: last-review      # вывод: шаг; отзыв, который был до метки: его дал прошлый круг на той же голове, ответом на новый он не считается
-    if: ${{ .inputs.review == "ci" && .run.attended }}
-    uses: git.get-review
-    with: {number: "${{ .steps.prepare.output.number }}", headSha: "${{ .steps.prepare.output.headSha }}"}
-    maxIterations: ${{ .inputs.rounds }}
-
-  - id: request          # вывод: условие; без человека круг ведет сам этот запуск, метка не нужна. Метка прошлого круга снимается: повторная события не дает
+  - id: clear-request    # вывод: шаг; метка прошлого круга снимается: повторная установка события не дает
     if: ${{ .inputs.review == "ci" && .run.attended }}
     uses: git.label
-    with: {number: "${{ .steps.prepare.output.number }}", add: [run-review], remove: [run-review]}
+    with: {number: "${{ .steps.prepare.output.number }}", add: [], remove: [run-review]}
+    maxIterations: ${{ .inputs.rounds }}
+
+  - id: request          # вывод: условие; без человека круг ведет сам этот запуск, метка не нужна
+    if: ${{ .inputs.review == "ci" && .run.attended }}
+    uses: git.label
+    with: {number: "${{ .steps.prepare.output.number }}", add: [run-review], remove: []}
+    maxIterations: ${{ .inputs.rounds }}
+
+  - id: last-review      # вывод: шаг; отзыв прошлого круга на той же голове. Граница круга - установка метки: сессия, задание CI и его повтор находят один и тот же отзыв
+    if: ${{ .inputs.review == "ci" || !.run.attended }}
+    uses: git.get-review
+    with: {number: "${{ .steps.prepare.output.number }}", headSha: "${{ .steps.prepare.output.headSha }}", beforeLabel: run-review}
     maxIterations: ${{ .inputs.rounds }}
 
   - id: wait-ci          # вердикт круга CI - отзыв на PR: каждый ah workflow next спрашивает хостинг; 45 минут, 1 повтор, затем локальный круг
@@ -63,7 +69,7 @@ steps:
   - id: publish          # вывод: условие; вердикт - обычный отзыв на PR только из доверенного задания CI, вердикт blocked отзывом не уходит
     if: ${{ !.run.attended && .steps.round.output.verdict != "blocked" }}
     uses: git.submit-review
-    with: {number: "${{ .steps.prepare.output.number }}", headSha: "${{ .steps.prepare.output.headSha }}", verdict: "${{ .steps.round.output.verdict }}", body: "${{ .steps.round.output.body }}", findings: "${{ .steps.round.output.findings }}"}
+    with: {number: "${{ .steps.prepare.output.number }}", headSha: "${{ .steps.prepare.output.headSha }}", after: "${{ .steps.last-review.output.id }}", verdict: "${{ .steps.round.output.verdict }}", body: "${{ .steps.round.output.body }}", findings: "${{ .steps.round.output.findings }}"}
     maxIterations: ${{ .inputs.rounds }}
 
   - id: notify

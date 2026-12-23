@@ -104,7 +104,7 @@ RELEASE: dict[str, Any] = {
         "settings": {"titleMax": {"type": "int", "default": 72, "description": "Title limit"}},
         "actions": {
             "file-url": {"in": "FileUrlIn", "out": "FileUrlOut", "by": "extension", "description": "Return a file URL"},
-            "parts": {"in": "Empty", "out": "PartsOut", "by": "module", "description": "Return parts of the module"}},
+            "parts": {"in": "Empty", "out": "map", "by": "module", "description": "Return parts of the module"}},
         "commands": {"show link": {"usage": "show link <path> --token <text>", "description": "Show a link"},
                      "echo": {"usage": "echo [-n] key=value...", "description": "Print the arguments"}}},
     "modules/hub/types.py": TYPES,

@@ -12,7 +12,7 @@
   "step.finished":           {"version": 1, "data": "StepFinished", "description": "Step succeeded"},
   "step.failed":             {"version": 1, "data": "StepFailed", "description": "Step ended with failure or error"},
   "step.retried":            {"version": 1, "data": "StepRetried", "description": "Step retried after error"},
-  "step.waiting":            {"version": 1, "data": "StepWaiting", "description": "Step is pending on an agent task or an event"},
+  "step.waiting":            {"version": 1, "data": "StepWaiting", "description": "Step is pending on an agent task, an event or a module action; cause is the last error of the action"},
   "step.skipped":            {"version": 1, "data": "StepSkipped", "description": "A human skipped the step with ah workflow skip"},
   "human.reply":             {"version": 1, "data": "HumanReply", "description": "A human answered a step waiting for a human: findings or acceptance"},
   "requirement.added":       {"version": 1, "data": "RequirementAdded", "description": "An accepted report added a requirement from a human reply"},

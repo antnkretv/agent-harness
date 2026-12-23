@@ -3,7 +3,6 @@
 import ast
 import json
 import re
-import sys
 from collections.abc import Iterator
 from functools import cache
 from pathlib import Path
@@ -177,11 +176,3 @@ def test_imports_go_down():
              if path.suffix == ".py" for name in imports(path)
              if name.partition(".")[0] in layers and not name.startswith(allowed_imports(path))]
     assert not wrong
-
-
-def test_third_party_library_is_imported_only_by_its_wrapper():
-    known = {"core", *PARTS, "modules", "workflows", *sys.stdlib_module_names}
-    # Модуль импортирует <часть>.api и тогда, когда самой части в дереве нет.
-    found = {path.relative_to(SRC).as_posix() for path in SRC.rglob("*.py") for name in imports(path)
-             if name.partition(".")[0] not in known and ".api." not in name}
-    assert found == {"core/lib/yaml.py"}

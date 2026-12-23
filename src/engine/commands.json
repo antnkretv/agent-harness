@@ -3,6 +3,7 @@
 
   "output": {
     "task": "Step task only: contract, context files, requirements, report form, attempt",
+    "waiting": "One line with what the step waits for and the last error of its action",
     "blocked": "One line with the reason and the resume command",
     "busy": "One stderr line: the task is busy, retry later"
   },

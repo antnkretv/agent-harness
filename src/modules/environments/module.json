@@ -19,7 +19,7 @@
     "describe": {"in": "EnvRef", "out": "Environment", "by": "module", "description": "Describe the environment for deploy, diagnose and test kinds"},
     "exec":     {"in": "ExecIn", "out": "ExecOut", "by": "extension", "description": "Run an allowed read command on the host"},
     "serve":    {"in": "EnvRef", "out": "Empty", "by": "module", "description": "Serve the read-only environment MCP server"},
-    "servers":  {"in": "Empty", "out": "ServersOut", "by": "module", "description": "Return the read-only MCP server of every environment under the name from capabilities.server"}
+    "servers":  {"in": "Empty", "out": "map", "by": "module", "description": "Return the read-only MCP server of every environment under the name from capabilities.server"}
   },
 
   "doctor": {

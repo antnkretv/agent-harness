@@ -125,7 +125,7 @@ def invoke(config: Config, owner: Owner, action: str, data: Mapping[str, Any], *
     The caller adds its own fields to the context that a custom extension gets."""
     module = owner.module if isinstance(owner, Extension) else config.registry.release.modules[owner.id]
     contract = module.actions[action]
-    wrong = problem(data, named(contract["in"], module.id))
+    wrong = problem(data, short(contract["in"], module.id))
     if wrong:
         return _error(msg("action_input", module.id, action, wrong))
     try:
@@ -145,7 +145,7 @@ def invoke(config: Config, owner: Owner, action: str, data: Mapping[str, Any], *
     except Exception as error:
         return _error(msg("action_code_failed", owner.id, action, code.failure(error)))
     result_type: Any = ActionResult
-    wrong = problem(result, result_type[named(contract["out"], module.id)])
+    wrong = problem(result, result_type[short(contract["out"], module.id)])
     if wrong is None and "events" in result:
         wrong = next(filter(None, (_event_problem(owner, event) for event in result["events"])), None)
     if wrong:

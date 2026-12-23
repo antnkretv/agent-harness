@@ -1,15 +1,35 @@
 """Contract of the tools module: MCP servers and the LSP bridge for agents."""
-from typing import Literal, NotRequired, Protocol, TypedDict
+from typing import Literal, NotRequired, Protocol, TypeAlias, TypedDict
 
 from core.api.types import ActionResult, Empty
-from engine.api.types import ServersOut
 
 
-# Серверы дают модули общим действием servers и раздел tools конфига, тип записи - Server.
-# Модуль собирает их вызовом core.api.call_each("servers", {}).
+# Серверы дают модули общим действием servers и раздел tools конфига; вариант задает kind.
+# Модуль собирает их вызовом core.api.call_each("servers", {}). Остальные модули формы записи не знают и отдают map,
+# поэтому каждую запись сверяет с типом Server этот модуль.
+
+class _ServerBase(TypedDict):
+    run: str                          # команда запуска
+    env: NotRequired[list[str]]       # переменные окружения с секретами сервера
+    roles: NotRequired[list[str]]     # роли, которым сервер разрешен; пусто - всем
+
+
+class McpServer(_ServerBase):
+    kind: Literal["mcp"]
+
+
+class LspServer(_ServerBase):
+    kind: Literal["lsp"]              # языковой сервер для моста LSP
+    paths: list[str]                  # маски файлов
+
+
+Server: TypeAlias = McpServer | LspServer
+"""MCP server or language server."""
+
+
 class ServerEntry(TypedDict):
     name: str                         # имя сервера
-    kind: Literal["mcp", "language"]
+    kind: Literal["mcp", "lsp"]
     source: str                       # кто объявил: id расширения или config
     agents: list[str]                 # у каких агентов записан
     roles: list[str]                  # разрешенные роли
@@ -49,7 +69,7 @@ class RoleServersIn(TypedDict):
 
 class ServerSource(Protocol):
     """Interface of tools.* extensions."""
-    def servers(self, i: Empty, /) -> ActionResult[ServersOut]: ...
+    def servers(self, i: Empty, /) -> ActionResult[dict[str, Server]]: ...   # серверы по имени
 
 
 class McpCalled(TypedDict):

@@ -1,8 +1,11 @@
 """Action types and CI/CD system extension interface of the cicd module."""
-from typing import Any, Literal, NotRequired, Protocol, TypeAlias, TypedDict
+from typing import TYPE_CHECKING, Any, Literal, NotRequired, Protocol, TypeAlias, TypedDict
 
 from core.api.types import ActionResult, Empty, Finding, InitIn, InitOut, SyncIn, SyncOut
-from engine.api.types import LogsIn, LogsOut
+
+# Тип записи triggers ядро сверяет и в выпуске без движка.
+if TYPE_CHECKING:
+    from engine.api.types import LogsIn, LogsOut
 
 TriggerOn = Literal["label", "mention", "schedule", "manual", "release"]   # события строк cicd.triggers
 
@@ -161,4 +164,4 @@ class Cicd(Protocol):
     def run_job(self, i: RunJobIn, /) -> ActionResult[RunJobOut]: ...
     def dispatch(self, i: DispatchIn, /) -> ActionResult[DispatchOut]: ...
     # его зовет ah workflow log
-    def logs(self, i: LogsIn, /) -> ActionResult[LogsOut]: ...
+    def logs(self, i: "LogsIn", /) -> "ActionResult[LogsOut]": ...

@@ -72,7 +72,7 @@ docs/maintainers/spec/machine/         файл машины, локальный
 - Свое расширение с кодом получает тот же вход JSON через stdin и отдает выход JSON через stdout. Конверт - `ActionResult` из `core/api/types.py`.
 - Набор полей, который зависит от значения другого поля, - объединение `TypedDict` с тегом `Literal` (`status`, `kind`, `event`, `decision`, `on`, `op`), как `oneOf` и `if`/`then` в JSON Schema. Поля `NotRequired` - только для действительно необязательного.
 - Структура внутри типа - свой `TypedDict`, а не `dict[str, str]` с перечнем ключей в комментарии.
-- Общие типы объявлены один раз и импортируются, а не повторяются: `Finding`, `GateResult`, `ActionResult`, `Empty`, `Severity` - в `core/api/types.py`, `Event`, `StepReport`, `HookIn`, `Server`, `ServersOut` - в `engine/api/types.py`, `CommitFields` - в `modules/git/types.py`.
+- Общие типы объявлены один раз и импортируются, а не повторяются: `Finding`, `GateResult`, `ActionResult`, `Empty`, `Severity` - в `core/api/types.py`, `Event`, `StepReport`, `HookIn` - в `engine/api/types.py`, `CommitFields` - в `modules/git/types.py`, `Server` - в `modules/tools/types.py`. Модуль, который отдает чужую форму, объявляет ее `map`.
 
 ## Workflow
 

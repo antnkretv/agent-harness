@@ -16,6 +16,6 @@
     "init":      {"in": "InitIn", "out": "InitOut", "by": "extension", "description": "Return checks entries for found apps and name the commands of long tests as a finding"},
     "prepare":   {"in": "PrepareIn", "out": "PrepareOut", "by": "extension", "description": "Prepare the app toolchain and dependencies"},
     "facts":     {"in": "FactsIn", "out": "Facts", "by": "extension", "description": "Return comment, test, diagnostic suppression and generated file traits"},
-    "servers":   {"in": "Empty", "out": "ServersOut", "by": "module", "description": "Return language servers from capabilities.servers of enabled extensions"}
+    "servers":   {"in": "Empty", "out": "map", "by": "module", "description": "Return language servers from capabilities.servers of enabled extensions"}
   }
 }

@@ -1,8 +1,7 @@
 """Action types and stack extension interface of the stack module."""
-from typing import NotRequired, Protocol, TypedDict
+from typing import Any, NotRequired, Protocol, TypedDict
 
 from core.api.types import ActionResult, InitIn, InitOut
-from engine.api.types import LanguageServer
 
 
 class App(TypedDict):
@@ -41,7 +40,7 @@ class Facts(TypedDict):
 
 # module.json: "capabilities": "StackCapabilities"
 class StackCapabilities(TypedDict):
-    servers: dict[str, LanguageServer]   # языковые серверы, их отдает действие servers
+    servers: dict[str, Any]           # языковые серверы по имени, их отдает действие servers; форму сверяет тот, кто их собирает
 
 
 class Stack(Protocol):

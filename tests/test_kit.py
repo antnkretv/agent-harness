@@ -2,11 +2,14 @@
 
 import json
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
 
 from core.api import config
+from tests.conftest import KIT, SRC
+from tests.core.test_boundaries import imports
 
 SPEC = Path(__file__).resolve().parents[1] / "docs" / "maintainers" / "spec"
 
@@ -33,12 +36,16 @@ def test_release_without_parts_runs_the_commands_of_the_core_and_modules(project
     (release / "kit.json").write_text(json.dumps({**kit, "parts": []}), encoding="utf-8")
     for directory in (*kit["parts"], "workflows"):
         shutil.rmtree(release / directory)
-    project.config({"checks": {"project/ok": {"run": "true", "format": "exit-code"}}})
+    base = {"checks": {"project/ok": {"run": "true", "format": "exit-code"}}}
+    project.config({**base, "tools": {"ctx": {"kind": "mcp", "run": "ctx-mcp"},
+                                      "cs": {"kind": "lsp", "run": "csharp-ls", "paths": ["**/*.cs"]}}})
     assert project.ah("gate").code == 0
     assert not project.ah("doctor").findings()
     assert "git.host git.example.com default" in project.ah("show", "config").lines()
     assert project.ah("agents", "add", "cursor").code == 0
     assert project.ah("workflow", "next").refused(2)
+    project.config({**base, "cicd": {"use": "github-actions", "triggers": {"review": {"on": "label", "label": "go"}}}})
+    assert project.ah("gate").code == 0
 
 
 # Without the engine a module may have keys of the engine, with it an unknown key is a mistake.
@@ -47,3 +54,9 @@ def test_cached_release_with_declaration_outside_schema_cannot_run(project, kit,
     path = project.machine.cache / "kit" / kit["version"] / declaration
     path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), "unknown-key": 1}), encoding="utf-8")
     assert project.ah("workflow", "next").refused(3)
+
+
+def test_third_party_library_is_imported_only_by_its_wrapper():
+    known = {"core", *KIT["parts"], "modules", "workflows", *sys.stdlib_module_names}
+    assert {path.relative_to(SRC).as_posix() for path in SRC.rglob("*.py") for name in imports(path)
+            if name.partition(".")[0] not in known} == {"core/lib/yaml.py"}

@@ -9,6 +9,6 @@
   "actions": {
     "alerts": {"in": "AlertsIn", "out": "AlertsOut", "by": "extension", "description": "Return firing alerts from the source"},
     "query":  {"in": "QueryIn", "out": "QueryOut", "by": "extension", "description": "Run a read-only telemetry query"},
-    "servers": {"in": "Empty", "out": "ServersOut", "by": "module", "description": "Return the read-only telemetry MCP server servers/telemetry.py"}
+    "servers": {"in": "Empty", "out": "map", "by": "module", "description": "Return the read-only telemetry MCP server servers/telemetry.py"}
   }
 }

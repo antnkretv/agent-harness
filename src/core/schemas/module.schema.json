@@ -219,7 +219,7 @@
         },
         "out": {
           "type": "string",
-          "description": "Output type, the shape of ActionResult.data."
+          "description": "Output type, the shape of ActionResult.data: a type name or a notation such as map or list[string]."
         },
         "by": {
           "enum": [

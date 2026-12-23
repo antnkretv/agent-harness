@@ -301,16 +301,18 @@ class CommentOut(TypedDict):
     url: str
 
 
-# сначала снимает remove, затем ставит add: метка из обоих списков дает на хостинге новое событие
+# повтор ничего не меняет: метка уже на месте или уже снята, события на хостинге нет
 class LabelIn(TypedDict):
     number: int
     add: list[str]
     remove: list[str]
 
 
+# submit-review: готовый отзыв учетной записи CI на ту же голову новее after - второй не публикуется, в ответе его id
 class SubmitReviewIn(TypedDict):
     number: int
     headSha: str
+    after: NotRequired[str]           # id отзыва прошлого круга, как у GetReviewIn
     verdict: Verdict
     body: str
     findings: list[Finding]           # находки проверяющих; в построчные комментарии переводит расширение
@@ -325,6 +327,7 @@ class GetReviewIn(TypedDict):
     number: int
     headSha: str
     after: NotRequired[str]           # id отзыва: он сам и отзывы до него не считаются; пусто - считается любой
+    beforeLabel: NotRequired[str]     # метка: считаются отзывы до ее последней установки по истории PR; пусто или ее не ставили - любой
 
 
 class GetReviewOut(TypedDict):
