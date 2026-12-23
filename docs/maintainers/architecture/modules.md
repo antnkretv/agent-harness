@@ -356,7 +356,7 @@ ah                                     лаунчер в PATH, его стави
   ext/<module>.<extension>@<версия>/   стороннее расширение с кодом, после 2.0.0
   tools/<программа>/<версия>/          внешняя программа, закрепленная расширением: vale, gitleaks
 ~/.config/agent-harness/config.yaml    конфиг машины: зеркало загрузки, раздел secrets с секретами, права 0600
-~/.local/state/agent-harness/
+~/.local/state/agent-harness/v<формат>/
                                        состояние машины, файлами владеет адаптер хранилища: привязка сессий к запускам,
                                        входы из сообщений до ah workflow run, записи ah sync
 ~/.cursor/hooks.json                   файл хуков пользователя Cursor: хуки комплекта вписывает ah sync
