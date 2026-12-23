@@ -29,7 +29,7 @@ settings:
   mergeMethod: {type: "enum[squash, merge]", default: squash, description: Task PR merge method}
   tests:       {type: map, default: {}, layer: project, description: "Test kinds by name; they run only with --tests"}
 
-data:     # общие данные этапов в базе задачи: кто их пишет и читает, говорят writes и reads этапов
+data:     # общие данные этапов в хранилище проекта: кто их пишет и читает, говорят writes и reads этапов
   task:          {type: string, kind: task, input: text, description: Task text}   # текст человека, при ключе - задача трекера
   issue:         {type: string, input: issue, description: Tracker issue key}
   branch:        {type: string, description: Task branch}

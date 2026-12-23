@@ -1,1 +1,1 @@
-"""Masking of secrets and the machine database."""
+"""Masking of secrets and the state of the machine."""

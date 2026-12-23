@@ -17,7 +17,7 @@ inputs:
   rc:          {type: boolean, default: false, description: Prerelease vX.Y.Z-rc.N at the head of the current release or hotfix branch}
   environment: {type: string, default: "", description: Environment to deploy to}   # пусто - без деплоя; откату нужно
 
-data:     # общие данные этапов в базе задачи: кто их пишет и читает, говорят writes и reads этапов
+data:     # общие данные этапов в хранилище проекта: кто их пишет и читает, говорят writes и reads этапов
   version: {type: string, input: version, description: "Version X.Y.Z or X.Y.Z-rc.N"}   # от человека, после cut и prerelease - действующая
   tag:     {type: string, description: Tag of the version}   # у отката нет
   branch:  {type: string, description: Release branch}

@@ -110,7 +110,7 @@
 
     "workflow log": {
       "usage": "ah workflow log [--json | --format jsonl] [--summary]",
-      "description": "Show the task journal from run.db and remote journals",
+      "description": "Show the task journal and the ones fetched from other machines",
       "runner": "lock",
       "args": {
         "--json":    {"description": "Output for the agent"},

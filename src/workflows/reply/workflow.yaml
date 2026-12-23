@@ -8,7 +8,7 @@ inputs:   # дает событие упоминания
   issue:   {type: string, default: "", description: Issue key with the mention}
   comment: {type: string, description: Id of the comment with the mention}
 
-data:     # общие данные этапов в базе задачи
+data:     # общие данные этапов в хранилище проекта
   answer: {type: map, description: Answer slots}
 
 stages:

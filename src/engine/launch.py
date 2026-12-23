@@ -75,7 +75,7 @@ def _one_place(found: _Places, name: str) -> tuple[Mapping[str, Any], Owner]:
 def _place_problems(config: Config, workflow: Owner, place: Mapping[str, Any], stage: Owner,
                     flags: Mapping[str, object]) -> Iterator[str]:
     """Names what a run of one place lacks: other places do not run, so neither their data nor their outcome counts."""
-    # Данные прошлого запуска задачи добавит исполнитель: без него базы нет.
+    # Данные прошлого запуска задачи добавит исполнитель: без него хранилища нет.
     inputs, reads = stage.data.get("inputs", {}), stage.data.get("reads", {})
     declared = {name: spec for name, spec in data.declared(config, workflow).items() if name in reads}
     types = {name: short_type(spec) for name, spec in inputs.items()} | {name: spec["type"] for name, spec in declared.items()}

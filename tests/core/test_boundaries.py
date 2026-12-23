@@ -284,7 +284,9 @@ def outside_the_adapter() -> Iterator[tuple[str, Path]]:
 
 
 def test_only_the_adapter_knows_the_database():
-    wrong = [name for name, path in outside_the_adapter() if SQL.search(path.read_text(encoding="utf-8"))]
+    names = re.compile(r"sqlite|\b(run|state)\.db\b", re.IGNORECASE)
+    wrong = [name for name, path in outside_the_adapter() for text in [path.read_text(encoding="utf-8")]
+             if SQL.search(text) or names.search(text)]
     wrong += [name for name, path in outside_the_adapter() if path.suffix == ".py"
               and any(imported.partition(".")[0] == "sqlite3" for imported in imports(path))]
     assert not wrong

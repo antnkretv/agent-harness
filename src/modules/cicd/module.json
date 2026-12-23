@@ -30,6 +30,6 @@
     "get-checks": {"in": "GetChecksIn", "out": "GetChecksOut", "by": "extension", "description": "Return project CI job results on the PR head"},
     "run-job":    {"in": "RunJobIn", "out": "RunJobOut", "by": "extension", "description": "Run a project CI job and wait for its result"},
     "dispatch":   {"in": "DispatchIn", "out": "DispatchOut", "by": "extension", "description": "Start a workflow as a CI job per list item"},
-    "logs":       {"in": "LogsIn", "out": "LogsOut", "by": "extension", "description": "Fetch run.db files of the task CI jobs"}
+    "logs":       {"in": "LogsIn", "out": "LogsOut", "by": "extension", "description": "Download state directories of the task CI jobs"}
   }
 }

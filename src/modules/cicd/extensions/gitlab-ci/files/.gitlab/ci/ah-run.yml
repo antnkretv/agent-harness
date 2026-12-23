@@ -19,10 +19,10 @@
     - uv tool install agent-harness
     - ah install
   after_script:
-    - ah workflow log                 # журнал запуска в лог задания
+    - ah workflow log show            # журнал запуска в лог задания
   artifacts:
     when: always
-    paths: [.ah/worktrees/*/run.db]
+    paths: [.ah/state/]               # каталог целиком: что в нем лежит, знает только хранилище
 
 # {{#rows}}
 ah-{{row}}:
@@ -45,7 +45,7 @@ ah-diagnose-select:
     - ah cicd ci diagnose
   artifacts:
     when: always
-    paths: [ah-diagnose.yml, .ah/worktrees/*/run.db]
+    paths: [ah-diagnose.yml, .ah/state/]
 ah-diagnose:
   needs: [ah-diagnose-select]
   rules:

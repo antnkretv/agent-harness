@@ -37,11 +37,12 @@ jobs:
       - run: ah cicd ci {{row}}       # исполняет строку, если событие ей подходит и у PR есть метка ah
         env: {{secrets}}
       - if: always()
-        run: ah workflow log          # журнал запуска в лог задания
+        run: ah workflow log show     # журнал запуска в лог задания
       - if: always()
         uses: actions/upload-artifact@{{sha:actions/upload-artifact}}
         with:
           name: ah-{{row}}-${{ github.run_id }}
-          path: .ah/worktrees/*/run.db
+          path: .ah/state/             # каталог целиком: что в нем лежит, знает только хранилище
+          include-hidden-files: true   # .ah - скрытый каталог
           if-no-files-found: ignore
   # {{/rows}}

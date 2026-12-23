@@ -58,7 +58,7 @@
     },
     "data": {
       "$ref": "#/$defs/data",
-      "description": "Data the stages share by name. A stage takes what its reads name and gives what its writes name; nothing else passes between stages. The engine keeps the values in the task database, checks their types and does not know what they mean."
+      "description": "Data the stages share by name. A stage takes what its reads name and gives what its writes name; nothing else passes between stages. The engine keeps the values in the storage of the project, checks their types and does not know what they mean."
     },
     "gates": {
       "$ref": "urn:agent-harness:schema:module#/$defs/gates",

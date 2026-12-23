@@ -606,18 +606,18 @@ class EventIn(TypedDict):
     text: str     # текст по шаблону владельца события
 
 
-# logs: журналы запусков вне машины. ah workflow log зовет действие logs каждого подключенного модуля, который его объявил;
-# имен модулей движок не знает.
+# logs: журналы запусков вне машины. ah workflow log show и export зовут действие logs каждого подключенного модуля, который его
+# объявил; имен модулей движок не знает. Модуль отдает каталог состояния как есть, читает его хранилище.
 
 class LogsIn(TypedDict):
     change: NotRequired[int]      # PR задачи
     branch: NotRequired[str]      # ветка задачи
 
 
-class RunDatabase(TypedDict):
+class RemoteState(TypedDict):
     source: str                       # <место>:<задание>
-    path: str                         # скачанная база run.db
+    path: str                         # скачанный каталог состояния
 
 
 class LogsOut(TypedDict):
-    databases: list[RunDatabase]      # базы запусков вне машины
+    states: list[RemoteState]         # каталоги состояния запусков вне машины

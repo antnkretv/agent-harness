@@ -7,7 +7,7 @@ from core.api.types import TextRef
 
 from .types import Event
 
-# Модули работают с объектами, JSON и SQL не трогают.
+# Модули работают с объектами: где и в каком виде лежит журнал, знает хранилище под службами engine/journal/.
 
 
 # Сверяет data со схемой объявленного типа, маскирует секреты; EventError, вне запуска - NoRun
@@ -25,7 +25,7 @@ def read(*, run: str | None = None, types: Iterable[str] | None = None, step: st
 
 # вне запуска - NoRun
 def store(text: str) -> TextRef:
-    """Stores a long text in the long text table."""
+    """Stores a long text by its hash."""
     raise NotImplementedError
 
 

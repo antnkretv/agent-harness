@@ -15,10 +15,10 @@
     - uv tool install agent-harness
     - ah install
   after_script:
-    - ah workflow log                 # журнал запуска в лог задания
+    - ah workflow log show            # журнал запуска в лог задания
   artifacts:
     when: always
-    paths: [.ah/worktrees/*/run.db]
+    paths: [.ah/state/]
 
 ah-review:
   extends: .ah-run

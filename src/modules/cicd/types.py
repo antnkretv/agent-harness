@@ -81,7 +81,7 @@ class CiIn(TypedDict):
 
 class CiOut(TypedDict):
     skipped: bool                     # событие не подходит строке или у PR нет метки ah
-    run: NotRequired[str]             # id запуска в run.db задания
+    run: NotRequired[str]             # id запуска в журнале задания
 
 
 # Событие задания CI; вариант задает on.
@@ -187,5 +187,5 @@ class Cicd(Protocol):
     def get_checks(self, i: GetChecksIn, /) -> ActionResult[GetChecksOut]: ...
     def run_job(self, i: RunJobIn, /) -> ActionResult[RunJobOut]: ...
     def dispatch(self, i: DispatchIn, /) -> ActionResult[DispatchOut]: ...
-    # его зовет ah workflow log
+    # скачивает каталоги состояния из артефактов заданий, их содержимое не читает; его зовут ah workflow log show и export
     def logs(self, i: "LogsIn", /) -> "ActionResult[LogsOut]": ...

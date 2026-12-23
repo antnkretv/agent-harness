@@ -9,7 +9,7 @@ inputs:
   pause:       {type: string, default: 24h, description: Pause between diagnoses of one key}
   limit:       {type: integer, default: 3, description: Diagnosis limit per key}   # дальше - ручной перезапуск
 
-data:     # общие данные этапов в базе задачи: кто их пишет и читает, говорят writes и reads этапов
+data:     # общие данные этапов в хранилище проекта: кто их пишет и читает, говорят writes и reads этапов
   alerts: {type: list, description: Fired alerts of the key}
   issue:  {type: string, description: Issue of the alert}
   count:  {type: int, description: Previous diagnoses of the key}
