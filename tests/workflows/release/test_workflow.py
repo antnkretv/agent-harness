@@ -29,6 +29,19 @@ def test_checks_wait_with_a_deadline_and_ask_for_a_fix(workflow):
     assert steps["request-fix"]["with"]["type"] == "release.checks/fix.requested"
 
 
+def test_failed_checks_wait_for_a_human_without_a_tracker(workflow):
+    steps = {step["id"]: step for step in workflow.stages["checks"]["steps"]}
+    assert {steps[name]["if"] for name in ("fix-issue", "request-fix")} == {"${{ .settings.tracker != null }}"}
+
+
+def test_every_failure_of_a_rollback_is_reported_with_its_reason(workflow):
+    steps = {step["id"]: step for step in workflow.stages["deploy"]["steps"]}
+    failing = {name for name, step in steps.items() if step.get("onFailure") == "failed"}
+    assert failing == {"check-version", "run-job", "run-command"}
+    reason = steps["rollback-failed"]["with"]["data"]["reason"]
+    assert all(f".steps.{name}.cause" in reason for name in failing)
+
+
 def test_events_of_the_outcome(workflow):
     assert workflow.emitted() == {
         "release/release.finished", "release/release.failed", "release.checks/fix.requested",

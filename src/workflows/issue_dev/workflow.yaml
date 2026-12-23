@@ -5,7 +5,7 @@ version: 1
 description: Drives a tracker issue or a text task to a merge-ready PR
 
 inputs:   # передает тот, кто запускает: человек, агент или строка triggers; умолчание проекта - workflows.issue-dev.inputs
-  issue:    {type: string, default: "", description: Tracker issue key}   # пусто - задача текстом из входа text
+  issue:    {type: string, default: "", expects: {"": {text: ".+"}}, description: Tracker issue key}   # пусто - задача текстом из входа text
   text:     {type: string, default: "", description: Task text of a run without an issue key}
   base:     {type: string, default: "", layer: project, description: Base for the task branch and PR}   # пусто - настройка base
   worktree: {type: boolean, default: false, description: Separate tree/ worktree in the task directory}
@@ -32,7 +32,7 @@ settings:
 data:     # общие данные этапов в хранилище проекта: кто их пишет и читает, говорят writes и reads этапов
   task:          {type: string, kind: task, input: text, description: Task text}   # текст поручения, при ключе - задача трекера
   issue:         {type: string, input: issue, description: Tracker issue key}
-  branch:        {type: string, description: Task branch}
+  branch:        {type: string, kind: branch, description: Task branch}
   base:          {type: string, description: Base of the task branch and of the PR}
   plan:          {type: string, file: true, description: Text of the plan or a path to it}
   feedback:      {type: string, description: Findings of the human in the last acceptance}   # разобраны или человек согласен - значения нет

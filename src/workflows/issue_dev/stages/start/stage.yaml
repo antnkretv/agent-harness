@@ -14,6 +14,9 @@ steps:
     if: ${{ .settings.tracker != null && .data.issue != null }}
     uses: tracker.get-issue
     with: {key: "${{ .data.issue }}"}
+  - id: given            # ключ без трекера задачу не дает
+    switch:
+      - {if: "${{ .steps.issue == null && .data.task == null }}", next: fail}
   - id: start            # находит ветку прошлого запуска
     uses: git.start
     with:

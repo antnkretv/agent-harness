@@ -20,10 +20,12 @@ steps:
     uses: git.mark-ready
     with: {number: "${{ .data.change }}"}
     next: end
-  - id: fix-issue        # одна задача на версию
+  - id: fix-issue        # одна задача на версию; без трекера чинит человек
+    if: ${{ .settings.tracker != null }}
     uses: tracker.find-or-create
     with: {dedupKey: "release-fix/${{ .data.version }}", create: {title: {Summary: "Fix checks of ${{ .data.branch }}", Type: Bug}, body: "Checks failed on ${{ .steps.head.output.url }}"}}
   - id: request-fix
+    if: ${{ .settings.tracker != null }}
     uses: emit
     with: {type: release.checks/fix.requested, data: {issue: "${{ .steps.fix-issue.output.issue.key }}", base: "${{ .data.branch }}", version: "${{ .data.version }}"}}
   - id: attended         # задание CI правку не ждет: после мержа правки релиз запускают снова

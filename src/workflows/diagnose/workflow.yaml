@@ -6,7 +6,7 @@ description: Diagnoses a fired alert and writes the diagnosis to a tracker issue
 inputs:
   environment: {type: string, description: Alert environment from the triggers row}
   alert:       {type: string, default: "", description: "Key alertname/<component>[/<group>]"}   # пусто - отбор алертов и задание CI на каждый
-  pause:       {type: string, default: 24h, description: Pause between diagnoses of one key}
+  pause:       {type: string, default: 24h, pattern: "^[0-9]+(s|m|h|d)$", description: Pause between diagnoses of one key}
   limit:       {type: integer, default: 3, description: Diagnosis limit per key}   # дальше - ручной перезапуск
 
 data:     # общие данные этапов в хранилище проекта: кто их пишет и читает, говорят writes и reads этапов

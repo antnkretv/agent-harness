@@ -27,6 +27,7 @@ steps:
   - id: check-version    # версия старше установки комплекта отклоняется
     uses: gate
     with: {id: release.deploy/version-installed}
+    onFailure: failed
   - id: route
     switch:
       - {if: "${{ .data.ref == null && .inputs.mode != \"rollback\" }}", next: fail}
@@ -61,5 +62,5 @@ steps:
       - {next: fail}
   - id: rollback-failed
     uses: emit
-    with: {type: release.deploy/rollback.failed, data: {environment: "${{ .inputs.environment }}", version: "${{ .data.version }}", reason: "${{ .steps.run-job.cause != null ? .steps.run-job.cause : .steps.run-command.cause }}"}}
+    with: {type: release.deploy/rollback.failed, data: {environment: "${{ .inputs.environment }}", version: "${{ .data.version }}", reason: "${{ .steps.check-version.cause != null ? .steps.check-version.cause : .steps.run-job.cause != null ? .steps.run-job.cause : .steps.run-command.cause }}"}}
     next: fail

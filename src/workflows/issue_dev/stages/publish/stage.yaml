@@ -48,6 +48,6 @@ steps:
       issue: "${{ .data.issue }}"
       link: "${{ .data.link }}"
   - id: link-issue
-    if: ${{ .data.issue != null }}
+    if: ${{ .settings.tracker != null && .data.issue != null }}
     uses: tracker.link-change
     with: {key: "${{ .data.issue }}", changeUrl: "${{ .steps.open.output.url }}"}

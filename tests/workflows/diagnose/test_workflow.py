@@ -1,5 +1,9 @@
 """Declaration of the diagnose workflow: files, the limit of diagnoses and the request for a fix."""
 
+import json
+
+from tests.conftest import SRC
+
 
 def test_files_refer_to_what_exists(workflow):
     assert not workflow.findings
@@ -7,6 +11,12 @@ def test_files_refer_to_what_exists(workflow):
     assert not workflow.unwritten()
     assert not workflow.carried()
     assert not workflow.last()
+
+
+def test_pause_is_a_duration_as_the_engine_takes_it(workflow):
+    stage = json.loads((SRC / "engine/schemas/stage.schema.json").read_text(encoding="utf-8"))
+    pauses = [owner["inputs"]["pause"]["pattern"] for owner in (workflow.data, workflow.stages["triage"])]
+    assert pauses == [stage["$defs"]["duration"]["pattern"]] * 2
 
 
 def test_alert_within_its_limit_or_pause_is_not_diagnosed(workflow):

@@ -16,7 +16,10 @@ steps:
     uses: agent
     with: {role: developer, prompt: issue-dev.ready/ready, checks: "${{ .inputs.checks }}", advice: "${{ .data.findings }}", diff: change}
     report: issue-dev.ready/ready
-    acceptance: [checks, issue-dev.ready/findings-in-pr, issue-dev.ready/accepted-advice]
+    acceptance:
+      - {gate: checks, if: "${{ .inputs.checks == \"local\" }}"}   # иначе их гонит задание CI или никто
+      - issue-dev.ready/findings-in-pr
+      - issue-dev.ready/accepted-advice
   - id: commit           # правки без нового круга ревью
     uses: git.commit
     with: {branch: "${{ .data.branch }}", issue: "${{ .data.issue }}", message: "${{ .steps.ready.output.commit }}"}

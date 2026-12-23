@@ -2,7 +2,7 @@ description: Finds the issue of the alert and checks the limit and the pause
 inputs:
   environment: {type: string, description: Environment}
   alert:       {type: string, description: Alert key}
-  pause:       {type: string, default: 24h, description: Pause between diagnoses}
+  pause:       {type: string, default: 24h, pattern: "^[0-9]+(s|m|h|d)$", description: Pause between diagnoses}
   limit:       {type: integer, default: 3, description: Diagnosis limit}
 writes:
   issue: ${{ .steps.issue.output.issue.key }}
@@ -10,7 +10,7 @@ writes:
   # Разбора еще не было - в данных задачи нет ни счетчика, ни времени.
   due: >-
     ${{ .steps.data.output.data.count == null || .steps.data.output.data.lastAt == null
-    || .steps.data.output.data.count < .inputs.limit && since(.steps.data.output.data.lastAt) >= .inputs.pause }}
+    || .steps.data.output.data.count < .inputs.limit && since(.steps.data.output.data.lastAt, .inputs.pause) }}
 steps:
   - id: issue            # одна задача на ключ, закрытую переоткрывает
     uses: tracker.find-or-create

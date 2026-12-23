@@ -34,11 +34,10 @@ steps:
     if: ${{ .inputs.review == "ci" || !.run.attended }}
     uses: git.get-review
     with: {number: "${{ .steps.prepare.output.number }}", headSha: "${{ .steps.prepare.output.headSha }}", beforeLabel: run-review}
-  - id: wait-ci          # 45 минут, 1 повтор, затем локальный круг
+  - id: wait-ci          # вердикта нет к сроку - локальный круг
     if: ${{ .inputs.review == "ci" && .run.attended }}
     uses: wait
     with: {action: git.get-review, input: {number: "${{ .steps.prepare.output.number }}", headSha: "${{ .steps.prepare.output.headSha }}", after: "${{ .steps.last-review.output.id }}"}, if: "${{ .last.output.verdict != \"\" }}", deadline: 45m}
-    retry: 1
     onFailure: round
     next: verdict
   - id: round            # каждого проверяющего ведет отдельный субагент

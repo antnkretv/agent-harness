@@ -21,7 +21,7 @@ steps:
     uses: wait
     with: {action: git.get-change, input: {number: "${{ .data.change }}"}, if: "${{ .last.output.state == \"merged\" }}", deadline: 14d}
   - id: after-merge
-    if: ${{ .data.link == "Closes" }}
+    if: ${{ .settings.tracker != null && .data.issue != null && .data.link == "Closes" }}
     uses: tracker.set-status
     with: {key: "${{ .data.issue }}", status: closed}
   - id: cleanup

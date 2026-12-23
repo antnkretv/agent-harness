@@ -132,6 +132,23 @@ def test_advice_of_the_review_reaches_the_step_that_makes_the_change_ready(workf
     assert steps(workflow, "ready")["ready"]["with"]["advice"] == "${{ .data.findings }}"
 
 
+def test_steps_of_the_tracker_need_both_the_tracker_and_the_issue(workflow):
+    used = {f"{stage}.{step['id']}": step.get("if", "") for stage, step in workflow.steps() if step.get("uses", "").startswith("tracker.")}
+    assert set(used) == {"start.issue", "publish.link-issue", "review.issue", "verify.issue", "finish.after-merge"}
+    assert all(".settings.tracker != null" in condition and "issue != null" in condition for condition in used.values())
+
+
+def test_final_gates_run_in_the_session_only_when_asked_for(workflow):
+    assert steps(workflow, "ready")["ready"]["acceptance"][0] == {"gate": "checks", "if": '${{ .inputs.checks == "local" }}'}
+
+
+def test_run_without_a_task_is_refused_before_the_first_step(project):
+    result = project.ah("workflow", "run", "issue-dev")
+    assert result.refused(2)
+    assert "--text" in result.err
+    assert project.ah("workflow", "run", "issue-dev", "--text", "Add a file").refused(3)
+
+
 def test_places_pass_only_parameters_of_the_run_and_the_subject_of_an_acceptance(workflow):
     assert workflow.carried() == {"plan-accept.subject", "change-accept.subject", "publish.accepted"}
 
