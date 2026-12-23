@@ -21,21 +21,23 @@ def eject(config: Config, kind: str, name: str) -> Path:
 
 
 def copy_of(config: Config, kind: str, source: Path, target: Path) -> Path:
-    """Copies a kit file or directory to a target that is not there yet."""
-    if target.exists():
-        raise Refusal(INVALID, msg("copy_exists", target.relative_to(config.project.root), kind))
+    """Copies a kit file or directory; files the project already has next to the copy stay, none is overwritten."""
+    files = [target / file for file in owner_files(source)] if source.is_dir() else [target]
+    taken = next((file for file in files if file.exists()), None)
+    if taken:
+        raise Refusal(INVALID, msg("copy_exists", taken.relative_to(config.project.root), kind))
     target.parent.mkdir(parents=True, exist_ok=True)
     if source.is_dir():
-        shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__"), dirs_exist_ok=True)
     else:
         shutil.copyfile(source, target)
     return target
 
 
 def ejected_owners(config: Config) -> Iterator[tuple[Owner, Owner]]:
-    """Returns owners of parts that replace a built-in one, with the original."""
+    """Returns owners of parts that replace a built-in one, with the original; pieces go with their parent."""
     for name, original in config.registry.built_in.items():
-        if config.owners[name].dir != original.dir:
+        if original.parent is None and config.owners[name].dir != original.dir:
             yield config.owners[name], original
 
 
@@ -47,8 +49,10 @@ def owner_files(*directories: Path) -> list[Path]:
 
 def _pairs(config: Config) -> Iterator[tuple[Path, Path]]:
     """Returns project copies with their kit originals."""
+    own = [owner.dir for name, owner in config.owners.items() if owner.parent and name not in config.registry.built_in]
     for copy, original in ejected_owners(config):
-        yield from ((copy.dir / file, original.dir / file) for file in owner_files(copy.dir, original.dir))
+        yield from ((copy.dir / file, original.dir / file) for file in owner_files(copy.dir, original.dir)
+                    if not any((copy.dir / file).is_relative_to(directory) for directory in own))
     for kind, (directory, _) in KINDS.items():
         for text in sorted((config.project.ah / directory).glob("*/*.md")):
             kit = built_in(config.registry, kind, f"{text.parent.name}/{text.stem}")

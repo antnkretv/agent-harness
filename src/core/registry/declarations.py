@@ -4,7 +4,7 @@ import importlib
 import json
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property, lru_cache
 from pathlib import Path
 from typing import Any
@@ -26,6 +26,8 @@ class Owner:
     kind: str
     dir: Path
     declaration: Mapping[str, Any] | Callable[[], Mapping[str, Any]]
+    parent: "Owner | None" = field(default=None, kw_only=True)
+    """Owner this one is a piece of: its shared code and texts serve the piece too."""
 
     @cached_property
     def data(self) -> Mapping[str, Any]:

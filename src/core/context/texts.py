@@ -22,6 +22,12 @@ class Part(NamedTuple):
     text: str
 
 
+def _chain(owners: Mapping[str, Owner], name: str) -> list[str]:
+    """Returns ids of an owner and of the one it is a piece of: a text missing in the piece is looked up there."""
+    parent = owners[name].parent if name in owners else None
+    return [name, parent.id] if parent else [name]
+
+
 def _owner_dirs(config: Config, name: str) -> list[Path]:
     """Returns directories of an owner, the one of the project first."""
     entry = config.entry(name)
@@ -39,8 +45,8 @@ def built_in(registry: Registry, kind: str, name: str) -> Path | None:
     owner, _, file = name.partition("/")
     release = registry.release
     owners: list[Mapping[str, Owner]] = [release.parts, release.modules, release.extensions, registry.built_in]
-    return next((path for found in owners if owner in found for directory in KINDS[kind][1]
-                 if (path := found[owner].dir / directory / f"{file}.md").is_file()), None)
+    return next((path for name in _chain(registry.built_in, owner) for found in owners if name in found
+                 for directory in KINDS[kind][1] if (path := found[name].dir / directory / f"{file}.md").is_file()), None)
 
 
 def find(config: Config, kind: str, name: str) -> list[Part]:
@@ -49,14 +55,17 @@ def find(config: Config, kind: str, name: str) -> list[Part]:
     if not _NAME.fullmatch(name):
         return []
     project_dir, own_dirs = KINDS[kind]
-    places = [config.project.ah / project_dir / owner]
-    # Расширения подменяют чужой текст файлом <каталог>/<владелец>/<имя>.md.
-    places += [entry.extension.dir / project_dir / owner for entry in config.entries]
-    places += [base / directory for base in _owner_dirs(config, owner) for directory in own_dirs]
-    main = next((path for place in places if (path := place / f"{file}.md").is_file()), None)
-    extra = places[0] / f"{file}.append.md"
-    files = [main, extra] if main and extra.is_file() else [main]
-    return [Part(path, _read(path)) for path in files if path]
+    extra: list[Path] = []
+    for place in _chain(config.owners, owner):
+        own = config.project.ah / project_dir / place
+        extra[:0] = [path for path in (own / f"{file}.append.md",) if path.is_file()]
+        # Расширения подменяют чужой текст файлом <каталог>/<владелец>/<имя>.md.
+        found = [own, *(entry.extension.dir / project_dir / place for entry in config.entries),
+                 *(base / directory for base in _owner_dirs(config, place) for directory in own_dirs)]
+        main = next((path for base in found if (path := base / f"{file}.md").is_file()), None)
+        if main:
+            return [Part(path, _read(path)) for path in (main, *extra)]
+    return []
 
 
 def _read(file: Path) -> str:

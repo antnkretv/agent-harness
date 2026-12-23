@@ -34,6 +34,14 @@ def package(extension: Extension) -> ModuleType:
     return _by_path(extension.package, extension.code / "__init__.py", extension.code)
 
 
+def _shared(owner: Owner) -> None:
+    """Imports the package an owner of a part keeps the code of its files in, so they find it by name."""
+    root = owner.parent or owner
+    name = root.id.replace("-", "_")
+    if (root.dir / name / "__init__.py").is_file():
+        _by_path(name, root.dir / name / "__init__.py", root.dir / name)
+
+
 def file(owner: Owner, path: Path) -> ModuleType:
     """Imports a Python file of an owner."""
     if not path.is_file():
@@ -45,6 +53,7 @@ def file(owner: Owner, path: Path) -> ModuleType:
     if owner.kind in ("part", "module"):
         prefix = ("modules", owner.id) if owner.kind == "module" else (owner.id,)
         return importlib.import_module(".".join((*prefix, *path.relative_to(owner.dir).with_suffix("").parts)))
+    _shared(owner)
     return _by_path(f"_ah_{owner.kind}_{owner.id}_{'_'.join(path.relative_to(owner.dir).with_suffix('').parts)}", path)
 
 
