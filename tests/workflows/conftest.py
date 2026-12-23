@@ -27,6 +27,10 @@ class Workflow:
         """Places a run may skip."""
         return {name for name, place in self.places.items() if place.get("optional")}
 
+    def names(self) -> set[str]:
+        """Inputs that name the task of a run."""
+        return {name for name, spec in self.data.get("inputs", {}).items() if spec.get("task")}
+
     def unread(self) -> set[str]:
         """Inputs of the workflow and of its stages and data that no expression reads."""
         given = {spec.get("input") for spec in self.data.get("data", {}).values()}

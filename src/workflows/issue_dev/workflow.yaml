@@ -5,7 +5,7 @@ version: 1
 description: Takes a task to a merge-ready PR
 
 inputs:   # передает тот, кто запускает: человек, агент или строка triggers; умолчание проекта - workflows.issue-dev.inputs
-  issue:    {type: string, default: "", expects: {"": {text: ".+"}}, description: Key of the tracker issue}   # пусто - задача текстом из входа text
+  issue:    {type: string, default: "", task: true, expects: {"": {text: ".+"}}, description: Key of the tracker issue}   # пусто - задача текстом из входа text
   text:     {type: string, default: "", description: Task text}
   base:     {type: string, default: "", layer: project, description: Base branch of the task}   # пусто - настройка base
   worktree: {type: boolean, default: false, description: Separate working copy}
@@ -33,7 +33,7 @@ data:     # общие данные этапов в хранилище прое�
   task:          {type: string, kind: task, input: text}   # текст поручения, при ключе - задача трекера
   issue:         {type: string, input: issue}
   branch:        {type: string, kind: branch}
-  base:          {type: string}
+  base:          {type: string, kind: base}   # от нее дифф и гейты запуска, в нее PR
   plan:          {type: string, file: true}
   feedback:      {type: string}   # разобраны или человек согласен - значения нет
   message:       {type: ChangeText}
@@ -43,6 +43,7 @@ data:     # общие данные этапов в хранилище прое�
   findings:      {type: "list[Finding]"}   # последний круг ревью; он одобрил - это советы
   approved-head: {type: string}   # голова, которую одобрил последний круг ревью
   head:          {type: string}   # голова, готовая к мержу
+  conflicts:     {type: "list[string]"}   # файлы с конфликтом базы и ветки, слияние не закончено
   link:          {type: string, input: link}   # Refs - задача остается открытой
   task-edit:     {type: "enum[human, kit]"}   # кто исправил задачу во время запуска
 
@@ -112,7 +113,14 @@ stages:
       - {if: "${{ .data.task-edit == \"kit\" }}", next: start}
 
   - id: ready            # все гейты checks по полному диффу, PR из черновика
+    maxIterations: 10    # база уходит вперед с каждым PR, который в нее влили рядом
     with: {checks: "${{ .inputs.checks }}"}
 
   - id: finish           # мерж, закрытие задачи, уборка
-    with: {merge: "${{ .inputs.merge }}"}
+    maxIterations: 10
+    with:
+      merge: "${{ .inputs.merge }}"
+      approved: "${{ .stages.review.outcome != \"success\" || .data.approved-head == .data.head }}"
+    onFailure:           # агент не влил открытый PR: голову правили после ревью - снова ревью, мерж не прошел - ready с новой базой
+      - {if: "${{ .inputs.merge == \"agent\" && .run.change != null && .stages.review.outcome == \"success\" && .data.approved-head != .data.head }}", next: review}
+      - {if: "${{ .inputs.merge == \"agent\" && .run.change != null }}", next: ready}

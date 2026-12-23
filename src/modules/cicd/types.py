@@ -147,6 +147,7 @@ class CheckJob(TypedDict):
     url: str
 
 
+# PR не в базу проекта CI может не проверять: заданий на голове нет и к концу ожидания - success и пустой jobs
 class GetChecksOut(TypedDict):
     state: Literal["success", "failure", "pending"]
     jobs: list[CheckJob]

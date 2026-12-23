@@ -70,7 +70,7 @@ class ExportedRun(TypedDict):
     issue: NotRequired[str]                            # ключ задачи
     stage: NotRequired[str]                            # место из --stage
     skip: NotRequired[list[str]]                       # пропущенные места
-    inputs: dict[str, Any]
+    inputs: dict[str, Any]                             # действующие, вместе с sources и skip; прежние - в events.jsonl
     sources: dict[str, InputsSource]
     config: dict[str, Sourced]                         # действующий конфиг без секретов
     output: NotRequired[dict[str, Any]]                # outputs workflow

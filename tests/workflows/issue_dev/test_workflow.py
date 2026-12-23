@@ -32,7 +32,11 @@ def test_files_refer_to_what_exists(workflow):
     assert not workflow.unread()
     assert not workflow.unwritten()
     assert not workflow.last()
-    assert not workflow.unnamed("task", "plan", "feedback", "findings", "advice")
+    assert not workflow.unnamed("task", "plan", "feedback", "findings", "advice", "conflicts")
+
+
+def test_inputs_that_name_the_task(workflow):
+    assert workflow.names() == {"issue"}
 
 
 def test_stages_in_the_order_of_the_work(workflow):
@@ -117,14 +121,43 @@ def test_review_on_its_own_finds_the_issue_and_reads_it(workflow):
     assert set(workflow.stages["review"]["reads"].values()) == {"optional"}
 
 
+APPROVED = '.stages.review.outcome != "success" || .data.approved-head == .data.head'
+
+
 def test_agent_merges_only_the_head_the_review_approved(workflow):
     assert (workflow.writers("head"), workflow.writers("approved-head")) == ({"ready"}, {"review"})
     assert workflow.stages["review"]["writes"]["approved-head"] == (
         '${{ .steps.verdict.outcome == "success" ? .steps.prepare.output.headSha : null }}')
-    ways = steps(workflow, "finish")["merge"]["switch"]
-    assert ways == [{"if": (
-        '${{ .inputs.merge == "agent" && (.data.approved-head == null || .data.approved-head == .data.head) }}'), "next": "merge-agent"},
-                    {"next": "merge-human"}]
+    assert workflow.places["finish"]["with"]["approved"] == f"${{{{ {APPROVED} }}}}"
+    order = [step["id"] for step in workflow.stages["finish"]["steps"]]
+    assert order.index("approval") < order.index("merge-agent")
+    assert steps(workflow, "finish")["approval"]["switch"] == [
+        {"if": '${{ .inputs.merge == "agent" && !.inputs.approved }}', "next": "fail"}]
+    assert steps(workflow, "finish")["merge-agent"]["with"]["headSha"] == "${{ .data.head }}"
+
+
+# Условие шага, а не переход до него: новое значение merge действует и на запуск, который уже ждет.
+def test_merge_is_chosen_by_the_step_itself(workflow):
+    finish = steps(workflow, "finish")
+    assert {name: finish[name]["if"] for name in ("merge-human", "merge-agent")} == {
+        "merge-human": '${{ .inputs.merge == "human" }}', "merge-agent": '${{ .inputs.merge == "agent" }}'}
+    assert finish["merged"]["switch"][0]["next"] == "merge-human"
+
+
+def test_agent_that_could_not_merge_goes_on_without_a_human(workflow):
+    again, conflict = workflow.places["finish"]["onFailure"]
+    assert (again["next"], conflict["next"]) == ("review", "ready")
+    assert all('.inputs.merge == "agent" && .run.change != null' in way["if"] for way in (again, conflict))
+    finish = steps(workflow, "finish")
+    assert (finish["merge-agent"]["onFailure"], finish["sync-base"]["next"]) == ("sync-base", "fail")
+    assert (workflow.writers("conflicts"), workflow.readers("conflicts")) == ({"finish"}, {"ready": "optional"})
+    assert steps(workflow, "ready")["ready"]["with"]["conflicts"] == "${{ .data.conflicts }}"
+
+
+def test_base_of_the_run_is_the_base_of_its_change(workflow):
+    assert workflow.data["data"]["base"]["kind"] == "base"
+    assert {steps(workflow, stage)[name]["with"]["base"] for stage, name in (
+        ("implement", "sync-base"), ("publish", "squash"), ("publish", "open"), ("finish", "sync-base"))} == {"${{ .data.base }}"}
 
 
 def test_advice_of_the_review_reaches_the_step_that_makes_the_change_ready(workflow):
@@ -146,6 +179,13 @@ def test_run_without_final_gates_does_not_wait_for_the_job_of_the_project(workfl
     assert steps(workflow, "ready")["ci"]["if"] == '${{ .settings.cicd != null && .inputs.checks != "none" }}'
 
 
+def test_run_of_a_child_takes_flags_of_its_own(project):
+    result = project.ah("workflow", "run", "issue-dev", "--issue", "2", "--base", "feat/1", "--merge", "agent", "--skip", "accept", "--worktree")
+    assert result.refused(3), result.err
+    result = project.ah("workflow", "run", "issue-dev", "--issue", "2", "--base", "--worktree")
+    assert result.refused(2) and "--base" in result.err
+
+
 def test_run_without_a_task_is_refused_before_the_first_step(project):
     result = project.ah("workflow", "run", "issue-dev")
     assert result.refused(2)
@@ -154,7 +194,8 @@ def test_run_without_a_task_is_refused_before_the_first_step(project):
 
 
 def test_places_pass_only_parameters_of_the_run_and_the_subject_of_an_acceptance(workflow):
-    assert workflow.carried() == {"plan-accept.subject", "change-accept.subject", "publish.accepted"}
+    assert workflow.carried() == {
+        "plan-accept.subject", "change-accept.subject", "publish.accepted", "finish.approved"}
 
 
 # Код 3 - входы и данные приняты, отказывает уже исполнитель этапов.

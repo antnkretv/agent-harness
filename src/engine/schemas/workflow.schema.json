@@ -103,6 +103,7 @@
             "enum": [
               "task",
               "branch",
+              "base",
               "failure"
             ],
             "description": "Meaning of the value for the engine"
@@ -170,6 +171,10 @@
             "expects": {
               "$ref": "#/$defs/expects",
               "description": "Patterns for other inputs by value"
+            },
+            "task": {
+              "const": true,
+              "description": "The input names the task"
             }
           }
         }

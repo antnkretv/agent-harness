@@ -13,6 +13,10 @@ def test_files_refer_to_what_exists(workflow):
     assert not workflow.last()
 
 
+def test_inputs_that_name_the_task(workflow):
+    assert workflow.names() == {"environment", "alert"}
+
+
 def test_pause_is_a_duration_as_the_engine_takes_it(workflow):
     stage = json.loads((SRC / "engine/schemas/stage.schema.json").read_text(encoding="utf-8"))
     pauses = [owner["inputs"]["pause"]["pattern"] for owner in (workflow.data, workflow.stages["triage"])]

@@ -4,9 +4,9 @@ version: 1
 description: Answers a mention in a comment
 
 inputs:   # дает событие упоминания
-  change:  {type: integer, default: 0, description: PR with the mention}
-  issue:   {type: string, default: "", description: Issue with the mention}
-  comment: {type: string, description: Comment with the mention}
+  change:  {type: integer, default: 0, task: true, description: PR with the mention}
+  issue:   {type: string, default: "", task: true, description: Issue with the mention}
+  comment: {type: string, task: true, description: Comment with the mention}
 
 data:     # общие данные этапов в хранилище проекта
   answer: {type: map}

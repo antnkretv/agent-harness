@@ -24,7 +24,7 @@ class StartIn(TypedDict):
     type: NotRequired[CommitType]     # тип работы, из него flow ветки по type-flows; сильнее issueType
     issueType: NotRequired[str]       # тип задачи трекера; тип коммита по настройке issueTypes, иначе chore  # вывод
     summary: str                      # заголовок задачи или текст задачи без трекера, из него slug
-    base: str                         # база ветки задачи; пусто - настройка base
+    base: str                         # база ветки задачи; пусто - настройка base; нет на origin - пушится, в нее откроют PR
     worktree: bool                    # отдельная рабочая копия tree/
 
 
@@ -115,6 +115,7 @@ class CommitOut(TypedDict):
     files: list[str]                  # файлы коммита
 
 
+# sync-base и push сначала вливают коммиты этой же ветки с origin: в нее могли влить PR дочернего запуска
 class SyncBaseIn(TypedDict):
     branch: str
     base: str
@@ -122,10 +123,10 @@ class SyncBaseIn(TypedDict):
 
 class SyncBaseOut(TypedDict):
     head: str                         # голова после синхронизации
-    conflicts: list[str]              # файлы с конфликтом
+    conflicts: list[str]              # файлы с конфликтом, слияние заканчивает следующий git.commit
 
 
-# push: force в базу и ветку выпуска запрещен
+# push: force запрещен; коммиты origin с веткой не сливаются - error
 class PushIn(TypedDict):
     branch: str
 
@@ -144,6 +145,7 @@ class HeadOut(TypedDict):
 
 # squash схлопывает все коммиты ветки от базы; error: база или ветка выпуска, у ветки уже есть PR
 # push - с lease на голову origin, которую последней запушил комплект; чужой push в ветку - error
+# Коммиты ветки держит другая ветка, или в ветку на origin влили PR - история остается, выход - голова ветки
 class SquashIn(TypedDict):
     branch: str
     issue: NotRequired[str]           # ключ задачи в заголовке, как у CommitIn
@@ -197,13 +199,14 @@ class TakeOut(TypedDict):
     taskDir: str
 
 
+# cleanup возвращает основной клон на базу, только если он стоит на удаляемой ветке; чужие рабочие копии не трогает
 class CleanupIn(TypedDict):
     merged: list[str]                 # ветки, влитые по данным хостинга
 
 
 class CleanupOut(TypedDict):
     removed: list[str]
-    kept: list[str]                   # голова не сохранена в базе
+    kept: list[str]                   # голова не сохранена в базе PR
 
 
 # --- git-хостинг ---
@@ -276,6 +279,8 @@ class CloseChangeIn(TypedDict):
     slots: Slots                      # слоты шаблона close-change
 
 
+# merge вливает в базу PR, она бывает и не базой проекта. failure: конфликт, база ушла вперед, голова уже другая;
+# error: нет прав или одобрения, которое требует защита ветки
 class MergeIn(TypedDict):
     number: int
     headSha: str                      # ожидаемая голова

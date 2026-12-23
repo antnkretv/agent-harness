@@ -1,25 +1,27 @@
 inputs:
   checks: {type: string, default: local, enum: [local, ci, none]}
 reads:
-  change:   required
-  branch:   required
-  issue:    optional
-  findings: optional     # круг одобрил PR, поэтому это советы
+  change:    required
+  branch:    required
+  issue:     optional
+  findings:  optional    # круг одобрил PR, поэтому это советы
+  conflicts: optional
 writes:
-  head: ${{ .steps.push.output.head }}
+  head:      ${{ .steps.push.output.head }}
+  conflicts: null        # разобраны
 gates:
   findings-in-pr:  {run: gates/findings_in_pr.py, format: sarif}   # находки вне задачи - по настройке findings, фраз отсрочки в PR нет
   accepted-advice: {run: gates/accepted_advice.py, format: sarif}   # принятые советы ревью закрыты в PR
 steps:
   - id: ready            # итоговый шаг: checks - все включенные гейты
     uses: agent
-    with: {role: developer, prompt: issue-dev.ready/ready, checks: "${{ .inputs.checks }}", advice: "${{ .data.findings }}", diff: change}
+    with: {role: developer, prompt: issue-dev.ready/ready, checks: "${{ .inputs.checks }}", advice: "${{ .data.findings }}", conflicts: "${{ .data.conflicts }}", diff: change}
     report: issue-dev.ready/ready
     acceptance:
       - {gate: checks, if: "${{ .inputs.checks == \"local\" }}"}   # иначе их гонит задание CI или никто
       - issue-dev.ready/findings-in-pr
       - issue-dev.ready/accepted-advice
-  - id: commit           # правки без нового круга ревью
+  - id: commit
     uses: git.commit
     with: {branch: "${{ .data.branch }}", issue: "${{ .data.issue }}", message: "${{ .steps.ready.output.commit }}"}
   - id: push

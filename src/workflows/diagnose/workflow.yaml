@@ -4,8 +4,8 @@ version: 1
 description: Finds the cause of a fired alert
 
 inputs:
-  environment: {type: string, description: Environment of the alert}
-  alert:       {type: string, default: "", description: Key of the alert}   # пусто - отбор алертов и задание CI на каждый
+  environment: {type: string, task: true, description: Environment of the alert}
+  alert:       {type: string, default: "", task: true, description: Key of the alert}   # пусто - отбор алертов и задание CI на каждый
   pause:       {type: string, default: 24h, pattern: "^[0-9]+(s|m|h|d)$", description: Pause between diagnoses of one key}
   limit:       {type: integer, default: 3, description: Diagnosis limit per key}   # дальше - ручной перезапуск
 

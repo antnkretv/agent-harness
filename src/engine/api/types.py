@@ -158,7 +158,7 @@ class StepContext(TypedDict):
     mode: RoleMode                        # режим роли
     inputs: dict[str, Any]                # входы этапа
     data: dict[str, Any]                  # данные из reads этапа по имени; значения нет - null
-    base: str                             # базовая ветка
+    base: str                             # база запуска: данные с kind: base, без них - настройка base
     branch: str                           # ветка запуска
     workdir: str                          # рабочая копия запуска, в ней стоит его ветка: основной клон или tree/
     session: NotRequired[str]             # сессия агента, привязанная к запуску
@@ -276,7 +276,7 @@ class ExportedText(TextRef):
 
 # message - сообщение человека со скиллом запуска, session - такое же сообщение не от человека, shell - аргумент
 # ah workflow run, caller - код, который начал запуск, config - умолчание конфига.
-# Флаг задан по-разному - действует первый из message, shell, session, config; одно значение - источник тоже первый из них.
+# Аргумент сильнее сообщения, оба сильнее умолчания. Аргумент повторил значение сообщения - источником остается сообщение.
 InputsSource = Literal["message", "session", "shell", "caller", "config"]  # вывод: значения
 """Source of an input parameter."""
 
@@ -296,7 +296,7 @@ class RunStarted(TypedDict):
     version: int                        # version из workflow.yaml
     stage: NotRequired[str]             # место из --stage, запуск исполняет только его
     skip: NotRequired[list[str]]        # пропущенные места: флаг --skip и конфиг
-    inputs: dict[str, Any]              # входные параметры
+    inputs: dict[str, Any]              # входные параметры, с которыми запуск начат
     sources: dict[str, InputsSource]    # источник каждого параметра, а с флагами --stage и --skip - еще stage и skip
     # Значения, с которых начинает запуск: поле input данных. У запуска одного места - еще флаги, а без флагов данных -
     # данные прошлого запуска этого workflow в том же хранилище.
@@ -310,9 +310,23 @@ class SessionBound(TypedDict):
     session: str  # идентификатор сессии агента
 
 
+class InputChange(TypedDict):
+    """New value of a flag of a run that goes on."""
+
+    value: Any             # новое значение
+    was: Any               # прежнее
+    source: InputsSource   # кто назвал новое
+
+
+# Действующие флаги запуска - из engine/run.started и всех изменений после него.
 class RunResumed(TypedDict):
     by: Literal["run", "next", "report", "resume"]  # вызов, который продолжил запуск
     kit: str                                        # версия комплекта: ее могли обновить посреди запуска
+    inputs: NotRequired[dict[str, InputChange]]     # изменившиеся входы и skip; изменений нет - поля нет
+    # Данные с input: вход изменился, а этапы их еще не писали. Поля - как у StageFinished.
+    data: NotRequired[dict[str, Any]]
+    versions: NotRequired[dict[str, int]]
+    files: NotRequired[dict[str, TextRef]]
 
 
 class RunBlocked(TypedDict):

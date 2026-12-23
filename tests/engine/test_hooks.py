@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from tests.engine.conftest import begun
+from tests.engine.conftest import agent, begun
 
 
 # agents.fake отдает общую форму без изменений.
@@ -171,22 +171,56 @@ def run_skill(flow, flags, human):
     (True, (), "asked", "message"),
     (False, (), "asked", "session"),
     (True, ("--note", "asked"), "asked", "message"),
-    (True, ("--note", "changed"), "asked", "message"),
+    (True, ("--note", "changed"), "changed", "shell"),
     (False, ("--note", "changed"), "changed", "shell"),
 ])
-def test_run_takes_the_flags_of_a_message_and_a_human_value_wins(flow, human, args, note, source):
+def test_argument_is_stronger_than_a_message_whoever_sent_it(flow, human, args, note, source):
     assert run_skill(flow, "--note asked", human) in (None, {"decision": "allow"})
     assert flow.ah("workflow", "run", "t-flow", *args).code == 0
     data = flow.data("engine/run.started")[0]
     assert (data["inputs"]["note"], data["sources"]["note"]) == (note, source)
 
 
-def test_message_of_another_session_does_not_change_what_a_human_said(flow):
+def test_last_message_gives_the_flags(flow):
     run_skill(flow, "--note asked", True)
     run_skill(flow, "--note changed", False)
     assert flow.ah("workflow", "run", "t-flow").code == 0
     data = flow.data("engine/run.started")[0]
-    assert (data["inputs"]["note"], data["sources"]["note"]) == ("asked", "message")
+    assert (data["inputs"]["note"], data["sources"]["note"]) == ("changed", "session")
+
+
+def test_flags_of_a_message_go_to_one_run(flow):
+    run_skill(flow, "--note asked", True)
+    for _ in range(2):
+        assert flow.ah("workflow", "run", "t-flow").code == 0
+        assert flow.ah("workflow", "cancel").code == 0
+    assert [(data["inputs"]["note"], data["sources"]["note"]) for data in flow.data("engine/run.started")] == [
+        ("asked", "message"), ("", "config")]
+
+
+@pytest.fixture
+def parent(flow):
+    """Project whose session s1 leads a run of t-flow while t-child may be started next to it."""
+    flow.workflow("t-child", {"main": [agent("t-child.main/work")]})
+    bound(flow)
+    return flow
+
+
+def test_session_that_leads_a_run_does_not_take_the_run_it_starts_for_another(parent):
+    child = begun(parent.ah("workflow", "run", "t-child"))
+    hook(parent, LS, "s1")
+    assert parent.data("engine/session.bound") == [{"session": "s1"}]
+    assert hook(parent, {"event": "stop"}, "s1")["decision"] == "continue"
+    hook(parent, LS, "s2")
+    assert [(event["run"] == child, event["data"]) for event in parent.events("engine/session.bound")] == [
+        (False, {"session": "s1"}), (True, {"session": "s2"})]
+
+
+def test_message_with_the_skill_moves_its_session_to_the_run_it_starts(parent):
+    hook(parent, {"event": "prompt.submit", "prompt": "/ah-t-child", "human": True}, "s1")
+    child = begun(parent.ah("workflow", "run", "t-child"))
+    hook(parent, LS, "s1")
+    assert parent.events("engine/session.bound")[-1]["run"] == child
 
 
 @pytest.mark.parametrize("human", [True, False])

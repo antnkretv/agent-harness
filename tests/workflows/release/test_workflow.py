@@ -11,6 +11,10 @@ def test_files_refer_to_what_exists(workflow):
     assert not workflow.last()
 
 
+def test_inputs_that_name_the_task(workflow):
+    assert workflow.names() == {"version", "kind", "rc"}
+
+
 def test_failure_of_a_stage_is_reported_and_fails_the_run(workflow):
     after_cut = ["checks", "merge", "deploy", "back-merge"]
     assert {workflow.places[name]["onFailure"] for name in after_cut} == {"failed"}
