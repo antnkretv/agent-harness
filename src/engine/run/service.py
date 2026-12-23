@@ -179,18 +179,16 @@ class Service:
         return {"data": started, "texts": {path: file.read_text(encoding="utf-8") for path, file in files(workflow, owners).items()},
                 "files": contents(data.declared(config, workflow), launch.data, config.project.workdir)}
 
-    # Запуск этой ветки ближе: у другой ветки другая задача.
+    # У другой ветки другая задача.
     def _last(self, workflow: Owner, branch: str) -> Mapping[str, Any]:
-        """Returns the data of the last run of a workflow."""
-        latest: Mapping[str, Any] = {}
+        """Returns the data of the last run of a workflow in a branch."""
         for event in reversed(self.journal.started()):
             if event.get("workflow") != workflow.id:
                 continue
             run = Run(event["run"], self.journal.whole(event["run"]))
             if run.data and run.branch == branch:
                 return run.data
-            latest = latest or run.data
-        return latest
+        return {}
 
 
 # Шаг называют вместе с местом: одно имя бывает у шагов разных мест.

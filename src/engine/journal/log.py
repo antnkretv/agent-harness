@@ -27,6 +27,7 @@ ENDED = ("engine/run.finished", "engine/run.failed", "engine/run.cancelled")
 Warn = Callable[[str], None]
 
 _GIVEN = "data:"
+_BASE = "baseline:"
 _STAGE_EDGES = {"engine/stage.started", "engine/stage.finished", "engine/stage.failed", "engine/stage.restarted", *ENDED}
 _LABELS = ("type", "workflow", "stage", "step", "branch", "issue")
 
@@ -91,6 +92,9 @@ class Journal:
         if any(draft.type in _STAGE_EDGES for draft in drafts):
             for name in group.values(space := f"{_GIVEN}{common['run']}"):
                 group.remove(space, name)
+        if any(draft.type in ENDED for draft in drafts):
+            for name in group.values(space := f"{_BASE}{common['run']}"):
+                group.remove(space, name)
         return [self._add(group, common, draft) for draft in drafts]
 
     def records(self, run: str) -> list[Record]:
@@ -129,6 +133,17 @@ class Journal:
         """Keeps a value for the data of a stage until its end."""
         with self.writing() as group:
             group.put(f"{_GIVEN}{run}", name, mask_json(json_value(value), self._secrets))
+
+    # Находки гейта на базе: коммит базы один, поэтому второй прогон дал бы то же.
+    def on_base(self, run: str, key: str) -> list[list[str]] | None:
+        """Returns what a gate has found on the base branch."""
+        with self.reading() as group:
+            return group.values(f"{_BASE}{run}").get(key) if group else None
+
+    def keep_base(self, run: str, key: str, found: list[list[str]]) -> None:
+        """Keeps what a gate has found on the base branch until the end of the run."""
+        with self.writing() as group:
+            group.put(f"{_BASE}{run}", key, found)
 
     def text(self, ref: TextRef) -> str | None:
         """Returns the full text of a reference."""

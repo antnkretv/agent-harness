@@ -1,6 +1,8 @@
 """Gates of the acceptance of a step and of the steps that run gates."""
 
 import copy
+import hashlib
+import json
 import os
 import re
 import tempfile
@@ -42,7 +44,7 @@ def judged(live: Live, wanted: Mapping[str, Mapping[str, Any]], base: str, conte
         [result] = gates.run(live.config, [name], base=base, context=given)
         entry = checks.get(name)
         if result["status"] == "failure" and isinstance(entry, dict) and entry.get("baseline"):
-            result = _compared(live.config, name, result["findings"], base, given)
+            result = _compared(live, name, result["findings"], base, given)
         found.append(result)
     return found
 
@@ -90,11 +92,37 @@ def agent_of(config: Config, name: str | None) -> Extension | None:
     return known[0] if len(known) == 1 else None
 
 
-# files - измененные файлы задачи, которые есть и в базе: сама база от себя ничем не отличается.
-def _compared(config: Config, gate: str, findings: Sequence[Finding], base: str, context: Mapping[str, Any]) -> GateResult:
-    """Runs a gate on the base branch and marks the findings it has there too."""
-    workdir, here = config.project.workdir, Path.cwd()
+# Гейт на базе идет раз за запуск: коммит базы тот же, и ответ был бы тем же.
+def _compared(live: Live, gate: str, findings: Sequence[Finding], base: str, context: Mapping[str, Any]) -> GateResult:
+    """Marks the findings of a gate that the base branch has too."""
+    workdir = live.config.project.workdir
     point = git.branch_point(workdir, base)
+    files = git.changed(workdir, point)
+    found = gates.find(live.config, gate)
+    assert found
+    # Вызывающего и файлы получает только гейт на Python: итог команды от них не зависит.
+    asked = [files, {name: value for name, value in context.items() if name != "attempt"}] if found.is_python else \
+        [command for command, _ in gates.commands(live.config, found)]
+    key = hashlib.sha256(json.dumps([gate, point, found.entry, found.spec, asked], sort_keys=True, default=str).encode()).hexdigest()
+    old = live.journal.on_base(live.run.id, key)
+    if old is None:
+        result = _on_base(live.config, gate, point, files, context)
+        if isinstance(result, dict):
+            return result
+        live.journal.keep_base(live.run.id, key, old := result)
+    marked: list[Finding] = []
+    for finding in findings:
+        known = (same := _key(finding, workdir)) in old
+        if known:
+            old.remove(same)
+        marked.append({**finding, "baselineState": "unchanged" if known else "new"})
+    return {"gate": gate, "status": "failure", "findings": marked}
+
+
+# changed - измененные файлы задачи; гейту идут те, что есть и в базе: сама база от себя ничем не отличается.
+def _on_base(config: Config, gate: str, point: str, changed: Sequence[str], context: Mapping[str, Any]) -> GateResult | list[list[str]]:
+    """Runs a gate on the base branch and returns what its findings are known by, or its error."""
+    workdir, here = config.project.workdir, Path.cwd()
     with tempfile.TemporaryDirectory(prefix="ah-") as directory:
         tree = Path(directory).resolve() / "tree"
         if git.git(workdir, "worktree", "add", "--detach", str(tree), point) is None:
@@ -103,26 +131,18 @@ def _compared(config: Config, gate: str, findings: Sequence[Finding], base: str,
         there.project = replace(config.project, workdir=tree)
         try:
             os.chdir(tree)   # гейт проекта берет рабочую копию из текущего каталога
-            files = [path for path in git.changed(workdir, point) if (tree / path).is_file()]
+            files = [path for path in changed if (tree / path).is_file()]
             [result] = gates.run(there, [gate], files=files, base=point, context=context)
         finally:
             os.chdir(here)
             git.git(workdir, "worktree", "remove", "--force", str(tree))
     if result["status"] == "error":
         return result
-    old = [_key(finding, tree) for finding in result["findings"]] if result["status"] == "failure" else []
-    marked: list[Finding] = []
-    for finding in findings:
-        key = _key(finding, workdir)
-        known = key in old
-        if known:
-            old.remove(key)
-        marked.append({**finding, "baselineState": "unchanged" if known else "new"})
-    return {"gate": gate, "status": "failure", "findings": marked}
+    return [_key(finding, tree) for finding in result["findings"]] if result["status"] == "failure" else []
 
 
 # Строка файла сдвигается от правок выше, а время в выводе разное при каждом прогоне: в сравнении их нет.
-def _key(finding: Finding, directory: Path) -> tuple[str, str, str]:
+def _key(finding: Finding, directory: Path) -> list[str]:
     """Returns what a finding is known by on another branch."""
     files = [place.get("physicalLocation", {}).get("artifactLocation", {}).get("uri", "") for place in finding.get("locations", [])]
-    return finding["ruleId"], re.sub(r"\d+\.\d+", "0", finding["message"]["text"].replace(str(directory), "")), " ".join(files)
+    return [finding["ruleId"], re.sub(r"\d+\.\d+", "0", finding["message"]["text"].replace(str(directory), "")), " ".join(files)]
