@@ -37,9 +37,9 @@
 
 ## Phase 6: US5 - хуки (P2)
 
-- [ ] T017 (M) Состояние машины в `src/engine/journal/machine.py` [FR-051]
-- [ ] T018 (L) Правила в `src/engine/hooks/`, диспетчер и `src/engine/api/hooks.py` [FR-050]
-- [ ] T019 (S) Команда `src/modules/agents/commands/hook.py` [FR-050]
+- [X] T017 (M) Состояние машины в `src/engine/journal/machine.py` [FR-051]
+- [X] T018 (L) Правила в `src/engine/hooks/`, диспетчер и `src/engine/api/hooks.py` [FR-050]
+- [X] T019 (S) Команда `src/modules/agents/commands/hook.py` [FR-050]
 
 ## Phase 7: Завершение
 

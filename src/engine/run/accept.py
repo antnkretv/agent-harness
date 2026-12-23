@@ -87,7 +87,7 @@ def receive(live: Live, report: Mapping[str, Any]) -> None:
 
 
 def reject(live: Live, gate: str, message: str, report: Mapping[str, Any], before: Sequence[Draft] = ()) -> None:
-    """Writes a rejected report; a finding that comes again without a change blocks the run."""
+    """Writes a rejected report and blocks the run when its finding comes again without a change."""
     visit, step = live.run.visit, live.run.step
     assert visit and step
     live.rejected = True
@@ -124,7 +124,7 @@ def entries(scope: Scope, visit: Visit, step: str) -> Iterator[tuple[str, dict[s
 
 def _judge(live: Live, visit: Visit, step: StepRun, report: Mapping[str, Any],
            requirements: Sequence[Requirement]) -> tuple[list[Draft], list[GateResult]]:
-    """Runs the gates of the acceptance; the ones that do not run come as events."""
+    """Runs the gates of the acceptance and returns events of the ones that do not run."""
     place, name = visit.place, step.step
     whole = step.input.get("diff") == "change"
     base = step.input.get("base") or live.scope.base

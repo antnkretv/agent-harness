@@ -200,7 +200,7 @@ def render(value: Any, roots: Roots, functions: Functions) -> Any:
 
 
 def holds(condition: str | None, roots: Roots, functions: Functions) -> bool:
-    """Tells whether a condition is true; no condition always is."""
+    """Tells whether a condition is true or absent."""
     return condition is None or bool(render(condition, roots, functions))
 
 

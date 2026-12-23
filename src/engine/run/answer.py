@@ -2,6 +2,7 @@
 
 from core.lib.refusal import NOT_CLEAN, UNAVAILABLE
 
+from ..journal.machine import CORRELATION
 from ..messages import msg
 from .live import Live
 
@@ -9,7 +10,7 @@ from .live import Live
 # Первая строка run, resume, skip и cancel: по ней хук узнает запуск.
 def name(run: str) -> None:
     """Prints the id of a run."""
-    print(f"Correlation ID: {run}", flush=True)
+    print(f"{CORRELATION}{run}", flush=True)
 
 
 # failed - запуск остановила ошибка этого вызова, а не прежнего.

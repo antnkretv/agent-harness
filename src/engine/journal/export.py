@@ -155,7 +155,7 @@ def _about(recorded: Recorded, records: Sequence[Record], files: dict[str, str])
         "system": first["system"], "performers": _performers(events), "sessions": list(run.sessions),
         "inputs": run.inputs, "sources": run.sources, "config": first["config"], "data": data, "requirements": requirements,
         "artifacts": _artifacts(events), "commands": _commands(events),
-        "replies": [{"time": event["time"], "stage": event["stage"], "reply": cast(HumanReply, event["data"])}
+        "replies": [Reply(time=event["time"], stage=event["stage"], reply=cast(HumanReply, event["data"]))
                     for event in events if event["type"] == "engine/human.reply"]}
     if run.ended:
         about["finished"] = next(event["time"] for event in reversed(events) if event["type"] in ENDED)

@@ -24,7 +24,7 @@ from . import select
 from .accept import headless
 from .ahead import check_steps
 from .copy import branch_of, enter
-from .launch import check, check_code
+from .launch import check, check_code, check_release
 from .live import Live, Warn, contents, opened
 from .lock import forget, held
 from .returns import Change, restarted
@@ -45,13 +45,13 @@ class Call(NamedTuple):
     agent: str | None = None
     stage: str | None = None
     skip: Sequence[str] | None = None      # None - вызов skip не назвал
-    other: Mapping[str, object] = {}       # флаги сообщения о задаче, которую вызов не назвал
 
 
 class Service:
     """Runs of the project of the current directory."""
 
     def __init__(self, config: Config, warn: Warn) -> None:
+        check_release()
         self.config = config
         self.journal = of_project(config, warn)
         self._warn = warn
@@ -90,11 +90,12 @@ class Service:
             self._warn(msg("branch_taken", branch, taken.id))
         return id_, True
 
-    def lead(self, run: str, act: Callable[[Live], object], *, move: bool = True) -> Live:
+    def lead(self, run: str, act: Callable[[Live], object], *, move: bool = True, wait: float | None = None) -> Live:
         """Does something with a run and goes on with it while it may."""
         result: Result | None = None
+        limit = self.config.values.at(("engine", "limits", "lockWait")) if wait is None else wait
         while True:
-            with held(self.config.project, run, self.config.values.at(("engine", "limits", "lockWait"))):
+            with held(self.config.project, run, limit):
                 live = self._open(run, move)
                 if result is not None:
                     settle(live, result)
@@ -160,7 +161,7 @@ class Service:
         """Checks a new run and returns the data of its first event with its texts."""
         config = self.config
         last = self._last(workflow, branch) if call.stage else {}
-        launch = check(config, workflow, {**call.other, **call.flags}, stage=call.stage, skip=call.skip or (), last=last)
+        launch = check(config, workflow, call.flags, stage=call.stage, skip=call.skip or (), last=last)
         check_code(config, workflow, launch.skip, call.stage)
         check_steps(config, workflow, launch, stage=call.stage, attended=call.attended, source=call.source)
         changes = section(config.values.tree, workflow.id).get("stages", {})

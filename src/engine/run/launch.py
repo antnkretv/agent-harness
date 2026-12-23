@@ -7,7 +7,8 @@ from core.checks.shared import required_modules
 from core.config.effective import Config
 from core.gates import gates
 from core.lib.refusal import INVALID, UNAVAILABLE, Refusal
-from core.registry.declarations import Owner, running
+from core.registry import calls, code
+from core.registry.declarations import Extension, Owner, running
 from core.registry.typecheck import problem
 
 from ..definition import data
@@ -47,7 +48,7 @@ class _Place(NamedTuple):
 def check(config: Config, workflow: Owner, inputs: Mapping[str, object], *, stage: str | None = None, skip: Sequence[str] = (),
           done: Collection[str] = (), last: Mapping[str, Any] | None = None) -> Launch:
     """Refuses a run that lacks something, with the first reason, or returns its values."""
-    _check_release()
+    check_release()
     found = list(stages(config, workflow))
     skipped = {item["id"] for name in skip for item in _named(found, name)}
     wrong = [*required_modules(config), *problems(config, workflow, [name for name in skipped if name not in done])]
@@ -82,13 +83,15 @@ def check_code(config: Config, workflow: Owner, skip: Collection[str], stage: st
                 changes.get("stages", {}).get(name, {}).get("enabled") is False:
             continue
         for step in steps(owner.data, changes, name):
+            if action := _without_code(config, step):
+                raise Refusal(UNAVAILABLE, msg("action_no_code", running().dir.name, action))
             for entry in step.get("acceptance", []):
                 gate = gates.find(config, entry if isinstance(entry, str) else entry["gate"])
                 if gate and gate.is_python and gate.owner and not (gate.owner.dir / gate.spec["run"]).is_file():
                     raise Refusal(UNAVAILABLE, msg("gate_no_code", running().dir.name, gate.id))
 
 
-def _check_release() -> None:
+def check_release() -> None:
     """Refuses a release whose own declarations are unusable."""
     for name in ("events", "hooks"):
         running().declaration(f"engine/{name}.json", f"module#/$defs/{name}")
@@ -173,3 +176,19 @@ def _skip_problems(found: _Places, names: Sequence[str]) -> Iterator[str]:
         if not named:
             yield msg("place_none", "--skip", name, ", ".join(place["id"] for place, _ in found))
         yield from (msg("place_required", f"--skip {name}", place["id"]) for place in named if not place.get("optional"))
+
+
+# Код чужого расширения - отдельная программа, его сверяет только вызов.
+def _without_code(config: Config, step: Mapping[str, Any]) -> str | None:
+    """Returns the action of a step whose code the release does not have."""
+    uses = step.get("uses", "")
+    name = step.get("with", {}).get("action", "") if uses == "wait" else uses
+    module = running().modules.get(name.partition(".")[0])
+    action = name.partition(".")[2]
+    if module is None or action not in module.actions:
+        return None
+    if module.actions[action]["by"] == "module":
+        return None if (module.code / "actions" / f"{action.replace('-', '_')}.py").is_file() else name
+    owner = calls.provider(config, module, action)
+    known = not isinstance(owner, Extension) or owner.custom or hasattr(code.package(owner), action.replace("-", "_"))
+    return None if known else name

@@ -47,7 +47,7 @@ def _scope(live: Live, run: Run) -> Scope:
 
 # Шаг, который шел несколько раз, берут в последний раз. Переход назад сбрасывает шаг, к которому вернулись, и все после него.
 def _passed(visit: Visit, order: Sequence[str]) -> dict[str, tuple[int, StepRun | None]]:
-    """Returns the steps the run has passed with the number of steps before each; a step without a visit was left out."""
+    """Returns the steps the run has passed, each with the number of steps before it and without a visit when left out."""
     found: dict[str, tuple[int, StepRun | None]] = {}
     place = 0
     for number, run in enumerate(visit.steps):

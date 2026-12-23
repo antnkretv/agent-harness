@@ -4,17 +4,9 @@ from core.cli.output import warn
 from core.cli.usage import Invocation
 from core.config import current
 
-from ..run import answer
-from ..run.live import Live
-from ..run.service import Service, skip
+from ..run.human import obey
+from ..run.service import Service
 
 
 def run(invocation: Invocation) -> int:
-    service = Service(current.valid(), warn)
-    target, reason = invocation.text("stage") or "", invocation.text("reason") or ""
-
-    def act(live: Live) -> None:
-        skip(live, target, reason, "shell")
-        answer.name(live.run.id)
-
-    return answer.told(service.lead(service.find(invocation.text("id")), act))
+    return obey(Service(current.valid(), warn), "skip", invocation.values, "shell")

@@ -39,7 +39,7 @@ class Draft(NamedTuple):
     stage: str | None = None
     step: str | None = None
     marks: Mapping[str, Any] = {}
-    """What only the engine needs to go on; it is not a part of the event."""
+    """What only the engine needs to go on, outside the event."""
     version: int | None = None
     """Version of a type that is not a type of the engine."""
 

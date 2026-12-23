@@ -72,7 +72,7 @@ def unseen(live: Live, gate: str) -> tuple[list[str], str | None]:
     agent = agent_of(live.config, live.run.agent)
     if not needed or agent is None or found is None:
         return [], "hooks" if needed else None
-    sent = agent.data.get("capabilities", {}).get("hooks", [])
+    sent = agent.data["capabilities"]["hooks"]["events"]
     missing = [event for event in needed if event not in sent]
     if not missing:
         return [], "hooks"

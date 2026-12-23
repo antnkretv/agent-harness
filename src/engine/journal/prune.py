@@ -2,9 +2,12 @@
 
 from typing import NamedTuple
 
+from core.config.project import Project
 from core.storage import Storage
 
-from .log import STARTED, Record, unfinished
+from ..messages import msg
+from .log import STARTED, Record, Warn, unfinished
+from .state import directory, opened
 
 
 class Pruned(NamedTuple):
@@ -33,3 +36,11 @@ def prune(storage: Storage, *, keep: int = 0) -> Pruned:
     if len(finished) >= keep:
         storage.discard_copies()
     return Pruned(len(gone), len(finished) - len(gone), left, max(before - storage.size(), 0))
+
+
+def told(project: Project, keep: int, warn: Warn) -> None:
+    """Deletes finished runs of a project and prints what is left."""
+    done = prune(opened(directory(project), warn), keep=keep)
+    print(msg("runs_deleted", done.deleted, done.kept, done.freed))
+    for name in done.unfinished:
+        print(msg("run_unfinished", name, name))
