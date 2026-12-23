@@ -163,7 +163,8 @@ class Service:
         last = self._last(workflow, branch) if call.stage else {}
         launch = check(config, workflow, call.flags, stage=call.stage, skip=call.skip or (), last=last)
         check_code(config, workflow, launch.skip, call.stage)
-        check_steps(config, workflow, launch, stage=call.stage, attended=call.attended, source=call.source)
+        check_steps(config, workflow, launch, stage=call.stage, attended=call.attended, source=call.source,
+                    agent=call.agent)
         changes = section(config.values.tree, workflow.id).get("stages", {})
         off = {place["id"] for place, _ in stages(config, workflow) if changes.get(place["id"], {}).get("enabled") is False}
         skip = [place["id"] for place, _ in stages(config, workflow) if place["id"] in {*launch.skip, *off}] if not call.stage else []

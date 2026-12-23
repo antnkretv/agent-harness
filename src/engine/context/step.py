@@ -12,6 +12,7 @@ from core.context.masks import matching
 from ..api.types import DocRef, OverrideRef, RoleMode, RuleRef, StepContext
 from ..run.copy import task_directory
 from ..run.live import Live, contents
+from ..run.scope import declaring
 from ..run.state import StepRun, Visit
 from . import rules
 from .form import Contract, contract
@@ -146,8 +147,7 @@ def _procedure(config: Config, step: StepRun) -> list[texts.Part]:
     wanted = step.input.get("procedure")
     if not wanted:
         return []
-    owner = next((entry.extension for entry in config.entries if entry.extension.name == wanted["from"]
-                  and wanted["name"] in entry.extension.data.get("procedures", {})), None)
+    owner = declaring(config, wanted["from"], wanted["name"])
     if owner is None:
         return []
     file: Path = owner.dir / owner.data["procedures"][wanted["name"]]["prompt"]

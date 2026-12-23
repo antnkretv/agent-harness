@@ -5,7 +5,9 @@ from collections.abc import Collection, Iterator, Mapping, Sequence
 from typing import Any, NotRequired, TypedDict, get_type_hints, is_typeddict
 
 from core.config.effective import Config
-from core.lib.refusal import INVALID, Refusal
+from core.lib.mask import mask_json
+from core.lib.refusal import INVALID, UNAVAILABLE, Refusal
+from core.registry import calls
 from core.registry.declarations import Module, Owner
 from core.registry.typecheck import problem, short
 
@@ -14,7 +16,7 @@ from ..definition.places import Way
 from ..definition.values import ExpressionError
 from ..messages import msg
 from .launch import Launch
-from .scope import Scope
+from .scope import Scope, declaring
 from .state import Run, Visit
 
 _LOCAL = "local"
@@ -22,12 +24,14 @@ _CERTAIN = {"inputs", "settings", "workflow"}
 
 
 # Узнать это после работы агента поздно: результат было бы некуда записать.
-def check_steps(config: Config, workflow: Owner, launch: Launch, *, stage: str | None, attended: bool, source: str) -> None:
+def check_steps(config: Config, workflow: Owner, launch: Launch, *, stage: str | None, attended: bool, source: str,
+                agent: str | None) -> None:
     """Refuses a run some step of which certainly cannot be done."""
     run = Run("")
     run.workflow, run.stage, run.inputs, run.data, run.attended = workflow.id, stage, launch.inputs, launch.data, attended
     run.sources = dict.fromkeys(launch.given, "caller")
     scope = Scope(config, workflow, run)
+    asked: dict[tuple[str, str], str] = {}
     for place, way, sure in _steps(scope, launch.skip):
         item = scope.step(place, way.item)
         uses, step = item.get("uses", ""), f"{place}.{item['id']}"
@@ -37,11 +41,15 @@ def check_steps(config: Config, workflow: Owner, launch: Launch, *, stage: str |
             raise Refusal(INVALID, msg("step_needs_module", step, action, action.partition(".")[0]))
         if module and (wrong := _with_problem(module, action.partition(".")[2], given)):
             raise Refusal(INVALID, msg("step_with", step, action, wrong))
+        if uses == "agent" and "procedure" in given and (procedure := _rendered(scope, place, given["procedure"])):
+            asked.setdefault((procedure["from"], procedure["name"]), step)
         if uses != "agent" or source != _LOCAL:
             continue
         mode = given.get("mode") or config.values.at(("roles", given["role"], "mode"))
         if mode == "headless" or not attended:
             raise Refusal(INVALID, msg("headless_local", step))
+    for (name, wanted), step in asked.items():
+        _check_procedure(config, step, name, wanted, agent)
 
 
 # Второе - идет ли шаг наверняка; шаг, который наверняка не идет, сюда не попадает.
@@ -82,6 +90,31 @@ def _with_problem(module: Module, action: str, given: Mapping[str, Any]) -> str 
               for name, type_ in get_type_hints(hint).items() if name in known or name not in given}
     unknown = next((name for name in given if name not in get_type_hints(hint)), None)
     return problem({**known, unknown: ""} if unknown else known, TypedDict(hint.__name__, fields))  # type: ignore[operator]
+
+
+# Имя, которое даст только запуск, проверит шаг.
+def _rendered(scope: Scope, place: str, given: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """Returns the procedure of a step if the inputs of the run tell it."""
+    try:
+        found = scope.render(given, scope.inside(Visit(place, 1)))
+    except ExpressionError:
+        return None
+    return found if found.get("from") and found.get("name") else None
+
+
+# Действие detect есть не у каждого модуля, чье расширение дает процедуру.
+def _check_procedure(config: Config, step: str, name: str, procedure: str, agent: str | None) -> None:
+    """Refuses a run whose procedure has no extension or whose extension does not find its product."""
+    owner = declaring(config, name, procedure)
+    if owner is None:
+        raise Refusal(INVALID, msg("procedure_missing", step, procedure, name))
+    if "detect" not in owner.actions:
+        return
+    result = mask_json(calls.invoke(config, owner, "detect", {"agent": agent, "procedure": procedure}), config.secret_values())
+    if result["status"] == "error":
+        raise Refusal(UNAVAILABLE, msg("procedure_unusable", step, owner.id, result["cause"]))
+    if result["status"] == "failure" or not result["data"]["present"]:
+        raise Refusal(INVALID, msg("procedure_unusable", step, owner.id, result.get("cause") or result["data"]["reason"]))
 
 
 # None - скажет только запуск.

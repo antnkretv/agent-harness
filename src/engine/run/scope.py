@@ -5,7 +5,7 @@ from typing import Any
 
 from core.config.effective import Config
 from core.context import git
-from core.registry.declarations import Owner
+from core.registry.declarations import Extension, Owner
 
 from ..definition import data
 from ..definition.expressions import paths
@@ -165,10 +165,10 @@ class Scope:
 
     def _procedure(self, name: str, procedure: str) -> bool:
         """Tells whether the run uses a procedure of an extension."""
-        declared = next((entry.extension.data["procedures"][procedure] for entry in self.config.entries
-                         if entry.extension.name == name and procedure in entry.extension.data.get("procedures", {})), None)
-        if declared is None:
+        owner = declaring(self.config, name, procedure)
+        if owner is None:
             return False
+        declared = owner.data["procedures"][procedure]
         return "requires" not in declared or (name, declared["requires"]) in self.run.procedures
 
 
@@ -183,6 +183,12 @@ class _RunRoot(dict[str, Any]):
         if name == "change":
             return self._run.change if self._run.change is not None else self._look()
         return super().get(name, default)
+
+
+def declaring(config: Config, name: str, procedure: str) -> Extension | None:
+    """Returns the connected extension that declares a procedure."""
+    return next((entry.extension for entry in config.entries
+                 if entry.extension.name == name and procedure in entry.extension.data.get("procedures", {})), None)
 
 
 def order_of(workflow: Owner, config: Config) -> list[str]:
