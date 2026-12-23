@@ -15,7 +15,8 @@ class SyncRecords:
     def __init__(self, project: Path, warn: Callable[[str], None]) -> None:
         self._space = f"sync:{project}"
         place = directory()
-        if not place.exists() and any(place.parent.glob("v*")):
+        # Свой каталог между двумя проверками мог создать другой процесс.
+        if not place.exists() and any(data.parent != place for data in place.parent.glob("v*/*")):
             warn(msg("state_starts_empty", place))
         self._storage: Storage = open_storage(place, lambda data, copy: warn(msg("state_put_aside", data, copy)))
 
