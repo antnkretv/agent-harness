@@ -2,12 +2,12 @@
 
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, NotRequired, TypedDict
+from typing import Any, Literal, NotRequired, TypedDict
 
 from core.api.types import Sourced
 from core.config.project import Project
 
-from ..api.types import ArtifactKind, HumanReply, InputsSource, RunState, System
+from ..api.types import ArtifactKind, CommandSource, HumanReply, InputsSource, RunState, System
 from .records import Recorded
 
 FORMAT = 1
@@ -49,6 +49,15 @@ class Reply(TypedDict):
     reply: HumanReply
 
 
+class Command(TypedDict):
+    """Command that moved a stopped run or cancelled it."""
+
+    time: str
+    command: Literal["resume", "skip", "cancel"]
+    source: CommandSource
+    session: NotRequired[str]  # сессия, чья оболочка подала команду; нет при shell - автор неизвестен
+
+
 # Собран из событий запуска: своего источника у файла нет
 class ExportedRun(TypedDict):
     """run.json of a run."""
@@ -66,6 +75,7 @@ class ExportedRun(TypedDict):
     system: System
     performers: list[Performer]                        # кто вел шаги
     sessions: list[str]                                # сессии агента, привязанные к запуску
+    starter: NotRequired[str]                          # сессия, которая начала дочерний запуск; нет - не дочерний или она неизвестна
     branch: NotRequired[str]                           # ветка задачи
     issue: NotRequired[str]                            # ключ задачи
     stage: NotRequired[str]                            # место из --stage
@@ -78,6 +88,7 @@ class ExportedRun(TypedDict):
     requirements: list[DataVersion]                    # список требований после каждого изменения
     artifacts: list[Artifact]                          # задача, PR, коммиты, отзывы, мерж
     replies: list[Reply]
+    commands: list[Command]                            # кто продолжал, пропускал и отменял
 
 
 # В архиве каталог <id>/ на запуск: run.json, events.jsonl, data/, requirements/, outputs/, workflow/ - снимок файлов, по которым он шел.

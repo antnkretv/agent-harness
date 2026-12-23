@@ -30,6 +30,14 @@ def test_hook_event_is_common_event(name):
     assert HOOKS[name]["event"] in typing.get_args(api_types.HookEvent)
 
 
+def test_starter_of_a_run_has_a_part_of_the_commands_of_a_human():
+    human, starter = ({name for name, command in COMMANDS.items() if command.get(who)} for who in ("human", "starter"))
+    assert starter == {"workflow resume", "workflow skip", "workflow cancel"} == set(
+        f"workflow {name}" for name in typing.get_args(typing.get_type_hints(api_types.SessionCalled)["command"]) if name != "run")
+    assert human - starter == {
+        "workflow accept", "workflow requirement defer", "workflow requirement drop", "workflow log prune"}
+
+
 @pytest.mark.parametrize("name", sorted(COMMANDS))
 def test_command_usage_and_exit_codes(name):
     command = COMMANDS[name]

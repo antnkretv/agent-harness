@@ -223,7 +223,7 @@ def test_error_is_retried_then_blocks(flow):
     assert nxt.code == 1 and len(nxt.lines()) == 1
 
 
-def test_iteration_limit_blocks_and_only_human_commands_leave(flow):
+def test_iteration_limit_blocks_and_only_commands_leave(flow):
     attempt = block(flow, limit=2)
     assert flow.data("engine/run.blocked")[-1]["cause"] == "maxIterations"
     nxt = flow.ah("workflow", "next")
@@ -245,8 +245,19 @@ def test_same_finding_blocks_before_iteration_limit(flow):
 def test_resume_unblocks(flow):
     block(flow)
     assert flow.ah("workflow", "resume").code == 0
-    assert flow.data("engine/run.unblocked")[-1] == {"command": "resume"}
+    assert flow.data("engine/run.unblocked")[-1] == {"command": "resume", "source": "shell"}
     assert flow.data("engine/run.resumed")[-1]["by"] == "resume"
+
+
+# Счет заходов начат заново, а повтор находки без правок - нет: пустое возобновление кончается сразу.
+def test_resume_does_not_forget_the_finding_that_repeats(flow):
+    flow.config({"engine": {"limits": {"maxIterations": 10, "sameFinding": 2}}})
+    flow.commit("limit")
+    flow.report(flow.start())
+    flow.report(flow.attempt())
+    assert flow.ah("workflow", "resume").code == 0
+    flow.report(flow.attempt())
+    assert [data["cause"] for data in flow.data("engine/run.blocked")] == ["sameFinding", "sameFinding"]
 
 
 def test_skip_needs_blocked_run_and_records_reason(flow):
@@ -257,7 +268,7 @@ def test_skip_needs_blocked_run_and_records_reason(flow):
     assert flow.ah("workflow", "skip", "work", "--reason", "a step without its stage").refused(2)
     assert flow.ah("workflow", "skip", "make.work", "--reason", "manual check").code == 0
     assert flow.data("engine/step.skipped")[-1] == {"reason": "manual check"}
-    assert flow.data("engine/run.unblocked")[-1] == {"command": "skip"}
+    assert flow.data("engine/run.unblocked")[-1] == {"command": "skip", "source": "shell"}
 
 
 def test_skip_of_a_stage_skips_all_that_is_left_of_it(flow):
@@ -271,7 +282,7 @@ def test_skip_of_a_stage_skips_all_that_is_left_of_it(flow):
 def test_cancel_ends_run(flow):
     flow.start()
     assert flow.ah("workflow", "cancel", "--reason", "not needed").code == 0
-    assert flow.data("engine/run.cancelled")[-1] == {"reason": "not needed"}
+    assert flow.data("engine/run.cancelled")[-1] == {"reason": "not needed", "source": "shell"}
     assert flow.ah("workflow", "next").code != 0
 
 

@@ -179,6 +179,14 @@ def test_answers_of_a_human_are_in_run_json(accepting):
     assert [reply["reply"]["text"] for reply in replies] == ["rename"]
 
 
+def test_run_json_tells_who_moved_the_run(flow):
+    name = run(flow, "t-flow")
+    assert flow.ah("workflow", "cancel", "--reason", "restart").code == 0
+    about = json.loads(files(exported(flow))[f"{name}/run.json"])
+    assert "starter" not in about
+    assert [(entry["command"], entry["source"], "session" in entry) for entry in about["commands"]] == [("cancel", "shell", False)]
+
+
 def test_runs_of_the_task_in_ci_are_shown_and_exported(flow, tmp_path):
     [remote] = finished(flow, 1)
     shutil.copytree(flow.root / ".ah" / "state", tmp_path / "remote")

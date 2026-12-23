@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from tests.engine.conftest import agent, begun
+from tests.engine.conftest import DONE_GATE, agent, begun, echo
 
 
 # agents.fake отдает общую форму без изменений.
@@ -148,7 +148,7 @@ def test_process_of_a_procedure_asks_the_human_itself(wrapped):
 def test_human_command_message_is_executed(flow):
     bound(flow)
     hook(flow, {"event": "prompt.submit", "prompt": "ah workflow cancel --reason stop", "human": True})
-    assert flow.data("engine/run.cancelled")[-1] == {"reason": "stop"}
+    assert flow.data("engine/run.cancelled")[-1] == {"reason": "stop", "source": "message"}
 
 
 def test_accepting_message_names_its_source(accepting):
@@ -219,14 +219,33 @@ def test_flags_of_a_message_go_to_one_run(flow):
 @pytest.fixture
 def parent(flow):
     """Project whose session s1 leads a run of t-flow while t-child may be started next to it."""
-    flow.workflow("t-child", {"main": [agent("t-child.main/work")]})
+    flow.workflow("t-child", {"main": {
+        "gates": {"done-file": {"run": DONE_GATE, "format": "exit-code"}},
+        "steps": [{**agent("t-child.main/work", "t-child.main/done-file"), "maxIterations": 1}]}, "last": echo("last")})
     bound(flow)
     return flow
+
+
+@pytest.fixture
+def child(parent):
+    """Blocked run that session s1 started and session s2 leads."""
+    run = leads(parent, "t-child", "s1")
+    leads(parent, "t-child", "s2")
+    assert parent.report(parent.attempt()).code != 0
+    assert parent.events("engine/run.blocked")[-1]["run"] == run
+    return run
+
+
+def called(project, run):
+    """Commands of a run with the session each of them came from."""
+    return [(event["data"]["command"], event["data"]["session"])
+            for event in project.events("engine/session.called") if event["run"] == run]
 
 
 def test_session_that_leads_a_run_does_not_take_the_run_it_starts_for_another(parent):
     child = leads(parent, "t-child", "s1")
     assert parent.data("engine/session.bound") == [{"session": "s1"}]
+    assert called(parent, child) == [("run", "s1")]
     assert hook(parent, {"event": "stop"}, "s1")["decision"] == "continue"
     hook(parent, LS, "s2")   # занята в том же клоне другим делом
     assert parent.data("engine/session.bound") == [{"session": "s1"}]
@@ -234,6 +253,49 @@ def test_session_that_leads_a_run_does_not_take_the_run_it_starts_for_another(pa
     assert leads(parent, "t-child", "s2") == child
     assert [(event["run"] == child, event["data"]) for event in parent.events("engine/session.bound")] == [
         (False, {"session": "s1"}), (True, {"session": "s2"})]
+    assert called(parent, child) == [("run", "s1")]
+
+
+def test_starter_is_unknown_when_the_call_that_began_the_run_was_not_seen(parent):
+    child = begun(parent.ah("workflow", "run", "t-child"))
+    leads(parent, "t-child", "s1")   # продолжает, а не начинает
+    assert not called(parent, child)
+
+
+COMMANDS = [("resume",), ("skip", "main", "--reason", "done by hand"), ("cancel", "--reason", "not needed")]
+
+
+@pytest.mark.parametrize("command", COMMANDS, ids=lambda command: command[0])
+def test_starter_moves_its_child_run_and_the_journal_names_it(parent, child, command):
+    result = parent.ah("workflow", *command, "--id", child)
+    assert begun(result) == child
+    hook(parent, shell(f"ah workflow {command[0]} --id {child}", result.out), "s1")
+    assert called(parent, child) == [("run", "s1"), (command[0], "s1")]
+    left = parent.events("engine/run.cancelled" if command[0] == "cancel" else "engine/run.unblocked")
+    assert [(event["run"], event["data"]["source"]) for event in left] == [(child, "shell")]
+    assert [event["data"]["session"] for event in parent.events("engine/session.bound") if event["run"] == child] == ["s2"]
+
+
+# Оболочка не отличает человека от агента: свой и чужой запуск бережет контракт шага, а журнал показывает, чья это была команда.
+@pytest.mark.parametrize("session", ["s2", "other", None])
+def test_command_from_the_shell_of_another_session_is_not_taken_for_the_starter(parent, child, session):
+    result = parent.ah("workflow", "resume", "--id", child)
+    assert begun(result) == child
+    if session:
+        hook(parent, shell(f"ah workflow resume --id {child}", result.out), session)
+    assert called(parent, child) == [("run", "s1"), *([("resume", session)] if session else [])]
+
+
+@pytest.mark.parametrize("session", ["s1", "s2", "other"])
+def test_message_that_is_not_from_a_human_moves_no_run(parent, child, session):
+    hook(parent, {"event": "prompt.submit", "prompt": f"ah workflow resume --id {child}", "human": False}, session)
+    assert not parent.events("engine/run.unblocked")
+
+
+def test_human_moves_a_child_run_by_a_message_in_any_session(parent, child):
+    hook(parent, {"event": "prompt.submit", "prompt": f"ah workflow resume --id {child}", "human": True}, "other")
+    assert parent.data("engine/run.unblocked") == [{"command": "resume", "source": "message"}]
+    assert called(parent, child) == [("run", "s1")]
 
 
 def test_message_with_the_skill_moves_its_session_to_the_run_it_starts(parent):

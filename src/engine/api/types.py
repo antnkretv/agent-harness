@@ -10,7 +10,8 @@ from core.api.types import ActionContext, ApiError, Finding, GateInput, GateResu
 StepStatus = Literal["success", "failure", "error", "pending"]
 """Status of a step or action."""
 
-# из blocked выводят только ah workflow resume, ah workflow skip и ah workflow cancel
+# из blocked выводят только ah workflow resume, ah workflow skip и ah workflow cancel: их подает человек, а для дочернего
+# запуска - еще и сессия, которая его начала (ADR 0006)
 RunState = Literal["running", "waiting", "blocked", "succeeded", "failed", "cancelled"]
 """Run state."""
 
@@ -313,6 +314,21 @@ class SessionBound(TypedDict):
     session: str  # идентификатор сессии агента
 
 
+# Правило session-bind узнало вызов по строке Correlation ID в выводе, а к запуску сессию не привязало. run - вызов начал этот
+# запуск, пока сессия вела другой: она начавшая, такое событие у запуска одно, вызов ah workflow run, который запуск продолжил,
+# его не пишет. resume, skip и cancel - команда из оболочки любой сессии; событие идет после событий команды, у cancel - после
+# конца запуска. Вывода в хуке нет - нет и события.
+class SessionCalled(TypedDict):
+    command: Literal["run", "resume", "skip", "cancel"]
+    session: str  # идентификатор сессии агента
+
+
+# message - сообщение человека, другие не исполняются. shell - команда из оболочки: чья, говорит engine/session.called после нее,
+# без него автор неизвестен - человек в терминале или агент, вывода которого хук не получил
+CommandSource = Literal["message", "shell"]
+"""Source of a command inside a run."""
+
+
 class InputChange(TypedDict):
     """New value of a flag of a run that goes on."""
 
@@ -339,7 +355,8 @@ class RunBlocked(TypedDict):
 
 
 class RunUnblocked(TypedDict):
-    command: Literal["resume", "skip"]  # команда человека
+    command: Literal["resume", "skip"]
+    source: CommandSource
 
 
 # итог задает сам тип события
@@ -354,7 +371,8 @@ class RunFailed(TypedDict):
 
 
 class RunCancelled(TypedDict):
-    reason: NotRequired[str]  # причина от человека
+    reason: NotRequired[str]  # причина из команды
+    source: CommandSource
 
 
 # Имена workflow и места - поля workflow и stage самого события.
@@ -392,7 +410,7 @@ class StageRestarted(TypedDict):
 
 class StageSkipped(TypedDict):
     by: Literal["condition", "flag", "config", "command"]  # if места, --skip, enabled: false, ah workflow skip
-    reason: str                                            # условие, имя из флага или причина от человека
+    reason: str                                            # условие, имя из флага или причина из команды
     # null из writes этапа, как у StageFinished: пропуск закрывает то, что закрыло бы место; by: config не закрывает ничего
     data: NotRequired[dict[str, None]]
     versions: NotRequired[dict[str, int]]
@@ -442,22 +460,22 @@ class StepWaiting(TypedDict):
     cause: NotRequired[str]    # причина последней ошибки действия, которое спрашивает шаг wait
 
 
-# пропускает только человек командой ah workflow skip
+# пропускает только ah workflow skip
 class StepSkipped(TypedDict):
-    reason: str               # причина от человека
+    reason: str               # причина из команды
 
 
 # Сообщение человека, пока запуск ждет engine/human.reply, или ah workflow accept.
 
 class HumanAccepted(TypedDict):
-    accepted: Literal[True]               # ah workflow accept без --changes
-    source: Literal["message", "shell"]   # та же команда сообщением в сессии или из оболочки
+    accepted: Literal[True]   # ah workflow accept без --changes
+    source: CommandSource
 
 
 class HumanChanges(TypedDict):
     accepted: Literal[False]
-    text: str                             # находки человека
-    source: Literal["message", "shell"]   # сообщение в сессии или ah workflow accept --changes
+    text: str                 # находки человека
+    source: CommandSource     # сообщение в сессии или ah workflow accept --changes
 
 
 HumanReply: TypeAlias = HumanAccepted | HumanChanges
@@ -552,7 +570,8 @@ class AgentSubagent(TypedDict):
 # Модуль, который ведет агентов, переводит их формат в эти типы.
 # Правила хуков действуют только внутри запуска: вне его команда хука завершается с кодом 0 и пустым выводом.
 # Исключение - вход в запуск: run-inputs разбирает сообщение со скиллом запуска, от человека или нет, до ah workflow run, session-bind
-# привязывает сессию, которая вызвала ah workflow run: в output ее tool.after стоит строка Correlation ID этого запуска.
+# узнает сессию, которая вызвала ah workflow run, resume, skip или cancel: в output ее tool.after стоит строка Correlation ID этого
+# запуска. После run оно привязывает сессию или пишет ее начавшей, после остальных пишет, кто подал команду.
 
 HookEvent = Literal[
     "session.start", "prompt.submit", "tool.before", "tool.after",

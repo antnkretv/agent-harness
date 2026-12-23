@@ -1,6 +1,7 @@
 {
   "run.started":             {"version": 1, "data": "RunStarted"},
   "session.bound":           {"version": 1, "data": "SessionBound"},
+  "session.called":          {"version": 1, "data": "SessionCalled"},
   "run.resumed":             {"version": 1, "data": "RunResumed"},
   "run.blocked":             {"version": 1, "data": "RunBlocked"},
   "run.unblocked":           {"version": 1, "data": "RunUnblocked"},
