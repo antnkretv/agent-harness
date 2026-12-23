@@ -214,6 +214,12 @@ def test_run_without_final_gates_does_not_wait_for_the_job_of_the_project(workfl
     assert steps(workflow, "ready")["ci"]["if"] == '${{ .settings.cicd != null && .inputs.checks != "none" }}'
 
 
+# В with шага агента новое значение повторило бы его работу.
+def test_value_is_read_by_the_step_that_needs_it(workflow):
+    assert [name for name, step in steps(workflow, "implement").items() if ".inputs.push" in json.dumps(step)] == ["push"]
+    assert ".inputs.checks" not in json.dumps(steps(workflow, "ready")["ready"]["with"])
+
+
 def test_run_of_a_child_takes_flags_of_its_own(project):
     result = project.ah("workflow", "run", "issue-dev", "--issue", "2", "--base", "feat/1", "--merge", "agent", "--skip", "accept", "--worktree")
     assert result.refused(3), result.err

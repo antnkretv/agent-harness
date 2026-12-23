@@ -15,7 +15,7 @@ gates:
 steps:
   - id: ready            # итоговый шаг: checks - все включенные гейты
     uses: agent
-    with: {role: developer, prompt: issue-dev.ready/ready, checks: "${{ .inputs.checks }}", advice: "${{ .data.findings }}", conflicts: "${{ .data.conflicts }}", diff: change}
+    with: {role: developer, prompt: issue-dev.ready/ready, advice: "${{ .data.findings }}", conflicts: "${{ .data.conflicts }}", diff: change}
     report: issue-dev.ready/ready
     acceptance:
       - {gate: checks, if: "${{ .inputs.checks == \"local\" }}"}   # иначе их гонит задание CI или никто
