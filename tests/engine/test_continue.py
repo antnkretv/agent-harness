@@ -159,7 +159,7 @@ def test_run_that_goes_on_takes_a_new_value_of_a_flag(tasked):
     assert tasked.report(tasked.attempt()).code == 0
     assert (tasked.root / "seen.txt").read_text(encoding="utf-8").split() == ["look-two-seen"]
     assert [event["step"] for event in tasked.events("engine/step.started")].count("make") == 1
-    assert not tasked.events("engine/stage.restarted")   # work этих флагов не читает
+    assert not tasked.events("engine/stage.restarted")   # work этих значений не использует
 
 
 def modes(flow, **place):
@@ -174,12 +174,12 @@ def modes(flow, **place):
 
 
 # Шаг own стоит раньше: без повтора места запуск к нему не вернулся бы.
-def test_place_that_reads_the_flag_starts_over_with_its_new_value(flow):
+def test_place_that_has_used_the_flag_starts_over_with_its_new_value(flow):
     modes(flow)
     old = flow.start("t-mode", "--mode", "other")
     new = flow.start("t-mode", "--mode", "own")
     [restarted] = flow.events("engine/stage.restarted")
-    assert (restarted["stage"], restarted["step"], restarted["data"]) == ("main", "other", {"inputs": ["mode"], "attempt": old})
+    assert (restarted["stage"], restarted["step"], restarted["data"]) == ("main", "other", {"changed": ["inputs.mode"], "attempt": old})
     assert flow.report(old).code != 0
     assert flow.report(new).code == 0
     assert (flow.root / "seen.txt").read_text(encoding="utf-8").split() == ["begins", "begins", "own"]
@@ -193,6 +193,39 @@ def test_place_goes_on_when_nothing_it_reads_has_changed(flow, args):
     attempt = flow.start("t-mode", "--mode", "other")
     assert flow.start("t-mode", *args) == attempt
     assert not flow.events("engine/stage.restarted")
+
+
+# Режим условие шага агента уже прошло с тем же итогом, push нужен только шагу после него.
+@pytest.mark.parametrize("args, seen", [(("--push",), ["pushed", "own"]), (("--mode", "other"), ["other"])], ids=str)
+def test_agent_goes_on_when_the_new_value_changes_nothing_that_was_done(flow, args, seen):
+    inputs = {"mode": {"type": "string", "default": "own"}, "push": {"type": "boolean", "default": False}}
+    [pushed] = echo("pushed")
+    flow.workflow("t-late", {"main": {"inputs": inputs, "steps": [
+        {**agent("t-late.main/work"), "if": '${{ .inputs.mode != "none" }}'},
+        {**pushed, "id": "push", "if": "${{ .inputs.push }}"}, *echo("${{ .inputs.mode }}")]}},
+        [{"id": "main", "with": {name: f"${{{{ .inputs.{name} }}}}" for name in inputs}}], inputs=inputs)
+    attempt = flow.start("t-late")
+    assert flow.start("t-late", *args) == attempt
+    assert flow.report(attempt).code == 0
+    assert not flow.events("engine/stage.restarted")
+    assert (flow.root / "seen.txt").read_text(encoding="utf-8").split() == seen
+
+
+def test_requirement_deferred_late_repeats_only_the_place_that_has_used_it(flow):
+    flow.workflow("t-defer", {"plan": [agent("t-defer.plan/plan")], "close": [
+        *echo('${{ len(.run.deferred) > 0 ? "Refs" : "Closes" }}'),
+        {"id": "reply", "uses": "wait", "with": {"event": "engine/human.reply"}}]}, commit=False)
+    flow.contract("t-defer.plan/plan", '  requirements: {type: "list[Requirement]", description: List}')
+    flow.commit("defer")
+    found = [{"id": number, "text": "Add a file", "quote": "add a file", "status": "open"} for number in (1, 2, 3)]
+    assert flow.report(flow.start("t-defer"), data={"requirements": found}).code == 0
+    for command, number, seen in (("drop", "3", ["Closes"]), ("defer", "1", ["Closes", "Refs"]), ("defer", "2", ["Closes", "Refs"])):
+        assert flow.ah("workflow", "requirement", command, number, "--reason", "next PR").code == 0
+        assert (flow.root / "seen.txt").read_text(encoding="utf-8").split() == seen
+    [restarted] = flow.events("engine/stage.restarted")
+    assert (restarted["stage"], restarted["step"], restarted["data"]) == ("close", "reply", {"changed": ["run.deferred"]})
+    assert flow.ah("workflow", "accept").code == 0
+    assert flow.events("engine/run.finished")
 
 
 def test_place_whose_condition_no_longer_holds_is_skipped(flow):
