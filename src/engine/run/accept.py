@@ -1,0 +1,181 @@
+"""Tasks of agent steps and the acceptance of their reports."""
+
+import hashlib
+import json
+from collections.abc import Iterator, Mapping, Sequence
+from typing import Any
+
+from core.api.types import GateResult
+from core.context import git
+from core.registry import calls
+
+from ..api.types import Requirement, RoleMode
+from ..context import step as context
+from ..context.form import contract
+from ..journal.log import Draft, new_id
+from ..messages import msg
+from .copy import head_of
+from .gates import agent_of, judged, new_findings, turned_on, unseen, verdict
+from .live import Live
+from .scope import Scope
+from .state import StepRun, Visit, reported, summary
+from .steps import invoked
+
+
+def mode_of(live: Live, given: Mapping[str, Any]) -> RoleMode:
+    """Returns who does the task of a step."""
+    found: RoleMode = given.get("mode") or live.config.values.at(("roles", given["role"], "mode")) or "session"
+    return found if live.run.attended else "headless"
+
+
+def assign(live: Live) -> None:
+    """Gives the current agent step a task."""
+    visit, step = live.run.visit, live.run.step
+    assert visit and step
+    attempt, mode = new_id(), mode_of(live, step.input)
+    old = live.run.rejected
+    findings = old.message if old and old.step == f"{visit.place}.{step.step}" else None
+    given = context.given(live, visit, step, attempt, mode)
+    text = context.text(live, step, given, findings)
+    live.emit(Draft("engine/agent.task.assigned", {
+        "attempt": attempt, "role": given["role"], "mode": mode, "prompt": step.input["prompt"], "text": live.keep(text),
+        "head": step.head or head_of(live.workdir)}, visit.place, step.step),
+        Draft("engine/step.waiting", {"attempt": attempt}, visit.place, step.step))
+
+
+# CLI агента сдает отчет сам, командой ah workflow report.
+def headless(live: Live) -> dict[str, Any]:
+    """Runs the CLI of the agent for the current task."""
+    visit, step, agent = live.run.visit, live.run.step, agent_of(live.config, live.run.agent)
+    assert visit and step
+    if agent is None:
+        return {"status": "error", "cause": msg("agent_unknown")}
+    role = step.input["role"]
+    servers = [name for result in calls.call_each(live.config, "role-servers", {"role": role}).values()
+               if result["status"] == "success" for name in result["data"]]
+    settings = live.config.settings(agent.id)
+    data = {"role": role, "prompt": live.journal.text(step.text), "attempt": step.attempt, "servers": servers,
+            "permissions": settings.get("permissions", {}).get(role, {}).get("allow", [])}
+    if model := settings.get("model"):
+        data["model"] = model
+    return invoked(live, agent, "run", data, visit.place, step.step)
+
+
+# Негодный отчет сюда не доходит: его форму сверяет команда.
+def receive(live: Live, report: Mapping[str, Any]) -> None:
+    """Runs the acceptance of a report and writes its outcome."""
+    run, visit, step = live.run, live.run.visit, live.run.step
+    assert visit and step
+    place, name = visit.place, step.step
+    output = {**{key: value for key, value in report.items() if key not in ("attempt", "data")}, **report.get("data", {})}
+    requirements = reported(run.requirements, output)
+    skipped, results = _judge(live, visit, step, report, requirements)
+    drafts = [*skipped, *(Draft("engine/gate.finished", result, place, name) for result in results)]
+    outcome = verdict(results)
+    if outcome["status"] == "error":
+        live.emit(*drafts, blocked(run.id, "error", outcome["cause"], place, name))
+        return
+    if outcome["status"] == "failure":
+        gate = next(result["gate"] for result in results if new_findings(result))
+        reject(live, gate, _told(results), report, drafts)
+        return
+    known = {item["id"] for item in run.requirements}
+    added = [Draft("engine/requirement.added", {"number": item["id"], "text": item["text"], "quote": item["quote"]}, place, name)
+             for item in requirements if item["id"] not in known]
+    live.emit(*drafts, Draft("engine/agent.report.accepted", {"attempt": step.attempt}, place, name), *added,
+              Draft("engine/step.finished", {"output": output}, place, name))
+
+
+def reject(live: Live, gate: str, message: str, report: Mapping[str, Any], before: Sequence[Draft] = ()) -> None:
+    """Writes a rejected report; a finding that comes again without a change blocks the run."""
+    visit, step = live.run.visit, live.run.step
+    assert visit and step
+    live.rejected = True
+    body = json.dumps(report, ensure_ascii=False, sort_keys=True)
+    state = _hash(git.git(live.workdir, "rev-parse", "HEAD"), git.git(live.workdir, "diff", "HEAD"), *_untracked(live),
+                  json.dumps({**report, "attempt": ""}, ensure_ascii=False, sort_keys=True))
+    live.emit(*before, Draft("engine/agent.report.rejected", {
+        "gate": gate, "message": message, "report": live.keep(body), "attempt": step.attempt}, visit.place, step.step,
+        marks={"finding": _hash(gate, message), "state": state}))
+    old = live.run.rejected
+    if old and old.count >= live.scope.engine_limit("sameFinding"):
+        live.emit(blocked(live.run.id, "sameFinding", msg("same_finding", old.count, message), visit.place, step.step))
+
+
+def blocked(run: str, cause: str, reason: str, place: str | None, step: str | None = None) -> Draft:
+    """Returns the event of a run that only a human leads on."""
+    return Draft("engine/run.blocked", {"cause": cause, "reason": " ".join(reason.split()),
+                                        "resume": f"ah workflow resume --id {run}"}, place, step)
+
+
+# params - посчитанные, None - гейт не идет.
+def entries(scope: Scope, visit: Visit, step: str) -> Iterator[tuple[str, dict[str, Any] | None, str | None]]:
+    """Returns the acceptance of a step: a gate or checks, its parameters and the condition that turned it off."""
+    item = next(way.item for way in scope.steps(visit.place) if way.item["id"] == step)
+    roots = scope.inside(visit)
+    for entry in item.get("acceptance", []):
+        gate, condition, params = (entry, None, {}) if isinstance(entry, str) else (
+            entry["gate"], entry.get("if"), entry.get("params", {}))
+        if scope.holds(condition, roots):
+            yield gate, scope.render(params, roots), None
+        else:
+            yield gate, None, condition
+
+
+def _judge(live: Live, visit: Visit, step: StepRun, report: Mapping[str, Any],
+           requirements: Sequence[Requirement]) -> tuple[list[Draft], list[GateResult]]:
+    """Runs the gates of the acceptance; the ones that do not run come as events."""
+    place, name = visit.place, step.step
+    whole = step.input.get("diff") == "change"
+    base = step.input.get("base") or live.scope.base
+    skipped: list[Draft] = []
+    wanted: dict[str, dict[str, Any]] = {}
+    checks = live.config.checks()
+
+    def skip(**fields: Any) -> None:
+        skipped.append(Draft("engine/gate.skipped", {"stage": place, "step": name, **fields}, place, name))
+
+    # Гейт смотрит на отчет, поэтому условия видят шаги до него.
+    for gate, params, condition in entries(live.scope, visit, name):
+        if params is None:
+            skip(by="condition", gate=gate, reason=condition)
+        elif gate == "checks":
+            wanted = {**dict.fromkeys(turned_on(live, None if whole else (place, f"{place}.{name}"), base), {}), **wanted}
+        elif checks.get(gate) != "off":
+            wanted[gate] = params
+    sources = {}
+    for gate in list(wanted):
+        missing, source = unseen(live, gate)
+        if missing and source is None:
+            agent = agent_of(live.config, live.run.agent)
+            assert agent
+            del wanted[gate]
+            skip(by="agent", gate=gate, agent=agent.id, missing=missing, reason=msg("gate_unseen", ", ".join(missing)))
+        elif source:
+            sources[gate] = source
+    task = context.task_text(live)
+    given = {"stage": place, "step": name, "report": dict(report), "requirements": list(requirements),
+             **({"task": task} if task is not None else {})}
+    results = []
+    for gate, params in wanted.items():
+        results += judged(live, {gate: params}, base if whole else step.head or base,
+                          given | ({"source": sources[gate]} if gate in sources else {}))
+    return skipped, results
+
+
+def _told(results: Sequence[GateResult]) -> str:
+    """Returns what a report has to be corrected for."""
+    return "\n".join(f"- {result['gate']}: {summary(found)}" for result in results if (found := new_findings(result)))
+
+
+def _hash(*parts: str | None) -> str:
+    return hashlib.sha256("\0".join(part or "" for part in parts).encode()).hexdigest()
+
+
+def _untracked(live: Live) -> list[str]:
+    """Returns the files git does not track with their contents."""
+    found = []
+    for path in (git.git(live.workdir, "ls-files", "--others", "--exclude-standard") or "").splitlines():
+        file = live.workdir / path
+        found += [path, hashlib.sha256(file.read_bytes()).hexdigest() if file.is_file() else ""]
+    return found

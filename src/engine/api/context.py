@@ -3,13 +3,21 @@
 from core.api.types import ConfigError
 from core.lib.refusal import raised_as
 
-from .types import StepContext
+from ..messages import msg
+from .types import NoRun, StepContext
 
 
 # вне запуска - NoRun
 def current() -> StepContext:
     """Returns the context of the current run step."""
-    raise NotImplementedError
+    from ..context.step import given
+    from ..run.here import live
+
+    here = live()
+    visit, step = here.run.visit, here.run.step
+    if visit is None or step is None:
+        raise NoRun(msg("no_step", here.run.id))
+    return given(here, visit, step, step.attempt or "", step.mode)
 
 
 # у проекта без .ah/registry.yaml - None; негодный реестр - ConfigError

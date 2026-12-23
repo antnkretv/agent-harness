@@ -111,8 +111,9 @@ def commands(config: Config, gate: Gate) -> list[tuple[str, Path]]:
     return [(values[name], workdir / values.get(directory, ".")) for values in found if values.get(name)]
 
 
-def run(config: Config, ids: Iterable[str] | None = None, *, on: str | None = None,
-        files: Iterable[str] | None = None, base: str | None = None) -> list[GateResult]:
+# Вызывающий дополняет своими полями вход, который получает гейт на Python, его params сильнее записи checks.
+def run(config: Config, ids: Iterable[str] | None = None, *, on: str | None = None, files: Iterable[str] | None = None,
+        base: str | None = None, context: Mapping[str, Any] | None = None) -> list[GateResult]:
     """Runs gates by id, or the enabled ones whose paths cover the changed files."""
     if ids is None:
         gates = _enabled(config)
@@ -138,7 +139,7 @@ def run(config: Config, ids: Iterable[str] | None = None, *, on: str | None = No
         scope = gate._scope(known)
         if ids is None and gate.paths is not None and not scope:
             continue
-        results.append(_run_python(gate, scope, point) if gate.is_python else _run_command(config, gate))
+        results.append(_run_python(gate, scope, point, context or {}) if gate.is_python else _run_command(config, gate))
     return results
 
 
@@ -148,12 +149,13 @@ def _enabled(config: Config) -> list[Gate]:
     return [gate for name, entry in config.checks().items() if entry != "off" and (gate := find(config, name))]
 
 
-def _run_python(gate: Gate, files: list[str], base: str) -> GateResult:
+def _run_python(gate: Gate, files: list[str], base: str, context: Mapping[str, Any]) -> GateResult:
     assert gate.owner is not None
-    data: GateInput = {"gate": gate.id, "files": files, "base": base, "params": gate._params()}
+    params = gate._params() | context.get("params", {})
+    data: GateInput = {"gate": gate.id, "files": files, "base": base, "params": params}
     try:
         with acting_as(gate.owner.id):
-            result: GateResult = code.file(gate.owner, gate.owner.dir / gate.spec["run"]).gate(data)
+            result: GateResult = code.file(gate.owner, gate.owner.dir / gate.spec["run"]).gate({**context, **data})
     except (ApiError, Refusal) as error:
         return {"gate": gate.id, "status": "error", "cause": str(error)}
     except Exception as error:

@@ -21,9 +21,9 @@
 
 ## Phase 3: US2 - приемка отчета (P1)
 
-- [ ] T010 (S) Параметр `context` в `src/core/gates/gates.py` [FR-020]
-- [ ] T011 ⭐ (L) Отчет, гейты, `baseline`, требования, пределы в `src/engine/run/accept.py` [FR-020]
-- [ ] T012 (M) Контекст шага и текст задачи в `src/engine/context/`, `src/engine/prompts/` [FR-021]
+- [X] T010 (S) Параметр `context` в `src/core/gates/gates.py` [FR-020]
+- [X] T011 ⭐ (L) Отчет, гейты, `baseline`, требования, пределы в `src/engine/run/accept.py` [FR-020]
+- [X] T012 (M) Контекст шага и текст задачи в `src/engine/context/`, `src/engine/prompts/` [FR-021]
 
 ## Phase 4: US3 - нужный запуск и флаги (P1)
 

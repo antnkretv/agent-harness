@@ -1,9 +1,23 @@
 """ah workflow report: accepts an agent report and advances the workflow."""
 
-from core.cli.usage import Invocation
+import sys
+from pathlib import Path
 
-from ..run.launch import refuse_without_runner
+from core.cli.output import warn
+from core.cli.usage import Invocation
+from core.config import current
+from core.lib.refusal import INVALID, Refusal
+
+from ..run import answer
+from ..run.reports import received
+from ..run.service import Service
 
 
 def run(invocation: Invocation) -> int:
-    refuse_without_runner()
+    service = Service(current.valid(), warn)
+    attempt, file = invocation.text("attempt") or "", invocation.text("file")
+    try:
+        text = Path(file).read_text(encoding="utf-8") if file else sys.stdin.buffer.read().decode("utf-8")
+    except (OSError, ValueError) as error:
+        raise Refusal(INVALID, f"{file or 'stdin'}: {error}") from None
+    return answer.told(received(service, attempt, text))
