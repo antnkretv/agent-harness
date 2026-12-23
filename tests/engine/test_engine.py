@@ -7,10 +7,14 @@ import time
 
 import pytest
 
-from engine.api import journal, workflows
-from tests.engine.conftest import agent, echo
+from engine.api import context, journal, workflows
+from tests.engine.conftest import GIVEN_GATE, agent, echo
 
 FAIL = "python3 -c \"import sys; sys.exit(1)\""
+
+
+CHANGE = {"number": 7, "url": "https://x/7", "state": "open", "draft": False, "labels": [], "base": "main", "head": "task",
+          "headSha": "0" * 40, "files": [], "body": "", "comments": [], "reviews": [], "threads": []}
 
 
 def types(project):
@@ -294,6 +298,49 @@ def test_requirement_defer_and_drop(flow):
     assert flow.ah("workflow", "requirement", "defer", "7", "--reason", "none").code == 1
 
 
+def given(flow):
+    """What the engine gave the gate of the last report."""
+    return json.loads((flow.root / ".fake" / "given.json").read_text(encoding="utf-8"))
+
+
+def collecting(flow):
+    """Workflow t-req whose place collects the requirements of the task on every visit and whose human may return it."""
+    flow.write(".fake/.keep", "")
+    flow.write(".ah/workflows/t-req/stages/main/gates/given.py", GIVEN_GATE)
+    flow.workflow("t-req", {
+        "main": {"gates": {"given": {"run": "gates/given.py", "format": "sarif"}}, "steps": [agent("t-req.main/plan", "t-req.main/given")]},
+        "ask": [{"id": "reply", "uses": "wait", "with": {"event": "engine/human.reply"}},
+                {"id": "verdict", "switch": [{"if": "${{ .steps.reply.output.accepted }}", "next": "end"}, {"next": "fail"}]}],
+    }, [{"id": "main"}, {"id": "ask", "onFailure": "main"}], inputs={"text": {"type": "string", "default": ""}},
+        task="${{ .inputs.text }}", commit=False)
+    flow.contract("t-req.main/plan", "  requirements: {type: \"list[Requirement]\", description: List}")
+    flow.commit("req")
+
+
+def requirement(number, text):
+    return {"id": number, "text": text, "quote": text, "status": "open"}
+
+
+def test_repeated_report_edits_requirements_and_only_a_human_drops_them(flow):
+    collecting(flow)
+    first = [requirement(1, "one"), requirement(2, "two"), requirement(3, "three")]
+    assert flow.report(flow.start("t-req"), data={"requirements": first}).code == 0
+    assert flow.ah("workflow", "requirement", "drop", "3", "--reason", "obsolete").code == 0
+    flow.ah("workflow", "accept", "--changes", "more")
+    again = [requirement(1, "one more"), requirement(3, "three"), requirement(4, "four")]
+    assert flow.report(flow.attempt(), data={"requirements": again}).code == 0
+    assert [(found["id"], found["text"], found["status"]) for found in given(flow)["requirements"]] == [
+        (1, "one more", "open"), (2, "two", "open"), (3, "three", "dropped"), (4, "four", "open")]
+
+
+def test_task_text_reaches_the_step_and_its_gates(flow, in_project):
+    collecting(flow)
+    attempt = flow.start("t-req", "--text", "Add a file")
+    assert context.current()["task"] == "Add a file"
+    assert flow.report(attempt, data={"requirements": [requirement(1, "Add a file")]}).code == 0
+    assert given(flow)["task"] == "Add a file"
+
+
 def test_report_with_evidence_for_requirement(flow):
     requirements_run(flow)
     evidence = [{"kind": "quote", "quote": "add a file"}]
@@ -451,6 +498,110 @@ def test_step_ends_the_stage(flow, target, status):
     assert seen(flow) == ["one", "two"]
 
 
+def write(name, **fields):
+    """Step or stage step that appends its id to seen.txt."""
+    return {**echo(name)[0], "id": name, **fields}
+
+
+def test_transitions_of_a_skipped_step_do_not_act(flow):
+    flow.workflow("t-off", {"main": [write("a", **{"if": "${{ .run.id == \"\" }}"}, next="c", onFailure="c"), write("b"), write("c")]})
+    assert flow.ah("workflow", "run", "t-off").code == 0
+    assert seen(flow) == ["b", "c"]
+
+
+def test_skipped_place_goes_to_its_next(flow):
+    flow.workflow("t-off", {name: echo(name) for name in "abc"}, [
+        {"id": "a", "if": "${{ .run.id == \"\" }}", "next": "c"}, {"id": "b"}, {"id": "c"}])
+    assert flow.ah("workflow", "run", "t-off").code == 0
+    assert seen(flow) == ["c"]
+
+
+# В X входят через before.X, успех X идет через after.X к его next, а падение X и его пропуск вставки after минуют.
+WAYS = [
+    ({"next": "c"}, ["a", "after-a", "before-c", "c"]),
+    ({"with": {"run": "echo a >> seen.txt; exit 1"}, "next": "b", "onFailure": "c"}, ["a", "before-c", "c"]),
+    ({"if": "${{ .run.id == \"\" }}"}, ["b", "before-c", "c"]),
+]
+
+
+@pytest.mark.parametrize("fields, expected", WAYS, ids=["success", "failure", "skip"])
+def test_transitions_of_steps_go_through_the_inserts_of_the_project(flow, fields, expected):
+    flow.workflow("t-ways", {"main": [{**write("a"), **fields}, write("b"), write("c")]}, commit=False)
+    flow.config({"workflows": {"t-ways": {"stages": {"main": {
+        "before": {"c": [write("before-c")]}, "after": {"a": [write("after-a")]}}}}}})
+    flow.commit("ways")
+    assert flow.ah("workflow", "run", "t-ways").code == 0
+    assert seen(flow) == expected
+
+
+@pytest.mark.parametrize("fields, expected", WAYS, ids=["success", "failure", "skip"])
+def test_transitions_of_places_go_through_the_inserts_of_the_project(flow, fields, expected):
+    place = {"id": "a", **{key: value for key, value in fields.items() if key != "with"}}
+    stages = {name: [write(name)] for name in ("a", "b", "c", "before-c", "after-a")}
+    stages["a"][0]["with"] = fields.get("with", stages["a"][0]["with"])
+    flow.workflow("t-ways", stages, [place, {"id": "b"}, {"id": "c"}], commit=False)
+    flow.config({"workflows": {"t-ways": {"before": {"c": [{"id": "before-c"}]}, "after": {"a": [{"id": "after-a"}]}}}})
+    flow.commit("ways")
+    assert flow.ah("workflow", "run", "t-ways").code == 0
+    assert seen(flow) == expected
+
+
+def test_failed_place_gives_its_step_and_reason_after_their_handling(flow):
+    flow.workflow("t-cause", {
+        "breaks": [{"id": "deploy", "uses": "shell", "with": {"run": FAIL}, "onFailure": "tidy"}, write("tidy", next="fail")],
+        "tells": {"inputs": {"step": {"type": "string"}, "reason": {"type": "string"}}, "steps": echo("${{ .inputs.step }}")},
+    }, [{"id": "breaks", "onFailure": "tells"}, {"id": "tells", "with": {
+        "step": "${{ .stages.breaks.step }}", "reason": "${{ .stages.breaks.reason }}"}}])
+    assert flow.ah("workflow", "run", "t-cause").code == 0
+    assert seen(flow) == ["tidy", "deploy"]
+    [failed] = flow.data("engine/stage.failed")
+    assert failed["step"] == "deploy" and failed["reason"]
+
+
+def test_return_to_an_earlier_place_brings_its_new_output_to_the_others(flow):
+    flow.reply("git.fake", "get-change", {"status": "success", "data": {**CHANGE, "body": "old"}})
+    flow.workflow("t-again", {
+        "reads": {"outputs": {"task": "${{ .steps.read.output.body }}"}, "steps": [
+            {"id": "read", "uses": "git.get-change", "with": {"number": 7}}]},
+        "works": TAKES,
+        "compares": {"inputs": {"task": {"type": "string"}}, "steps": [
+            {"id": "edit", "uses": "shell", "with": {"run": "sed -i s/old/new/ .fake/git.fake.get-change.json"}},
+            {"id": "same", "switch": [{"if": "${{ .inputs.task != \"new\" }}", "next": "fail"}]}]},
+    }, [{"id": "reads"}, {"id": "works", "with": {"value": "${{ .stages.reads.output.task }}"}},
+        {"id": "compares", "with": {"task": "${{ .stages.reads.output.task }}"}, "onFailure": "reads"}])
+    assert flow.ah("workflow", "run", "t-again").code == 0
+    assert seen(flow) == ["old", "new"]
+
+
+@pytest.mark.parametrize("condition, expected", [
+    ("${{ .stages.gives == null }}", ["b"]), ("${{ .stages.gives.output.count == null || .stages.gives.output.count < 3 }}", ["a", "b"]),
+    ("${{ .stages.gives.output.count != null }}", ["b"]), ("${{ .stages.gives.output.word == \"\" }}", ["b"]),
+])
+def test_null_equals_only_null_in_a_condition(flow, condition, expected):
+    gives = {"outputs": {"word": "${{ .steps.write.output.word }}", "count": "${{ .steps.write.output.count }}"}, "steps": echo("never")}
+    flow.workflow("t-null", {"gives": gives, "a": echo("a"), "b": echo("b")}, [
+        {"id": "gives", "if": "${{ .run.id == \"\" }}"}, {"id": "a", "if": condition}, {"id": "b"}])
+    assert flow.ah("workflow", "run", "t-null").code == 0
+    assert seen(flow) == expected
+
+
+def test_shell_command_gets_the_environment_of_its_step(flow):
+    flow.workflow("t-env", {"main": {"inputs": {"mode": {"type": "string", "default": "dry"}}, "steps": [
+        {"id": "a", "uses": "shell", "with": {"run": "echo $AH_MODE >> seen.txt", "env": {"AH_MODE": "${{ .inputs.mode }}"}}}]}})
+    assert flow.ah("workflow", "run", "t-env").code == 0
+    assert seen(flow) == ["dry"]
+
+
+@pytest.mark.parametrize("args, number", [((), 0), (("--change", "7"), 7)])
+def test_integer_input_keeps_its_type_up_to_the_event(flow, args, number):
+    flow.workflow("t-int", {"tell": {"inputs": {"change": {"type": "integer", "default": 0}}, "steps": [
+        {"id": "a", "uses": "emit", "with": {"type": "t-int/told", "data": {"change": "${{ .inputs.change }}"}}}]}},
+        [{"id": "tell", "with": {"change": "${{ .inputs.change }}"}}], inputs={"change": {"type": "integer", "default": 0}},
+        events={"told": {"version": 1, "data": {"change": "int"}}})
+    assert flow.ah("workflow", "run", "t-int", *args).code == 0
+    assert flow.data("t-int/told") == [{"change": number}]
+
+
 def optional(flow):
     """Workflow with a required place, two places of one optional stage and an optional place of its own."""
     flow.workflow("t-skip", {"must": echo("must"), "may": echo("may"), "asks": echo("asks")}, [
@@ -530,14 +681,12 @@ def test_emit_of_undeclared_event_fails_before_first_step(flow):
 
 
 def test_wait_asks_an_action_until_the_condition_holds(flow):
-    change = {"number": 7, "url": "https://x/7", "state": "open", "draft": False, "labels": [], "base": "main",
-              "head": "task", "headSha": "0" * 40, "files": [], "body": "", "comments": [], "reviews": [], "threads": []}
-    flow.reply("git.fake", "get-change", {"status": "success", "data": change})
+    flow.reply("git.fake", "get-change", {"status": "success", "data": CHANGE})
     flow.workflow("t-merge", {"main": [{"id": "hold", "uses": "wait", "with": {
         "action": "git.get-change", "input": {"number": 7}, "if": "${{ .last.output.state == \"merged\" }}"}}]})
     assert flow.ah("workflow", "run", "t-merge").code == 0
     assert not flow.events("engine/run.finished")
-    flow.reply("git.fake", "get-change", {"status": "success", "data": {**change, "state": "merged"}})
+    flow.reply("git.fake", "get-change", {"status": "success", "data": {**CHANGE, "state": "merged"}})
     assert flow.ah("workflow", "next").code == 0
     assert flow.events("engine/run.finished")
 

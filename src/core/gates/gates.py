@@ -70,16 +70,6 @@ class Gate:
         return None
 
 
-def _owner_of(config: Config, prefix: str) -> Owner | None:
-    """Returns the enabled module or extension, or the owner of a part, with this id."""
-    entry = config.entry(prefix)
-    if entry:
-        return entry.extension
-    if prefix in config.enabled:
-        return config.enabled[prefix]
-    return config.owners.get(prefix)
-
-
 def find(config: Config, gate: str) -> Gate | None:
     """Returns a gate of an enabled owner or a project check."""
     entry = config.checks().get(gate)
@@ -87,7 +77,7 @@ def find(config: Config, gate: str) -> Gate | None:
     prefix, _, name = gate.partition("/")
     if prefix == "project":
         return Gate(gate, settings, entry=settings) if settings else None
-    owner = _owner_of(config, prefix)
+    owner = config.owner(prefix)
     spec = owner.data.get("gates", {}).get(name) if owner else None
     return Gate(gate, spec, owner, settings) if spec else None
 

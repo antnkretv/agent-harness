@@ -43,11 +43,12 @@ Evidence: TypeAlias = PathEvidence | CommandEvidence | QuoteEvidence
 """Fact from the diff, the journal or the task text."""
 
 
-# список приходит принятым отчетом шага, движок ведет его по событиям запуска
+# Список приходит принятым отчетом шага, движок ведет его по событиям запуска. Номер неизменен. Повторный отчет правит
+# требование по номеру и добавляет новые; требование, которого в отчете нет, остается. Статус deferred и dropped отчет не меняет.
 class Requirement(TypedDict):
     """Task requirement."""
 
-    id: int                                                    # номер
+    id: int                                                    # номер; новое требование получает следующий свободный
     text: str                                                  # формулировка
     quote: str                                                 # дословная цитата задачи, при source acceptance - ответа человека
     status: Literal["open", "done", "deferred", "dropped"]     # deferred и dropped ставит только человек
@@ -103,7 +104,8 @@ class StepGateInput(GateInput):
     stage: str                                    # место этапа
     step: str                                     # шаг приемки
     report: StepReport                            # принятый отчет шага
-    requirements: list[Requirement]               # требования запуска
+    requirements: list[Requirement]               # требования запуска, к которым уже применен отчет
+    task: NotRequired[str]                        # текст задачи по полю task из workflow.yaml; нет - запуск его не дает
     source: NotRequired[Literal["hooks", "tool.after", "transcript"]]  # откуда события работы шага: хуки requires или сверка fallback
 
 
@@ -159,6 +161,7 @@ class StepContext(TypedDict):
     rules: list[RuleRef]                  # правила проекта по маскам и роли
     knowledge: NotRequired[list[DocRef]]  # документы раздела knowledge реестра по ссылке
     overrides: list[OverrideRef]          # переопределения этого шага
+    task: NotRequired[str]                # текст задачи по полю task из workflow.yaml; нет - запуск его не дает
     requirements: list[Requirement]       # требования в области шага
     skill: NotRequired[str]               # скилл проекта из --skill
     language: NotRequired[str]            # язык, на котором агент пишет людям
@@ -166,9 +169,10 @@ class StepContext(TypedDict):
 
 # --- expression data ${{ ... }} in workflow.yaml and stage.yaml ---
 
+# шаг, который за запуск не шел, - null целиком
 class StepData(TypedDict):
     outcome: StepStatus                   # статус шага
-    output: Any                           # выход действия, принятый отчет агента, у шага wait - данные события; шага, который не шел, нет - null
+    output: Any                           # выход действия, принятый отчет агента, у шага wait - данные события
     cause: NotRequired[str]               # причина failure или error, для цепочек onFailure  # вывод
 
 
@@ -177,10 +181,12 @@ class LastData(StepData):
     step: str                             # id прошлого шага, в workflow.yaml - <место>.<шаг>
 
 
-# место, которое не шло или пропущено, дает null в обоих полях
+# Место, которое не шло или пропущено, дает null во всех полях. step и reason - как в engine/stage.failed.
 class StageData(TypedDict):
     outcome: Literal["success", "failure"] | None   # статус этапа
     output: dict[str, Any] | None                   # outputs из stage.yaml, считаются и при failure
+    step: str | None                                # упавший шаг; этап не падал - null
+    reason: str | None                              # причина падения; этап не падал - null
 
 
 class WorkflowData(TypedDict):
@@ -300,7 +306,10 @@ class StageFinished(TypedDict):
     output: NotRequired[dict[str, Any]]      # outputs этапа
 
 
+# Упавший шаг - последний со статусом failure за заход. Шаги, которые прошли после него, причину не меняют.
+# Ни один шаг не падал - это шаг, чей переход fail кончил этап.
 class StageFailed(TypedDict):
+    step: str                                # упавший шаг
     reason: str                              # причина failure
     output: NotRequired[dict[str, Any]]      # outputs этапа
 
@@ -368,12 +377,13 @@ HumanReply: TypeAlias = HumanAccepted | HumanChanges
 """Data of engine/human.reply."""
 
 
-# Список требований движок ведет сам: новые - из поля added принятого отчета, отложить и снять может только человек.
+# Список требований движок ведет сам: новые - из полей requirements и added принятого отчета, отложить и снять может
+# только человек.
 
 class RequirementAdded(TypedDict):
     number: int  # номер, который дал движок
     text: str    # формулировка
-    quote: str   # дословная цитата ответа человека
+    quote: str   # дословная цитата задачи или ответа человека
 
 
 class RequirementDecided(TypedDict):

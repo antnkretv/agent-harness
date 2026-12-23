@@ -70,6 +70,7 @@ def section(project, data):
     {"stages": {"may": {"enabled": False}}},
     {"stages": {"must": {"with": {"word": "a"}, "maxIterations": 2, "steps": {"write": {"timeout": "5m"}}}}},
     {"stages": {"must": {"after": {"write": [EXTRA]}, "steps": {"extra": {"retry": 1}}}}},
+    {"stages": {"must": {"with": {"word": None}}}},
     {"before": {"must": [{"id": "early", "stage": "spare"}]}, "stages": {"early": {"maxIterations": 2}}},
 ], ids=json.dumps)
 def test_section_that_fits_the_workflow_has_no_findings(project, data):
@@ -84,6 +85,8 @@ def test_section_that_fits_the_workflow_has_no_findings(project, data):
     ({"after": {"must": [{"id": "may"}]}}, "may"),
     ({"stages": {"must": {"with": {"no-such": "a"}}}}, "no-such"),
     ({"stages": {"must": {"with": {"word": "b"}}}}, "word"),
+    ({"stages": {"must": {"with": {"word": 1}}}}, "word"),
+    ({"stages": {"must": {"with": {"word": "${{ .input.word }}"}}}}, ".input.word"),
     ({"stages": {"must": {"steps": {"no-such": {"retry": 1}}}}}, "no-such"),
     ({"stages": {"must": {"after": {"no-such": [EXTRA]}}}}, "no-such"),
     ({"stages": {"must": {"after": {"write": [{**EXTRA, "id": "write"}]}}}}, "write"),
@@ -105,12 +108,74 @@ def test_section_outside_the_workflow_is_finding_and_run_refusal(project, data, 
     ([EXTRA], [{"id": "main", "if": "${{ .stages.no-such.outcome == null }}"}], ".stages.no-such"),
     ([EXTRA], [{"id": "main", "if": "${{ .stages.main.output.missing == null }}"}], ".stages.main.output.missing"),
     ([EXTRA], [{"id": "main"}, {"id": "again", "stage": "main"}], "main"),
+    ([EXTRA], [{"id": "main", "if": "${{ .stage.main.outcome == null }}"}], ".stage.main"),
+    ([{**EXTRA, "with": {"run": "echo ${{ .input.word }}"}}], None, ".input.word"),
+    ([{"id": "hold", "uses": "wait", "with": {"event": "engine/human.replyy"}}], None, "engine/human.replyy"),
+    ([{"id": "hold", "uses": "wait", "with": {"event": "core/no-such"}}], None, "core/no-such"),
 ])
 def test_workflow_file_that_refers_to_nothing_is_finding(project, stage, places, named):
     project.workflow("t-wrong", {"main": stage}, places)
     found = [line for line in project.ah("doctor").lines() if "engine/config" in line]
     assert found and named in found[0]
     assert project.ah("workflow", "run", "t-wrong").refused(2)
+
+
+@pytest.mark.parametrize("uses", ["emit", "shell", "wait"])
+def test_step_without_the_parameters_of_its_action_is_finding(project, uses):
+    project.workflow("t-bare", {"main": [{"id": "a", "uses": uses}]})
+    found = [line for line in project.ah("doctor").lines() if "t-bare" in line]
+    assert found and "main/stage.yaml" in found[0] and "with" in found[0]
+    assert project.ah("workflow", "run", "t-bare").refused(2)
+
+
+def typed_flow(project, taken, given=None, **fields):
+    """Doctor lines about t-typed, whose stage has these inputs and whose place gives them."""
+    project.workflow("t-typed", {"main": {"inputs": taken, "steps": echo("a")}}, [{"id": "main", "with": given or {}}], **fields)
+    return [line for line in project.ah("doctor").lines() if "t-typed" in line]
+
+
+@pytest.mark.parametrize("spec, value", [
+    ({"type": "integer"}, 7), ({"type": "integer", "default": 0}, None), ({"type": "boolean"}, False), ({"type": "list"}, ["a"]),
+    ({"type": "map"}, {"a": 1}), ({"type": "integer"}, "${{ .run.id }}"), ({"type": "string", "default": "a", "enum": ["a"]}, None),
+    ({"type": "string", "default": "a", "pattern": "^a$"}, None),
+], ids=json.dumps)
+def test_value_of_the_input_type_or_none_for_a_default_has_no_findings(project, spec, value):
+    assert not typed_flow(project, {"word": spec}, {"word": value})
+
+
+@pytest.mark.parametrize("spec, value", [
+    ({"type": "integer"}, "7"), ({"type": "integer"}, True), ({"type": "boolean"}, "true"), ({"type": "string"}, 7),
+    ({"type": "list"}, "a"), ({"type": "map"}, ["a"]), ({"type": "string"}, None),
+], ids=json.dumps)
+def test_value_outside_the_input_type_is_finding_and_run_refusal(project, spec, value):
+    found = typed_flow(project, {"word": spec}, {"word": value})
+    assert found and all("main.with.word" in line for line in found)
+    assert project.ah("workflow", "run", "t-typed").refused(2)
+
+
+@pytest.mark.parametrize("spec", [
+    {"type": "integer", "default": "0"}, {"type": "string", "default": 5}, {"type": "boolean", "default": "no"},
+    {"type": "string", "default": "c", "enum": ["a", "b"]},
+], ids=json.dumps)
+def test_default_outside_the_input_type_is_finding(project, spec):
+    assert any("word.default" in line for line in typed_flow(project, {"word": spec}))
+    project.workflow("t-typed", {"main": echo("a")}, inputs={"mode": spec})
+    assert any("mode.default" in line for line in project.ah("doctor").lines())
+
+
+@pytest.mark.parametrize("fields, named", [
+    ({"task": "${{ .stages.main.output.text }}"}, ".stages.main.output.text"),
+    ({"task": "${{ .stages.no-such.output.text }}"}, ".stages.no-such.output.text"),
+    ({"inputs": {"kind": {"type": "string", "default": "a", "expects": {"b": {"no-such": ".+"}}}}}, "no-such"),
+], ids=["output", "stage", "expects"])
+def test_task_and_expected_inputs_refer_to_what_exists(project, fields, named):
+    found = typed_flow(project, {}, **fields)
+    assert found and named in found[0]
+
+
+def test_workflow_named_like_a_module_does_not_hide_its_gates(project):
+    project.workflow("git", {"main": [agent("git.main/work", "git/evidence-diff")]})
+    assert not [line for line in project.ah("doctor").lines() if "evidence-diff" in line]
 
 
 @pytest.mark.parametrize("label, known", [("first", True), ("again", True), ("again.write", True), ("first.extra", True),

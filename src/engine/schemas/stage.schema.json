@@ -15,7 +15,7 @@
     },
     "inputs": {
       "type": "object",
-      "description": "All the stage knows about the run; workflow.yaml passes them in with. An input without a default is required.",
+      "description": "All the stage knows about the run; workflow.yaml passes them in with. An input without a default is required; null is no value.",
       "propertyNames": {
         "$ref": "#/$defs/id"
       },
@@ -61,7 +61,7 @@
     "expr": {
       "type": "string",
       "pattern": "^\\$\\{\\{.+\\}\\}$",
-      "description": "Expression; the root type is StageExprContext in stage.yaml and WorkflowExprContext in workflow.yaml, both in engine/api/types.py."
+      "description": "Expression; the root type is StageExprContext in stage.yaml and WorkflowExprContext in workflow.yaml, both in engine/api/types.py. A path through null gives null, null equals only null and counts as false in a condition; any other operator or function on null is an error."
     },
     "duration": {
       "type": "string",
@@ -78,6 +78,7 @@
           "enum": [
             "string",
             "boolean",
+            "integer",
             "map",
             "list"
           ]
@@ -86,6 +87,7 @@
           "type": [
             "string",
             "boolean",
+            "integer",
             "object",
             "array"
           ]
@@ -132,7 +134,7 @@
         },
         "with": {
           "type": "object",
-          "description": "Action parameters, checked against the action schema before the first step."
+          "description": "Action parameters, checked against the action schema before the first step; null means the parameter is not given."
         },
         "report": {
           "type": "string",
@@ -174,7 +176,8 @@
           "description": "Gates that accept the step report; checks means the gates the config assigns to this stage or step via on."
         },
         "if": {
-          "$ref": "#/$defs/expr"
+          "$ref": "#/$defs/expr",
+          "description": "When false, the step is skipped: its next and onFailure do not act and the next step in the list goes. A skipped place of workflow.yaml differs: the run goes to its next."
         },
         "timeout": {
           "$ref": "#/$defs/duration"
@@ -187,12 +190,12 @@
         },
         "onFailure": {
           "$ref": "#/$defs/id",
-          "description": "Step to go to on failure status; without it the stage fails."
+          "description": "Step to go to on failure status; without it the stage fails. The reason of a failed stage is the last step with failure status in the visit, steps that succeed after it do not replace it."
         },
         "next": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*$",
-          "description": "Next step, end or fail: end finishes the stage, fail ends it with failure; defaults to the next step in the list."
+          "description": "Next step, end or fail: end finishes the stage, fail ends it with failure; defaults to the next step in the list. A skipped step does not go there."
         },
         "switch": {
           "type": "array",
@@ -258,6 +261,9 @@
             ]
           },
           "then": {
+            "required": [
+              "with"
+            ],
             "properties": {
               "with": {
                 "$ref": "#/$defs/withShell"
@@ -298,7 +304,8 @@
           "then": {
             "required": [
               "report",
-              "acceptance"
+              "acceptance",
+              "with"
             ],
             "properties": {
               "with": {
@@ -319,6 +326,9 @@
             ]
           },
           "then": {
+            "required": [
+              "with"
+            ],
             "properties": {
               "with": {
                 "$ref": "#/$defs/withEmit"
@@ -338,6 +348,9 @@
             ]
           },
           "then": {
+            "required": [
+              "with"
+            ],
             "properties": {
               "with": {
                 "$ref": "#/$defs/withWait"
@@ -367,6 +380,16 @@
             "junit"
           ],
           "default": "exit-code"
+        },
+        "env": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Environment variables the command gets on top of the ones of the process."
         }
       }
     },
@@ -436,7 +459,7 @@
         }
       },
       "additionalProperties": true,
-      "$comment": "Other keys are task data for the agent."
+      "$comment": "Other keys are task data for the agent; its contract names them."
     },
     "withEmit": {
       "type": "object",

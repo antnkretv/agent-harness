@@ -496,6 +496,11 @@ class Config:
     def entry(self, owner: str) -> Entry | None:
         return next((entry for entry in self.entries if entry.extension.id == owner), None)
 
+    def owner(self, name: str) -> Owner | None:
+        """Returns the owner that works under an id: an enabled extension, an enabled module, then an owner of a part."""
+        entry = self.entry(name)
+        return entry.extension if entry else self.enabled.get(name) or self.owners.get(name)
+
     def has(self, owner: Owner) -> bool:
         """Tells whether the config enables a module or an extension."""
         return owner.id in self.enabled or self.entry(owner.id) is not None

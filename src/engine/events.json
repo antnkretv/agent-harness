@@ -20,7 +20,7 @@
   "step.waiting":            {"version": 1, "data": "StepWaiting", "description": "Step is pending on an agent task, an event or a module action; cause is the last error of the action"},
   "step.skipped":            {"version": 1, "data": "StepSkipped", "description": "A human skipped the step with ah workflow skip"},
   "human.reply":             {"version": 1, "data": "HumanReply", "description": "A human answered a step waiting for a human: findings or acceptance"},
-  "requirement.added":       {"version": 1, "data": "RequirementAdded", "description": "An accepted report added a requirement from a human reply"},
+  "requirement.added":       {"version": 1, "data": "RequirementAdded", "description": "An accepted report added a requirement to the list of the run"},
   "requirement.deferred":    {"version": 1, "data": "RequirementDecided", "description": "A human deferred a requirement to the next PR with ah workflow requirement defer"},
   "requirement.dropped":     {"version": 1, "data": "RequirementDecided", "description": "A human dropped a requirement with ah workflow requirement drop"},
   "step.branched":           {"version": 1, "data": "StepBranched", "description": "Jump to a step or a stage other than the next one"},

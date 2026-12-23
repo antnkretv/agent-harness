@@ -1,7 +1,7 @@
 """Places of a workflow and steps of a place with the changes of the project config."""
 
 from collections.abc import Iterator, Mapping, Sequence
-from typing import Any
+from typing import Any, NamedTuple
 
 from core.config.effective import Config
 from core.registry.declarations import Owner
@@ -13,14 +13,42 @@ def section(config: Mapping[str, Any], workflow: str) -> Mapping[str, Any]:
     return found
 
 
-def _with_inserts(items: Sequence[Mapping[str, Any]], changes: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+class Way(NamedTuple):
+    """Place or step with its transitions; without them it goes to the next one in the order and has no way for a failure."""
+
+    item: Mapping[str, Any]
+    next: list[str]
+    on_failure: str | None
+
+
+def ways(items: Sequence[Mapping[str, Any]], changes: Mapping[str, Any]) -> list[Way]:
+    """Returns places or steps in their order with the transitions of each.
+
+    A transition to X enters through its inserts before. A success of X goes through its inserts after, so the transitions
+    of X belong to the last of them; a failure of X goes past them."""
     before, after = changes.get("before", {}), changes.get("after", {})
-    return [found for item in items for found in (*before.get(item["id"], []), item, *after.get(item["id"], []))]
+    first = {name: found[0]["id"] for name, found in before.items()}
+
+    def targets(item: Mapping[str, Any]) -> list[str]:
+        return [item["next"]] if "next" in item else [way["next"] for way in item.get("switch", [])]
+
+    def way(item: Mapping[str, Any], next_: list[str], inside: str | None = None) -> Way:
+        # Из своей вставки к X идут прямо, иначе вставка входила бы сама в себя.
+        enter = {name: name if name == inside else first.get(name, name) for name in (*next_, item.get("onFailure")) if name}
+        return Way(item, [enter[name] for name in next_], enter.get(item.get("onFailure", "")))
+
+    found = []
+    for item in items:
+        name, inserted = item["id"], after.get(item["id"], [])
+        found += [way(extra, targets(extra), inside=name) for extra in before.get(name, [])]
+        found.append(way(item, [] if inserted else targets(item)))
+        found += [way(extra, targets(extra) or (targets(item) if extra is inserted[-1] else [])) for extra in inserted]
+    return found
 
 
 def places(workflow: Mapping[str, Any], changes: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     """Returns places in the order of the run: the ones of the file and the ones the config inserts."""
-    return _with_inserts(workflow["stages"], changes)
+    return [way.item for way in ways(workflow["stages"], changes)]
 
 
 def stage_of(place: Mapping[str, Any]) -> str:
@@ -31,7 +59,7 @@ def stage_of(place: Mapping[str, Any]) -> str:
 
 def steps(stage: Mapping[str, Any], changes: Mapping[str, Any], place: str) -> list[Mapping[str, Any]]:
     """Returns steps of a stage in a place: the ones of the file and the ones the config inserts."""
-    return _with_inserts(stage["steps"], changes.get("stages", {}).get(place, {}))
+    return [way.item for way in ways(stage["steps"], changes.get("stages", {}).get(place, {}))]
 
 
 def workflows(owners: Mapping[str, Owner]) -> dict[str, Owner]:

@@ -56,6 +56,10 @@
       "$ref": "urn:agent-harness:schema:module#/$defs/settings",
       "description": "Workflow settings with defaults; the project sets them in workflows.<name>.settings, expressions read .workflow.settings.<name>."
     },
+    "task": {
+      "$ref": "urn:agent-harness:schema:stage#/$defs/expr",
+      "description": "Where the task text of the run comes from, usually an output of a stage. The engine puts its value into the step context and the gate input and knows nothing of the source; null means the run has no task text."
+    },
     "gates": {
       "$ref": "urn:agent-harness:schema:module#/$defs/gates",
       "description": "Acceptance gates shared by stages, with id <workflow>/<name>; they work without a checks entry."
@@ -82,7 +86,8 @@
         {
           "enum": [
             "string",
-            "boolean"
+            "boolean",
+            "integer"
           ],
           "description": "Short form: the type only."
         },
@@ -96,13 +101,15 @@
             "type": {
               "enum": [
                 "string",
-                "boolean"
+                "boolean",
+                "integer"
               ]
             },
             "default": {
               "type": [
                 "string",
-                "boolean"
+                "boolean",
+                "integer"
               ]
             },
             "enum": {
@@ -128,6 +135,16 @@
                 "type": "string"
               },
               "description": "Maps an input value to the module it requires; a missing module fails ah workflow run before the first step."
+            },
+            "expects": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "description": "Maps a value of a string input to patterns other inputs must match with it; a mismatch is refused before the first step."
             }
           }
         }
@@ -162,11 +179,11 @@
         },
         "if": {
           "$ref": "urn:agent-harness:schema:stage#/$defs/expr",
-          "description": "When false, the place is skipped."
+          "description": "When false, the place is skipped and the run goes to its next. A skipped step of stage.yaml differs: its next does not act and the next step in the list goes."
         },
         "with": {
           "type": "object",
-          "description": "Stage inputs, checked against stage.yaml before the first step; null gives the default of the input."
+          "description": "Stage inputs, checked against stage.yaml before the first step; null gives the default of the input and is refused for an input without one."
         },
         "maxIterations": {
           "oneOf": [

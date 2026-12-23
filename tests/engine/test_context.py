@@ -210,3 +210,33 @@ def test_registry_outside_schema_is_doctor_finding(project, extra):
     doctor = project.ah("doctor")
     assert doctor.code == 1
     assert "engine/registry" in doctor.findings()
+
+
+def inserted(project):
+    """Workflow whose place work goes to last and whose step a goes to c, both with inserts of the project."""
+    def shell(name, **fields):
+        return {**echo(name)[0], "id": name, **fields}
+
+    project.workflow("t-ways", {"work": [shell("a", next="c"), shell("b"), shell("c", onFailure="a")], "last": echo("last"), "spare": echo("spare")},
+                     [{"id": "work", "next": "last", "onFailure": "last"}, {"id": "middle", "stage": "spare"}, {"id": "last"}])
+    project.config({"workflows": {"t-ways": {
+        "before": {"last": [{"id": "early", "stage": "spare"}]},
+        "after": {"work": [{"id": "late", "stage": "spare"}]},
+        "stages": {"work": {"before": {"c": [shell("before-c")]}, "after": {"a": [shell("after-a")]}}}}}})
+
+
+def test_show_workflow_prints_the_way_through_the_inserts_of_the_project(project):
+    inserted(project)
+    result = project.ah("workflow", "show", "t-ways")
+    assert result.out.splitlines()[:10] == [
+        "- work [on failure early]",
+        "  - a",
+        "  - after-a [then before-c]",
+        "  - b",
+        "  - before-c",
+        "  - c [on failure a]",
+        "- late (spare) [then early]",
+        "- middle (spare)",
+        "- early (spare)",
+        "- last",
+    ]

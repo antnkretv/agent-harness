@@ -103,7 +103,8 @@
           "additionalProperties": {
             "type": [
               "string",
-              "boolean"
+              "boolean",
+              "integer"
             ]
           },
           "x-layer": "any"
@@ -127,7 +128,7 @@
         "before": {
           "type": "object",
           "x-layer": "project",
-          "description": "Custom places before the named place.",
+          "description": "Custom places before the named place: every transition to it enters through them.",
           "propertyNames": {
             "pattern": "^[a-z][a-z0-9-]*$"
           },
@@ -142,7 +143,7 @@
         "after": {
           "type": "object",
           "x-layer": "project",
-          "description": "Custom places after the named place.",
+          "description": "Custom places after the named place: its success goes through them to its next, its failure and its skip go past them.",
           "propertyNames": {
             "pattern": "^[a-z][a-z0-9-]*$"
           },
@@ -234,7 +235,7 @@
         "before": {
           "type": "object",
           "x-layer": "project",
-          "description": "Custom steps before the named step.",
+          "description": "Custom steps before the named step: every transition to it enters through them.",
           "propertyNames": {
             "pattern": "^[a-z][a-z0-9-]*$"
           },
@@ -249,7 +250,7 @@
         "after": {
           "type": "object",
           "x-layer": "project",
-          "description": "Custom steps after the named step.",
+          "description": "Custom steps after the named step: its success goes through them to its next, its failure and its skip go past them.",
           "propertyNames": {
             "pattern": "^[a-z][a-z0-9-]*$"
           },
