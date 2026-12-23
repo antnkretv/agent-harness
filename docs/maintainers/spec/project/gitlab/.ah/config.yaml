@@ -10,8 +10,9 @@ agents: [claude-code]
 cicd:
   use: gitlab-ci
   triggers:                                          # вывод: строки команда добавила после ah init; по ним ah sync пишет .gitlab/ci/ah-run.yml
-    review:  {on: label, label: run-review}          # задание ah-review - метка run-review на MR
-    develop: {on: mention}                           # задание ah-develop - упоминание агента в задаче или комментарии
+    review:                                          # задание ah-review - один этап ревью по метке run-review на MR
+      {on: label, label: run-review, workflow: issue-dev, stage: review}
+    issue-dev: {on: mention}                         # задание ah-issue-dev - упоминание агента в задаче или комментарии
 security: gitleaks                                   # вывод: ah init включает расширение гейта пресета recommended
 stack:
   - {dir: ., use: node}

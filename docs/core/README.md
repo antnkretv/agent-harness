@@ -49,6 +49,7 @@
 | Встроенное расширение | `<модуль>_<расширение>/doctor/` в каталоге расширения |
 | Свое расширение | `.ah/extensions/<модуль>.<имя>/doctor/` или `doctor/` в каталоге из `path` |
 | Свой workflow | `.ah/workflows/<имя>/doctor/` |
+| Этап workflow | `.ah/workflows/<имя>/stages/<этап>/doctor/` |
 
 ```python
 """The license file is in the repository."""

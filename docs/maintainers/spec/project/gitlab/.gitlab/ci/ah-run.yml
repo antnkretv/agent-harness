@@ -2,8 +2,8 @@
 # Итог генерации для строк, которые команда добавила в .ah/config.yaml после ah init:
 #   cicd:
 #     triggers:
-#       review:  {on: label, label: run-review}
-#       develop: {on: mention}
+#       review:    {on: label, label: run-review, workflow: issue-dev, stage: review}
+#       issue-dev: {on: mention}
 # Запуск - pipeline на защищенной ветке: переменные токенов Protected есть только там, .ah/ и lock.json берутся из нее,
 # код MR не исполняется. Метку и упоминание переводит в trigger вебхук, который заводит действие init расширения cicd.gitlab-ci.
 .ah-run:
@@ -28,10 +28,10 @@ ah-review:
   script:
     - env -u GITLAB_TOKEN ah cicd ci review   # исполняет строку, если событие ей подходит и у MR есть метка ah; из секретов git - только AH_GIT_COMMENT_TOKEN
 
-ah-develop:
+ah-issue-dev:
   extends: .ah-run
   rules:
     - if: $CI_PIPELINE_SOURCE == "trigger" && $CI_COMMIT_REF_PROTECTED == "true"
-  resource_group: ah-develop
+  resource_group: ah-issue-dev
   script:
-    - ah cicd ci develop
+    - ah cicd ci issue-dev

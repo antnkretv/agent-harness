@@ -11,8 +11,9 @@ agents: [claude-code]                                # один агент - о�
 cicd:
   use: github-actions
   triggers:                                          # вывод: строки команда добавила после ah init; по ним ah sync пишет .github/workflows/ah-run.yml
-    review:  {on: label, label: run-review}          # задание review - метка run-review на PR
-    develop: {on: mention}                           # задание develop - упоминание агента в задаче или комментарии
+    review:                                          # задание review - один этап ревью по метке run-review на PR
+      {on: label, label: run-review, workflow: issue-dev, stage: review}
+    issue-dev: {on: mention}                         # задание issue-dev - упоминание агента в задаче или комментарии
 security: gitleaks                                   # вывод: ah init включает расширение гейта пресета recommended
 stack:
   - {dir: ., use: node}                              # команды из скриптов package.json совпали с умолчаниями stack.node

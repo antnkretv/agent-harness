@@ -92,10 +92,11 @@
 def owners(registry: Registry, config: Mapping[str, Any]) -> Iterator[Owner]:
     # labels - метки для on, always - гейты без записи в checks, config - настройки с умолчанием, слоем и вопросом
     yield Owner("issue-dev", "workflow", directory, lambda: {
-        "gates": {}, "labels": ["implement", "implement.simplify"], "always": ["issue-dev/requirements-traced"],
+        "gates": {}, "labels": [], "always": [],
         "config": {"workflows.issue-dev.inputs.rounds": {"type": "string", "default": "5", "layer": "project"}}})
     yield Owner("issue-dev.verify", "stage", directory / "stages/verify", lambda: {
-        "gates": {}, "always": ["issue-dev.verify/definition-of-done"]})
+        "gates": {}, "labels": ["verify", "verify.verify"], "config": {},
+        "always": ["issue-dev/requirements-reported", "issue-dev.verify/definition-of-done"]}, parent=workflow)
 ```
 
 - `config` - слитый конфиг: места и шаги, которые вставил проект, тоже дают метки и приемку.
@@ -192,7 +193,8 @@ src/workflows/issue-dev/
 ├── prompts/             # промпты нескольких этапов: reuse.md, self-check.md и другие
 ├── templates/           # summary.md - итог сессии человеку
 ├── doctor/tests.py      # проверка видов тестирования
-├── issue_dev/           # общий код: types.py, messages.py, messages.env
+├── messages.env         # тексты для людей
+├── issue_dev/           # общий код: types.py, messages.py
 └── stages/
     └── review/
         ├── stage.yaml   # входы, выходы, свои гейты, события, шаги

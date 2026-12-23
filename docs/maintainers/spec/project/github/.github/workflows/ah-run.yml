@@ -2,8 +2,8 @@
 # Итог генерации для строк, которые команда добавила в .ah/config.yaml после ah init:
 #   cicd:
 #     triggers:
-#       review:  {on: label, label: run-review}
-#       develop: {on: mention}
+#       review:    {on: label, label: run-review, workflow: issue-dev, stage: review}
+#       issue-dev: {on: mention}
 # Задание берет .ah/ и lock.json из ветки по умолчанию (она же базовая) и код PR не исполняет.
 name: ah-run
 on:
@@ -44,7 +44,7 @@ jobs:
           name: ah-review-${{ github.run_id }}
           path: .ah/worktrees/*/run.db
           if-no-files-found: ignore
-  develop:
+  issue-dev:
     if: (github.event_name == 'issue_comment' || github.event_name == 'issues') && contains(github.event.comment.body || github.event.issue.body, '@claude')
     runs-on: ubuntu-latest
     permissions:
@@ -52,7 +52,7 @@ jobs:
       pull-requests: write
       issues: write
     concurrency:
-      group: ah-develop-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}
+      group: ah-issue-dev-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@<sha40>
@@ -62,7 +62,7 @@ jobs:
       - uses: astral-sh/setup-uv@<sha40>
       - run: uv tool install agent-harness
       - run: ah install
-      - run: ah cicd ci develop
+      - run: ah cicd ci issue-dev
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GH_TOKEN: ${{ secrets.GH_TOKEN }}                     # токен записи: ветка, PR, задача
@@ -71,6 +71,6 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@<sha40>
         with:
-          name: ah-develop-${{ github.run_id }}
+          name: ah-issue-dev-${{ github.run_id }}
           path: .ah/worktrees/*/run.db
           if-no-files-found: ignore

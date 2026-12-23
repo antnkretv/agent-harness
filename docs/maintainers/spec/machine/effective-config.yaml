@@ -35,8 +35,8 @@ cicd:
   schedule: "*/10 * * * *"                    # default: cicd.github-actions
   agent: claude-code                          # default: единственный агент слоя project; CI читает только .ah/config.yaml базовой ветки
   triggers:
-    review: {on: label, label: run-review}    # project
-    develop: {on: mention}                    # project
+    review: {on: label, label: run-review, workflow: issue-dev, stage: review}   # project
+    issue-dev: {on: mention}                  # project
 security: {use: gitleaks}                     # project
 stack:
   - dir: .                                    # project
@@ -59,8 +59,8 @@ checks:
   cicd.github-actions/action-pins: {on: [ci]}              # project
   stack.node/lint: {on: implement}                         # local
 workflows:
-  develop:
-    inputs:                                   # default: workflow develop
+  issue-dev:
+    inputs:                                   # default: workflow issue-dev
       plan: agent
       tests: ""
       worktree: false
@@ -70,7 +70,7 @@ workflows:
       checks: local
       merge: human
       link: Closes
-    settings: {findings: same-pr, mergeMethod: squash, tests: {}}   # default: workflow develop; видов тестирования нет
+    settings: {findings: same-pr, mergeMethod: squash, tests: {}}   # default: workflow issue-dev; видов тестирования нет
   release:
     settings:
       versionFile: package.json               # project
