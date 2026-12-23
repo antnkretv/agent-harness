@@ -120,7 +120,7 @@ def test_workflow_file_that_refers_to_nothing_is_finding(project, stage, places,
     assert project.ah("workflow", "run", "t-wrong").refused(2)
 
 
-@pytest.mark.parametrize("uses", ["emit", "shell", "wait"])
+@pytest.mark.parametrize("uses", ["emit", "shell", "wait", "git.merge"])
 def test_step_without_the_parameters_of_its_action_is_finding(project, uses):
     project.workflow("t-bare", {"main": [{"id": "a", "uses": uses}]})
     found = [line for line in project.ah("doctor").lines() if "t-bare" in line]

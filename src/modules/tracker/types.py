@@ -22,7 +22,7 @@ class Issue(TypedDict):
     key: str
     url: str
     title: str
-    body: str
+    body: str                         # текст людей: данных комплекта и связи с PR в нем нет
     status: Status
     type: NotRequired[str]            # переменная Type заголовка
     priority: NotRequired[str]        # переменная Priority

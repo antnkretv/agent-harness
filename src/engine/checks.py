@@ -57,8 +57,12 @@ def _step(config: Config, step: Mapping[str, Any], where: str) -> Iterator[str]:
     uses = step.get("uses", "")
     for action in filter(None, [uses if "." in uses else None, given.get("action") if uses == "wait" else None]):
         module, _, name = action.partition(".")
-        if name not in getattr(config.registry.release.modules.get(module), "actions", {}):
+        declared = getattr(config.registry.release.modules.get(module), "actions", {})
+        if name not in declared:
             yield f"{where}: {msg('action_unknown', action)}"
+        elif ("input" if uses == "wait" else "with") not in (given if uses == "wait" else step):
+            text = problem({}, short(declared[name]["in"], module), "with.input" if uses == "wait" else "with")
+            yield from [f"{where}: {text}"] if text else []
     gates = [item if isinstance(item, str) else item["gate"] for item in step.get("acceptance", [])]
     gates += [given["id"]] if uses == "gate" and "id" in given else []
     yield from (f"{where}: {msg('gate_missing', gate)}" for gate in gates
