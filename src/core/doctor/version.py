@@ -7,10 +7,10 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from ..api.types import Finding
+from ..checks.shared import finding
 from ..config.effective import Config
 from ..config.project import read_lock
 from ..install import release
-from ..install.checks import finding
 from ..messages import msg
 
 NEEDS_VALID_CONFIG = False

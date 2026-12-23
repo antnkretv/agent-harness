@@ -367,7 +367,8 @@ src/
     ├── registry/      # объявления выпуска и частей, расширения, вызов действий, сверка типов
     ├── context/       # git, маски, тексты проекта
     ├── gates/         # форматы вывода гейтов и их запуск
-    ├── install/       # выпуск, init, sync и его записи, upgrade, eject, doctor
+    ├── install/       # выпуск, init, sync и его записи, upgrade, eject
+    ├── checks/        # общий код проверок doctor и их запуск
     ├── doctor/        # проверки ядра, файл на проверку
     ├── storage/       # контракт хранилища, выбор адаптера и адаптер database.py
     └── lib/           # json_schema.py, yaml.py, process.py, refusal.py, mask.py

@@ -3,8 +3,8 @@
 from collections.abc import Iterator
 
 from ..api.types import Finding
+from ..checks.shared import finding
 from ..config.effective import Config
-from ..install.checks import finding
 
 
 def check(config: Config) -> Iterator[Finding]:

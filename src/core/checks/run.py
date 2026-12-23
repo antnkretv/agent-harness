@@ -11,7 +11,7 @@ from ..registry import code
 from ..registry.calls import acting_as
 from ..registry.declarations import Owner
 from ..registry.typecheck import problem
-from .checks import finding, owners
+from .shared import finding, owners
 
 
 def check_all(config: Config) -> list[Finding]:

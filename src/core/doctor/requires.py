@@ -3,8 +3,8 @@
 from collections.abc import Iterator
 
 from ..api.types import Finding
+from ..checks.shared import finding, owners
 from ..config.effective import Config
-from ..install.checks import finding, owners
 from ..messages import msg
 from ..registry import calls
 

@@ -8,6 +8,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from ..api.types import FileWrite, Finding, InitIn, InstallMode, Question
+from ..checks.shared import preset_gates
 from ..config import current, machine
 from ..config.edit import write_whole
 from ..config.effective import Values
@@ -20,7 +21,6 @@ from ..messages import msg
 from ..registry.calls import invoke
 from ..registry.declarations import Extension, Module, Registry
 from . import release
-from .checks import preset_gates
 
 Prompt = Callable[[str, Sequence[str], str | None], str | None]
 """Asks a person: a question, its options and the default; None when there is no answer."""

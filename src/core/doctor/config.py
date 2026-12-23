@@ -3,9 +3,9 @@
 from collections.abc import Iterator
 
 from ..api.types import Finding
+from ..checks.shared import finding, owners
 from ..config.effective import Config
 from ..gates import gates
-from ..install.checks import finding, owners
 from ..lib.refusal import Refusal
 from ..messages import msg
 

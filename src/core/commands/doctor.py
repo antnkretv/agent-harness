@@ -1,9 +1,9 @@
 """ah doctor: runs the checks of the core, parts, modules and extensions."""
 
+from ..checks.run import check_all
 from ..cli.output import print_check
 from ..cli.usage import Invocation
 from ..config import current
-from ..install.doctor import check_all
 
 
 def run(invocation: Invocation) -> int:

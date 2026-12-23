@@ -4,11 +4,11 @@ import sys
 from collections.abc import Sequence
 
 from ..api.types import Finding
+from ..checks.run import check_all
 from ..cli.output import print_check, print_findings
 from ..cli.usage import Invocation
 from ..config import current
 from ..install import setup
-from ..install.doctor import check_all
 from ..lib.refusal import INVALID, Refusal
 from ..messages import msg
 from ..registry.declarations import Registry, running

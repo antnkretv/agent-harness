@@ -3,10 +3,10 @@
 from collections.abc import Iterator
 
 from ..api.types import Finding
+from ..checks.shared import enabled_gates, finding
 from ..config.effective import Config
 from ..context import git
 from ..context.masks import matching
-from ..install.checks import enabled_gates, finding
 from ..messages import msg
 
 

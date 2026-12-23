@@ -250,8 +250,9 @@ agent-harness/                     ветка v2
       config/                      три слоя конфига, lock.json
       storage/                     хранилище: contract.py - контракт и гарантии, __init__.py - выбор адаптера, database.py - адаптер SQLite
       context/                     дифф от базы, маски путей, поиск текстов
-      install/                     init, install, sync и его записи на машине, upgrade, doctor, eject
-      doctor/                      проверки doctor ядра, файл на проверку
+      install/                     init, install, sync и его записи на машине, upgrade, eject
+      checks/                      проверки doctor: общий код и запуск
+      doctor/                      сами проверки ядра, файл на проверку
       cli/                         командная строка, одна на всех владельцев: поиск команды, справка, отказы, разбор аргументов, вывод
       commands/                    команды комплекта: файл на команду, каталог на слово, config/set.py - ah config set
       api/                         все, что модулям разрешено импортировать: types.py, функции по темам, py.typed

@@ -3,10 +3,10 @@
 from collections.abc import Iterator
 
 from ..api.types import Finding
+from ..checks.shared import enabled_gates, finding
 from ..config import machine
 from ..config.effective import Config
 from ..gates import gates
-from ..install.checks import enabled_gates, finding
 from ..lib.process import missing
 from ..messages import msg
 

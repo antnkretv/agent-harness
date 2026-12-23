@@ -4,17 +4,17 @@ from collections.abc import Callable
 from pathlib import Path
 
 from ..api.types import Finding, SyncIn, SyncRecord
+from ..checks.shared import finding
 from ..config import machine
 from ..config.effective import Config
 from ..config.project import read_lock, write_lock
-from .sync_records import SyncRecords
 from ..lib.refusal import UNAVAILABLE, Refusal
 from ..messages import msg
 from ..registry.calls import implementers, invoke
 from ..registry.declarations import Owner
 from . import release
-from .checks import finding
 from .eject import diff, ejected_owners, owner_files
+from .sync_records import SyncRecords
 
 
 # warn получает предупреждение: прежние записи отложены в копию

@@ -3,8 +3,8 @@
 from collections.abc import Iterator
 
 from core.api.types import Finding
+from core.checks.shared import finding
 from core.config.effective import Config
-from core.install.checks import finding
 
 from ..definition.inputs import input_needs
 from ..definition.places import workflows

@@ -3,8 +3,8 @@
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any, NoReturn
 
+from core.checks.shared import required_modules
 from core.config.effective import Config
-from core.install.checks import required_modules
 from core.lib.refusal import INVALID, UNAVAILABLE, Refusal
 from core.registry.declarations import Owner, running
 from core.registry.typecheck import problem
