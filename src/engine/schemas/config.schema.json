@@ -38,7 +38,7 @@
     },
     "workflows": {
       "type": "object",
-      "description": "Built-in workflow settings: input defaults, step parameters, inserts.",
+      "description": "Workflow settings: input defaults, parameters of places and steps, custom places and steps.",
       "propertyNames": {
         "pattern": "^[a-z][a-z0-9-]*$"
       },
@@ -61,7 +61,7 @@
               "type": "integer",
               "minimum": 1,
               "default": 3,
-              "description": "Visits to a step that has no maxIterations of its own."
+              "description": "Visits to a place or a step that has no maxIterations of its own."
             },
             "sameFinding": {
               "type": "integer",
@@ -108,43 +108,51 @@
           },
           "x-layer": "any"
         },
-        "steps": {
-          "type": "object",
-          "description": "Built-in step parameters by step id.",
-          "x-layer": "project",
-          "propertyNames": {
-            "pattern": "^[a-z][a-z0-9-]*$"
-          },
-          "additionalProperties": {
-            "$ref": "#/$defs/stepSettings"
-          }
-        },
-        "before": {
-          "$ref": "#/$defs/inserts",
-          "description": "Custom steps inserted before the named step."
-        },
-        "after": {
-          "$ref": "#/$defs/inserts",
-          "description": "Custom steps inserted after the named step."
-        },
         "settings": {
           "type": "object",
           "description": "Values for the settings declared in the workflow.yaml settings section.",
           "additionalProperties": true
-        }
-      }
-    },
-    "inserts": {
-      "type": "object",
-      "x-layer": "project",
-      "propertyNames": {
-        "pattern": "^[a-z][a-z0-9-]*$"
-      },
-      "additionalProperties": {
-        "type": "array",
-        "minItems": 1,
-        "items": {
-          "$ref": "urn:agent-harness:schema:workflow#/$defs/step"
+        },
+        "stages": {
+          "type": "object",
+          "x-layer": "project",
+          "description": "Parameters by place id.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/stageSettings"
+          }
+        },
+        "before": {
+          "type": "object",
+          "x-layer": "project",
+          "description": "Custom places before the named place.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "urn:agent-harness:schema:workflow#/$defs/place"
+            }
+          }
+        },
+        "after": {
+          "type": "object",
+          "x-layer": "project",
+          "description": "Custom places after the named place.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "urn:agent-harness:schema:workflow#/$defs/place"
+            }
+          }
         }
       }
     },
@@ -162,7 +170,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Reviewer names; each is a prompt <workflow>/prompts/<name>.md."
+          "description": "Reviewer prompts, as in the step."
         },
         "with": {
           "type": "object",
@@ -186,6 +194,72 @@
         "retry": {
           "type": "integer",
           "minimum": 0
+        }
+      }
+    },
+    "stageSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "false turns the place off by default, like --skip; only for an optional place."
+        },
+        "with": {
+          "type": "object",
+          "description": "Stage inputs applied over with from the workflow."
+        },
+        "maxIterations": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "steps": {
+          "type": "object",
+          "description": "Step parameters by step id.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/stepSettings"
+          }
+        },
+        "before": {
+          "type": "object",
+          "x-layer": "project",
+          "description": "Custom steps before the named step.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "urn:agent-harness:schema:stage#/$defs/step"
+            }
+          }
+        },
+        "after": {
+          "type": "object",
+          "x-layer": "project",
+          "description": "Custom steps after the named step.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "urn:agent-harness:schema:stage#/$defs/step"
+            }
+          }
         }
       }
     }

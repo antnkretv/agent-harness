@@ -1,0 +1,141 @@
+# Задача трекера или текст человека до PR, готового к мержу; с merge: agent - до мержа.
+# Файл знает этапы, их порядок и данные между ними. Что делает этап - в stages/<этап>/stage.yaml.
+name: issue-dev
+version: 1
+description: Drives a tracker issue or a text task to a merge-ready PR
+
+inputs:   # задает только человек сообщением или строка triggers; умолчание проекта - workflows.issue-dev.inputs
+  issue:    {type: string, default: "", description: Tracker issue key}   # пусто - задача текстом из входа text
+  text:     {type: string, default: "", description: Task text from a human message without a key}
+  base:     {type: string, default: "", layer: project, description: Base for the task branch and PR}   # пусто - настройка base
+  worktree: {type: boolean, default: false, description: Separate tree/ worktree in the task directory}
+  plan:     {type: string, default: agent, description: Who builds the plan (agent or a methodology name)}
+  parallel: {type: string, default: "0", pattern: "^([0-9]+|max)$", layer: project, description: "Development subagents (0, N or max)"}
+  skill:    {type: string, default: "", layer: project, description: Project skill from the registry}
+  push:     {type: boolean, default: false, description: Push the task branch before acceptance to test it on another machine}
+  replies:  {type: string, default: max, pattern: "^([1-9][0-9]*|max)$", layer: project, description: "Limit of human replies in one acceptance, the accepting reply included"}
+  review:   {type: string, default: local, enum: [ci, local], needs: {ci: cicd}, layer: project, description: Where the review round runs}
+  rounds:   {type: string, default: "5", pattern: "^([1-9][0-9]*|max)$", layer: project, description: Limit of review rounds (N or max)}
+  tests:    {type: string, default: "", layer: project, description: Comma-separated test kinds from the tests setting}
+  checks:   {type: string, default: local, enum: [local, ci, none], needs: {ci: cicd}, layer: project, description: "Where final gates run (local, CI job with ah cicd check, or none)"}
+  merge:    {type: string, default: human, enum: [human, agent], layer: project, description: Who merges the PR}
+  link:     {type: string, default: Closes, enum: [Closes, Refs], description: PR link to the issue}   # Refs - задача остается открытой
+
+outputs:
+  change: ${{ .stages.publish.output.change }}
+
+settings:
+  findings:    {type: "enum[same-pr, separate-pr, report, ignore]", default: same-pr, layer: project, description: Policy for findings outside the task}
+  mergeMethod: {type: "enum[squash, merge]", default: squash, description: Task PR merge method}
+  tests:       {type: map, default: {}, layer: project, description: "Test kinds by name; they run only with --tests"}
+
+gates:    # общие для нескольких этапов; гейт одного этапа лежит у этапа
+  requirements-traced:   {run: gates/requirements_traced.py, format: sarif, description: Every requirement carries a verbatim quote from the task or from a human reply}
+  requirements-covered:  {run: gates/requirements_covered.py, format: sarif, description: Every task line is covered by a requirement quote or the context list}
+  requirements-reported: {run: gates/requirements_reported.py, format: sarif, description: Every requirement in the step scope has a status and evidence}
+  feedback-resolved:     {run: gates/feedback_resolved.py, format: sarif, description: Every finding of the human reply has a kind and a resolution}
+  conflicts-traced:      {run: gates/conflicts_traced.py, format: sarif, description: Quotes in conflicts exist verbatim in base branch files and rule masks cover the affected files}
+
+hooks:
+  edit-outside-task: {event: tool.before, description: Deny edits outside the task worktree}
+  edit-before-code:  {event: tool.before, description: Deny edits until the run reaches the steps that change code}   # на шаге с процедурой молчит
+
+stages:
+  - id: start            # задача и ветка
+    with:
+      issue: "${{ .inputs.issue }}"
+      text: "${{ .inputs.text }}"
+      base: "${{ .inputs.base }}"
+      worktree: "${{ .inputs.worktree }}"
+
+  - id: plan             # требования и план; повторный заход - замечания человека к плану
+    optional: true
+    maxIterations: ${{ .inputs.replies }}
+    with:
+      plan: "${{ .inputs.plan }}"
+      feedback: "${{ .stages.plan-accept.output.text }}"
+
+  - id: plan-accept      # человек согласует план или возвращает его с замечаниями
+    stage: accept
+    optional: true
+    if: ${{ .run.attended && .stages.plan.outcome == "success" }}
+    maxIterations: ${{ .inputs.replies }}
+    with: {subject: "${{ .stages.plan.output.plan }}"}
+    onFailure: plan
+
+  - id: implement        # код, упрощение и коммиты; повторный заход - замечания человека к изменению
+    maxIterations: ${{ .inputs.replies }}
+    with:
+      branch: "${{ .stages.start.output.branch }}"
+      base: "${{ .inputs.base }}"
+      issue: "${{ .inputs.issue }}"
+      plan: "${{ .inputs.plan }}"
+      feedback: "${{ .stages.change-accept.output.text }}"
+      parallel: "${{ .inputs.parallel }}"
+      skill: "${{ .inputs.skill }}"
+      push: "${{ .inputs.push }}"
+
+  - id: change-accept    # человек согласует изменение до PR
+    stage: accept
+    optional: true
+    if: ${{ .run.attended }}
+    maxIterations: ${{ .inputs.replies }}
+    with: {subject: "Change of the branch ${{ .stages.start.output.branch }}"}
+    onFailure: implement
+
+  - id: publish          # один коммит разработки после приемки, черновой PR, связь с задачей
+    with:
+      branch: "${{ .stages.start.output.branch }}"
+      base: "${{ .inputs.base }}"
+      issue: "${{ .inputs.issue }}"
+      link: "${{ .inputs.link }}"
+      message: "${{ .stages.implement.output.message }}"
+      squash: "${{ .stages.implement.output.squash }}"
+      since: "${{ .stages.implement.output.since }}"
+      accepted: "${{ .stages.change-accept.outcome == \"success\" }}"
+      push: "${{ .inputs.push }}"
+
+  - id: review           # вердикт "изменить" - failure, срыв круга - blocked
+    optional: true
+    maxIterations: ${{ .inputs.rounds }}
+    with:
+      change: "${{ .stages.publish.output.change }}"
+      issue: "${{ .inputs.issue }}"
+      review: "${{ .inputs.review }}"
+    onFailure: fix
+    next: verify
+
+  - id: fix              # идет только по вердикту ревью
+    maxIterations: ${{ .inputs.rounds }}
+    with:
+      change: "${{ .stages.publish.output.change }}"
+      branch: "${{ .stages.start.output.branch }}"
+      issue: "${{ .inputs.issue }}"
+      findings: "${{ .stages.review.output.findings }}"
+      parallel: "${{ .inputs.parallel }}"
+    next: review
+
+  - id: verify           # итог требований и виды тестирования
+    with:
+      branch: "${{ .stages.start.output.branch }}"
+      base: "${{ .inputs.base }}"
+      issue: "${{ .inputs.issue }}"
+      link: "${{ .inputs.link }}"
+      message: "${{ .stages.publish.output.message }}"
+      tests: "${{ .inputs.tests }}"
+
+  - id: ready            # все гейты checks по полному диффу, PR из черновика
+    with:
+      change: "${{ .stages.publish.output.change }}"
+      branch: "${{ .stages.start.output.branch }}"
+      issue: "${{ .inputs.issue }}"
+      checks: "${{ .inputs.checks }}"
+
+  - id: finish           # мерж, закрытие задачи, уборка
+    with:
+      change: "${{ .stages.publish.output.change }}"
+      branch: "${{ .stages.start.output.branch }}"
+      issue: "${{ .inputs.issue }}"
+      link: "${{ .stages.verify.output.link }}"
+      merge: "${{ .inputs.merge }}"
+      head: "${{ .stages.review.outcome == \"success\" ? .stages.review.output.approvedHead : .stages.ready.output.head }}"

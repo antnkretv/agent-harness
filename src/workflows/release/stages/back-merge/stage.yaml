@@ -1,0 +1,23 @@
+description: Tags the release and merges it back into the base branch
+inputs:
+  tag: {type: string, description: Release tag}
+  sha: {type: string, description: Merge commit of the release PR}
+steps:
+  - id: tag
+    uses: git.create-tag
+    with: {name: "${{ .inputs.tag }}", sha: "${{ .inputs.sha }}"}
+  - id: name
+    uses: git.render-ref
+    with: {kind: back-merge-branch, vars: {Tag: "${{ .inputs.tag }}"}}
+  - id: title
+    uses: git.render-ref
+    with: {kind: commit-title, vars: {Type: chore, Scope: release, Summary: "back-merge ${{ .inputs.tag }}"}}
+  - id: branch
+    uses: git.create-branch
+    with: {name: "${{ .steps.name.output.name }}", sha: "${{ .inputs.sha }}"}
+  - id: open
+    uses: git.open-change
+    with: {branch: "${{ .steps.name.output.name }}", base: "${{ .settings.base }}", title: "${{ .steps.title.output.name }}", slots: {}, draft: false}
+  - id: merge
+    uses: git.merge
+    with: {number: "${{ .steps.open.output.number }}", headSha: "${{ .inputs.sha }}", method: "${{ .workflow.settings.mergeMethods.back-merge }}"}

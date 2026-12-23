@@ -1,0 +1,85 @@
+description: Writes the code, simplifies it once and answers human findings on the change
+inputs:
+  branch:   {type: string, description: Task branch}
+  base:     {type: string, default: "", description: Base branch}
+  issue:    {type: string, default: "", description: Tracker issue key}
+  plan:     {type: string, default: agent, description: agent or a methodology name}
+  feedback: {type: string, default: "", description: Human findings on the change}
+  parallel: {type: string, default: "0", description: Development subagents}
+  skill:    {type: string, default: "", description: Project skill}
+  push:     {type: boolean, default: false, description: Push the branch at the end of the visit}
+outputs:
+  message: ${{ .steps.simplify.output.message }}   # заголовок и слоты тела PR
+  squash:  ${{ .steps.simplify.output.squash }}    # поля коммита по диффу ветки
+  since:   '${{ .inputs.feedback != "" ? .steps.head.output.head : "" }}'   # голова до правок человека; пусто - правок не было
+steps:
+  - id: sync-base
+    if: ${{ .inputs.feedback == "" }}
+    uses: git.sync-base
+    with: {branch: "${{ .inputs.branch }}", base: "${{ .inputs.base }}"}
+  - id: requirements     # плана не было: требования собирает этот шаг
+    if: ${{ len(.run.requirements) == 0 }}
+    uses: agent
+    with: {role: developer, prompt: issue-dev.implement/requirements}
+    report: issue-dev.implement/requirements
+    acceptance: [issue-dev/requirements-traced, issue-dev/requirements-covered]
+  - id: implement
+    if: ${{ .inputs.feedback == "" && !procedure(.inputs.plan, "implement") }}
+    uses: agent
+    with: {role: developer, prompt: issue-dev.implement/implement, parallel: "${{ .inputs.parallel }}", skill: "${{ .inputs.skill }}"}
+    report: issue-dev.implement/implement
+    acceptance:
+      - issue-dev/requirements-reported
+      - git/evidence-diff
+      - agents/parallel
+      - issue-dev/conflicts-traced
+      - checks
+      - {gate: agents/evidence-read, if: "${{ .inputs.skill != \"\" }}", params: {skill: true}}
+  - id: revise           # пропущенный случай - сначала требование с цитатой ответа, затем правка; вопрос - ответ без правки
+    if: ${{ .inputs.feedback != "" && !procedure(.inputs.plan, "implement") }}
+    uses: agent
+    with: {role: developer, prompt: issue-dev.implement/revise, feedback: "${{ .inputs.feedback }}"}
+    report: issue-dev.implement/revise
+    acceptance: [issue-dev/feedback-resolved, issue-dev/requirements-traced, issue-dev/requirements-reported, git/evidence-diff, issue-dev/conflicts-traced, checks]
+  - id: procedure        # процесс методологии, которая строила план; ей же идут замечания человека
+    if: ${{ procedure(.inputs.plan, "implement") }}
+    uses: agent
+    with:
+      role: developer
+      prompt: issue-dev.implement/procedure
+      procedure: {from: "${{ .inputs.plan }}", name: implement}
+      feedback: "${{ .inputs.feedback }}"
+      skill: "${{ .inputs.skill }}"
+    report: issue-dev.implement/procedure
+    acceptance:
+      - issue-dev/requirements-reported
+      - git/evidence-diff
+      - issue-dev/conflicts-traced
+      - checks
+      - {gate: issue-dev/feedback-resolved, if: "${{ .inputs.feedback != \"\" }}"}
+      - {gate: issue-dev/requirements-traced, if: "${{ .inputs.feedback != \"\" }}"}
+      - {gate: agents/evidence-read, if: "${{ .inputs.skill != \"\" }}", params: {skill: true}}
+  - id: commit           # пустой дифф - коммита нет
+    uses: git.commit
+    with: {branch: "${{ .inputs.branch }}", issue: "${{ .inputs.issue }}", message: "${{ .last.output.commit }}"}
+  - id: simplify         # один раз на задачу
+    if: ${{ .inputs.feedback == "" }}
+    uses: agent
+    with:
+      role: developer
+      prompt: issue-dev.implement/simplify
+      reviewers: [reuse, simplification, efficiency, edit-level, tests, self-check]
+    report: issue-dev.implement/simplify
+    acceptance: [agents/evidence-read, checks]
+  - id: simplify-commit
+    if: ${{ .inputs.feedback == "" }}
+    uses: git.commit
+    with: {branch: "${{ .inputs.branch }}", issue: "${{ .inputs.issue }}", message: "${{ .steps.simplify.output.commit }}"}
+  - id: head             # от нее считается дифф правок человека
+    if: ${{ .inputs.feedback == "" }}
+    uses: git.head
+    with: {branch: "${{ .inputs.branch }}"}
+  - id: push
+    if: ${{ .inputs.push }}
+    uses: git.push
+    with: {branch: "${{ .inputs.branch }}"}

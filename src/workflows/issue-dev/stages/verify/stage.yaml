@@ -1,0 +1,30 @@
+description: Closes every requirement with evidence and runs the requested test kinds
+inputs:
+  branch:  {type: string, description: Task branch}
+  base:    {type: string, default: "", description: Base branch}
+  issue:   {type: string, default: "", description: Tracker issue key}
+  link:    {type: string, default: Closes, enum: [Closes, Refs], description: PR link to the issue}
+  message: {type: map, description: PR title and body slots}
+  tests:   {type: string, default: "", description: Test kinds}
+outputs:
+  link: ${{ .steps.relink.output.link }}
+gates:
+  definition-of-done: {run: gates/definition_of_done.py, format: sarif, description: Every requirement is closed with accepted evidence or deferred or dropped by a human}
+  tests-passed:       {run: gates/tests_passed.py, format: sarif, description: Test kinds with run from --tests passed}
+  scenarios-reported: {run: gates/scenarios_reported.py, format: sarif, description: Every agent test scenario has a result and failed ones have evidence}
+steps:
+  - id: verify           # агентные виды ведет роль tester внутри шага
+    uses: agent
+    with: {role: developer, prompt: issue-dev.verify/verify, tests: "${{ .inputs.tests }}"}
+    report: issue-dev.verify/verify
+    acceptance: [issue-dev.verify/definition-of-done, issue-dev.verify/tests-passed, issue-dev.verify/scenarios-reported]
+  - id: relink           # Refs, если человек отложил требование
+    uses: git.open-change
+    with:
+      branch: "${{ .inputs.branch }}"
+      base: "${{ .inputs.base }}"
+      title: "${{ .inputs.message.title }}"
+      slots: "${{ .inputs.message.slots }}"
+      draft: true
+      issue: "${{ .inputs.issue }}"
+      link: "${{ len(.run.deferred) > 0 ? \"Refs\" : .inputs.link }}"

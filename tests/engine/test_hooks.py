@@ -111,6 +111,15 @@ def test_environment_message_is_not_human_reply(accepting):
     assert not accepting.events("engine/human.reply")
 
 
+def test_process_of_a_procedure_asks_the_human_itself(wrapped):
+    attempt = bound(wrapped, "t-wrap")
+    assert hook(wrapped, {"event": "stop"}) is None
+    hook(wrapped, {"event": "prompt.submit", "prompt": "Take the second option", "human": True})
+    assert not wrapped.events("engine/hook.continued", "engine/human.reply")
+    assert [data["iteration"] for data in wrapped.data("engine/stage.started")] == [1]
+    assert wrapped.report(attempt).code == 0
+
+
 def test_human_command_message_is_executed(flow):
     bound(flow)
     hook(flow, {"event": "prompt.submit", "prompt": "ah workflow cancel --reason stop", "human": True})

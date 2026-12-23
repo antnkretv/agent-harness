@@ -29,7 +29,6 @@ ENGINE_WORDS = {
     "release": "a release of the kit",
     "docs": "documents of the project in the registry",
     "reply": "the event human.reply",
-    "accept": "the command ah workflow accept",
 }
 # A string that is exactly a name would look up a module, so each one is listed with its file.
 CORE_STRINGS = {
@@ -48,14 +47,22 @@ def read(path: Path) -> dict:
 MODULES = {path.parent.name: read(path) for path in SRC.glob("modules/*/module.json")}
 EXTENSIONS = {path.parent.name: read(path) for path in SRC.glob("modules/*/extensions/*/extension.json")}
 WORKFLOWS = {path.parent.name: read(path) for path in SRC.glob("workflows/*/workflow.yaml")}
+STAGES = {f"{path.parents[2].name}.{path.parent.name}": read(path) for path in SRC.glob("workflows/*/stages/*/stage.yaml")}
+
+
+# Shared code of a workflow, a package of the top level named after it.
+WORKFLOW_PACKAGES = {name.replace("-", "_") for name in WORKFLOWS
+                     if (SRC / "workflows" / name / name.replace("-", "_")).is_dir()}
 
 
 def upper_names() -> set[str]:
-    """Names of modules, extensions and workflows, programs of agents, labels, names of gates and steps with a hyphen."""
-    owners = [*MODULES.values(), *EXTENSIONS.values(), *WORKFLOWS.values()]
-    inner = {name for owner in owners for name in owner.get("gates", {})}
-    inner |= {step["id"] for workflow in WORKFLOWS.values() for step in workflow["steps"]}
-    return {*MODULES, *EXTENSIONS, *WORKFLOWS, *(name for name in inner if "-" in name),
+    """Names of modules, extensions, workflows and <workflow>.<stage>, programs of agents, labels, names of gates,
+    places, stages and steps with a hyphen."""
+    owners = [*MODULES.values(), *EXTENSIONS.values(), *WORKFLOWS.values(), *STAGES.values()]
+    inner = {name for owner in owners for name in owner.get("gates", {})} | {name.partition(".")[2] for name in STAGES}
+    inner |= {place["id"] for workflow in WORKFLOWS.values() for place in workflow["stages"]}
+    inner |= {step["id"] for stage in STAGES.values() for step in stage["steps"]}
+    return {*MODULES, *EXTENSIONS, *WORKFLOWS, *STAGES, *(name for name in inner if "-" in name),
             *(label for owner in owners for label in owner.get("labels", [])),
             *filter(None, (owner.get("capabilities", {}).get("cli") for owner in EXTENSIONS.values()))}
 
@@ -139,7 +146,8 @@ def test_ordinary_words_are_still_used():
 
 @pytest.mark.parametrize("text, found", [
     ('config.get("agents")', {"agents"}),
-    ("# событие develop/review.verdict", {"develop", "review"}),
+    ("# событие issue-dev.review/verdict", {"issue-dev", "issue-dev.review"}),
+    ("develop, deploy and review are ordinary words, plan-accept is a place", {"plan-accept"}),
     ("Return the GitHub token", {"github"}),
     ("Claude Code or claude_code", {"claude", "claude-code"}),
     ("requirements-traced checks the quotes", {"requirements-traced"}),
@@ -149,9 +157,51 @@ def test_names_are_told_from_ordinary_words(text, found):
     assert named(text, upper_names()) == found
 
 
+def foreign(text: str, own: str) -> set[str]:
+    """Finds what a file of a workflow or of a stage <workflow>.<stage> may not name.
+
+    A name is an id before a slash or the value of workflow in with: the ids themselves are ordinary words."""
+    workflow, _, stage = own.partition(".")
+    found = {name for name in re.findall(r"(?<![\w./-])([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)?)/", text)
+             if name.partition(".")[0] in WORKFLOWS}
+    found |= {name for name in re.findall(r"\bworkflow: *\"?([a-z][a-z0-9-]*)", text) if name in WORKFLOWS}
+    if stage:
+        found |= {".stages"} if re.search(r"(?<![\w])\.stages\b", text) else set()
+        found |= {name for name in re.findall(r"(?<![\w./-])([a-z][a-z0-9-]*)/", text) if f"{workflow}.{name}" in STAGES}
+        # Этап и workflow бывают тезками, полное имя этапа при этом свое.
+        return found - {workflow, own, stage}
+    return {name for name in found if name.partition(".")[0] != workflow}
+
+
+@pytest.mark.parametrize("owner", sorted([*WORKFLOWS, *STAGES]))
+def test_workflow_names_no_other_workflow_and_stage_no_other_stage(owner):
+    workflow, _, stage = owner.partition(".")
+    directory = f"workflows/{workflow}/stages/{stage}" if stage else f"workflows/{workflow}"
+    found = {path.relative_to(SRC).as_posix(): names for path in files(directory)
+             if (names := foreign(path.read_text(encoding="utf-8"), owner))}
+    assert not found
+
+
+@pytest.mark.parametrize("own, text, found", [
+    ("issue-dev", "gate issue-dev/a and prompt issue-dev.fix/fix", set()),
+    ("issue-dev", "prompt: reply.answer/answer", {"reply.answer"}),
+    ("issue-dev", "with: {workflow: diagnose}", {"diagnose"}),
+    ("issue-dev", "the release branch and a reply of a human, docs/release/notes.md", set()),
+    ("issue-dev.fix", "gate issue-dev/a, prompt issue-dev.fix/fix", set()),
+    ("issue-dev.fix", "prompt: issue-dev.review/round", {"issue-dev.review"}),
+    ("issue-dev.fix", "report: plan/plan", {"plan"}),
+    ("issue-dev.fix", 'text: "${{ .stages.review.output.findings }}"', {".stages"}),
+    ("issue-dev.fix", "event release.checks/fix.requested", {"release.checks"}),
+    ("issue-dev.fix", "a review of the plan", set()),
+])
+def test_names_of_a_workflow_and_a_stage_are_told_from_words(own, text, found):
+    assert foreign(text, own) == found
+
+
 def imports(path: Path) -> Iterator[str]:
     """Returns modules a file imports by absolute names; relative imports become absolute."""
     package = path.relative_to(SRC).parent.parts
+    package = package[2:] if package[:1] == ("workflows",) else package
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.Import):
             yield from (alias.name for alias in node.names)
@@ -167,12 +217,14 @@ def allowed_imports(path: Path) -> tuple[str, ...]:
         return ("core.",)
     if layer in PARTS:
         return ("core.", f"{layer}.")
-    return ("core.api.", *(f"{part}.api." for part in PARTS), f"{layer}.{owner}.")
+    own = f"{owner.replace('-', '_')}." if layer == "workflows" else f"{layer}.{owner}."
+    return ("core.api.", *(f"{part}.api." for part in PARTS), own)
 
 
 def test_imports_go_down():
     layers = ("core", *PARTS, "modules", "workflows")
+    known = {*layers, *WORKFLOW_PACKAGES}
     wrong = [f"{path.relative_to(SRC).as_posix()}: {name}" for layer in layers for path in files(layer)
              if path.suffix == ".py" for name in imports(path)
-             if name.partition(".")[0] in layers and not name.startswith(allowed_imports(path))]
+             if name.partition(".")[0] in known and not name.startswith(allowed_imports(path))]
     assert not wrong

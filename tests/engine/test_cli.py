@@ -26,8 +26,8 @@ def test_missing_required_argument_is_invalid_invocation(project, command):
 
 @pytest.mark.parametrize("args", [("--no-such", "x"), ("--mode", "slow"), ("--issue", "7")])
 def test_run_refuses_an_input_the_workflow_does_not_take(project, args):
-    project.workflow("t-modes", {"inputs": {"mode": {"type": "string", "default": "fast", "enum": ["fast", "full"]}},
-                                 "steps": [{"id": "a", "uses": "shell", "with": {"run": "true"}}]})
+    project.workflow("t-modes", {"main": [{"id": "a", "uses": "shell", "with": {"run": "true"}}]},
+                     inputs={"mode": {"type": "string", "default": "fast", "enum": ["fast", "full"]}})
     result = project.ah("workflow", "run", "t-modes", *args)
     assert result.refused(2)
     assert args[0] in result.err

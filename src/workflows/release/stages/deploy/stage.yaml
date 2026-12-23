@@ -1,0 +1,50 @@
+# Исполняет поле deploy окружения - задание CI проекта или команду.
+# Отдельно: ah workflow run release --stage deploy --environment <имя> --version <X.Y.Z> --mode rollback или строка triggers.
+description: Deploys a version to an environment or rolls it back
+inputs:
+  environment: {type: string, description: Key in the environments config section}
+  version:     {type: string, description: Version X.Y.Z or X.Y.Z-rc.N}
+  mode:        {type: string, default: release, enum: [release, prerelease, rollback], description: Deploy mode}
+  ref:         {type: string, default: "", description: Deploy commit or tag}   # пусто - тег v<version>, только при откате
+gates:
+  version-installed: {run: gates/version_installed.py, format: sarif, description: The version contains .ah/lock.json}
+events:
+  rollback.finished: {version: 1, data: {environment: string, version: string}, description: Rollback succeeded}
+  rollback.failed:   {version: 1, data: {environment: string, version: string, reason: string}, description: Rollback failed}
+steps:
+  - id: target
+    uses: environments.describe
+    with: {name: "${{ .inputs.environment }}"}
+  - id: check-version    # версия старше установки комплекта отклоняется
+    uses: gate
+    with: {id: release.deploy/version-installed}
+  - id: route
+    switch:
+      - {if: "${{ .inputs.ref == \"\" && .inputs.mode != \"rollback\" }}", next: fail}
+      - {if: "${{ .steps.target.output.deploy.job != null }}", next: run-job}
+      - {next: run-command}
+  - id: run-job          # задание получает правила, апрувы и секреты окружения protection
+    uses: cicd.run-job
+    with: {job: "${{ .steps.target.output.deploy.job }}", ref: "${{ .inputs.ref != \"\" ? .inputs.ref : \"v\" + .inputs.version }}", inputs: {version: "${{ .inputs.version }}", mode: "${{ .inputs.mode }}"}, protection: "${{ .steps.target.output.protection }}"}
+    onFailure: failed
+    next: done
+  - id: run-command      # версия, ref и режим - переменные окружения AH_VERSION, AH_REF и AH_MODE
+    uses: shell
+    with: {run: "${{ .steps.target.output.deploy.run }}", format: exit-code}
+    onFailure: failed
+  - id: done
+    switch:
+      - {if: "${{ .inputs.mode == \"rollback\" }}", next: rollback-finished}
+      - {next: end}
+  - id: rollback-finished
+    uses: emit
+    with: {type: release.deploy/rollback.finished, data: {environment: "${{ .inputs.environment }}", version: "${{ .inputs.version }}"}}
+    next: end
+  - id: failed
+    switch:
+      - {if: "${{ .inputs.mode == \"rollback\" }}", next: rollback-failed}
+      - {next: fail}
+  - id: rollback-failed
+    uses: emit
+    with: {type: release.deploy/rollback.failed, data: {environment: "${{ .inputs.environment }}", version: "${{ .inputs.version }}", reason: "${{ .steps.run-job.cause != null ? .steps.run-job.cause : .steps.run-command.cause }}"}}
+    next: fail

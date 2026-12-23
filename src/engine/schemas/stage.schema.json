@@ -1,0 +1,507 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-harness:schema:stage",
+  "title": "stage.yaml",
+  "description": "Stage of one workflow: inputs, outputs and steps the engine runs in order. It knows neither its place in the workflow nor other stages.",
+  "type": "object",
+  "required": [
+    "description",
+    "steps"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "description": {
+      "type": "string"
+    },
+    "inputs": {
+      "type": "object",
+      "description": "All the stage knows about the run; workflow.yaml passes them in with. An input without a default is required.",
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/input"
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "description": "Result of the stage, computed when it ends with success or failure; workflow.yaml reads it as .stages.<id>.output.<name>.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-zA-Z0-9]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/expr"
+      }
+    },
+    "gates": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/gates",
+      "description": "Acceptance gates with id <workflow>.<stage>/<name>; they work without a checks entry."
+    },
+    "events": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/events",
+      "description": "Event types with id <workflow>.<stage>/<name>."
+    },
+    "hooks": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/hooks",
+      "description": "Agent hook rules active while the stage runs."
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "expr": {
+      "type": "string",
+      "pattern": "^\\$\\{\\{.+\\}\\}$",
+      "description": "Expression; the root type is StageExprContext in stage.yaml and WorkflowExprContext in workflow.yaml, both in engine/api/types.py."
+    },
+    "duration": {
+      "type": "string",
+      "pattern": "^\\d+(s|m|h|d)$"
+    },
+    "input": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "string",
+            "boolean",
+            "map",
+            "list"
+          ]
+        },
+        "default": {
+          "type": [
+            "string",
+            "boolean",
+            "object",
+            "array"
+          ]
+        },
+        "enum": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Allowed values; others are refused before the first step."
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "uses": {
+      "type": "string",
+      "pattern": "^(shell|gate|agent|emit|wait|[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*)$",
+      "description": "Built-in action or <module>.<action>."
+    },
+    "step": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id",
+          "description": "Step name, a public contract: transitions, inserts and labels refer to it.",
+          "not": {
+            "enum": [
+              "end",
+              "fail"
+            ]
+          }
+        },
+        "uses": {
+          "$ref": "#/$defs/uses"
+        },
+        "with": {
+          "type": "object",
+          "description": "Action parameters, checked against the action schema before the first step."
+        },
+        "report": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)?/[a-z][a-z0-9-]*$",
+          "description": "Step contract <workflow>.<stage>/<name>, the file contracts/<name>.md of the stage with a YAML header; agent steps only."
+        },
+        "acceptance": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^(checks|[a-z][a-z0-9.-]*/[a-z][a-z0-9-]*)$"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "gate"
+                ],
+                "additionalProperties": false,
+                "description": "Acceptance gate with a condition and parameters.",
+                "properties": {
+                  "gate": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9.-]*/[a-z][a-z0-9-]*$"
+                  },
+                  "if": {
+                    "$ref": "#/$defs/expr",
+                    "description": "The gate joins acceptance only when the condition is true."
+                  },
+                  "params": {
+                    "type": "object",
+                    "description": "Parameters checked by the gate params schema."
+                  }
+                }
+              }
+            ]
+          },
+          "description": "Gates that accept the step report; checks means the gates the config assigns to this stage or step via on."
+        },
+        "if": {
+          "$ref": "#/$defs/expr"
+        },
+        "timeout": {
+          "$ref": "#/$defs/duration"
+        },
+        "retry": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "Retries on error status, then blocked."
+        },
+        "onFailure": {
+          "$ref": "#/$defs/id",
+          "description": "Step to go to on failure status; without it the stage fails."
+        },
+        "next": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "Next step, end or fail: end finishes the stage, fail ends it with failure; defaults to the next step in the list."
+        },
+        "switch": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Conditional transitions instead of an action: the first match wins, an entry without if is the fallback, no match goes to the next step in the list.",
+          "items": {
+            "type": "object",
+            "required": [
+              "next"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "if": {
+                "$ref": "#/$defs/expr"
+              },
+              "next": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              }
+            }
+          }
+        },
+        "maxIterations": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "$ref": "#/$defs/expr"
+            }
+          ],
+          "description": "How many times one visit to the stage may enter the step; defaults to engine.limits.maxIterations."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "uses"
+          ]
+        },
+        {
+          "required": [
+            "switch"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "report": [
+          "acceptance"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "shell"
+              }
+            },
+            "required": [
+              "uses"
+            ]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "$ref": "#/$defs/withShell"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "gate"
+              }
+            },
+            "required": [
+              "uses"
+            ]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "$ref": "#/$defs/withGate"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "agent"
+              }
+            },
+            "required": [
+              "uses"
+            ]
+          },
+          "then": {
+            "required": [
+              "report",
+              "acceptance"
+            ],
+            "properties": {
+              "with": {
+                "$ref": "#/$defs/withAgent"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "emit"
+              }
+            },
+            "required": [
+              "uses"
+            ]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "$ref": "#/$defs/withEmit"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "wait"
+              }
+            },
+            "required": [
+              "uses"
+            ]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "$ref": "#/$defs/withWait"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "withShell": {
+      "type": "object",
+      "required": [
+        "run"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "type": "string",
+          "description": "Command, run in its own process group."
+        },
+        "format": {
+          "enum": [
+            "exit-code",
+            "lines",
+            "pattern",
+            "sarif",
+            "junit"
+          ],
+          "default": "exit-code"
+        }
+      }
+    },
+    "withGate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Gate id; without it, all enabled gates whose paths match the changed files."
+        }
+      }
+    },
+    "withAgent": {
+      "type": "object",
+      "required": [
+        "role",
+        "prompt"
+      ],
+      "properties": {
+        "role": {
+          "type": "string",
+          "description": "Role whose mode comes from the config roles section."
+        },
+        "prompt": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)?/[a-z][a-z0-9-]*$",
+          "description": "Step contract <owner>/<name>."
+        },
+        "mode": {
+          "enum": [
+            "session",
+            "subagent",
+            "headless"
+          ],
+          "description": "Overrides the configured role mode for this step."
+        },
+        "reviewers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Reviewer prompts; a bare name is prompts/<name>.md of this stage, then of its workflow."
+        },
+        "procedure": {
+          "type": "object",
+          "required": [
+            "from",
+            "name"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "type": "string",
+              "description": "Short name of an enabled extension that declares procedures."
+            },
+            "name": {
+              "type": "string",
+              "description": "Key of its procedures section."
+            }
+          },
+          "description": "Procedure of an extension the step wraps: the engine passes the task and takes the report, the process inside belongs to the extension."
+        },
+        "capability": {
+          "type": "string",
+          "description": "Capability of the agent extension the step uses, for example its native planning mode; without it the agent works by the contract."
+        }
+      },
+      "additionalProperties": true,
+      "$comment": "Other keys are task data for the agent."
+    },
+    "withEmit": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "pattern": "^[a-z0-9.-]+/[a-z0-9.-]+$",
+          "description": "A declared event type."
+        },
+        "data": {
+          "type": "object",
+          "description": "Data checked by the event type schema."
+        }
+      }
+    },
+    "withWait": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9.-]+/[a-z0-9.-]+$",
+          "description": "Event type that ends the wait."
+        },
+        "action": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$",
+          "description": "Module action that every ah workflow next calls until the condition holds; its output is the output of the step. An error of the action does not fail the step and does not block the run: the step keeps waiting until the deadline and the next call asks again. The cause goes to engine/step.waiting and ah workflow next prints it."
+        },
+        "input": {
+          "type": "object",
+          "description": "Input of the action."
+        },
+        "if": {
+          "$ref": "#/$defs/expr",
+          "description": "Condition on the event data or the action output, read as .last.output."
+        },
+        "deadline": {
+          "$ref": "#/$defs/duration",
+          "description": "Wait limit; when it passes, the step fails and names the last error of the action, if there was one."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "event"
+          ]
+        },
+        {
+          "required": [
+            "action",
+            "if"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "input": [
+          "action"
+        ]
+      },
+      "description": "Waits for an event of the journal or asks an action, for example about a state only a hosting knows; an unattended run ends here."
+    }
+  }
+}

@@ -1,0 +1,21 @@
+description: Reads the issue and creates the task branch
+inputs:
+  issue:    {type: string, default: "", description: Tracker issue key}
+  text:     {type: string, default: "", description: Task text without a key}
+  base:     {type: string, default: "", description: Base branch}
+  worktree: {type: boolean, default: false, description: Separate worktree}
+outputs:
+  branch: ${{ .steps.start.output.branch }}
+steps:
+  - id: issue            # без трекера или ключа шага нет: задача - вход text
+    if: ${{ .settings.tracker != null && .inputs.issue != "" }}
+    uses: tracker.get-issue
+    with: {key: "${{ .inputs.issue }}"}
+  - id: start            # находит ветку прошлого запуска
+    uses: git.start
+    with:
+      issue: "${{ .inputs.issue }}"
+      issueType: "${{ .steps.issue.output.type }}"
+      summary: "${{ .inputs.issue != \"\" ? .steps.issue.output.title : .inputs.text }}"
+      base: "${{ .inputs.base }}"
+      worktree: "${{ .inputs.worktree }}"

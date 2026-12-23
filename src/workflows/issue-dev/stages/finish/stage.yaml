@@ -1,0 +1,27 @@
+description: Waits for the merge or merges, closes the issue and cleans up
+inputs:
+  change: {type: string, description: PR number}
+  branch: {type: string, description: Task branch}
+  issue:  {type: string, default: "", description: Tracker issue key}
+  link:   {type: string, default: "", description: Effective PR link}
+  merge:  {type: string, default: human, enum: [human, agent], description: Who merges the PR}
+  head:   {type: string, default: "", description: Head the agent may merge}
+steps:
+  - id: merge
+    switch:
+      - {if: "${{ .inputs.merge == \"agent\" }}", next: merge-agent}
+      - {next: merge-human}
+  - id: merge-agent
+    uses: git.merge
+    with: {number: "${{ .inputs.change }}", headSha: "${{ .inputs.head }}", method: "${{ .workflow.settings.mergeMethod }}"}
+    next: after-merge
+  - id: merge-human      # каждый ah workflow next спрашивает хостинг
+    uses: wait
+    with: {action: git.get-change, input: {number: "${{ .inputs.change }}"}, if: "${{ .last.output.state == \"merged\" }}", deadline: 14d}
+  - id: after-merge
+    if: ${{ .inputs.link == "Closes" }}
+    uses: tracker.set-status
+    with: {key: "${{ .inputs.issue }}", status: closed}
+  - id: cleanup
+    uses: git.cleanup
+    with: {merged: ["${{ .inputs.branch }}"]}

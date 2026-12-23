@@ -1,0 +1,17 @@
+"""Declaration of the diagnose workflow: files, the limit of diagnoses and the request for a fix."""
+
+
+def test_files_refer_to_what_exists(workflow):
+    assert not workflow.findings
+    assert not workflow.unread()
+
+
+def test_alert_within_its_limit_or_pause_is_not_diagnosed(workflow):
+    assert [workflow.places[name]["if"] for name in ("diagnose", "record")] == ["${{ .stages.triage.output.due }}"] * 2
+
+
+def test_fix_is_an_event_and_not_a_call(workflow):
+    [request] = [step for step in workflow.stages["record"]["steps"] if step["id"] == "request-fix"]
+    assert request["if"] == "${{ .inputs.report.fix }}"
+    assert request["with"]["data"]["link"] == "Refs"
+    assert workflow.emitted() == {"diagnose.record/fix.requested", "diagnose.record/finished"}

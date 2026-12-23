@@ -1,12 +1,15 @@
 """Step context, registry.schema.json, workflow show, rules and eject."""
 
 import hashlib
+import json
 import textwrap
 
 import pytest
 
+from core.lib import yaml
 from engine.api import context
 from engine.api.types import NoRun
+from tests.engine.conftest import echo
 
 
 def sha(text):
@@ -51,7 +54,7 @@ def test_current_gives_agent_step_context(flow, in_project):
     attempt = flow.start("t-flow", "--note", "hi")
     current = context.current()
     assert current["workflow"] == "t-flow"
-    assert current["step"] == "work"
+    assert (current["stage"], current["step"]) == ("make", "work")
     assert current["attempt"] == attempt
     assert current["role"] == "developer"
     assert current["mode"] == "session"
@@ -99,18 +102,95 @@ def test_show_workflow_prints_effective_text_with_source(flow):
 
 
 def test_show_prompt_prints_contract_with_source(flow):
-    result = flow.ah("show", "prompt", "t-flow/work")
+    result = flow.ah("show", "prompt", "t-flow.make/work")
     assert result.code == 0
-    assert "Do the work." in result.out and ".ah/workflows/t-flow/contracts/work.md" in result.out
+    assert "Do the work." in result.out and ".ah/workflows/t-flow/stages/make/contracts/work.md" in result.out
+
+
+def test_text_missing_in_a_stage_comes_from_its_workflow(flow):
+    flow.write(".ah/workflows/t-flow/prompts/code.md", "Text of the workflow.\n")
+    flow.write(".ah/prompts/t-flow/code.append.md", "Added for every stage.\n")
+    flow.write(".ah/prompts/t-flow.make/code.append.md", "Added for the stage.\n")
+    shown = [flow.ah("show", "prompt", f"{owner}/code").out for owner in ("t-flow.make", "t-flow.tell")]
+    assert [line for line in shown[0].splitlines() if line.startswith(("Text", "Added"))] == [
+        "Text of the workflow.", "Added for every stage.", "Added for the stage."]
+    assert "Added for the stage." not in shown[1]
+    flow.write(".ah/workflows/t-flow/stages/make/prompts/code.md", "Text of the stage.\n")
+    assert "Text of the workflow." not in flow.ah("show", "prompt", "t-flow.make/code").out
+
+
+def test_show_workflow_lists_places_and_the_source_of_every_file(flow):
+    flow.workflow("t-order", {"work": echo("a"), "ask": echo("b")}, [
+        {"id": "work"}, {"id": "work-ask", "stage": "ask", "optional": True}])
+    flow.config({"workflows": {"t-order": {"stages": {"work-ask": {"enabled": False}}}}})
+    lines = flow.ah("workflow", "show", "t-order").lines()
+    assert lines[:2] == ["- work", "- work-ask (ask) [optional, off in the config]"]
+    for file in ("workflow.yaml", "stages/work/stage.yaml", "stages/ask/stage.yaml"):
+        assert f"# .ah/workflows/t-order/{file}" in lines
+
+
+def built_in(project):
+    """Name and directory of a workflow of the release and the name of its stage with a contract."""
+    contract = min((project.machine.cache / "kit").glob("*/workflows/*/stages/*/contracts/*.md"))
+    stage = contract.parents[1]
+    return stage.parents[1], stage.name
+
+
+def own_stage(project, name, stage):
+    """Writes a stage of the project next to the stages of a workflow."""
+    project.write(f".ah/workflows/{name}/stages/{stage}/stage.yaml",
+                  json.dumps({"description": "Own stage", "steps": echo("own")}))
 
 
 def test_eject_copies_kit_workflow_and_doctor_reports_difference(project):
-    result = project.ah("workflow", "eject", "review")
+    source, stage = built_in(project)
+    result = project.ah("workflow", "eject", source.name)
     assert result.code == 0
-    copy = project.root / ".ah" / "workflows" / "review" / "workflow.yaml"
-    assert copy.exists()
-    copy.write_text(copy.read_text(encoding="utf-8") + "\n# changed\n", encoding="utf-8")
+    copy = project.root / ".ah" / "workflows" / source.name
+    assert {path.relative_to(copy) for path in copy.rglob("*") if path.is_file()} == {
+        path.relative_to(source) for path in source.rglob("*") if path.is_file() and "__pycache__" not in path.parts}
+    assert not project.ah("doctor").findings() & {"core/ejected", "core/config", "engine/config"}
+    file = copy / "stages" / stage / "stage.yaml"
+    file.write_text(file.read_text(encoding="utf-8") + "\n# changed\n", encoding="utf-8")
     assert "core/ejected" in project.ah("doctor").findings()
+
+
+def test_version_of_a_copy_other_than_the_kit_one_is_finding(project):
+    source, _ = built_in(project)
+    project.ah("workflow", "eject", source.name)
+    assert "engine/workflow-version" not in project.ah("doctor").findings()
+    file = project.root / ".ah" / "workflows" / source.name / "workflow.yaml"
+    file.write_text(file.read_text(encoding="utf-8").replace("\nversion: 1\n", "\nversion: 7\n"), encoding="utf-8")
+    [line] = [line for line in project.ah("doctor").lines() if "engine/workflow-version" in line]
+    assert "7" in line and "1" in line
+
+
+def test_project_adds_a_stage_without_a_copy_of_the_workflow(project):
+    source, _ = built_in(project)
+    own_stage(project, source.name, "own-stage")
+    first = yaml.load((source / "workflow.yaml").read_text(encoding="utf-8"))["stages"][0]["id"]
+    project.config({"workflows": {source.name: {"after": {first: [{"id": "own-stage"}]}}}})
+    assert not project.ah("doctor").findings() & {"core/config", "engine/config", "core/ejected"}
+    shown = project.ah("workflow", "show", source.name)
+    assert shown.lines()[1] == "- own-stage"
+    assert f"# .ah/workflows/{source.name}/stages/own-stage/stage.yaml" in shown.lines()
+    assert project.ah("workflow", "eject", source.name).code == 0
+    assert (project.root / ".ah" / "workflows" / source.name / "stages" / "own-stage" / "stage.yaml").is_file()
+    assert "core/ejected" not in project.ah("doctor").findings()
+
+
+def test_own_stage_with_the_name_of_a_built_in_one_is_refused(project):
+    source, stage = built_in(project)
+    own_stage(project, source.name, stage)
+    [line] = [line for line in project.ah("doctor").lines() if "core/config" in line]
+    assert stage in line and "eject" in line
+    assert project.ah("workflow", "run", source.name).refused(2)
+
+
+def test_stage_of_no_workflow_is_finding(project):
+    own_stage(project, "t-nowhere", "lost")
+    [line] = [line for line in project.ah("doctor").lines() if "engine/config" in line]
+    assert "t-nowhere" in line
 
 
 def test_eject_unknown_id_is_invalid(project):

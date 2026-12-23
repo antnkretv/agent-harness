@@ -1,0 +1,10 @@
+description: Merges the release PR into the main branch
+inputs:
+  change: {type: string, description: PR number}
+  head:   {type: string, description: Head with green checks}
+outputs:
+  sha: ${{ .steps.merge.output.sha }}
+steps:
+  - id: merge
+    uses: git.merge
+    with: {number: "${{ .inputs.change }}", headSha: "${{ .inputs.head }}", method: "${{ .workflow.settings.mergeMethods.release }}"}

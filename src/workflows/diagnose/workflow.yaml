@@ -1,70 +1,34 @@
-# Workflow diagnose: разбор сработавшего алерта - отбор, диагноз по телеметрии, запись в задачу, при необходимости запуск develop.
-# Запуск - строка triggers по расписанию. Без входа alert запуск отбирает алерты и раздает их заданиям CI, по заданию на алерт.
+# Разбор сработавшего алерта: отбор, диагноз по телеметрии, запись в задачу. Код не правит: нужна правка - событие.
 name: diagnose
+version: 1
 description: Diagnoses a fired alert and writes the diagnosis to a tracker issue
 
 inputs:
   environment: {type: string, description: Alert environment from the triggers row}
-  alert:       {type: string, default: "", description: "Key alertname/<component>[/<group>]"}   # пусто - отбор алертов
+  alert:       {type: string, default: "", description: "Key alertname/<component>[/<group>]"}   # пусто - отбор алертов и задание CI на каждый
   pause:       {type: string, default: 24h, description: Pause between diagnoses of one key}
   limit:       {type: string, default: "3", description: Diagnosis limit per key}   # дальше - ручной перезапуск
 
-# вывод: разделы gates и events в workflow.yaml
-gates:
-  queries-traced: {run: gates/queries_traced.py, format: sarif, description: Every diagnosis evidence item is a telemetry server call in the ah tools mcp serve proxy journal}   # вывод: id
+stages:
+  - id: select           # без ключа раздает алерты заданиям CI, и запуск кончается
+    with: {environment: "${{ .inputs.environment }}", alert: "${{ .inputs.alert }}"}
 
-events:
-  diagnose.finished: {version: 1, data: {alert: string, issue: string, fix: bool}, description: Diagnosis recorded}   # ссылку в тред алерта пишет notify.slack
+  - id: triage           # задача алерта, предел и пауза разборов
+    if: ${{ .inputs.alert != "" }}
+    with:
+      environment: "${{ .inputs.environment }}"
+      alert: "${{ .inputs.alert }}"
+      pause: "${{ .inputs.pause }}"
+      limit: "${{ .inputs.limit }}"
 
-steps:
-  - id: alerts
-    uses: observability.alerts
-    with: {environment: "${{ .inputs.environment }}", alert: "${{ .inputs.alert }}"}   # вывод: поля входа
+  - id: diagnose
+    if: ${{ .stages.triage.output.due }}
+    with: {alerts: "${{ .stages.select.output.alerts }}", issue: "${{ .stages.triage.output.issue }}"}
 
-  - id: route
-    switch:
-      - {if: "${{ .inputs.alert == \"\" }}", next: dispatch}
-      - {next: issue}
-
-  - id: dispatch         # вывод: действие; задание CI на каждый ключ, у GitLab - дочерний pipeline
-    uses: cicd.dispatch
-    with: {workflow: diagnose, items: "${{ .steps.alerts.output.alerts }}", inputs: {environment: "${{ .inputs.environment }}"}}
-    next: end
-
-  - id: issue            # одна задача на ключ, закрытую переоткрывает
-    uses: tracker.find-or-create
-    with: {dedupKey: "${{ .inputs.alert }}", create: {title: {Summary: "${{ .inputs.alert }}", Type: Bug}, body: "Alert ${{ .inputs.alert }} fired in ${{ .inputs.environment }}"}}   # вывод: тексты задачи
-
-  - id: data             # счетчики разборов - данные задачи
-    uses: tracker.get-data
-    with: {key: "${{ .steps.issue.output.issue.key }}"}
-
-  - id: due              # вывод: функция since() библиотеки выражений
-    switch:
-      - {if: "${{ .steps.data.output.data.count >= .inputs.limit }}", next: end}
-      - {if: "${{ since(.steps.data.output.data.lastAt) < .inputs.pause }}", next: end}
-      - {next: diagnose}
-
-  - id: diagnose         # инструмент телеметрии только на чтение - серверы observability и environments, разрешенные роли
-    uses: agent
-    with: {role: reviewer, prompt: diagnose/diagnose, alert: "${{ .steps.alerts.output.alerts }}", issue: "${{ .steps.issue.output.issue.key }}"}   # вывод: роль reviewer - права только на чтение
-    report: diagnose/diagnose
-    acceptance: [diagnose/queries-traced]
-    timeout: 110m
-
-  - id: report           # комментарий на эпизод
-    uses: tracker.comment
-    with: {key: "${{ .steps.issue.output.issue.key }}", template: diagnose/report, slots: "${{ .steps.diagnose.output }}"}
-
-  - id: count
-    uses: tracker.set-data
-    with: {key: "${{ .steps.issue.output.issue.key }}", data: {count: "${{ .steps.data.output.data.count + 1 }}", lastAt: "${{ now() }}"}}   # вывод: now()
-
-  - id: develop          # черновой PR со связью Refs
-    if: ${{ .steps.diagnose.output.fix }}
-    uses: workflow
-    with: {name: develop, inputs: {issue: "${{ .steps.issue.output.issue.key }}", link: Refs}}
-
-  - id: finished
-    uses: emit
-    with: {type: diagnose/diagnose.finished, data: {alert: "${{ .inputs.alert }}", issue: "${{ .steps.issue.output.issue.key }}", fix: "${{ .steps.diagnose.output.fix }}"}}
+  - id: record           # комментарий, счетчик, события
+    if: ${{ .stages.triage.output.due }}
+    with:
+      alert: "${{ .inputs.alert }}"
+      issue: "${{ .stages.triage.output.issue }}"
+      count: "${{ .stages.triage.output.count }}"
+      report: "${{ .stages.diagnose.output.report }}"

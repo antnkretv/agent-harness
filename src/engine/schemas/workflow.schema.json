@@ -2,32 +2,41 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:agent-harness:schema:workflow",
   "title": "workflow.yaml",
-  "description": "Workflow: inputs and steps the engine runs in order.",
+  "description": "Workflow: version, inputs, settings and the order of its stages.",
   "type": "object",
   "required": [
     "name",
-    "steps"
+    "version",
+    "stages"
   ],
   "additionalProperties": false,
   "properties": {
     "name": {
-      "$ref": "#/$defs/id",
-      "not": {"const": "registry"},
+      "$ref": "urn:agent-harness:schema:stage#/$defs/id",
+      "not": {
+        "const": "registry"
+      },
       "description": "Workflow name, the argument of ah workflow run; registry is taken by the skill ah-registry."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Version of the public contract: inputs, outputs, ids of places, steps, gates and events. Grows when a config, a trigger or a copy made for the previous version may stop working."
     },
     "description": {
       "type": "string"
-    },
-    "skill": {
-      "type": "boolean",
-      "default": true,
-      "description": "ah sync lays out the run skill ah-<name>; false for a workflow started only by another workflow."
     },
     "inputs": {
       "type": "object",
       "description": "Inputs set by a message or by the code that starts the run; defaults come from workflows.<name>.inputs in the config.",
       "propertyNames": {
-        "$ref": "#/$defs/id"
+        "$ref": "urn:agent-harness:schema:stage#/$defs/id",
+        "not": {
+          "enum": [
+            "stage",
+            "skip"
+          ]
+        }
       },
       "additionalProperties": {
         "$ref": "#/$defs/input"
@@ -35,19 +44,12 @@
     },
     "outputs": {
       "type": "object",
-      "description": "Output of a calling step uses: workflow, read as .steps.<id>.output.<name>; without it the output is that of the last step.",
+      "description": "Result of the run, the data of engine/run.finished.",
       "propertyNames": {
         "pattern": "^[a-z][a-zA-Z0-9]*$"
       },
       "additionalProperties": {
-        "$ref": "#/$defs/expr"
-      }
-    },
-    "steps": {
-      "type": "array",
-      "minItems": 1,
-      "items": {
-        "$ref": "#/$defs/step"
+        "$ref": "urn:agent-harness:schema:stage#/$defs/expr"
       }
     },
     "settings": {
@@ -56,30 +58,25 @@
     },
     "gates": {
       "$ref": "urn:agent-harness:schema:module#/$defs/gates",
-      "description": "Workflow acceptance gates with id <workflow>/<name>; they work without a checks entry."
+      "description": "Acceptance gates shared by stages, with id <workflow>/<name>; they work without a checks entry."
     },
     "events": {
-      "$ref": "urn:agent-harness:schema:module#/$defs/events"
+      "$ref": "urn:agent-harness:schema:module#/$defs/events",
+      "description": "Event types with id <workflow>/<name>."
     },
     "hooks": {
       "$ref": "urn:agent-harness:schema:module#/$defs/hooks",
-      "description": "Agent hook rules active within a workflow run."
+      "description": "Agent hook rules active within a run of the workflow."
+    },
+    "stages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/place"
+      }
     }
   },
   "$defs": {
-    "id": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9-]*$"
-    },
-    "expr": {
-      "type": "string",
-      "pattern": "^\\$\\{\\{.+\\}\\}$",
-      "description": "Expression over .inputs, .steps.<id>.outcome, .steps.<id>.output, .last, .settings, .workflow.settings.<name>, .run; the root type is ExprContext in engine/api/types.py."
-    },
-    "duration": {
-      "type": "string",
-      "pattern": "^\\d+(s|m|h|d)$"
-    },
     "input": {
       "oneOf": [
         {
@@ -113,7 +110,7 @@
               "items": {
                 "type": "string"
               },
-              "description": "Allowed values; the prompt.submit handler rejects others."
+              "description": "Allowed values; others are refused before the first step."
             },
             "pattern": {
               "type": "string"
@@ -131,121 +128,45 @@
                 "type": "string"
               },
               "description": "Maps an input value to the module it requires; a missing module fails ah workflow run before the first step."
-            },
-            "session": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "description": "Values allowed only in a session; an unattended run with them fails before the first step."
             }
           }
         }
       ]
     },
-    "uses": {
-      "type": "string",
-      "pattern": "^(shell|gate|agent|emit|wait|workflow|[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*)$",
-      "description": "Built-in action or <module>.<action>."
-    },
-    "step": {
+    "place": {
       "type": "object",
       "required": [
         "id"
       ],
       "additionalProperties": false,
+      "description": "Place of a stage in the order of the workflow.",
       "properties": {
         "id": {
-          "$ref": "#/$defs/id",
-          "description": "Step name, a public contract: transitions, inserts and checks.on refer to it."
+          "$ref": "urn:agent-harness:schema:stage#/$defs/id",
+          "not": {
+            "enum": [
+              "end",
+              "fail"
+            ]
+          },
+          "description": "Place name, a public contract: transitions, the journal, labels, config and --stage refer to it."
         },
-        "uses": {
-          "$ref": "#/$defs/uses"
+        "stage": {
+          "$ref": "urn:agent-harness:schema:stage#/$defs/id",
+          "description": "Directory stages/<name>; defaults to id. A stage that stands in several places gives its name to none of them."
+        },
+        "optional": {
+          "type": "boolean",
+          "default": false,
+          "description": "The place may be turned off with --skip or enabled: false in the config; its outputs are not needed further."
+        },
+        "if": {
+          "$ref": "urn:agent-harness:schema:stage#/$defs/expr",
+          "description": "When false, the place is skipped."
         },
         "with": {
           "type": "object",
-          "description": "Action parameters, checked against the action schema before the first step."
-        },
-        "report": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$",
-          "description": "Step contract <workflow>/<step>, the file contracts/<step>.md with a YAML header; agent steps only."
-        },
-        "acceptance": {
-          "type": "array",
-          "items": {
-            "oneOf": [
-              {
-                "type": "string",
-                "pattern": "^(checks|[a-z][a-z0-9.-]*/[a-z][a-z0-9-]*)$"
-              },
-              {
-                "type": "object",
-                "required": [
-                  "gate"
-                ],
-                "additionalProperties": false,
-                "description": "Acceptance gate with a condition and parameters.",
-                "properties": {
-                  "gate": {
-                    "type": "string",
-                    "pattern": "^[a-z][a-z0-9.-]*/[a-z][a-z0-9-]*$"
-                  },
-                  "if": {
-                    "$ref": "#/$defs/expr",
-                    "description": "The gate joins acceptance only when the condition is true."
-                  },
-                  "params": {
-                    "type": "object",
-                    "description": "Parameters checked by the gate params schema."
-                  }
-                }
-              }
-            ]
-          },
-          "description": "Gates that accept the step report; checks means the gates the config assigns to this step via on."
-        },
-        "if": {
-          "$ref": "#/$defs/expr"
-        },
-        "timeout": {
-          "$ref": "#/$defs/duration"
-        },
-        "retry": {
-          "type": "integer",
-          "minimum": 0,
-          "default": 0,
-          "description": "Retries on error status, then blocked."
-        },
-        "onFailure": {
-          "$ref": "#/$defs/id",
-          "description": "Step to go to on failure status; without it the run stops."
-        },
-        "next": {
-          "type": "string",
-          "pattern": "^([a-z][a-z0-9-]*|end)$",
-          "description": "Next step or end; defaults to the next step in the list."
-        },
-        "switch": {
-          "type": "array",
-          "minItems": 1,
-          "description": "Conditional transitions instead of an action: the first match wins, an entry without if is the fallback.",
-          "items": {
-            "type": "object",
-            "required": [
-              "next"
-            ],
-            "additionalProperties": false,
-            "properties": {
-              "if": {
-                "$ref": "#/$defs/expr"
-              },
-              "next": {
-                "type": "string",
-                "pattern": "^([a-z][a-z0-9-]*|end)$"
-              }
-            }
-          }
+          "description": "Stage inputs, checked against stage.yaml before the first step; null gives the default of the input."
         },
         "maxIterations": {
           "oneOf": [
@@ -254,296 +175,20 @@
               "minimum": 1
             },
             {
-              "$ref": "#/$defs/expr"
+              "$ref": "urn:agent-harness:schema:stage#/$defs/expr"
             }
           ],
-          "description": "How many times a run may enter the step; defaults to engine.limits.maxIterations."
-        }
-      },
-      "oneOf": [
-        {
-          "required": [
-            "uses"
-          ]
+          "description": "How many times a run may enter the place; defaults to engine.limits.maxIterations."
         },
-        {
-          "required": [
-            "switch"
-          ]
-        }
-      ],
-      "dependentRequired": {
-        "report": [
-          "acceptance"
-        ]
-      },
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "uses": {
-                "const": "shell"
-              }
-            },
-            "required": [
-              "uses"
-            ]
-          },
-          "then": {
-            "properties": {
-              "with": {
-                "$ref": "#/$defs/withShell"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "uses": {
-                "const": "gate"
-              }
-            },
-            "required": [
-              "uses"
-            ]
-          },
-          "then": {
-            "properties": {
-              "with": {
-                "$ref": "#/$defs/withGate"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "uses": {
-                "const": "agent"
-              }
-            },
-            "required": [
-              "uses"
-            ]
-          },
-          "then": {
-            "required": [
-              "report",
-              "acceptance"
-            ],
-            "properties": {
-              "with": {
-                "$ref": "#/$defs/withAgent"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "uses": {
-                "const": "emit"
-              }
-            },
-            "required": [
-              "uses"
-            ]
-          },
-          "then": {
-            "properties": {
-              "with": {
-                "$ref": "#/$defs/withEmit"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "uses": {
-                "const": "wait"
-              }
-            },
-            "required": [
-              "uses"
-            ]
-          },
-          "then": {
-            "properties": {
-              "with": {
-                "$ref": "#/$defs/withWait"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "uses": {
-                "const": "workflow"
-              }
-            },
-            "required": [
-              "uses"
-            ]
-          },
-          "then": {
-            "properties": {
-              "with": {
-                "$ref": "#/$defs/withWorkflow"
-              }
-            }
-          }
-        }
-      ]
-    },
-    "withShell": {
-      "type": "object",
-      "required": [
-        "run"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "run": {
+        "onFailure": {
           "type": "string",
-          "description": "Command, run in its own process group."
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "Place to go to on failure; without it the run fails."
         },
-        "format": {
-          "enum": [
-            "exit-code",
-            "lines",
-            "pattern",
-            "sarif",
-            "junit"
-          ],
-          "default": "exit-code"
-        }
-      }
-    },
-    "withGate": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "id": {
+        "next": {
           "type": "string",
-          "description": "Gate id; without it, all enabled gates whose paths match the changed files."
-        }
-      }
-    },
-    "withAgent": {
-      "type": "object",
-      "required": [
-        "role",
-        "prompt"
-      ],
-      "properties": {
-        "role": {
-          "type": "string",
-          "description": "Role whose mode comes from the config roles section."
-        },
-        "prompt": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9.-]*/[a-z][a-z0-9-]*$",
-          "description": "Step contract <owner>/<name>."
-        },
-        "mode": {
-          "enum": [
-            "session",
-            "subagent",
-            "headless"
-          ],
-          "description": "Overrides the configured role mode for this step."
-        },
-        "reviewers": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Reviewer names; a bare name is a prompt <workflow>/prompts/<name>.md of this workflow, <workflow>/<name> is a prompt of another workflow."
-        }
-      },
-      "additionalProperties": true,
-      "$comment": "Other keys are task data for the agent."
-    },
-    "withEmit": {
-      "type": "object",
-      "required": [
-        "type"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "type": {
-          "type": "string",
-          "pattern": "^[a-z0-9.-]+/[a-z0-9.-]+$",
-          "description": "A declared event type."
-        },
-        "data": {
-          "type": "object",
-          "description": "Data checked by the event type schema."
-        }
-      }
-    },
-    "withWait": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "event": {
-          "type": "string",
-          "pattern": "^[a-z0-9.-]+/[a-z0-9.-]+$",
-          "description": "Event type that ends the wait."
-        },
-        "action": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$",
-          "description": "Module action that every ah workflow next calls until the condition holds; its output is the output of the step. An error of the action does not fail the step and does not block the run: the step keeps waiting until the deadline and the next call asks again. The cause goes to engine/step.waiting and ah workflow next prints it."
-        },
-        "input": {
-          "type": "object",
-          "description": "Input of the action."
-        },
-        "if": {
-          "$ref": "#/$defs/expr",
-          "description": "Condition on the event data or the action output, read as .last.output."
-        },
-        "deadline": {
-          "$ref": "#/$defs/duration",
-          "description": "Wait limit; when it passes, the step fails and names the last error of the action, if there was one."
-        }
-      },
-      "oneOf": [
-        {
-          "required": [
-            "event"
-          ]
-        },
-        {
-          "required": [
-            "action",
-            "if"
-          ]
-        }
-      ],
-      "dependentRequired": {
-        "input": [
-          "action"
-        ]
-      },
-      "description": "Waits for an event of the journal or asks an action, for example about a state only a hosting knows; an unattended run ends here."
-    },
-    "withWorkflow": {
-      "type": "object",
-      "required": [
-        "name"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "name": {
-          "$ref": "#/$defs/id",
-          "description": "Nested workflow that shares the parent run, journal and database."
-        },
-        "inputs": {
-          "type": "object"
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "Next place, end or fail: end finishes the run, fail ends it as failed. A skipped place goes there too; defaults to the next place in the list."
         }
       }
     }

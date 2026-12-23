@@ -1,0 +1,18 @@
+description: Finds the issue of the alert and checks the limit and the pause
+inputs:
+  environment: {type: string, description: Environment}
+  alert:       {type: string, description: Alert key}
+  pause:       {type: string, default: 24h, description: Pause between diagnoses}
+  limit:       {type: string, default: "3", description: Diagnosis limit}
+outputs:
+  issue: ${{ .steps.issue.output.issue.key }}
+  count: ${{ .steps.data.output.data.count }}
+  due: >-
+    ${{ .steps.data.output.data.count < .inputs.limit && since(.steps.data.output.data.lastAt) >= .inputs.pause }}
+steps:
+  - id: issue            # одна задача на ключ, закрытую переоткрывает
+    uses: tracker.find-or-create
+    with: {dedupKey: "${{ .inputs.alert }}", create: {title: {Summary: "${{ .inputs.alert }}", Type: Bug}, body: "Alert ${{ .inputs.alert }} fired in ${{ .inputs.environment }}"}}
+  - id: data             # счетчики разборов - данные задачи
+    uses: tracker.get-data
+    with: {key: "${{ .steps.issue.output.issue.key }}"}

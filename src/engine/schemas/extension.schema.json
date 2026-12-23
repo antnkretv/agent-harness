@@ -6,42 +6,26 @@
     },
     "procedures": {
       "type": "object",
-      "description": "Vendor procedures by the value of with.procedure of a workflow step.",
+      "description": "Procedures of the extension by name; a workflow step wraps one with with.procedure.",
       "propertyNames": {
         "$ref": "urn:agent-harness:schema:module#/$defs/name"
       },
       "additionalProperties": {
         "type": "object",
+        "required": [
+          "prompt"
+        ],
         "additionalProperties": false,
         "properties": {
           "prompt": {
             "type": "string",
             "description": "Procedure prompt in the extension directory."
           },
-          "steps": {
-            "type": "array",
-            "items": {
-              "$ref": "urn:agent-harness:schema:workflow#/$defs/step"
-            },
-            "description": "Workflow fragment instead of a prompt."
-          },
           "requires": {
             "$ref": "urn:agent-harness:schema:module#/$defs/name",
             "description": "Another procedure of the extension: this one is used only if the run has used that one."
           }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "prompt"
-            ]
-          },
-          {
-            "required": [
-              "steps"
-            ]
-          }
-        ]
+        }
       }
     }
   },

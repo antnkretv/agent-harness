@@ -1,0 +1,14 @@
+description: Reads fired alerts and, without a key, starts a job per alert
+inputs:
+  environment: {type: string, description: Environment}
+  alert:       {type: string, default: "", description: Alert key}
+outputs:
+  alerts: ${{ .steps.alerts.output.alerts }}
+steps:
+  - id: alerts
+    uses: observability.alerts
+    with: {environment: "${{ .inputs.environment }}", alert: "${{ .inputs.alert }}"}
+  - id: dispatch         # задание CI на ключ, у GitLab - дочерний pipeline
+    if: ${{ .inputs.alert == "" }}
+    uses: cicd.dispatch
+    with: {workflow: diagnose, items: "${{ .steps.alerts.output.alerts }}", inputs: {environment: "${{ .inputs.environment }}"}}

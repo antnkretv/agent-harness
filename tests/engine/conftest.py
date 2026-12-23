@@ -17,18 +17,33 @@ class EngineProject(Project):
 
     reports: Iterator[int] = field(default_factory=itertools.count)
 
-    def workflow(self, name: str, data: Mapping[str, Any], contracts: Iterable[str] = (), commit: bool = True) -> None:
-        """Writes a project workflow .ah/workflows/<name>/ with a report contract of common fields per named step."""
-        self.write(f".ah/workflows/{name}/workflow.yaml", json.dumps({"name": name, **data}, indent=2))
-        for step in contracts:
-            self.write(f".ah/workflows/{name}/contracts/{step}.md",
-                       f"---\nid: {name}/{step}\nreport:\n  common: [requirements, conflicts, commit]\n---\n\nDo the work.\n")
+    def workflow(self, name: str, stages: Mapping[str, Any], places: Iterable[Mapping[str, Any]] | None = None,
+                 commit: bool = True, **fields: Any) -> None:
+        """Writes a project workflow with its stages, each of them a list of steps or the fields of stage.yaml.
+
+        Places default to the stages in their order. A report of an agent step gets a contract of common fields."""
+        files = {"workflow": {"name": name, "version": 1, **fields, "stages": list(places or ({"id": s} for s in stages))}}
+        for stage, data in stages.items():
+            files[f"stages/{stage}/stage"] = {
+                "description": stage, **(data if isinstance(data, Mapping) else {"steps": data})}
+        for file, data in files.items():
+            self.write(f".ah/workflows/{name}/{file}.yaml", json.dumps(data, indent=2))
+            for step in data.get("steps", []):
+                if "report" in step:
+                    self.contract(step["report"], "  common: [requirements, conflicts, commit]")
         if commit:
             self.commit(name)
 
+    def contract(self, report: str, form: str, text: str = "Do the work.") -> None:
+        """Writes the contract <workflow>.<stage>/<name> of a step."""
+        owner, _, name = report.partition("/")
+        workflow, _, stage = owner.partition(".")
+        self.write(f".ah/workflows/{workflow}/stages/{stage}/contracts/{name}.md",
+                   f"---\nid: {report}\nreport:\n{form}\n---\n\n{text}\n")
+
     def shell_workflow(self, name: str, run: str, **step: Any) -> None:
-        """Workflow of one shell step a."""
-        self.workflow(name, {"steps": [{"id": "a", "uses": "shell", "with": {"run": run}, **step}]})
+        """Workflow of one shell step a in the stage main."""
+        self.workflow(name, {"main": [{"id": "a", "uses": "shell", "with": {"run": run}, **step}]})
 
     def events(self, *types: str) -> list[dict[str, Any]]:
         """Journal events of the task from ah workflow log --format jsonl, filtered by type."""
@@ -72,50 +87,96 @@ def bare(bare: Project) -> EngineProject:
 
 DONE_GATE = "python3 -c \"import os, sys; sys.exit(0 if os.path.exists('done.txt') else 1)\""
 
-# Smallest workflow: a shell step, an agent step accepted by a workflow gate and checks, an event step.
+
+def agent(report: str, *gates: Any, **given: Any) -> dict[str, Any]:
+    """Agent step that takes its name from its contract <workflow>.<stage>/<name>."""
+    return {"id": report.rpartition("/")[2], "uses": "agent", "report": report, "acceptance": [*gates, "checks"],
+            "with": {"role": "developer", "prompt": report, **given}}
+
+
+# Smallest workflow: a shell step and an agent step accepted by a stage gate and checks, then a stage with an event.
 FLOW: dict[str, Any] = {
     "inputs": {"note": {"type": "string", "default": ""}},
     "events": {"noted": {"version": 1, "data": {"text": "string"}}},
-    "gates": {"done-file": {"run": DONE_GATE, "format": "exit-code"}},
+    "places": [{"id": "make", "with": {"note": "${{ .inputs.note }}"}}, {"id": "tell"}],
+    "stages": {
+        "make": {
+            "inputs": {"note": {"type": "string", "default": ""}},
+            "gates": {"done-file": {"run": DONE_GATE, "format": "exit-code"}},
+            "steps": [{"id": "prepare", "uses": "shell", "with": {"run": "python3 -c \"print('prepared')\""}},
+                      agent("t-flow.make/work", "t-flow.make/done-file")],
+        },
+        "tell": [{"id": "announce", "uses": "emit", "with": {"type": "t-flow/noted", "data": {"text": "done"}}}],
+    },
+}
+
+# A stage that waits for a human, returns findings and knows neither its place nor who fixes them.
+ASK: dict[str, Any] = {
+    "inputs": {"subject": {"type": "string"}},
+    "outputs": {"text": "${{ .steps.reply.output.text }}"},
     "steps": [
-        {"id": "prepare", "uses": "shell", "with": {"run": "python3 -c \"print('prepared')\""}},
-        {"id": "work", "uses": "agent", "report": "t-flow/work", "acceptance": ["t-flow/done-file", "checks"],
-         "with": {"role": "developer", "prompt": "t-flow/work"}},
-        {"id": "announce", "uses": "emit", "with": {"type": "t-flow/noted", "data": {"text": "done"}}},
+        {"id": "reply", "uses": "wait", "with": {"event": "engine/human.reply"}},
+        {"id": "verdict", "switch": [{"if": "${{ .steps.reply.output.accepted }}", "next": "end"}, {"next": "fail"}]},
     ],
 }
 
-ACCEPT: dict[str, Any] = {
-    "steps": [
-        {"id": "confirm", "uses": "wait", "with": {"event": "engine/human.reply"}},
-        {"id": "route", "switch": [{"if": "${{ .steps.confirm.output.accepted }}", "next": "end"},
-                                   {"next": "confirm"}]},
-    ],
-}
+
+def echo(value: str) -> list[dict[str, Any]]:
+    """Steps of a stage that appends a value to seen.txt."""
+    return [{"id": "write", "uses": "shell", "with": {"run": f"echo {value} >> seen.txt"}}]
 
 
 @pytest.fixture
 def flow(project: EngineProject) -> EngineProject:
     """Project with workflow t-flow committed."""
-    project.workflow("t-flow", FLOW, ["work"])
+    project.workflow("t-flow", **FLOW)
     return project
 
 
 @pytest.fixture
 def accepting(flow: EngineProject) -> EngineProject:
-    """Project with t-flow and t-accept, a workflow that waits for engine/human.reply."""
-    flow.workflow("t-accept", ACCEPT)
+    """Project with t-flow and t-accept, whose human findings return to the stage draft."""
+    flow.workflow("t-accept", {
+        "draft": {"inputs": {"feedback": {"type": "string", "default": "none"}}, "steps": echo("${{ .inputs.feedback }}")},
+        "ask": ASK,
+    }, [
+        {"id": "draft", "maxIterations": "${{ .inputs.replies }}", "with": {"feedback": "${{ .stages.draft-ask.output.text }}"}},
+        {"id": "draft-ask", "stage": "ask", "optional": True, "if": "${{ .run.attended }}",
+         "maxIterations": "${{ .inputs.replies }}", "with": {"subject": "The draft"}, "onFailure": "draft"},
+    ], inputs={"replies": {"type": "string", "default": "max"}})
     return flow
 
 
 @pytest.fixture
 def reads_gate(project: EngineProject) -> EngineProject:
     """Workflow t-reads whose acceptance gate requires file.read, which agents.fake does not send."""
-    project.workflow("t-reads", {
+    project.workflow("t-reads", {"main": {
         "gates": {"reads": {"run": "true", "format": "exit-code", "requires": ["file.read"]}},
-        "steps": [{"id": "work", "uses": "agent", "report": "t-reads/work", "acceptance": ["t-reads/reads"],
-                   "with": {"role": "developer", "prompt": "t-reads/work"}}],
-    }, ["work"])
+        "steps": [agent("t-reads.main/work", "t-reads.main/reads")]}})
+    return project
+
+
+# Writes down what the engine gives a gate, so a test sees that the report and the diff are enough.
+GIVEN_GATE = """\
+import json
+from pathlib import Path
+
+def gate(input):
+    Path(".fake/given.json").write_text(json.dumps(input), encoding="utf-8")
+    return {"gate": input["gate"], "status": "success"}
+"""
+
+
+@pytest.fixture
+def wrapped(project: EngineProject) -> EngineProject:
+    """Workflow t-wrap whose agent step hands the work to the procedure build of agents.fake."""
+    write_extension(project.fake("agents.fake"), {**AGENTS_FAKE, "procedures": {"build": {"prompt": "prompts/build.md"}}})
+    project.write(".fake-ext/agents.fake/prompts/build.md", "Build it your own way.\n")
+    project.write(".fake/.keep", "")
+    project.write(".ah/workflows/t-wrap/stages/main/gates/given.py", GIVEN_GATE)
+    project.workflow("t-wrap", {"main": {
+        "gates": {"given": {"run": "gates/given.py", "format": "sarif"}},
+        "steps": [agent("t-wrap.main/work", "t-wrap.main/given", procedure={"from": "fake", "name": "build"})]}})
     return project
 
 
@@ -125,6 +186,7 @@ def rule(event, run):
         return {"decision": "deny", "reason": "secret file"}
     return None
 """
+
 
 @pytest.fixture
 def ruled(flow: EngineProject) -> EngineProject:

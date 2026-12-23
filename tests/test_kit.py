@@ -9,7 +9,7 @@ import pytest
 
 from core.api import config
 from tests.conftest import KIT, SRC
-from tests.core.test_boundaries import imports
+from tests.core.test_boundaries import WORKFLOW_PACKAGES, imports
 
 SPEC = Path(__file__).resolve().parents[1] / "docs" / "maintainers" / "spec"
 
@@ -44,7 +44,8 @@ def test_release_without_parts_runs_the_commands_of_the_core_and_modules(project
     assert "git.host git.example.com default" in project.ah("show", "config").lines()
     assert project.ah("agents", "add", "cursor").code == 0
     assert project.ah("workflow", "next").refused(2)
-    project.config({**base, "cicd": {"use": "github-actions", "triggers": {"review": {"on": "label", "label": "go"}}}})
+    project.config({**base, "cicd": {"use": "github-actions", "triggers": {
+        "review": {"on": "label", "label": "go", "workflow": "t-flow", "stage": "review"}}}})
     assert project.ah("gate").code == 0
 
 
@@ -57,6 +58,6 @@ def test_cached_release_with_declaration_outside_schema_cannot_run(project, kit,
 
 
 def test_third_party_library_is_imported_only_by_its_wrapper():
-    known = {"core", *KIT["parts"], "modules", "workflows", *sys.stdlib_module_names}
+    known = {"core", *KIT["parts"], "modules", *WORKFLOW_PACKAGES, *sys.stdlib_module_names}
     assert {path.relative_to(SRC).as_posix() for path in SRC.rglob("*.py") for name in imports(path)
             if name.partition(".")[0] not in known} == {"core/lib/yaml.py"}

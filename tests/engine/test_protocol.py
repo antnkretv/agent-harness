@@ -4,7 +4,7 @@ import json
 
 from engine.api import journal, workflows
 
-URL = {"steps": [{"id": "url", "uses": "git.file-url", "with": {"path": "README.md", "line": 1}}]}
+URL = {"main": [{"id": "url", "uses": "git.file-url", "with": {"path": "README.md", "line": 1}}]}
 
 
 URL_OK = {"status": "success", "data": {"url": "u"}}
@@ -29,7 +29,7 @@ def test_step_sends_action_request_to_extension(project):
     assert ctx["root"] == str(project.root)
     assert (ctx["mode"], ctx["source"]) == ("project", "local")
     assert ctx["settings"]["host"] == "git.example.com"
-    assert (ctx["step"], ctx["workflow"]) == ("url", "t-url")
+    assert (ctx["step"], ctx["stage"], ctx["workflow"]) == ("url", "main", "t-url")
     assert output(project, "url") == [{"url": "https://git.example.com/README.md#L1"}]
 
 
@@ -48,7 +48,7 @@ def test_output_outside_action_type_is_error(project):
 
 
 def test_with_outside_action_schema_fails_before_first_step(project):
-    project.workflow("t-url", {"steps": [{"id": "url", "uses": "git.file-url", "with": {"line": 1}}]})
+    project.workflow("t-url", {"main": [{"id": "url", "uses": "git.file-url", "with": {"line": 1}}]})
     assert project.ah("workflow", "run", "t-url").refused(2)
 
 
@@ -97,7 +97,7 @@ def ah_call(project, requires):
     project.reply("agents.fake", "transcript", {"ah": ["call", "git.file-url"], "input": {"path": "README.md"},
                                                 "result": {"status": "success", "data": {"calls": [], "subagents": []}}})
     project.reply("git.fake", "file-url", {"status": "success", "data": {"url": "https://x/README.md"}})
-    project.workflow("t-call", {"steps": [{"id": "t", "uses": "agents.transcript", "with": {"session": "s1"}}]})
+    project.workflow("t-call", {"main": [{"id": "t", "uses": "agents.transcript", "with": {"session": "s1"}}]})
     assert project.ah("workflow", "run", "t-call").code == 0
     return json.loads((project.root / ".fake" / "agents.fake.ah.json").read_text(encoding="utf-8"))
 
@@ -124,11 +124,11 @@ def test_workflows_start_runs_to_agent_task_and_resumes(flow, in_project):
 
 def test_workflows_start_in_ci_runs_agent_headless(flow, in_project):
     flow.reply("agents.fake", "run", {"status": "success", "data": {"exitCode": 0, "session": "s1"}})
-    workflows.start("t-flow", {}, source="ci:develop", attended=False)
+    workflows.start("t-flow", {}, source="ci:nightly", attended=False)
     [request] = flow.requests("agents.fake", "run")
     assert request["input"]["role"] == "developer"
-    assert request["context"]["source"] == "ci:develop"
-    assert all(e["source"] == "ci:develop" for e in flow.events())
+    assert request["context"]["source"] == "ci:nightly"
+    assert all(e["source"] == "ci:nightly" for e in flow.events())
     assert flow.data("engine/agent.task.assigned")[0]["mode"] == "headless"
 
 
