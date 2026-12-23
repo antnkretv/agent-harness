@@ -6,11 +6,11 @@
 
 ## Phase 1: Журнал и определения
 
-- [ ] T001 ⭐ (M) Запись и чтение событий: конверт, маскирование, длинные тексты в `src/engine/journal/log.py`, `src/engine/api/journal.py` [FR-040]
-- [ ] T002 (S) Полный вывод команд: `src/core/api/process.py`, `src/engine/journal/outputs.py` [FR-040]
-- [ ] T003 ⭐ (M) Вычисление выражений в `src/engine/definition/values.py` [FR-001]
-- [ ] T004 (M) Файлы запуска из снимка в `src/engine/definition/snapshot.py` [FR-030]
-- [ ] T005 ⭐ (M) Свертка событий в `src/engine/run/state.py` [FR-007]
+- [X] T001 ⭐ (M) Запись и чтение событий: конверт, маскирование, длинные тексты в `src/engine/journal/log.py`, `src/engine/api/journal.py` [FR-040]
+- [X] T002 (S) Полный вывод команд: `src/core/api/process.py`, `src/engine/run/outputs.py` [FR-040]
+- [X] T003 ⭐ (M) Вычисление выражений в `src/engine/definition/values.py` [FR-001]
+- [X] T004 (M) Файлы запуска из снимка в `src/engine/definition/snapshot.py` [FR-030]
+- [X] T005 ⭐ (M) Свертка событий в `src/engine/run/state.py` [FR-007]
 
 ## Phase 2: US1 - шаги по порядку (P1)
 
@@ -28,7 +28,7 @@
 ## Phase 4: US3 - нужный запуск и флаги (P1)
 
 - [ ] T013 ⭐ (M) Выбор запуска в `src/engine/run/select.py`, рабочая копия в `src/engine/run/copy.py` [FR-030]
-- [ ] T014 ⭐ (L) Новые значения и возврат к шагу в `src/engine/run/flags.py`, `src/engine/run/returns.py` [FR-033]
+- [ ] T014 ⭐ (L) Новые значения и возврат к шагу в `src/engine/run/service.py`, `src/engine/run/returns.py` [FR-033]
 - [ ] T015 (S) Запуск из кода модуля в `src/engine/api/workflows.py` [FR-010]
 
 ## Phase 5: US4 - команды журнала (P2)

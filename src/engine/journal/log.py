@@ -1,0 +1,228 @@
+"""Events of runs in the storage of a project: writing with the common fields, reading and long texts."""
+
+import hashlib
+import json
+import uuid
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from functools import cache
+from pathlib import Path
+from typing import Any, NamedTuple, cast
+
+from core.api.types import TextRef
+from core.config.effective import Config
+from core.lib.mask import mask, mask_json
+from core.lib.process import TAIL
+from core.registry.declarations import running
+from core.storage import Reader as Reader
+from core.storage import Writer
+
+from ..api.types import Event
+from ..definition.values import now
+from . import state
+
+STARTED = "engine/run.started"
+ENDED = ("engine/run.finished", "engine/run.failed", "engine/run.cancelled")
+
+Warn = Callable[[str], None]
+
+_GIVEN = "data:"
+_STAGE_EDGES = {"engine/stage.started", "engine/stage.finished", "engine/stage.failed", "engine/stage.restarted"}
+_LABELS = ("type", "workflow", "stage", "step", "branch", "issue")
+
+
+class Draft(NamedTuple):
+    """Event before the common fields."""
+
+    type: str
+    data: Mapping[str, Any]
+    stage: str | None = None
+    step: str | None = None
+    marks: Mapping[str, Any] = {}
+    """What only the engine needs to go on; it is not a part of the event."""
+    version: int | None = None
+    """Version of a type that is not a type of the engine."""
+
+
+# long - где в data движок заменил длинную строку ссылкой: такую ссылку при чтении не отличить от данных шага.
+class Record(NamedTuple):
+    """Event as the journal keeps it."""
+
+    event: Event
+    long: list[list[str | int]]
+    marks: Mapping[str, Any]
+
+
+class Written(NamedTuple):
+    """Event just written."""
+
+    event: Event     # как его печатает журнал
+    whole: Record    # с длинными строками
+
+
+class Journal:
+    """Events of all runs of a project."""
+
+    # warn получает предупреждение хранилища о данных другой версии формата
+    def __init__(self, directory: Path, secrets: Collection[str] = (), warn: Warn = lambda text: None) -> None:
+        self.directory = directory
+        self._secrets = secrets
+        self._storage = state.opened(directory, warn)
+
+    # Чтение каталога не создает.
+    @contextmanager
+    def reading(self) -> Iterator[Reader | None]:
+        """Opens a group that reads, or gives nothing when there is no journal yet."""
+        if not self.directory.is_dir():
+            yield None
+            return
+        with self._storage.reading() as group:
+            yield group
+
+    @contextmanager
+    def writing(self) -> Iterator[Writer]:
+        """Opens a group that writes."""
+        own_directory(self.directory)
+        with self._storage.writing() as group:
+            yield group
+
+    def append(self, group: Writer, common: Mapping[str, Any], drafts: Sequence[Draft]) -> list[Written]:
+        """Writes events of a run with the common fields."""
+        if any(draft.type in _STAGE_EDGES for draft in drafts):
+            for name in group.values(space := f"{_GIVEN}{common['run']}"):
+                group.remove(space, name)
+        return [self._add(group, common, draft) for draft in drafts]
+
+    def records(self, run: str) -> list[Record]:
+        """Returns the events of a run in order."""
+        with self.reading() as group:
+            return _records(group, run)
+
+    def whole(self, records: Sequence[Record]) -> list[Record]:
+        """Returns events with the long strings the journal has replaced."""
+        with self.reading() as group:
+            return [whole(group, record) for record in records] if group else [*records]
+
+    # Порядок - по началу запуска.
+    def started(self) -> list[Event]:
+        """Returns the first event of every run."""
+        with self.reading() as group:
+            return [Record(*body).event for body in group.records(labels={"type": [STARTED]})] if group else []
+
+    def unfinished(self) -> list[str]:
+        """Returns ids of runs without an end in the order of their start."""
+        with self.reading() as group:
+            return unfinished(group) if group else []
+
+    def keep(self, run: str, text: str) -> TextRef:
+        """Stores a long text of a run."""
+        with self.writing() as group:
+            return self.kept(group, run, text)
+
+    def kept(self, group: Writer, run: str, text: str) -> TextRef:
+        """Stores a long text of a run inside a group."""
+        text = mask(text, self._secrets)
+        return {"sha256": group.keep(run, text), "tail": text[-TAIL:]}
+
+    # Значения, которые код этапа дал данным: в событие они уйдут вместе с концом этапа.
+    def given(self, run: str) -> dict[str, Any]:
+        """Returns the values the code of a stage has given to the data."""
+        with self.reading() as group:
+            return group.values(f"{_GIVEN}{run}") if group else {}
+
+    def give(self, run: str, name: str, value: Any) -> None:
+        """Keeps a value for the data of a stage until its end."""
+        with self.writing() as group:
+            group.put(f"{_GIVEN}{run}", name, mask_json(json_value(value), self._secrets))
+
+    def text(self, ref: TextRef) -> str | None:
+        """Returns the full text of a reference."""
+        with self.reading() as group:
+            found = group.text(ref["sha256"]) if group else None
+        # Вывод, который весь поместился в хвост, отдельно не хранится.
+        complete = found is None and hashlib.sha256(ref["tail"].encode()).hexdigest() == ref["sha256"]
+        return ref["tail"] if complete else found
+
+    def _add(self, group: Writer, common: Mapping[str, Any], draft: Draft) -> Written:
+        run = common["run"]
+        long: list[list[str | int]] = []
+        data = mask_json(json_value(draft.data), self._secrets)
+        version = draft.version or _declared()[draft.type.partition("/")[2]]["version"]
+        event = {"time": now(), "run": run, "type": draft.type, "version": version, "source": common["source"],
+                 "data": self._shortened(group, run, data, [], long),
+                 **{name: value for name, value in {**common, "stage": draft.stage, "step": draft.step}.items() if value}}
+        labels = {name: str(event[name]) for name in _LABELS if name in event}
+        group.append(run, labels, [event, long, json_value(draft.marks)])
+        return Written(cast(Event, event), Record(cast(Event, {**event, "data": data}), [], draft.marks))
+
+    def _shortened(self, group: Writer, run: str, value: Any, path: list[str | int], long: list[list[str | int]]) -> Any:
+        """Replaces long strings of a JSON value with references."""
+        if isinstance(value, str) and len(value) > TAIL:
+            long.append(path)
+            return self.kept(group, run, value)
+        if isinstance(value, dict):
+            return {key: self._shortened(group, run, item, [*path, key], long) for key, item in value.items()}
+        if isinstance(value, list):
+            return [self._shortened(group, run, item, [*path, index], long) for index, item in enumerate(value)]
+        return value
+
+
+def whole(group: Reader, record: Record) -> Record:
+    """Returns an event with the long strings the journal has replaced."""
+    if not record.long:
+        return record
+    event = json.loads(json.dumps(record.event))
+    for path in record.long:
+        *inside, last = ("data", *path)
+        found = event
+        for name in inside:
+            found = found[name]
+        text = group.text(found[last]["sha256"])
+        found[last] = found[last]["tail"] if text is None else text
+    return Record(event, [], record.marks)
+
+
+def of_project(config: Config, warn: Warn = lambda text: None) -> Journal:
+    """Returns the journal of a project."""
+    return Journal(state.directory(config.project), config.secret_values(), warn)
+
+
+def unfinished(group: Reader) -> list[str]:
+    """Returns ids of runs without an end inside a group."""
+    ended = {Record(*body).event["run"] for body in group.records(labels={"type": ENDED})}
+    found = (Record(*body).event["run"] for body in group.records(labels={"type": [STARTED]}))
+    return [run for run in found if run not in ended]
+
+
+def records_in(group: Reader, run: str) -> list[Record]:
+    """Returns the whole events of a run inside a group."""
+    return [whole(group, record) for record in _records(group, run)]
+
+
+def new_id() -> str:
+    """Returns an id of a run or of an attempt."""
+    return str(uuid.uuid4())
+
+
+# Каталог вне git в любом режиме установки.
+def own_directory(directory: Path) -> None:
+    """Makes a directory of the engine that git does not see."""
+    file = directory / ".gitignore"
+    if not file.is_file():
+        directory.mkdir(parents=True, exist_ok=True)
+        file.write_text("*\n", encoding="utf-8")
+
+
+def json_value(value: Any) -> Any:
+    """Returns a value the way JSON gives it back."""
+    return json.loads(json.dumps(value))
+
+
+def _records(group: Reader | None, run: str) -> list[Record]:
+    return [Record(*body) for body in group.records(run)] if group else []
+
+
+@cache
+def _declared() -> dict[str, Any]:
+    """Returns the event types of the engine."""
+    return running().declaration("engine/events.json", "module#/$defs/events")

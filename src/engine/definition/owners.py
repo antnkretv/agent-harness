@@ -22,23 +22,27 @@ def name_of(directory: Path) -> str:
 
 
 # Workflow проекта заменяет одноименный встроенный вместе с этапами. Без такой копии этапы проекта добавляются к
-# встроенным.
-def owners(registry: Registry, config: Mapping[str, Any]) -> Iterator[Owner]:
+# встроенным. texts заменяет содержимое файлов: запуск идет по снимку, и файла на диске уже может не быть.
+def owners(registry: Registry, config: Mapping[str, Any], texts: Mapping[Path, str] | None = None) -> Iterator[Owner]:
     """Returns workflows and stages of the release and of the project."""
+    given = texts or {}
     project = registry.project_dir / "workflows"
     found = {**_files(registry.release.dir / "workflows", file="workflow.yaml"), **_files(project, file="workflow.yaml")}
     for name, [file, *same] in found.items():
         workflow = Owner(name, "workflow", file.parent,
-                         partial(_twice, same[0], file) if same else partial(_workflow, registry, file.parent))
+                         partial(_twice, same[0], file) if same else partial(_workflow, registry, file.parent, given))
         yield workflow
         own = _files(file.parent / "stages", file="stage.yaml")
         beside = [path / "stages" for path in sorted(project.glob("*"))
                   if name_of(path) == name and not (path / "workflow.yaml").is_file()]
         added = _files(*beside, file="stage.yaml")
+        for path in given:
+            if path.name == "stage.yaml" and path.is_relative_to(file.parent) and name_of(path.parent) not in {**own, **added}:
+                own[name_of(path.parent)] = [path]
         for stage in {**own, **added}:
             path, *others = [*own.get(stage, []), *added.get(stage, [])]
             if not others:
-                declare = partial(_stage, registry, config, workflow, path.parent)
+                declare = partial(_stage, registry, config, workflow, path.parent, given)
             elif path.is_relative_to(project):
                 declare = partial(_twice, others[0], path)
             else:
@@ -59,9 +63,9 @@ def _twice(path: Path, other: Path) -> Mapping[str, Any]:
     raise Refusal(INVALID, f"{path}: {msg('name_twice', name_of(path.parent), other)}")
 
 
-def _workflow(registry: Registry, directory: Path) -> Mapping[str, Any]:
+def _workflow(registry: Registry, directory: Path, texts: Mapping[Path, str]) -> Mapping[str, Any]:
     name = name_of(directory)
-    data = _read(registry, directory / "workflow.yaml", name)
+    data = _read(registry, directory / "workflow.yaml", texts, name)
     settings = {f"workflows.{name}.settings.{key}": setting for key, setting in data.get("settings", {}).items()}
     for key, declared in data.get("inputs", {}).items():
         settings[f"workflows.{name}.inputs.{key}"] = declared if isinstance(declared, dict) else {"type": declared}
@@ -69,9 +73,10 @@ def _workflow(registry: Registry, directory: Path) -> Mapping[str, Any]:
 
 
 # Конфиг вставляет шаги по местам, поэтому метки и приемка идут по местам.
-def _stage(registry: Registry, config: Mapping[str, Any], workflow: Owner, directory: Path) -> Mapping[str, Any]:
+def _stage(registry: Registry, config: Mapping[str, Any], workflow: Owner, directory: Path,
+           texts: Mapping[Path, str]) -> Mapping[str, Any]:
     """Declares a stage."""
-    data = _read(registry, directory / "stage.yaml")
+    data = _read(registry, directory / "stage.yaml", texts)
     changes = section(config, workflow.id)
     try:
         own = [place["id"] for place in places(workflow.data, changes) if stage_of(place) == name_of(directory)]
@@ -88,10 +93,10 @@ def _taken(path: Path, workflow: str) -> Mapping[str, Any]:
 
 
 # name - имя по каталогу workflow, файл обязан его повторить.
-def _read(registry: Registry, path: Path, name: str | None = None) -> dict[str, Any]:
+def _read(registry: Registry, path: Path, texts: Mapping[Path, str], name: str | None = None) -> dict[str, Any]:
     """Reads workflow.yaml or stage.yaml."""
     try:
-        data: dict[str, Any] = yaml.load(path.read_text(encoding="utf-8"))
+        data: dict[str, Any] = yaml.load(texts[path] if path in texts else path.read_text(encoding="utf-8"))
         problems = registry.release.schemas.check(data, path.stem)
         text = describe(problems) if problems else problem(data["name"], Literal[name], "name") if name else None
     except (OSError, ValueError) as error:
