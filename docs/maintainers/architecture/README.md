@@ -4,7 +4,7 @@
 
 | Файл | Что там |
 | --- | --- |
-| [system.md](system.md) | Части комплекта, движок, приемка, доверие, план реализации |
-| [modules.md](modules.md) | Модули, расширения, workflow, структура каталогов |
+| [system.md](system.md) | Части комплекта, движок, workflow, приемка, доверие, план реализации |
+| [modules.md](modules.md) | Модули, расширения, структура каталогов |
 | [functions-1x.md](functions-1x.md) | Функции 1.1.0 и их место в 2.0 |
 | [layers-and-modules.drawio](diagrams/layers-and-modules.drawio) | Диаграмма слоев и модулей |
