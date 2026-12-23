@@ -112,6 +112,15 @@ docs/maintainers/spec/machine/         файл машины, локальный
 - Структура внутри типа - свой `TypedDict`, а не `dict[str, str]` с перечнем ключей в комментарии.
 - Общие типы объявлены один раз и импортируются, а не повторяются: `Finding`, `GateResult`, `ActionResult`, `Empty`, `Severity` - в `core/api/types.py`, `Event`, `StepReport`, `HookIn` - в `engine/api/types.py`, `CommitFields` - в `modules/git/types.py`, `Server` - в `modules/tools/types.py`. Модуль, который отдает чужую форму, объявляет ее `map`.
 
+## Порядок в файле
+
+Публичное стоит сверху. Порядок файлов `src/` проверяет тест `tests/core/test_order.py`.
+
+- Файл: docstring, импорты, константы и типы вместе с приватными, публичные функции, приватные функции. Приватные идут в том порядке, в котором файл называет их сверху вниз. Вызов под `if __name__ == "__main__"` - последний.
+- Класс: поля, `__init__`, другие методы с двойным подчеркиванием, публичные методы и свойства, приватные методы.
+- Функция, без которой файл не загрузится, стоит среди констант и типов выше первого использования: ее зовет или называет константа, декоратор или значение по умолчанию. Тело `lambda` при загрузке не исполняется.
+- Комментарий и docstring стоят у своего кода.
+
 ## Workflow
 
 Workflow состоит из этапов, этап - из шагов ([ADR 0003](../adr/0003-workflow-format-and-runner.md)). Поля `workflow.yaml` - `src/engine/schemas/workflow.schema.json`, поля `stage.yaml` - `src/engine/schemas/stage.schema.json`.
