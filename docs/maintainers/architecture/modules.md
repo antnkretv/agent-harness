@@ -317,7 +317,7 @@ agent-harness/                     ветка v2
     modules/<module>/
       extensions/<extension>/
     maintainers/                   сопровождение комплекта
-      architecture/                снимок архитектуры с датой и базой 1.x, диаграммы drawio
+      architecture/                снимок архитектуры с датой и базой 1.x, диаграмма drawio
       adr/                         ADR
       spec/                        соглашения пакета и примеры файлов проекта и машины 2.0.0
   tools/                           сборка выпуска, гейт text-registry для текстов комплекта
