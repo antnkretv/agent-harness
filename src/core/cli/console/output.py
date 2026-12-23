@@ -15,6 +15,7 @@ from ...messages import msg
 from ...refusal import NOT_CLEAN
 
 _WIDTH = 300
+_ADVICE = ("note", "none")   # уровни SARIF, с которыми находка - совет
 
 
 def hide(value: Any) -> Any:
@@ -28,10 +29,10 @@ def warn(text: str) -> None:
 
 
 def print_findings(findings: Sequence[Finding]) -> int:
-    """Prints findings with secrets masked and returns the exit code."""
+    """Prints findings with secrets masked and returns the exit code, which advice does not change."""
     for finding in hide(findings) if findings else []:
         print(_finding_line(finding))
-    return NOT_CLEAN if findings else 0
+    return NOT_CLEAN if any(finding.get("level") not in _ADVICE for finding in findings) else 0
 
 
 def print_check(findings: Sequence[Finding]) -> int:

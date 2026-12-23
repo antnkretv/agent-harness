@@ -11,7 +11,7 @@
   "output": {
     "success": "One line or nothing",
     "refusal": "One stderr line with the problem and the fix command",
-    "doctor": "One line per finding, or ok"
+    "doctor": "One line per finding, or ok; a finding of the level note or none is advice and keeps the exit code"
   },
 
   "commands": {

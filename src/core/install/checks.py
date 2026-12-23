@@ -3,7 +3,7 @@
 from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
-from ..api.types import Finding, FindingProperties, Severity
+from ..api.types import Finding
 from ..config.effective import Config
 from ..gates import gates
 from ..messages import msg
@@ -11,18 +11,15 @@ from ..registry.declarations import Owner
 
 
 def finding(rule: str, text: str, *, fix: str | None = None, path: str | None = None,
-            severity: Severity | None = None) -> Finding:
-    """Builds a finding of a doctor check."""
+            advice: bool = False) -> Finding:
+    """Builds a finding of a doctor check; advice does not change the exit code."""
     result: Finding = {"ruleId": rule, "message": {"text": text}}
     if path:
         result["locations"] = [{"physicalLocation": {"artifactLocation": {"uri": path}}}]
-    properties: FindingProperties = {}
+    if advice:
+        result["level"] = "note"
     if fix:
-        properties["fix"] = fix
-    if severity:
-        properties["severity"] = severity
-    if properties:
-        result["properties"] = properties
+        result["properties"] = {"fix": fix}
     return result
 
 

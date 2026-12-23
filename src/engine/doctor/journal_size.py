@@ -16,4 +16,4 @@ def check(config: Config) -> Iterator[Finding]:
     """Advises to delete finished runs."""
     size = state.opened(state.directory(config.project), lambda text: None).size() // 1_000_000
     if size > _LIMIT:
-        yield finding("engine/journal-size", msg("state_large", size), severity="info", fix="ah workflow log prune")
+        yield finding("engine/journal-size", msg("state_large", size), fix="ah workflow log prune", advice=True)
