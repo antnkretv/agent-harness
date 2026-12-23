@@ -4,8 +4,16 @@ version: 1
 description: Cuts and merges a release or hotfix, deploys, tags and back-merges it; deploys prereleases and rolls back
 
 inputs:
-  version:     {type: string, default: "", pattern: "^([0-9]+\\.[0-9]+\\.[0-9]+(-rc\\.[0-9]+)?)?$", description: "Version X.Y.Z; required for a rollback, which also accepts X.Y.Z-rc.N"}   # пусто - подсчет
-  kind:        {type: string, default: release, enum: [release, hotfix, rollback], description: "Release from the base, hotfix from the main branch or rollback to the version"}
+  version:     {type: string, default: "", pattern: "^([0-9]+\\.[0-9]+\\.[0-9]+(-rc\\.[0-9]+)?)?$", description: "Version X.Y.Z; a rollback requires it and also accepts X.Y.Z-rc.N"}   # пусто - подсчет
+  kind:
+    type: string
+    default: release
+    enum: [release, hotfix, rollback]
+    description: Release from the base, hotfix from the main branch or rollback to the version
+    expects:         # отказ до первого шага
+      release:  {version: "^([0-9]+\\.[0-9]+\\.[0-9]+)?$"}
+      hotfix:   {version: "^([0-9]+\\.[0-9]+\\.[0-9]+)?$"}
+      rollback: {version: ".+", environment: ".+"}
   rc:          {type: boolean, default: false, description: Prerelease vX.Y.Z-rc.N at the head of the current release or hotfix branch}
   environment: {type: string, default: "", description: Environment to deploy to}   # пусто - без деплоя; откату нужно
 
@@ -67,6 +75,6 @@ stages:
     if: ${{ .inputs.kind != "rollback" }}
     with:
       version: "${{ .inputs.rc ? .stages.prerelease.output.version : .stages.cut.output.version }}"
-      step: "${{ .last.step }}"
-      reason: "${{ .last.cause }}"
+      step: "${{ .stages.checks.outcome == \"failure\" ? \"checks.\" + .stages.checks.step : .stages.merge.outcome == \"failure\" ? \"merge.\" + .stages.merge.step : .stages.deploy.outcome == \"failure\" ? \"deploy.\" + .stages.deploy.step : \"back-merge.\" + .stages.back-merge.step }}"
+      reason: "${{ .stages.checks.outcome == \"failure\" ? .stages.checks.reason : .stages.merge.outcome == \"failure\" ? .stages.merge.reason : .stages.deploy.outcome == \"failure\" ? .stages.deploy.reason : .stages.back-merge.reason }}"
     next: fail

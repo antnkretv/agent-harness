@@ -68,7 +68,12 @@ class CheckOut(TypedDict):
 
 
 # ci: context, stack.prepare, engine.api.workflows.start(attended=False, agent, stage, skip); все роли идут в режиме headless
-# event: строка с on: event и типом события начинает задание действием dispatch; поля данных события - одноименные входы
+# Входы запуска дает событие строки, расширение кладет его в context:
+# - label: номер PR - вход change, задача PR - вход issue;
+# - mention: номер PR - вход change, задача - вход issue, комментарий - вход comment;
+# - manual: значения формы - одноименные входы;
+# - event: строка с типом события начинает задание действием dispatch, поля данных события - одноименные входы.
+# Доходят только входы, которые объявил workflow или этап строки; with строки сильнее одноименных.
 class CiIn(TypedDict):
     line: str                         # имя строки triggers
 
@@ -82,11 +87,15 @@ class CiOut(TypedDict):
 
 class _TriggerEventBase(TypedDict):
     author: NotRequired[str]          # кто вызвал; участник ли проекта - решает расширение
-    issue: NotRequired[str]           # задача события
+    issue: NotRequired[str]           # задача события, у PR - связанная с ним
 
 
 _LabelEvent = TypedDict("_LabelEvent", {"on": Literal["label"], "label": str})
-_MentionEvent = TypedDict("_MentionEvent", {"on": Literal["mention"], "mention": str})       # обращение агента
+_MentionEvent = TypedDict("_MentionEvent", {
+    "on": Literal["mention"],
+    "mention": str,                   # обращение агента
+    "comment": str,                   # id комментария с обращением
+})
 _ManualEvent = TypedDict("_ManualEvent", {"on": Literal["manual"], "inputs": dict[str, str]})
 _PlainEvent = TypedDict("_PlainEvent", {"on": Literal["schedule", "release"]})
 
@@ -159,7 +168,7 @@ class DispatchIn(TypedDict):
     stage: NotRequired[str]           # одно место этапа
     skip: NotRequired[list[str]]      # места или этапы, которые запуск пропускает
     items: list[dict[str, Any]]       # элементы списка, например алерты; каждое задание получает один
-    inputs: dict[str, str]            # общие входы workflow или этапа
+    inputs: dict[str, str]            # общие входы workflow или этапа; числа и булевы - текстом
 
 
 class DispatchOut(TypedDict):

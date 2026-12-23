@@ -29,8 +29,10 @@ settings:
   mergeMethod: {type: "enum[squash, merge]", default: squash, description: Task PR merge method}
   tests:       {type: map, default: {}, layer: project, description: "Test kinds by name; they run only with --tests"}
 
+task: ${{ .stages.start.output.task }}   # текст задачи для контекста шагов и гейтов требований
+
 gates:    # общие для нескольких этапов; гейт одного этапа лежит у этапа
-  requirements-traced:   {run: gates/requirements_traced.py, format: sarif, description: Every requirement carries a verbatim quote from the task or from a human reply}
+  requirements-traced:   {run: gates/requirements_traced.py, format: sarif, description: "Every requirement the human has not dropped or deferred carries a verbatim quote from the task or from a human reply, and a repeated report keeps the numbers"}
   requirements-covered:  {run: gates/requirements_covered.py, format: sarif, description: Every task line is covered by a requirement quote or the context list}
   requirements-reported: {run: gates/requirements_reported.py, format: sarif, description: Every requirement in the step scope has a status and evidence}
   feedback-resolved:     {run: gates/feedback_resolved.py, format: sarif, description: Every finding of the human reply has a kind and a resolution}
@@ -52,6 +54,7 @@ stages:
     optional: true
     maxIterations: ${{ .inputs.replies }}
     with:
+      task: "${{ .stages.start.output.task }}"
       plan: "${{ .inputs.plan }}"
       feedback: "${{ .stages.plan-accept.output.text }}"
 
@@ -69,7 +72,9 @@ stages:
       branch: "${{ .stages.start.output.branch }}"
       base: "${{ .inputs.base }}"
       issue: "${{ .inputs.issue }}"
+      task: "${{ .stages.start.output.task }}"
       plan: "${{ .inputs.plan }}"
+      plan-text: "${{ .stages.plan.output.plan }}"
       feedback: "${{ .stages.change-accept.output.text }}"
       parallel: "${{ .inputs.parallel }}"
       skill: "${{ .inputs.skill }}"
@@ -101,6 +106,7 @@ stages:
     with:
       change: "${{ .stages.publish.output.change }}"
       issue: "${{ .inputs.issue }}"
+      task: "${{ .stages.start.output.task }}"
       review: "${{ .inputs.review }}"
     onFailure: fix
     next: verify
@@ -115,14 +121,16 @@ stages:
       parallel: "${{ .inputs.parallel }}"
     next: review
 
-  - id: verify           # итог требований и виды тестирования
+  - id: verify           # итог требований и виды тестирования; задачу исправили во время запуска - снова с начала
     with:
       branch: "${{ .stages.start.output.branch }}"
       base: "${{ .inputs.base }}"
       issue: "${{ .inputs.issue }}"
       link: "${{ .inputs.link }}"
+      task: "${{ .stages.start.output.task }}"
       message: "${{ .stages.publish.output.message }}"
       tests: "${{ .inputs.tests }}"
+    onFailure: start
 
   - id: ready            # все гейты checks по полному диффу, PR из черновика
     with:
@@ -130,6 +138,7 @@ stages:
       branch: "${{ .stages.start.output.branch }}"
       issue: "${{ .inputs.issue }}"
       checks: "${{ .inputs.checks }}"
+      advice: "${{ .stages.review.output.findings }}"
 
   - id: finish           # мерж, закрытие задачи, уборка
     with:
@@ -138,4 +147,5 @@ stages:
       issue: "${{ .inputs.issue }}"
       link: "${{ .stages.verify.output.link }}"
       merge: "${{ .inputs.merge }}"
-      head: "${{ .stages.review.outcome == \"success\" ? .stages.review.output.approvedHead : .stages.ready.output.head }}"
+      head: "${{ .stages.ready.output.head }}"
+      approved: "${{ .stages.review.outcome == \"success\" ? .stages.review.output.approvedHead : .stages.ready.output.head }}"

@@ -1,7 +1,7 @@
 # Упавшие проверки чинит не этот workflow: этап заводит задачу, бросает событие и ждет новой головы ветки.
 description: Waits for green checks of the release PR and marks it ready
 inputs:
-  change:  {type: string, description: PR number}
+  change:  {type: integer, description: PR number}
   branch:  {type: string, description: "Release branch, the base of the fix"}
   version: {type: string, description: Version}
 outputs:

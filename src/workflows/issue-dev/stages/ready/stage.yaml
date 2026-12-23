@@ -1,9 +1,10 @@
 description: Runs all enabled gates on the full PR diff and marks the PR ready
 inputs:
-  change: {type: string, description: PR number}
+  change: {type: integer, description: PR number}
   branch: {type: string, description: Task branch}
   issue:  {type: string, default: "", description: Tracker issue key}
   checks: {type: string, default: local, enum: [local, ci, none], description: Where final gates run}
+  advice: {type: list, default: [], description: Findings the approved review round left as advice}
 outputs:
   head: ${{ .steps.push.output.head }}
 gates:
@@ -12,7 +13,7 @@ gates:
 steps:
   - id: ready            # итоговый шаг: checks - все включенные гейты
     uses: agent
-    with: {role: developer, prompt: issue-dev.ready/ready, checks: "${{ .inputs.checks }}", diff: change}
+    with: {role: developer, prompt: issue-dev.ready/ready, checks: "${{ .inputs.checks }}", advice: "${{ .inputs.advice }}", diff: change}
     report: issue-dev.ready/ready
     acceptance: [checks, issue-dev.ready/findings-in-pr, issue-dev.ready/accepted-advice]
   - id: commit           # правки без нового круга ревью

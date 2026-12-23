@@ -7,7 +7,7 @@ inputs:
   environment: {type: string, description: Alert environment from the triggers row}
   alert:       {type: string, default: "", description: "Key alertname/<component>[/<group>]"}   # пусто - отбор алертов и задание CI на каждый
   pause:       {type: string, default: 24h, description: Pause between diagnoses of one key}
-  limit:       {type: string, default: "3", description: Diagnosis limit per key}   # дальше - ручной перезапуск
+  limit:       {type: integer, default: 3, description: Diagnosis limit per key}   # дальше - ручной перезапуск
 
 stages:
   - id: select           # без ключа раздает алерты заданиям CI, и запуск кончается

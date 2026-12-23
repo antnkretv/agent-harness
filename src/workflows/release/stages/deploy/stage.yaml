@@ -28,9 +28,15 @@ steps:
     with: {job: "${{ .steps.target.output.deploy.job }}", ref: "${{ .inputs.ref != \"\" ? .inputs.ref : \"v\" + .inputs.version }}", inputs: {version: "${{ .inputs.version }}", mode: "${{ .inputs.mode }}"}, protection: "${{ .steps.target.output.protection }}"}
     onFailure: failed
     next: done
-  - id: run-command      # версия, ref и режим - переменные окружения AH_VERSION, AH_REF и AH_MODE
+  - id: run-command
     uses: shell
-    with: {run: "${{ .steps.target.output.deploy.run }}", format: exit-code}
+    with:
+      run: "${{ .steps.target.output.deploy.run }}"
+      format: exit-code
+      env:
+        AH_VERSION: "${{ .inputs.version }}"
+        AH_REF: "${{ .inputs.ref != \"\" ? .inputs.ref : \"v\" + .inputs.version }}"
+        AH_MODE: "${{ .inputs.mode }}"
     onFailure: failed
   - id: done
     switch:

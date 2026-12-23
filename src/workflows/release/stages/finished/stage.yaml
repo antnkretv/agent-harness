@@ -3,7 +3,7 @@ inputs:
   version:    {type: string, description: Version}
   tag:        {type: string, description: Tag}
   prerelease: {type: boolean, default: false, description: Prerelease}
-  change:     {type: string, default: "0", description: "Release PR number, 0 for a prerelease"}
+  change:     {type: integer, default: 0, description: "Release PR number, 0 for a prerelease"}
 steps:
   - id: emit
     uses: emit

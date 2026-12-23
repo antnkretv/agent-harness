@@ -4,6 +4,7 @@
 def test_files_refer_to_what_exists(workflow):
     assert not workflow.findings
     assert not workflow.unread()
+    assert not workflow.last()
 
 
 def test_answer_of_the_agent_goes_to_the_change_or_the_issue_of_the_mention(workflow):

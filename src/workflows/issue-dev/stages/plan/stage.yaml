@@ -1,10 +1,11 @@
 # План строит агент или методология. Процесс методологии этапу не виден: внутрь идут задача и замечания, наружу - отчет.
 description: Splits the task into requirements and builds a plan
 inputs:
+  task:     {type: string, description: Task text}
   plan:     {type: string, default: agent, description: agent or a methodology name}
   feedback: {type: string, default: "", description: Human findings on the previous plan}
 outputs:
-  plan: ${{ .last.output.plan }}
+  plan: '${{ .inputs.plan == "agent" ? .steps.plan.output.plan : .steps.procedure.output.plan }}'
 steps:
   - id: plan             # свое планирование агента с проверяющими постановки
     if: ${{ .inputs.plan == "agent" }}
@@ -14,6 +15,7 @@ steps:
       prompt: issue-dev.plan/plan
       capability: plan
       reviewers: [requirements, architecture, performance, complexity]
+      task: "${{ .inputs.task }}"
       feedback: "${{ .inputs.feedback }}"
     report: issue-dev.plan/plan
     acceptance:
@@ -27,6 +29,7 @@ steps:
       role: developer
       prompt: issue-dev.plan/procedure
       procedure: {from: "${{ .inputs.plan }}", name: plan}
+      task: "${{ .inputs.task }}"
       feedback: "${{ .inputs.feedback }}"
     report: issue-dev.plan/procedure
     acceptance:

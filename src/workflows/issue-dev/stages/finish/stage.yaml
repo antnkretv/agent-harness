@@ -1,15 +1,16 @@
 description: Waits for the merge or merges, closes the issue and cleans up
 inputs:
-  change: {type: string, description: PR number}
-  branch: {type: string, description: Task branch}
-  issue:  {type: string, default: "", description: Tracker issue key}
-  link:   {type: string, default: "", description: Effective PR link}
-  merge:  {type: string, default: human, enum: [human, agent], description: Who merges the PR}
-  head:   {type: string, default: "", description: Head the agent may merge}
+  change:   {type: integer, description: PR number}
+  branch:   {type: string, description: Task branch}
+  issue:    {type: string, default: "", description: Tracker issue key}
+  link:     {type: string, default: "", description: Effective PR link}
+  merge:    {type: string, default: human, enum: [human, agent], description: Who merges the PR}
+  head:     {type: string, description: Head of the PR}
+  approved: {type: string, default: "", description: Head the agent may merge}   # другая голова ждет человека
 steps:
   - id: merge
     switch:
-      - {if: "${{ .inputs.merge == \"agent\" }}", next: merge-agent}
+      - {if: "${{ .inputs.merge == \"agent\" && .inputs.head == .inputs.approved }}", next: merge-agent}
       - {next: merge-human}
   - id: merge-agent
     uses: git.merge

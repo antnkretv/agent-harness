@@ -4,6 +4,7 @@
 def test_files_refer_to_what_exists(workflow):
     assert not workflow.findings
     assert not workflow.unread()
+    assert not workflow.last()
 
 
 def test_alert_within_its_limit_or_pause_is_not_diagnosed(workflow):
@@ -15,3 +16,9 @@ def test_fix_is_an_event_and_not_a_call(workflow):
     assert request["if"] == "${{ .inputs.report.fix }}"
     assert request["with"]["data"]["link"] == "Refs"
     assert workflow.emitted() == {"diagnose.record/fix.requested", "diagnose.record/finished"}
+
+
+def test_first_diagnosis_of_an_issue_without_counters_starts(workflow):
+    outputs = workflow.stages["triage"]["outputs"]
+    assert ".data.count == null || .steps.data.output.data.lastAt == null ||" in " ".join(outputs["due"].split())
+    assert outputs["count"].endswith(": 0 }}")

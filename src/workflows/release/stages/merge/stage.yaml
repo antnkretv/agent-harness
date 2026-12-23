@@ -1,6 +1,6 @@
 description: Merges the release PR into the main branch
 inputs:
-  change: {type: string, description: PR number}
+  change: {type: integer, description: PR number}
   head:   {type: string, description: Head with green checks}
 outputs:
   sha: ${{ .steps.merge.output.sha }}

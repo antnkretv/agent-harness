@@ -235,6 +235,7 @@ class Change(TypedDict):
     comments: list[Comment]
     reviews: list[Comment]
     threads: list[Thread]
+    issue: NotRequired[str]           # ключ задачи, с которой связан PR; нет - связи нет
 
 
 # Поиск PR: по номеру, по ветке или без них - PR ветки задачи.

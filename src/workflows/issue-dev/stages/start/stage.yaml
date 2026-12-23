@@ -6,6 +6,7 @@ inputs:
   worktree: {type: boolean, default: false, description: Separate worktree}
 outputs:
   branch: ${{ .steps.start.output.branch }}
+  task:   '${{ .steps.issue != null ? .steps.issue.output.title + "\n\n" + .steps.issue.output.body : .inputs.text }}'   # текст задачи
 steps:
   - id: issue            # без трекера или ключа шага нет: задача - вход text
     if: ${{ .settings.tracker != null && .inputs.issue != "" }}
@@ -16,6 +17,6 @@ steps:
     with:
       issue: "${{ .inputs.issue }}"
       issueType: "${{ .steps.issue.output.type }}"
-      summary: "${{ .inputs.issue != \"\" ? .steps.issue.output.title : .inputs.text }}"
+      summary: "${{ .steps.issue != null ? .steps.issue.output.title : .inputs.text }}"
       base: "${{ .inputs.base }}"
       worktree: "${{ .inputs.worktree }}"

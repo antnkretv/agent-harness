@@ -3,12 +3,14 @@ inputs:
   environment: {type: string, description: Environment}
   alert:       {type: string, description: Alert key}
   pause:       {type: string, default: 24h, description: Pause between diagnoses}
-  limit:       {type: string, default: "3", description: Diagnosis limit}
+  limit:       {type: integer, default: 3, description: Diagnosis limit}
 outputs:
   issue: ${{ .steps.issue.output.issue.key }}
-  count: ${{ .steps.data.output.data.count }}
+  count: '${{ .steps.data.output.data.count != null ? .steps.data.output.data.count : 0 }}'
+  # Разбора еще не было - в данных задачи нет ни счетчика, ни времени.
   due: >-
-    ${{ .steps.data.output.data.count < .inputs.limit && since(.steps.data.output.data.lastAt) >= .inputs.pause }}
+    ${{ .steps.data.output.data.count == null || .steps.data.output.data.lastAt == null
+    || .steps.data.output.data.count < .inputs.limit && since(.steps.data.output.data.lastAt) >= .inputs.pause }}
 steps:
   - id: issue            # одна задача на ключ, закрытую переоткрывает
     uses: tracker.find-or-create

@@ -3,6 +3,7 @@ inputs:
   branch:  {type: string, description: Task branch}
   base:    {type: string, default: "", description: Base branch}
   issue:   {type: string, default: "", description: Tracker issue key}
+  task:    {type: string, description: Task text the work was done by}
   link:    {type: string, default: Closes, enum: [Closes, Refs], description: PR link to the issue}
   message: {type: map, description: PR title and body slots}
   tests:   {type: string, default: "", description: Test kinds}
@@ -13,6 +14,13 @@ gates:
   tests-passed:       {run: gates/tests_passed.py, format: sarif, description: Test kinds with run from --tests passed}
   scenarios-reported: {run: gates/scenarios_reported.py, format: sarif, description: Every agent test scenario has a result and failed ones have evidence}
 steps:
+  - id: issue            # текстовую задачу во время запуска не правят
+    if: ${{ .settings.tracker != null && .inputs.issue != "" }}
+    uses: tracker.get-issue
+    with: {key: "${{ .inputs.issue }}"}
+  - id: same-task        # задачу исправили во время работы - failure этапа, работа шла по старому тексту
+    switch:
+      - {if: '${{ .steps.issue != null && .steps.issue.output.title + "\n\n" + .steps.issue.output.body != .inputs.task }}', next: fail}
   - id: verify           # агентные виды ведет роль tester внутри шага
     uses: agent
     with: {role: developer, prompt: issue-dev.verify/verify, tests: "${{ .inputs.tests }}"}

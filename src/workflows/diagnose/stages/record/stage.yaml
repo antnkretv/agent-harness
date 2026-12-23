@@ -3,7 +3,7 @@ description: Writes the diagnosis to the issue and asks for a fix when one is ne
 inputs:
   alert:  {type: string, description: Alert key}
   issue:  {type: string, description: Issue key}
-  count:  {type: string, description: Previous diagnoses of the key}
+  count:  {type: integer, description: Previous diagnoses of the key}
   report: {type: map, description: Diagnosis}
 events:
   finished:      {version: 1, data: {alert: string, issue: string, fix: bool}, description: Diagnosis recorded}

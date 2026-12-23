@@ -1,9 +1,12 @@
-"""Declaration of the release workflow: files, deploy of every kind of version and the failure path."""
+"""Declaration of the release workflow: files, what a run refuses, deploy of every kind of version and the failure path."""
+
+import pytest
 
 
 def test_files_refer_to_what_exists(workflow):
     assert not workflow.findings
     assert not workflow.unread()
+    assert not workflow.last()
 
 
 def test_failure_of_a_stage_is_reported_and_fails_the_run(workflow):
@@ -28,3 +31,36 @@ def test_events_of_the_outcome(workflow):
     assert workflow.emitted() == {
         "release/release.finished", "release/release.failed", "release.checks/fix.requested",
         "release.deploy/rollback.finished", "release.deploy/rollback.failed"}
+
+
+def test_failure_names_the_place_the_step_and_the_reason(workflow):
+    given = workflow.places["failed"]["with"]
+    for place in ("checks", "merge", "deploy", "back-merge"):
+        assert f".stages.{place}.step" in given["step"] and f".stages.{place}.reason" in given["reason"]
+
+
+def test_command_of_the_deploy_gets_the_version_the_ref_and_the_mode(workflow):
+    [command] = [step for step in workflow.stages["deploy"]["steps"] if step["id"] == "run-command"]
+    assert command["with"]["env"].keys() == {"AH_VERSION", "AH_REF", "AH_MODE"}
+
+
+# Код 3 - входы приняты, отказывает уже исполнитель этапов.
+@pytest.mark.parametrize("args, code, named", [
+    (("--kind", "rollback"), 2, "--version"),
+    (("--kind", "rollback", "--version", "1.2.3"), 2, "--environment"),
+    (("--kind", "rollback", "--environment", "prod"), 2, "--version"),
+    (("--kind", "rollback", "--version", "1.2.3-rc.1", "--environment", "prod"), 3, ""),
+    (("--version", "1.2.3-rc.1"), 2, "--version"),
+    (("--kind", "hotfix", "--version", "1.2.3-rc.1"), 2, "--version"),
+    (("--version", "1.2.3"), 3, ""),
+    ((), 3, ""),
+])
+def test_version_and_environment_are_checked_before_the_first_step(project, args, code, named):
+    result = project.ah("workflow", "run", "release", *args)
+    assert result.refused(code), result.err
+    assert named in result.err
+
+
+def test_prerelease_reports_no_change_as_a_number(workflow):
+    assert workflow.stages["finished"]["inputs"]["change"] == {
+        "type": "integer", "default": 0, "description": "Release PR number, 0 for a prerelease"}
