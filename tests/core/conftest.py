@@ -18,14 +18,14 @@ from core.registry.declarations import running
 from tests.conftest import KIT, SRC, VERSION, Machine, Project, write_extension
 
 HUB_FAKE: dict[str, Any] = {
-    "id": "hub.fake", "implements": "hub", "description": "Fake hub", "run": "ext.py", "actions": ["file-url"],
+    "id": "hub.fake", "implements": "hub", "run": "ext.py", "actions": ["file-url"],
     "settings": {
-        "token": {"type": "string", "secret": True, "env": "AH_FAKE_TOKEN", "description": "Hub token"},
-        "host": {"type": "string", "default": "hub.example.com", "description": "Hub host"},
+        "token": {"type": "string", "secret": True, "env": "AH_FAKE_TOKEN"},
+        "host": {"type": "string", "default": "hub.example.com"},
     },
 }
 BOTS_FAKE: dict[str, Any] = {
-    "id": "bots.fake", "implements": "bots", "description": "Fake bot", "run": "ext.py", "actions": ["parts"],
+    "id": "bots.fake", "implements": "bots", "run": "ext.py", "actions": ["parts"],
 }
 
 TYPES = """\
@@ -106,12 +106,12 @@ RELEASE: dict[str, Any] = {
                 "size": {"type": "integer", "minimum": 1, "default": 3}}}}}}},
     "modules/__init__.py": "",
     "modules/hub/module.json": {
-        "id": "hub", "description": "Hub", "required": True, "extensions": {"min": 1, "max": 1}, "layer": "project",
+        "id": "hub", "required": True, "extensions": {"min": 1, "max": 1}, "layer": "project",
         "types": "types.py",
-        "settings": {"titleMax": {"type": "int", "default": 72, "description": "Title limit"}},
+        "settings": {"titleMax": {"type": "int", "default": 72}},
         "actions": {
-            "file-url": {"in": "FileUrlIn", "out": "FileUrlOut", "by": "extension", "description": "Return a file URL"},
-            "parts": {"in": "Empty", "out": "map", "by": "module", "description": "Return parts of the module"}},
+            "file-url": {"in": "FileUrlIn", "out": "FileUrlOut", "by": "extension"},
+            "parts": {"in": "Empty", "out": "map", "by": "module"}},
         "commands": {"show link": {"usage": "show link <path> --token <text>", "description": "Show a link"},
                      "echo": {"usage": "echo [-n] key=value...", "description": "Print the arguments"}}},
     "modules/hub/types.py": TYPES,
@@ -119,26 +119,25 @@ RELEASE: dict[str, Any] = {
     "modules/hub/actions/parts.py": "def parts(i):\n    return {'status': 'success', 'data': {'parts': ['hub']}}\n",
     "modules/hub/templates/note.md": "${Title}\n\n${Body}\n\nTask: ${Key}\n",
     "modules/bots/module.json": {
-        "id": "bots", "description": "Bots", "required": True, "extensions": {"min": 1, "layers": "merge"},
+        "id": "bots", "required": True, "extensions": {"min": 1, "layers": "merge"},
         "ask": "Bot extension", "types": "types.py",
-        "actions": {"parts": {"in": "Empty", "out": "PartsOut", "by": "extension", "description": "Return parts of a bot"}},
+        "actions": {"parts": {"in": "Empty", "out": "PartsOut", "by": "extension"}},
         "commands": {"ping": {"usage": "ping <name>", "silent": True, "description": "Handle a signal"},
                      "add": {"usage": "add <name>", "description": "Add a bot to the local config"}}},
     "modules/bots/types.py": TYPES,
     "modules/bots/commands/ping.py": PING, "modules/bots/commands/add.py": ADD,
     "modules/bots/extensions/plain/extension.json": {
-        "id": "bots.plain", "implements": "bots", "description": "Built-in bot"},
+        "id": "bots.plain", "implements": "bots"},
     "modules/board/module.json": {
-        "id": "board", "description": "Board", "required": False, "extensions": {"min": 0, "max": 1},
+        "id": "board", "required": False, "extensions": {"min": 0, "max": 1},
         "ask": "Board extension", "modes": ["project"], "labels": ["nightly"], "types": "types.py", "actions": {
-            "get-item": {"in": "Empty", "out": "Empty", "by": "extension", "description": "Read an item"}}},
+            "get-item": {"in": "Empty", "out": "Empty", "by": "extension"}}},
     "modules/board/types.py": TYPES,
     "modules/board/extensions/paper/extension.json": {
-        "id": "board.paper", "implements": "board", "description": "List in a directory of the project",
-        "settings": {"dir": {"type": "string", "default": ".", "description": "Directory of the list"},
-                     "check": {"type": "string", "default": "cat list.txt", "description": "Command of the gate lines"}},
-        "gates": {"lines": {"run": "settings.check", "cwd": "settings.dir", "format": "lines", "presets": ["minimal"],
-                            "description": "The list is empty"}}},
+        "id": "board.paper", "implements": "board",
+        "settings": {"dir": {"type": "string", "default": "."},
+                     "check": {"type": "string", "default": "cat list.txt"}},
+        "gates": {"lines": {"run": "settings.check", "cwd": "settings.dir", "format": "lines", "presets": ["minimal"]}}},
 }
 
 

@@ -1,20 +1,20 @@
 # Разбор сработавшего алерта: отбор, диагноз по телеметрии, запись в задачу. Код не правит: нужна правка - событие.
 name: diagnose
 version: 1
-description: Diagnoses a fired alert and writes the diagnosis to a tracker issue
+description: Finds the cause of a fired alert
 
 inputs:
-  environment: {type: string, description: Alert environment from the triggers row}
-  alert:       {type: string, default: "", description: "Key alertname/<component>[/<group>]"}   # пусто - отбор алертов и задание CI на каждый
+  environment: {type: string, description: Environment of the alert}
+  alert:       {type: string, default: "", description: Key of the alert}   # пусто - отбор алертов и задание CI на каждый
   pause:       {type: string, default: 24h, pattern: "^[0-9]+(s|m|h|d)$", description: Pause between diagnoses of one key}
   limit:       {type: integer, default: 3, description: Diagnosis limit per key}   # дальше - ручной перезапуск
 
 data:     # общие данные этапов в хранилище проекта: кто их пишет и читает, говорят writes и reads этапов
-  alerts: {type: list, description: Fired alerts of the key}
-  issue:  {type: string, description: Issue of the alert}
-  count:  {type: int, description: Previous diagnoses of the key}
-  due:    {type: bool, description: Neither the limit nor the pause forbids a diagnosis}
-  report: {type: map, description: Diagnosis}
+  alerts: {type: list}
+  issue:  {type: string}
+  count:  {type: int}   # прошлые разборы ключа
+  due:    {type: bool}   # ни предел, ни пауза не запрещают разбор
+  report: {type: map}
 
 stages:
   - id: select           # без ключа раздает алерты заданиям CI, и запуск кончается

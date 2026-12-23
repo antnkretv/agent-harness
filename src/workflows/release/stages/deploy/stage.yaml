@@ -1,13 +1,11 @@
 # Исполняет поле deploy окружения - задание CI проекта или команду.
 # Отдельно: ah workflow run release --stage deploy --environment <имя> --version <X.Y.Z> --mode rollback или строка triggers.
-description: Deploys a version to an environment or rolls it back
 inputs:
-  environment: {type: string, description: Key in the environments config section}
+  environment: {type: string}
   mode:
     type: string
     default: release
     enum: [release, prerelease, rollback]
-    description: Deploy mode
     expects:             # откат берет любую версию
       release:    {version: "^[0-9]+\\.[0-9]+\\.[0-9]+$", environment: ".+"}
       prerelease: {version: "^[0-9]+\\.[0-9]+\\.[0-9]+-rc\\.[0-9]+$", environment: ".+"}
@@ -16,10 +14,10 @@ reads:
   version: required
   ref:     optional      # нет - тег v<version>, только при откате
 gates:
-  version-installed: {run: gates/version_installed.py, format: sarif, description: The version contains .ah/lock.json}
+  version-installed: {run: gates/version_installed.py, format: sarif}   # в версии есть .ah/lock.json
 events:
-  rollback.finished: {version: 1, data: {environment: string, version: string}, description: Rollback succeeded}
-  rollback.failed:   {version: 1, data: {environment: string, version: string, reason: string}, description: Rollback failed}
+  rollback.finished: {version: 1, data: {environment: string, version: string}}
+  rollback.failed:   {version: 1, data: {environment: string, version: string, reason: string}}
 steps:
   - id: target
     uses: environments.describe

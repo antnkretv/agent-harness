@@ -1,6 +1,5 @@
 {
   "id": "security",
-  "description": "Secret and dependency scans",
   "required": false,
   "extensions": {"min": 0, "max": null},
   "layer": "project",

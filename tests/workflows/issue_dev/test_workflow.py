@@ -189,7 +189,7 @@ def test_place_on_its_own_names_the_data_it_lacks(project, place, args, code, na
 @pytest.mark.parametrize("name, code", [("plan", 3), ("scheme", 2)])
 def test_stage_of_the_project_may_write_the_plan_instead_of_the_built_in_one(project, name, code):
     project.write(".ah/workflows/issue-dev/stages/own-plan/stage.yaml", json.dumps({
-        "description": "Plan of the project", "reads": {"task": "required", "feedback": "optional"},
+        "reads": {"task": "required", "feedback": "optional"},
         "writes": {name: "${{ .steps.plan.output.text }}", "feedback": None},
         "steps": [{"id": "plan", "uses": "shell", "with": {"run": "cat plan.md", "env": {"TASK": "${{ .data.task }}", "FEEDBACK": "${{ .data.feedback }}"}}}]}))
     project.config({"workflows": {"issue-dev": {

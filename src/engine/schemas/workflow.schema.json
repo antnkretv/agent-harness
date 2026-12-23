@@ -2,7 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:agent-harness:schema:workflow",
   "title": "workflow.yaml",
-  "description": "Workflow: version, inputs, settings, the data its stages share and their order.",
   "type": "object",
   "required": [
     "name",
@@ -15,20 +14,18 @@
       "$ref": "urn:agent-harness:schema:stage#/$defs/id",
       "not": {
         "const": "registry"
-      },
-      "description": "Workflow name, the argument of ah workflow run; registry is taken by the skill ah-registry."
+      }
     },
     "version": {
       "type": "integer",
       "minimum": 1,
-      "description": "Version of the public contract: inputs, outputs, names of data, ids of places, steps, gates and events. Grows when a config, a trigger or a copy made for the previous version may stop working."
+      "description": "Version of the public contract"
     },
     "description": {
       "type": "string"
     },
     "inputs": {
       "type": "object",
-      "description": "Inputs set by whoever starts the run: with command flags, a message with the run skill or module code; defaults come from workflows.<name>.inputs in the config.",
       "propertyNames": {
         "$ref": "urn:agent-harness:schema:stage#/$defs/id",
         "not": {
@@ -44,7 +41,7 @@
     },
     "outputs": {
       "type": "object",
-      "description": "Result of the run, the data of engine/run.finished; a run of one place has none.",
+      "description": "Result of the run",
       "propertyNames": {
         "pattern": "^[a-z][a-zA-Z0-9]*$"
       },
@@ -53,24 +50,20 @@
       }
     },
     "settings": {
-      "$ref": "urn:agent-harness:schema:module#/$defs/settings",
-      "description": "Workflow settings with defaults; the project sets them in workflows.<name>.settings, expressions read .workflow.settings.<name>."
+      "$ref": "urn:agent-harness:schema:module#/$defs/settings"
     },
     "data": {
       "$ref": "#/$defs/data",
-      "description": "Data the stages share by name. A stage takes what its reads name and gives what its writes name; nothing else passes between stages. The engine keeps the values in the storage of the project, checks their types and does not know what they mean."
+      "description": "Data the stages share"
     },
     "gates": {
-      "$ref": "urn:agent-harness:schema:module#/$defs/gates",
-      "description": "Acceptance gates shared by stages, with id <workflow>/<name>; they work without a checks entry."
+      "$ref": "urn:agent-harness:schema:module#/$defs/gates"
     },
     "events": {
-      "$ref": "urn:agent-harness:schema:module#/$defs/events",
-      "description": "Event types with id <workflow>/<name>."
+      "$ref": "urn:agent-harness:schema:module#/$defs/events"
     },
     "hooks": {
-      "$ref": "urn:agent-harness:schema:module#/$defs/hooks",
-      "description": "Agent hook rules active within a run of the workflow."
+      "$ref": "urn:agent-harness:schema:module#/$defs/hooks"
     },
     "stages": {
       "type": "array",
@@ -100,15 +93,11 @@
         "additionalProperties": false,
         "properties": {
           "type": {
-            "type": "string",
-            "description": "Short notation as in events: string, int, bool, list, map, list[string], enum[a, b] or the name of a type from types.py of the workflow or from the API of a part."
-          },
-          "description": {
             "type": "string"
           },
           "input": {
             "$ref": "urn:agent-harness:schema:stage#/$defs/id",
-            "description": "Workflow input whose value the run starts with; an empty string is no value."
+            "description": "Input that gives the first value"
           },
           "kind": {
             "enum": [
@@ -116,11 +105,11 @@
               "branch",
               "failure"
             ],
-            "description": "Meaning of the value for the engine; one name per kind."
+            "description": "Meaning of the value for the engine"
           },
           "file": {
             "const": true,
-            "description": "The text may be a path to a file. The journal then keeps the content of the file with every version of the value, because the file changes later."
+            "description": "The text may be a file path"
           }
         }
       }
@@ -132,8 +121,7 @@
             "string",
             "boolean",
             "integer"
-          ],
-          "description": "Short form: the type only."
+          ]
         },
         {
           "type": "object",
@@ -160,8 +148,7 @@
               "type": "array",
               "items": {
                 "type": "string"
-              },
-              "description": "Allowed values; others are refused before the first step."
+              }
             },
             "pattern": {
               "type": "string"
@@ -171,18 +158,18 @@
             },
             "layer": {
               "const": "project",
-              "description": "In the project install mode only .ah/config.yaml sets the default."
+              "description": "Config layer that sets the default"
             },
             "needs": {
               "type": "object",
               "additionalProperties": {
                 "type": "string"
               },
-              "description": "Maps an input value to the module it requires; a missing module fails ah workflow run before the first step."
+              "description": "Module required by an input value"
             },
             "expects": {
               "$ref": "#/$defs/expects",
-              "description": "Maps a value of a string input to patterns other inputs must match with it; a mismatch is refused before the first step."
+              "description": "Patterns for other inputs by value"
             }
           }
         }
@@ -203,7 +190,7 @@
         "id"
       ],
       "additionalProperties": false,
-      "description": "Place of a stage in the order of the workflow.",
+      "description": "Place of a stage in the workflow",
       "properties": {
         "id": {
           "$ref": "urn:agent-harness:schema:stage#/$defs/id",
@@ -212,25 +199,23 @@
               "end",
               "fail"
             ]
-          },
-          "description": "Place name, a public contract: transitions, the journal, labels, config and --stage refer to it."
+          }
         },
         "stage": {
           "$ref": "urn:agent-harness:schema:stage#/$defs/id",
-          "description": "Directory stages/<name>; defaults to id. A stage that stands in several places gives its name to none of them."
+          "description": "Name of the stage"
         },
         "optional": {
           "type": "boolean",
           "default": false,
-          "description": "The place may be turned off with --skip or enabled: false in the config; a run where another place requires the data only it writes is refused before the first step."
+          "description": "A run may skip the place"
         },
         "if": {
-          "$ref": "urn:agent-harness:schema:stage#/$defs/expr",
-          "description": "When false, the place is skipped and the run goes to its next. A skipped step of stage.yaml differs: its next does not act and the next step in the list goes."
+          "$ref": "urn:agent-harness:schema:stage#/$defs/expr"
         },
         "with": {
           "type": "object",
-          "description": "Stage inputs, checked against stage.yaml before the first step; null gives the default of the input and is refused for an input without one."
+          "description": "Inputs of the stage"
         },
         "maxIterations": {
           "oneOf": [
@@ -242,7 +227,7 @@
               "$ref": "urn:agent-harness:schema:stage#/$defs/expr"
             }
           ],
-          "description": "How many times a run may enter the place; defaults to engine.limits.maxIterations."
+          "description": "Entries to the place in a run"
         },
         "onFailure": {
           "oneOf": [
@@ -261,8 +246,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "if": {
-                    "$ref": "urn:agent-harness:schema:stage#/$defs/expr",
-                    "description": "Condition on the data after the writes of the failed stage; without it the entry always matches."
+                    "$ref": "urn:agent-harness:schema:stage#/$defs/expr"
                   },
                   "next": {
                     "type": "string",
@@ -271,18 +255,18 @@
                   "resetIterations": {
                     "type": "boolean",
                     "default": false,
-                    "description": "The visits to places are counted anew from this transition; for a return a human asked for."
+                    "description": "The count of entries starts anew"
                   }
                 }
               }
             }
           ],
-          "description": "Place to go to on failure, or conditional transitions: the first match wins. Without it or without a match the run fails."
+          "description": "Place to go to after a failure"
         },
         "next": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*$",
-          "description": "Next place, end or fail: end finishes the run, fail ends it as failed. A skipped place goes there too; defaults to the next place in the list."
+          "description": "Next place, end or fail"
         }
       }
     }

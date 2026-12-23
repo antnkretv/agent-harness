@@ -25,8 +25,7 @@ class EngineProject(Project):
         Places default to the stages in their order. A report of an agent step gets a contract of common fields."""
         files = {"workflow": {"name": name, "version": 1, **fields, "stages": list(places or ({"id": s} for s in stages))}}
         for stage, data in stages.items():
-            files[f"stages/{stage}/stage"] = {
-                "description": stage, **(data if isinstance(data, Mapping) else {"steps": data})}
+            files[f"stages/{stage}/stage"] = data if isinstance(data, Mapping) else {"steps": data}
         for file, data in files.items():
             self.write(f".ah/workflows/{name}/{file}.yaml", json.dumps(data, indent=2))
             for step in data.get("steps", []):
@@ -213,7 +212,7 @@ def ruled(flow: EngineProject) -> EngineProject:
     """t-flow project whose agents.fake declares the hook rule deny-secret."""
     path = flow.root / ".fake-ext" / "agents.fake"
     write_extension(path, {**AGENTS_FAKE, "hooks": {
-        "deny-secret": {"event": "tool.before", "description": "Deny reading secret.txt"},
+        "deny-secret": {"event": "tool.before"},
     }})
     (path / "hooks").mkdir()
     (path / "hooks" / "deny_secret.py").write_text(DENY_SECRET, encoding="utf-8")

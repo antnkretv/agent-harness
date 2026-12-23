@@ -1,6 +1,5 @@
 {
   "id": "stack",
-  "description": "Stack app discovery, check commands, file facts and language server",
   "required": false,
   "extensions": {"min": 0},
   "layer": "project",
@@ -8,14 +7,14 @@
   "capabilities": "StackCapabilities",
 
   "settings": {
-    "dir": {"type": "string", "required": true, "description": "App directory relative to the repository root; path stays the directory of a custom extension"}
+    "dir": {"type": "string", "required": true, "description": "App directory"}
   },
 
   "actions": {
-    "find-apps": {"in": "FindAppsIn", "out": "FindAppsOut", "by": "extension", "description": "Find stack apps in the repository"},
-    "init":      {"in": "InitIn", "out": "InitOut", "by": "extension", "description": "Return checks entries for found apps and name the commands of long tests as a finding"},
-    "prepare":   {"in": "PrepareIn", "out": "PrepareOut", "by": "extension", "description": "Prepare the app toolchain and dependencies"},
-    "facts":     {"in": "FactsIn", "out": "Facts", "by": "extension", "description": "Return comment, test, diagnostic suppression and generated file traits"},
-    "servers":   {"in": "Empty", "out": "map", "by": "module", "description": "Return language servers from capabilities.servers of enabled extensions"}
+    "find-apps": {"in": "FindAppsIn", "out": "FindAppsOut", "by": "extension"},
+    "init":      {"in": "InitIn", "out": "InitOut", "by": "extension"},
+    "prepare":   {"in": "PrepareIn", "out": "PrepareOut", "by": "extension"},
+    "facts":     {"in": "FactsIn", "out": "Facts", "by": "extension"},
+    "servers":   {"in": "Empty", "out": "map", "by": "module"}
   }
 }

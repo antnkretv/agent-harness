@@ -1,6 +1,5 @@
 {
   "id": "cicd",
-  "description": "Unattended workflow execution with ah cicd check, ah cicd ci, triggers and a trusted ah-run.yml",
   "required": false,
   "extensions": {"min": 0, "max": 1},
   "modes": ["project"],
@@ -10,26 +9,26 @@
   "labels": ["ci"],
 
   "settings": {
-    "agent":    {"type": "string", "description": "Agent extension for headless mode"},
-    "triggers": {"type": "map", "schema": "Trigger", "description": "Unattended runs, each with a workflow or one stage of it, an event and inputs"}
+    "agent":    {"type": "string", "description": "Agent extension for headless runs"},
+    "triggers": {"type": "map", "schema": "Trigger", "description": "Runs without a human"}
   },
 
   "commands": {
-    "check": {"usage": "check", "description": "Check a PR in CI with the gates that have ci in on"},
-    "ci":    {"usage": "ci <row>", "description": "Run a triggers row as the CI job entry point"}
+    "check": {"usage": "check", "description": "Check a PR"},
+    "ci":    {"usage": "ci <row>", "description": "Run a triggers row"}
   },
 
   "actions": {
-    "check":      {"in": "Empty", "out": "CheckOut", "by": "module", "description": "Check the PR diff with the gates that have ci in on"},
-    "ci":         {"in": "CiIn", "out": "CiOut", "by": "module", "description": "Start a workflow or one stage from a triggers row"},
-    "event":      {"in": "EventIn", "out": "Empty", "by": "module", "description": "Start the workflow of every triggers row that waits for a journaled event"},
-    "init":       {"in": "InitIn", "out": "InitOut", "by": "extension", "description": "Find project CI and offer the ah cicd check step or write a PR check file"},
-    "sync":       {"in": "SyncIn", "out": "SyncOut", "by": "extension", "description": "Write ah-run.yml from triggers rows"},
-    "context":    {"in": "Empty", "out": "JobContext", "by": "extension", "description": "Return the job context with event, PR, labels and trust"},
-    "annotate":   {"in": "AnnotateIn", "out": "Empty", "by": "extension", "description": "Publish findings as annotations, step summary and log groups with masked values"},
-    "get-checks": {"in": "GetChecksIn", "out": "GetChecksOut", "by": "extension", "description": "Return project CI job results on the PR head"},
-    "run-job":    {"in": "RunJobIn", "out": "RunJobOut", "by": "extension", "description": "Run a project CI job and wait for its result"},
-    "dispatch":   {"in": "DispatchIn", "out": "DispatchOut", "by": "extension", "description": "Start a workflow as a CI job per list item"},
-    "logs":       {"in": "LogsIn", "out": "LogsOut", "by": "extension", "description": "Download state directories of the task CI jobs"}
+    "check":      {"in": "Empty", "out": "CheckOut", "by": "module"},
+    "ci":         {"in": "CiIn", "out": "CiOut", "by": "module"},
+    "event":      {"in": "EventIn", "out": "Empty", "by": "module"},
+    "init":       {"in": "InitIn", "out": "InitOut", "by": "extension"},
+    "sync":       {"in": "SyncIn", "out": "SyncOut", "by": "extension"},
+    "context":    {"in": "Empty", "out": "JobContext", "by": "extension"},
+    "annotate":   {"in": "AnnotateIn", "out": "Empty", "by": "extension"},
+    "get-checks": {"in": "GetChecksIn", "out": "GetChecksOut", "by": "extension"},
+    "run-job":    {"in": "RunJobIn", "out": "RunJobOut", "by": "extension"},
+    "dispatch":   {"in": "DispatchIn", "out": "DispatchOut", "by": "extension"},
+    "logs":       {"in": "LogsIn", "out": "LogsOut", "by": "extension"}
   }
 }

@@ -1,5 +1,4 @@
 # Упавшие проверки чинит не этот workflow: этап заводит задачу, бросает событие и ждет новой головы ветки.
-description: Waits for green checks of the release PR and marks it ready
 reads:
   change:  required
   branch:  required      # база правки
@@ -7,7 +6,7 @@ reads:
 writes:
   head: ${{ .steps.head.output.headSha }}
 events:
-  fix.requested: {version: 1, data: {issue: string, base: string, version: string}, description: Checks failed and the issue of the fix is ready}
+  fix.requested: {version: 1, data: {issue: string, base: string, version: string}}
 steps:
   - id: head
     uses: git.get-change

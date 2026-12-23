@@ -6,7 +6,7 @@
     },
     "procedures": {
       "type": "object",
-      "description": "Procedures of the extension by name; a workflow step wraps one with with.procedure.",
+      "description": "Processes the extension wraps for a step",
       "propertyNames": {
         "$ref": "urn:agent-harness:schema:module#/$defs/name"
       },
@@ -18,12 +18,11 @@
         "additionalProperties": false,
         "properties": {
           "prompt": {
-            "type": "string",
-            "description": "Procedure prompt in the extension directory."
+            "type": "string"
           },
           "requires": {
             "$ref": "urn:agent-harness:schema:module#/$defs/name",
-            "description": "Another procedure of the extension: this one is used only if the run has used that one."
+            "description": "Procedure the run has to use first"
           }
         }
       }
@@ -35,7 +34,7 @@
       "properties": {
         "action": {
           "const": "detect",
-          "description": "Detection needs code: the engine calls the detect action before the run."
+          "description": "Action that detects the product"
         }
       }
     }

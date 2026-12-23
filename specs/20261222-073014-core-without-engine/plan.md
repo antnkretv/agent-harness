@@ -129,7 +129,7 @@ def owners(registry: Registry, config: Mapping[str, Any]) -> Iterator[Owner]:
   "ask": "Agent extension",
   "commands": {
     "hook": {"usage": "hook <agent> <event>", "silent": true, "description": "Handle an agent hook"},
-    "add": {"usage": "add <name>", "description": "Add an agent extension to the local config"}
+    "add": {"usage": "add <name>", "description": "Add an agent"}
   }
 }
 ```

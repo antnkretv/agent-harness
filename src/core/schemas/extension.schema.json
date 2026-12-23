@@ -2,12 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:agent-harness:schema:extension",
   "title": "extension.json",
-  "description": "Extension: a module contract implementation for one product.",
   "type": "object",
   "required": [
     "id",
-    "implements",
-    "description"
+    "implements"
   ],
   "$comment": "Keys outside the list belong to parts of the kit; the part that knows them all closes the object with additionalProperties.",
   "properties": {
@@ -19,22 +17,19 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*$"
     },
-    "description": {
-      "type": "string"
-    },
     "detect": {
       "$ref": "#/$defs/detect"
     },
     "run": {
       "type": "string",
-      "description": "Executable of a custom extension: ActionRequest on stdin, ActionResult on stdout."
+      "description": "Executable of a custom extension"
     },
     "requires": {
       "$ref": "urn:agent-harness:schema:module#/$defs/requires"
     },
     "versions": {
       "type": "string",
-      "description": "Supported product version range."
+      "description": "Supported product versions"
     },
     "settings": {
       "$ref": "urn:agent-harness:schema:module#/$defs/settings"
@@ -55,7 +50,7 @@
     },
     "tools": {
       "type": "object",
-      "description": "External programs with pinned versions, installed by ah install.",
+      "description": "External programs the extension needs",
       "additionalProperties": {
         "type": "object",
         "required": [
@@ -71,7 +66,7 @@
     },
     "files": {
       "type": "array",
-      "description": "Files the extension writes to the project or user home from its files/ directory.",
+      "description": "Files the extension writes",
       "items": {
         "type": "object",
         "required": [
@@ -81,8 +76,7 @@
         "additionalProperties": false,
         "properties": {
           "path": {
-            "type": "string",
-            "description": "Target path from the project root or ~."
+            "type": "string"
           },
           "by": {
             "enum": [
@@ -92,18 +86,18 @@
           },
           "when": {
             "type": "string",
-            "description": "Condition over the config; without it the file is always written."
+            "description": "Condition over the config"
           }
         }
       }
     },
     "capabilities": {
       "type": "object",
-      "description": "What the extension offers others; the module contract defines the keys."
+      "description": "What the extension offers others"
     },
     "presets": {
       "type": "object",
-      "description": "ah init presets that include the extension gates.",
+      "description": "Gates by preset of ah init",
       "additionalProperties": {
         "type": "array",
         "items": {
@@ -115,18 +109,18 @@
   "$defs": {
     "detect": {
       "type": "object",
-      "description": "How ah init detects the product; without it a person names the extension.",
+      "description": "Signs of the product",
       "properties": {
         "remote": {
           "type": "string",
-          "description": "Host in the origin URL."
+          "description": "Host in the origin URL"
         },
         "files": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "Globs of files whose presence reveals the product."
+          "description": "Globs of files of the product"
         }
       }
     }

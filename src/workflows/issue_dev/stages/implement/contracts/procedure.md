@@ -3,9 +3,9 @@
 id: issue-dev.implement/procedure
 report:
   common: [requirements, added, conflicts, commit]   # added - новые требования из замечаний missed
-  commands: {type: "list[string]", description: "Выполненные команды проверки, их сверяет agents/evidence-commands, если гейт включен"}
-  findings: {type: list, items: {quote: string, kind: "enum[missed, defect, question, outside]", requirement: int, answer: string, evidence: "list[Evidence]"}, description: "Каждое замечание человека из feedback: дословная цитата, вид, номер требования; answer - ответ на вопрос; без feedback пусто"}
-  tasks:    {type: list, items: {title: string, quote: string}, description: Предложенные отдельные задачи из замечаний outside}
+  commands: {type: "list[string]", description: Выполненные команды проверки}
+  findings: {type: list, items: {quote: string, kind: "enum[missed, defect, question, outside]", requirement: int, answer: string, evidence: "list[Evidence]"}, description: Разбор замечаний человека}
+  tasks:    {type: list, items: {title: string, quote: string}, description: Предложенные отдельные задачи}
 ---
 
 ## Цель
@@ -13,6 +13,8 @@ report:
 Написать код процедурой, промпт которой приложен к заданию. Как она идет, что спрашивает и какие файлы пишет, решает она сама. Комплект принимает только отчет и дифф.
 
 Замечания человека к изменению процедура разбирает так же, а отчет называет вид каждого: `missed` - новое требование в поле `added` и правка, `defect` - правка, `question` - ответ в поле `answer`, `outside` - отдельная задача в поле `tasks`.
+
+В `findings` у каждого замечания - дословная цитата, вид и номер требования; без `feedback` список пуст.
 
 ## Входы
 

@@ -1,7 +1,6 @@
-description: Posts the answer to the PR or to the issue
 inputs:
-  change: {type: integer, default: 0, description: "PR number, 0 for an issue"}
-  issue:  {type: string, default: "", description: Issue key}
+  change: {type: integer, default: 0}
+  issue:  {type: string, default: ""}
 reads:
   answer: required
 steps:

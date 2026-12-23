@@ -1,12 +1,11 @@
-description: Prepares the answer to the mention
 inputs:
-  change:  {type: integer, default: 0, description: "PR number, 0 for an issue"}
-  issue:   {type: string, default: "", description: Issue key}
-  comment: {type: string, description: Comment id}
+  change:  {type: integer, default: 0}
+  issue:   {type: string, default: ""}
+  comment: {type: string}
 writes:
   answer: ${{ .steps.answer.output }}
 gates:
-  answer-text: {run: gates/answer_text.py, format: sarif, description: "The answer addresses the input comment, relies on evidence and changes no files"}
+  answer-text: {run: gates/answer_text.py, format: sarif}   # ответ по комментарию и со свидетельствами, файлы не изменены
 steps:
   - id: answer           # роль reviewer - права только на чтение
     uses: agent

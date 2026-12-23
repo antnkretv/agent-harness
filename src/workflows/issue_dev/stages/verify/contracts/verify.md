@@ -3,12 +3,14 @@
 id: issue-dev.verify/verify
 report:
   common: [requirements]
-  scenarios: {type: list, items: {kind: string, id: string, status: "enum[passed, failed]", evidence: "list[Evidence]"}, description: Результат каждого сценария агентных видов; id - имя файла сценария}
+  scenarios: {type: list, items: {kind: string, id: string, status: "enum[passed, failed]", evidence: "list[Evidence]"}, description: Результаты сценариев}
 ---
 
 ## Цель
 
 Подтвердить закрытие каждого требования и пройти выбранные виды тестирования.
+
+Отчет дает результат каждого сценария агентных видов, `id` - имя файла сценария.
 
 ## Входы
 

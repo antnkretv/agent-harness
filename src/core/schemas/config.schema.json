@@ -2,7 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:agent-harness:schema:config",
   "title": "agent-harness config",
-  "description": "Layered config: .ah/config.yaml, ~/.config/agent-harness/config.yaml, .ah/config.local.yaml.",
   "$comment": "x-layer names the layers that may set a key in project mode: any, project (.ah/config.yaml only), machine (machine file only), stricter (other layers may only tighten it).",
   "type": "object",
   "propertyNames": {
@@ -15,19 +14,19 @@
     "language": {
       "type": "string",
       "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]+)*$",
-      "description": "Language the agent uses with people; CLI and journal stay in English.",
+      "description": "Language the agent uses with people",
       "x-layer": "any"
     },
     "mirror": {
       "type": "string",
       "format": "uri",
-      "description": "Download mirror for releases and tools used by ah install.",
+      "description": "Download mirror for releases and tools",
       "x-layer": "machine"
     },
     "base": {
       "type": "string",
       "minLength": 1,
-      "description": "Development branch; the diff of gates starts where the current branch left it. The default is the default branch of origin.",
+      "description": "Development branch",
       "x-layer": "project"
     },
     "secrets": {
@@ -35,7 +34,7 @@
     },
     "checks": {
       "type": "object",
-      "description": "Enabled gates keyed by full id; nothing is enabled implicitly.",
+      "description": "Enabled gates by id",
       "x-layer": "stricter",
       "patternProperties": {
         "^project/[a-z0-9][a-z0-9-]*$": {
@@ -54,24 +53,23 @@
   "$defs": {
     "extName": {
       "type": "string",
-      "pattern": "^[a-z][a-z0-9-]*$",
-      "description": "Extension name without the module prefix."
+      "pattern": "^[a-z][a-z0-9-]*$"
     },
     "extObject": {
       "type": "object",
-      "description": "Extension given by use or path, plus its settings.",
+      "description": "Extension with its settings",
       "properties": {
         "use": {
           "$ref": "#/$defs/extName"
         },
         "path": {
           "type": "string",
-          "description": "Directory of a custom extension containing extension.json."
+          "description": "Directory of a custom extension"
         }
       }
     },
     "moduleSection": {
-      "description": "Module section: an extension name, an object with use and settings, or a list; module and extension settings schemas check it.",
+      "description": "Extensions of the module with their settings",
       "oneOf": [
         {
           "$ref": "#/$defs/extName"
@@ -96,7 +94,7 @@
     },
     "secrets": {
       "type": "object",
-      "description": "Secret values keyed by environment variable name; projects holds values for a single project.",
+      "description": "Secret values by environment variable name",
       "x-layer": "machine",
       "patternProperties": {
         "^[A-Z][A-Z0-9_]*$": {
@@ -106,7 +104,7 @@
       "properties": {
         "projects": {
           "type": "object",
-          "description": "Keys are project repository roots.",
+          "description": "Secrets of single projects by repository root",
           "additionalProperties": {
             "type": "object",
             "patternProperties": {
@@ -121,7 +119,7 @@
       "additionalProperties": false
     },
     "labels": {
-      "description": "Labels at which the gate runs besides the runs of all enabled gates; owners declare them.",
+      "description": "Labels at which the gate runs",
       "oneOf": [
         {
           "type": "string"
@@ -142,7 +140,6 @@
         },
         {
           "type": "object",
-          "description": "Enabled gate; other keys are parameters checked by the gate params schema.",
           "not": {
             "required": [
               "run"
@@ -155,14 +152,13 @@
             "baseline": {
               "type": "boolean",
               "default": false,
-              "description": "A failure also present on the base branch is a pre-existing finding, not a blocker."
+              "description": "Comparison with failures of the base branch"
             },
             "paths": {
               "type": "array",
               "items": {
                 "type": "string"
-              },
-              "description": "Globs that replace the gate default scope."
+              }
             }
           }
         }
@@ -170,7 +166,6 @@
     },
     "projectCheck": {
       "type": "object",
-      "description": "Project check with id project/<name>.",
       "required": [
         "run",
         "format"
@@ -178,8 +173,7 @@
       "additionalProperties": false,
       "properties": {
         "run": {
-          "type": "string",
-          "description": "Command; exit codes 126 and 127 mean error."
+          "type": "string"
         },
         "format": {
           "enum": [
@@ -192,14 +186,13 @@
         },
         "pattern": {
           "type": "string",
-          "description": "Regex with named groups file, line, message."
+          "description": "Regular expression for output lines"
         },
         "paths": {
           "type": "array",
           "items": {
             "type": "string"
-          },
-          "description": "File globs the check covers."
+          }
         },
         "on": {
           "$ref": "#/$defs/labels"
@@ -207,7 +200,7 @@
         "baseline": {
           "type": "boolean",
           "default": false,
-          "description": "A failure also present on the base branch is a pre-existing finding, not a blocker."
+          "description": "Comparison with failures of the base branch"
         }
       },
       "if": {

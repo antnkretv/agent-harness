@@ -1,26 +1,25 @@
 {
   "id": "stack.dotnet",
   "implements": "stack",
-  "description": ".NET solutions (.sln and .slnx)",
   "detect": {"files": ["*.sln", "*.slnx"]},
   "settings": {
-    "build":        {"type": "string", "default": "dotnet build", "description": "Build"},
-    "test":         {"type": "string", "default": "dotnet test", "description": "Tests"},
-    "format":       {"type": "string", "default": "dotnet format --verify-no-changes", "description": "Format check"},
-    "lint":         {"type": "string", "description": "Linter"},
-    "analyze":      {"type": "string", "description": "Analysis"},
-    "architecture": {"type": "string", "description": "Architecture tests"}
+    "build":        {"type": "string", "default": "dotnet build", "description": "Build command"},
+    "test":         {"type": "string", "default": "dotnet test", "description": "Test command"},
+    "format":       {"type": "string", "default": "dotnet format --verify-no-changes", "description": "Format check command"},
+    "lint":         {"type": "string", "description": "Linter command"},
+    "analyze":      {"type": "string", "description": "Static analysis command"},
+    "architecture": {"type": "string", "description": "Architecture test command"}
   },
   "actions": ["find-apps", "init", "prepare", "facts"],
   "gates": {
-    "build":                {"run": "settings.build", "cwd": "settings.dir", "format": "sarif", "presets": ["recommended", "minimal"], "description": "Build without diagnostics of any level"},
-    "test":                 {"run": "settings.test", "cwd": "settings.dir", "format": "junit", "presets": ["recommended"], "description": "Tests"},
-    "format":               {"run": "settings.format", "cwd": "settings.dir", "format": "exit-code", "description": "Code format"},
-    "lint":                 {"run": "settings.lint", "cwd": "settings.dir", "format": "sarif", "description": "Linter"},
-    "analyze":              {"run": "settings.analyze", "cwd": "settings.dir", "format": "sarif", "description": "Analysis"},
-    "architecture":         {"run": "settings.architecture", "cwd": "settings.dir", "format": "junit", "description": "Architecture tests"},
-    "diagnostic-integrity": {"run": "stack_dotnet/gates/diagnostic_integrity.py", "format": "sarif", "presets": ["recommended"], "description": "No diagnostic bypass in MSBuild and no .editorconfig weakening against the base"},
-    "tool-pins":            {"run": "stack_dotnet/gates/tool_pins.py", "format": "sarif", "description": ".NET SDK version in global.json and central package versions"}
+    "build":                {"run": "settings.build", "cwd": "settings.dir", "format": "sarif", "presets": ["recommended", "minimal"]},
+    "test":                 {"run": "settings.test", "cwd": "settings.dir", "format": "junit", "presets": ["recommended"]},
+    "format":               {"run": "settings.format", "cwd": "settings.dir", "format": "exit-code"},
+    "lint":                 {"run": "settings.lint", "cwd": "settings.dir", "format": "sarif"},
+    "analyze":              {"run": "settings.analyze", "cwd": "settings.dir", "format": "sarif"},
+    "architecture":         {"run": "settings.architecture", "cwd": "settings.dir", "format": "junit"},
+    "diagnostic-integrity": {"run": "stack_dotnet/gates/diagnostic_integrity.py", "format": "sarif", "presets": ["recommended"]},
+    "tool-pins":            {"run": "stack_dotnet/gates/tool_pins.py", "format": "sarif"}
   },
   "capabilities": {
     "servers": {

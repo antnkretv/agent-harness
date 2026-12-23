@@ -1,6 +1,5 @@
-description: Reports a finished release or prerelease
 inputs:
-  prerelease: {type: boolean, default: false, description: Prerelease}
+  prerelease: {type: boolean, default: false}
 reads:
   version: required
   tag:     required

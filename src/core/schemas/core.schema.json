@@ -2,19 +2,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:agent-harness:schema:core",
   "title": "Declarations of a part",
-  "description": "commands in $defs is the schema of <part>/commands.json.",
   "$defs": {
     "commands": {
       "type": "object",
       "required": ["title", "commands"],
       "additionalProperties": false,
       "properties": {
-        "title": {"type": "string", "description": "Heading of the commands in ah --help."},
+        "title": {"type": "string", "description": "Heading of the commands in help"},
         "exitCodes": {"type": "object", "propertyNames": {"pattern": "^[0-9]+$"}, "additionalProperties": {"type": "string"}},
-        "output": {"type": "object", "additionalProperties": {"type": "string"}, "description": "What the CLI prints, by case."},
+        "output": {"type": "object", "additionalProperties": {"type": "string"}, "description": "What the CLI prints in each case"},
         "commands": {
           "type": "object",
-          "description": "Commands by name; a first word belongs to one part, module commands come from module.json.",
           "propertyNames": {"pattern": "^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$"},
           "additionalProperties": {"$ref": "#/$defs/command"}
         }
@@ -27,7 +25,7 @@
       "properties": {
         "usage": {"type": "string"},
         "description": {"type": "string"},
-        "runner": {"enum": ["launcher", "latest", "lock"], "description": "Who runs the command: the launcher itself, the latest cached release or the lock.json release."},
+        "runner": {"enum": ["launcher", "latest", "lock"], "description": "Release that runs the command"},
         "args": {
           "type": "object",
           "propertyNames": {"pattern": "^(--)?([a-z][a-z0-9-]*|<[a-z][a-z0-9-]*>)$"},
@@ -35,11 +33,11 @@
         },
         "questions": {
           "type": "object",
-          "description": "Core questions of ah init by id; a module with ask is asked under its name, settings with ask as <owner>.<name>, questions of an init action as <module>.<question>.",
+          "description": "Questions of ah init",
           "propertyNames": {"pattern": "^[a-z][a-z0-9-]*$"},
           "additionalProperties": {"$ref": "#/$defs/question"}
         },
-        "exit": {"type": "array", "items": {"type": "integer", "minimum": 0}, "uniqueItems": true, "minItems": 1, "description": "Codes from exitCodes the command may return."}
+        "exit": {"type": "array", "items": {"type": "integer", "minimum": 0}, "uniqueItems": true, "minItems": 1, "description": "Exit codes of the command"}
       }
     },
     "question": {
@@ -49,15 +47,13 @@
       "properties": {
         "text": {"type": "string"},
         "options": {"type": "array", "items": {"type": "string"}, "minItems": 1, "uniqueItems": true},
-        "default": {"type": "string", "description": "Answer without a terminal and without --answer; no default means the answer is required."}
+        "default": {"type": "string"}
       }
     },
     "arg": {
       "type": "object",
-      "required": ["description"],
       "additionalProperties": false,
       "properties": {
-        "description": {"type": "string"},
         "positional": {"type": "boolean", "default": false},
         "required": {"type": "boolean", "default": false},
         "repeat": {"type": "boolean", "default": false},

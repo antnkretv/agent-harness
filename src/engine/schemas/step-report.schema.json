@@ -2,30 +2,28 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:agent-harness:schema:step-report",
   "title": "Agent step report",
-  "description": "Agent step report submitted with ah workflow report <attempt>.",
   "type": "object",
   "required": ["attempt"],
   "additionalProperties": false,
   "properties": {
-    "attempt": {"type": "string", "description": "Attempt id from the ah workflow next task."},
+    "attempt": {"type": "string", "description": "Id of the task attempt"},
     "requirements": {
       "type": "array",
-      "description": "One entry per requirement in the step scope.",
       "items": {
         "type": "object",
         "required": ["id", "status", "evidence"],
         "additionalProperties": false,
         "properties": {
-          "id": {"type": "integer", "minimum": 1, "description": "Requirement number from the list of the run."},
+          "id": {"type": "integer", "minimum": 1, "description": "Number of the requirement"},
           "status": {"enum": ["done", "partial", "none"]},
-          "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}, "description": "Evidence checked by acceptance gates."},
+          "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}},
           "propose": {
             "type": "object",
             "required": ["action", "reason"],
             "additionalProperties": false,
-            "description": "Proposal the human decides with ah workflow requirement.",
+            "description": "Proposal for a human",
             "properties": {
-              "action": {"enum": ["defer", "drop"], "description": "defer moves the requirement to the next PR, drop removes it."},
+              "action": {"enum": ["defer", "drop"]},
               "reason": {"type": "string"}
             }
           }
@@ -34,32 +32,32 @@
     },
     "added": {
       "type": "array",
-      "description": "New requirements from a human reply; the engine numbers them when it accepts the report.",
+      "description": "Requirements from a human reply",
       "items": {
         "type": "object",
         "required": ["text", "quote"],
         "additionalProperties": false,
         "properties": {
-          "text": {"type": "string", "minLength": 1, "description": "Requirement text."},
-          "quote": {"type": "string", "minLength": 1, "description": "Verbatim quote of the reply."}
+          "text": {"type": "string", "minLength": 1},
+          "quote": {"type": "string", "minLength": 1, "description": "Verbatim quote of the reply"}
         }
       }
     },
     "conflicts": {
       "type": "array",
-      "description": "New project rule conflicts quoted on both sides; acceptance gates check the quotes.",
+      "description": "Conflicts of project rules",
       "items": {
         "type": "object",
         "required": ["rule", "other"],
         "additionalProperties": false,
         "properties": {
-          "rule": {"$ref": "#/$defs/quote", "description": "The project rule that applies."},
-          "other": {"$ref": "#/$defs/quote", "description": "The opposing side: another rule or the step contract."}
+          "rule": {"$ref": "#/$defs/quote", "description": "Rule that applies"},
+          "other": {"$ref": "#/$defs/quote", "description": "Rule or contract against it"}
         }
       }
     },
-    "commit": {"type": "object", "description": "Fields of the change for the action that commits it; the engine passes them on as they are."},
-    "data": {"type": "object", "description": "Step fields defined by the report section of the contracts/<step>.md header."}
+    "commit": {"type": "object", "description": "Fields of the commit"},
+    "data": {"type": "object", "description": "Own fields of the step"}
   },
   "$defs": {
     "quote": {
@@ -67,8 +65,8 @@
       "required": ["path", "quote"],
       "additionalProperties": false,
       "properties": {
-        "path": {"type": "string", "description": "File on the base branch, or contract:<workflow>/<step>."},
-        "quote": {"type": "string", "minLength": 1, "description": "Verbatim quote."}
+        "path": {"type": "string", "description": "Base branch file or contract:<workflow>/<step>"},
+        "quote": {"type": "string", "minLength": 1}
       }
     },
     "evidence": {
@@ -76,7 +74,7 @@
       "required": ["kind"],
       "additionalProperties": false,
       "properties": {
-        "kind": {"enum": ["file", "command", "read", "quote"], "description": "file in the diff, command in the journal, read of a file, quote from the task."},
+        "kind": {"enum": ["file", "command", "read", "quote"]},
         "path": {"type": "string"},
         "command": {"type": "string"},
         "exitCode": {"type": "integer"},

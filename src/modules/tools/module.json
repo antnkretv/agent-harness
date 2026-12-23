@@ -1,25 +1,24 @@
 {
   "id": "tools",
-  "description": "Agent MCP servers and LSP bridge without a gateway",
   "required": false,
   "extensions": {"min": 0, "max": null},
   "types": "types.py",
   "settings": {
-    "*": {"type": "map", "schema": "Server", "description": "MCP server or language server for the LSP bridge"}
+    "*": {"type": "map", "schema": "Server", "description": "MCP or LSP server"}
   },
   "actions": {
-    "mcp-add":    {"in": "McpAddIn", "out": "McpAddOut", "by": "module", "description": "Add the ah tools mcp serve <name> server to the user agent config outside git"},
-    "mcp-remove": {"in": "McpRemoveIn", "out": "McpRemoveOut", "by": "module", "description": "Remove a server entry from the agent config"},
-    "mcp-list":   {"in": "Empty"   , "out": "McpListOut", "by": "module", "description": "List declared servers and where they are registered"},
-    "mcp-serve":  {"in": "McpServeIn", "out": "Empty", "by": "module", "description": "Proxy a server, holding its token and journaling calls"},
-    "servers":      {"in": "Empty", "out": "map[string, Server]", "by": "extension", "description": "Return servers by name; the module collects them from all modules and checks their form"},
-    "role-servers": {"in": "RoleServersIn", "out": "map[string, Server]", "by": "module", "description": "Return servers allowed for the step role"}
+    "mcp-add":    {"in": "McpAddIn", "out": "McpAddOut", "by": "module"},
+    "mcp-remove": {"in": "McpRemoveIn", "out": "McpRemoveOut", "by": "module"},
+    "mcp-list":   {"in": "Empty"   , "out": "McpListOut", "by": "module"},
+    "mcp-serve":  {"in": "McpServeIn", "out": "Empty", "by": "module"},
+    "servers":      {"in": "Empty", "out": "map[string, Server]", "by": "extension"},
+    "role-servers": {"in": "RoleServersIn", "out": "map[string, Server]", "by": "module"}
   },
   "commands": {
-    "mcp add":    {"usage": "mcp add <name>", "description": "Add a server to the user agent config outside git"},
-    "mcp remove": {"usage": "mcp remove <name>", "description": "Remove a server from the user agent config"},
-    "mcp list":   {"usage": "mcp list", "description": "List declared servers and where they are registered"},
-    "mcp serve":  {"usage": "mcp serve <name>", "description": "Proxy a server over stdio for the agent"}
+    "mcp add":    {"usage": "mcp add <name>", "description": "Register a server with the agent"},
+    "mcp remove": {"usage": "mcp remove <name>", "description": "Remove a server from the agent"},
+    "mcp list":   {"usage": "mcp list", "description": "List servers"},
+    "mcp serve":  {"usage": "mcp serve <name>", "description": "Proxy a server for the agent"}
   },
   "events": {
     "mcp.called": {"version": 1, "data": "McpCalled"}

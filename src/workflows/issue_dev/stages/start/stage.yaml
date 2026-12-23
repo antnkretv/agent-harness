@@ -1,7 +1,6 @@
-description: Reads the issue and creates the task branch
 inputs:
-  base:     {type: string, default: "", description: Base branch}   # пусто - настройка base
-  worktree: {type: boolean, default: false, description: Separate worktree}
+  base:     {type: string, default: ""}   # пусто - настройка base
+  worktree: {type: boolean, default: false}
 reads:
   issue: optional
   task:  optional        # текст поручения

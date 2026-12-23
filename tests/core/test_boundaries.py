@@ -22,7 +22,6 @@ CORE_WORDS = {
     "tools": "programs in the machine cache and their section in an extension",
     "linux": "the platform in kit.json",
     "node": "a node of a config or YAML tree",
-    "docs": "the path of the kit documentation",
 }
 ENGINE_WORDS = {
     "git": "the module core.context.git and the .gitignore file",

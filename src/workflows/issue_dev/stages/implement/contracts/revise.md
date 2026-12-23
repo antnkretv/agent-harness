@@ -3,8 +3,8 @@
 id: issue-dev.implement/revise
 report:
   common: [requirements, added, conflicts, commit]   # added - новые требования из замечаний missed
-  findings: {type: list, items: {quote: string, kind: "enum[missed, defect, question, outside]", requirement: int, answer: string, evidence: "list[Evidence]"}, description: "Каждое замечание человека: дословная цитата, вид, номер требования; answer - ответ на вопрос"}
-  tasks:    {type: list, items: {title: string, quote: string}, description: Предложенные отдельные задачи из замечаний outside}
+  findings: {type: list, items: {quote: string, kind: "enum[missed, defect, question, outside]", requirement: int, answer: string, evidence: "list[Evidence]"}, description: Разбор замечаний человека}
+  tasks:    {type: list, items: {title: string, quote: string}, description: Предложенные отдельные задачи}
 ---
 
 ## Цель
@@ -15,6 +15,8 @@ report:
 - `defect` - нарушение существующего требования: правка;
 - `question` - вопрос без замечания: ответ в поле `answer`, без правки;
 - `outside` - вне задачи: предложение отдельной задачи в поле `tasks`, решает человек.
+
+В `findings` у каждого замечания - дословная цитата, вид и номер требования.
 
 ## Входы
 

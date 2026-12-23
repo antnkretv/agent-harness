@@ -1,13 +1,12 @@
 {
   "id": "tracker.jira",
   "implements": "tracker",
-  "description": "Jira Cloud and Data Center with JQL search, issue types and assignment",
   "settings": {
-    "url":      {"type": "string", "required": true, "description": "Jira URL"},
-    "project":  {"type": "string", "required": true, "description": "Jira project key"},
+    "url":      {"type": "string", "required": true},
+    "project":  {"type": "string", "required": true, "description": "Project key"},
     "email":    {"type": "string", "description": "Jira Cloud account"},
-    "token":    {"type": "string", "secret": true, "env": "JIRA_TOKEN", "description": "Cloud API token or Data Center personal token"},
-    "statuses": {"type": "map", "description": "Contract statuses to Jira project statuses"}
+    "token":    {"type": "string", "secret": true, "env": "JIRA_TOKEN", "description": "API token or personal access token"},
+    "statuses": {"type": "map", "description": "Project statuses by contract status"}
   },
   "actions": ["get-issue", "find", "create", "update", "find-or-create", "comment", "set-status", "assign", "link-change", "get-data", "set-data", "init"]
 }

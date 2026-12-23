@@ -128,7 +128,7 @@ def test_extensions_of_a_merging_module_add_up_over_the_layers(in_project):
 
 def test_section_of_a_module_replaces_the_one_of_the_lower_layer(in_project):
     other = in_project.fake("board.other")
-    write_extension(other, {"id": "board.other", "implements": "board", "description": "Other board"})
+    write_extension(other, {"id": "board.other", "implements": "board"})
     in_project.config({"board": {"path": str(other)}})
     in_project.local_config({"board": "paper"})
     assert set(config.extensions("board")) == {"board.paper"}

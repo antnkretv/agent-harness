@@ -1,13 +1,12 @@
-description: Resolves review findings and pushes the fix
 inputs:
-  parallel: {type: string, default: "0", description: Development subagents}
+  parallel: {type: string, default: "0"}
 reads:
   change:   required
   branch:   required
   issue:    optional
   findings: required
 gates:
-  findings-resolved: {run: gates/findings_resolved.py, format: sarif, description: Every finding of the verdict is fixed or rejected with a reason}
+  findings-resolved: {run: gates/findings_resolved.py, format: sarif}   # каждая находка вердикта исправлена или отклонена с причиной
 steps:
   - id: fix
     uses: agent

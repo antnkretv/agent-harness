@@ -1,11 +1,10 @@
 {
   "id": "tracker.gitlab-issues",
   "implements": "tracker",
-  "description": "GitLab Issues with notes, assignment and MR links",
   "settings": {
     "project": {"type": "string", "description": "Project as group/name"},
-    "url":     {"type": "string", "default": "https://gitlab.com", "description": "GitLab URL"},
-    "token":   {"type": "string", "secret": true, "env": "GITLAB_TOKEN", "description": "API token"}
+    "url":     {"type": "string", "default": "https://gitlab.com"},
+    "token":   {"type": "string", "secret": true, "env": "GITLAB_TOKEN"}
   },
   "actions": ["get-issue", "find", "create", "update", "find-or-create", "comment", "set-status", "assign", "link-change", "get-data", "set-data", "init"]
 }

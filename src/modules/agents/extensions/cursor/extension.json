@@ -1,11 +1,10 @@
 {
   "id": "agents.cursor",
   "implements": "agents",
-  "description": "Cursor for IDE and CI",
   "detect": {},
   "settings": {
-    "apiKey": {"type": "string", "secret": true, "env": "CURSOR_API_KEY", "description": "Agent key for headless mode in CI"},
-    "model":  {"type": "string", "description": "Headless mode model"}
+    "apiKey": {"type": "string", "secret": true, "env": "CURSOR_API_KEY", "description": "Agent key for headless runs"},
+    "model":  {"type": "string", "description": "Model of headless runs"}
   },
   "actions": ["parse-hook", "render-hook", "run", "transcript", "permissions", "capture-plan"],
   "tools": {
@@ -57,6 +56,6 @@
     {"path": "~/.cursor/hooks.json", "by": "sync"}
   ],
   "hooks": {
-    "no-machine-file": {"event": "file.read", "description": "Deny reading the machine file ~/.config/agent-harness/config.yaml"}
+    "no-machine-file": {"event": "file.read"}
   }
 }

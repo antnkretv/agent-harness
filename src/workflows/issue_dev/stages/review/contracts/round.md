@@ -2,15 +2,17 @@
 # Общая часть задания - src/engine/prompts/, общие поля отчета - step-report.schema.json.
 id: issue-dev.review/round
 report:
-  verdict:  {type: "enum[approve, changes, blocked]", description: "Итог круга - changes, если хоть один проверяющий просит правок"}
+  verdict:  {type: "enum[approve, changes, blocked]", description: Итог круга}
   verdicts: {type: "map[string, enum[approve, changes, blocked]]", description: Вердикт каждого проверяющего}
-  body:     {type: string, description: Текст отзыва для шаблона issue-dev.review/verdict}
-  findings: {type: "list[Finding]", description: Построчные находки с проверяющим в поле rule}
+  body:     {type: string, description: Текст отзыва}
+  findings: {type: "list[Finding]", description: Построчные находки}
 ---
 
 ## Цель
 
 Проверить голову PR каждым проверяющим и вынести вердикт по схеме.
+
+Итог - `changes`, если хоть один проверяющий просит правок. Текст отзыва идет в шаблон `issue-dev.review/verdict`, проверяющего находки называет ее поле `rule`.
 
 ## Входы
 

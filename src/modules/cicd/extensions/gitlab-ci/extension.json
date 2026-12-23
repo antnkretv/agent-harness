@@ -1,11 +1,10 @@
 {
   "id": "cicd.gitlab-ci",
   "implements": "cicd",
-  "description": "GitLab CI with the ah cicd check job and a trusted .gitlab/ci/ah-run.yml for triggers",
   "detect": {"files": [".gitlab-ci.yml"]},
   "settings": {
-    "image":    {"type": "string", "description": "Kit job image with uv and git"},
-    "schedule": {"type": "string", "default": "*/10 * * * *", "description": "Cron for schedule triggers"}
+    "image":    {"type": "string", "description": "Image of the kit jobs"},
+    "schedule": {"type": "string", "default": "*/10 * * * *", "description": "Cron of schedule triggers"}
   },
   "actions": ["init", "sync", "context", "annotate", "get-checks", "run-job", "dispatch", "logs"],
   "files": [
@@ -13,7 +12,7 @@
     {"path": ".gitlab/ci/ah-run.yml", "by": "sync", "when": "config.cicd.triggers"}
   ],
   "gates": {
-    "ci-shell": {"run": "cicd_gitlab_ci/gates/ci_shell.py", "format": "sarif", "presets": ["recommended"], "description": "CI script blocks do not interpolate untrusted input"},
-    "ci-names": {"run": "cicd_gitlab_ci/gates/ci_names.py", "format": "sarif", "description": "CI job names"}
+    "ci-shell": {"run": "cicd_gitlab_ci/gates/ci_shell.py", "format": "sarif", "presets": ["recommended"]},
+    "ci-names": {"run": "cicd_gitlab_ci/gates/ci_names.py", "format": "sarif"}
   }
 }

@@ -1,14 +1,13 @@
 # Кто исправит причину, этап не знает: событие fix.requested слушает тот, кого назвал конфиг.
-description: Writes the diagnosis to the issue and asks for a fix when one is needed
 inputs:
-  alert: {type: string, description: Alert key}
+  alert: {type: string}
 reads:
   issue:  required
   count:  required
   report: required
 events:
-  finished:      {version: 1, data: {alert: string, issue: string, fix: bool}, description: Diagnosis recorded}
-  fix.requested: {version: 1, data: {alert: string, issue: string, link: string}, description: The cause needs a code change}
+  finished:      {version: 1, data: {alert: string, issue: string, fix: bool}}
+  fix.requested: {version: 1, data: {alert: string, issue: string, link: string}}
 steps:
   - id: report           # комментарий на эпизод
     uses: tracker.comment

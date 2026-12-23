@@ -1,6 +1,5 @@
-description: Closes every requirement with evidence and runs the requested test kinds
 inputs:
-  tests: {type: string, default: "", description: Test kinds}
+  tests: {type: string, default: ""}
 reads:
   task:    required      # текст, по которому шла работа
   branch:  required
@@ -12,9 +11,9 @@ writes:
   task-edit: '${{ .steps.issue == null || .steps.issue.output.title + "\n\n" + .steps.issue.output.body == .data.task ? null : .steps.issue.output.editedByHuman ? "human" : "kit" }}'
   link:      '${{ .steps.relink != null ? .steps.relink.output.link : .data.link }}'
 gates:
-  definition-of-done: {run: gates/definition_of_done.py, format: sarif, description: Every requirement is closed with accepted evidence or deferred or dropped by a human}
-  tests-passed:       {run: gates/tests_passed.py, format: sarif, description: Test kinds with run from --tests passed}
-  scenarios-reported: {run: gates/scenarios_reported.py, format: sarif, description: Every agent test scenario has a result and failed ones have evidence}
+  definition-of-done: {run: gates/definition_of_done.py, format: sarif}   # у требования принятое свидетельство, или его отложил либо снял человек
+  tests-passed:       {run: gates/tests_passed.py, format: sarif}   # виды из --tests со способом run
+  scenarios-reported: {run: gates/scenarios_reported.py, format: sarif}   # у каждого сценария вида agent есть итог, у упавшего - свидетельство
 steps:
   - id: issue            # текстовую задачу во время запуска не правят
     if: ${{ .settings.tracker != null && .data.issue != null }}

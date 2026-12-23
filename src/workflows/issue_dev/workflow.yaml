@@ -2,60 +2,60 @@
 # Файл знает этапы, их порядок и общие данные. Что делает этап - в stages/<этап>/stage.yaml.
 name: issue-dev
 version: 1
-description: Drives a tracker issue or a text task to a merge-ready PR
+description: Takes a task to a merge-ready PR
 
 inputs:   # передает тот, кто запускает: человек, агент или строка triggers; умолчание проекта - workflows.issue-dev.inputs
-  issue:    {type: string, default: "", expects: {"": {text: ".+"}}, description: Tracker issue key}   # пусто - задача текстом из входа text
-  text:     {type: string, default: "", description: Task text of a run without an issue key}
-  base:     {type: string, default: "", layer: project, description: Base for the task branch and PR}   # пусто - настройка base
-  worktree: {type: boolean, default: false, description: Separate tree/ worktree in the task directory}
-  plan:     {type: string, default: agent, description: Who builds the plan (agent or a methodology name)}
-  parallel: {type: string, default: "0", pattern: "^([0-9]+|max)$", layer: project, description: "Development subagents (0, N or max)"}
+  issue:    {type: string, default: "", expects: {"": {text: ".+"}}, description: Key of the tracker issue}   # пусто - задача текстом из входа text
+  text:     {type: string, default: "", description: Task text}
+  base:     {type: string, default: "", layer: project, description: Base branch of the task}   # пусто - настройка base
+  worktree: {type: boolean, default: false, description: Separate working copy}
+  plan:     {type: string, default: agent, description: Author of the plan}
+  parallel: {type: string, default: "0", pattern: "^([0-9]+|max)$", layer: project, description: Limit of development subagents}
   skill:    {type: string, default: "", layer: project, description: Project skill from the registry}
-  push:     {type: boolean, default: false, description: Push the task branch before acceptance to test it on another machine}
-  replies:  {type: string, default: max, pattern: "^([1-9][0-9]*|max)$", layer: project, description: "Limit of human replies in one acceptance, the accepting reply included"}
-  review:   {type: string, default: local, enum: [ci, local], needs: {ci: cicd}, layer: project, description: Where the review round runs}
-  rounds:   {type: string, default: "5", pattern: "^([1-9][0-9]*|max)$", layer: project, description: Limit of review rounds (N or max)}
-  tests:    {type: string, default: "", layer: project, description: Comma-separated test kinds from the tests setting}
-  checks:   {type: string, default: local, enum: [local, ci, none], needs: {ci: cicd}, layer: project, description: "Where final gates run (local, CI job with ah cicd check, or none)"}
+  push:     {type: boolean, default: false, description: Push of the branch before acceptance}
+  replies:  {type: string, default: max, pattern: "^([1-9][0-9]*|max)$", layer: project, description: Limit of human replies in one acceptance}
+  review:   {type: string, default: local, enum: [ci, local], needs: {ci: cicd}, layer: project, description: Place of the review round}
+  rounds:   {type: string, default: "5", pattern: "^([1-9][0-9]*|max)$", layer: project, description: Limit of review rounds}
+  tests:    {type: string, default: "", layer: project, description: Test kinds to run}
+  checks:   {type: string, default: local, enum: [local, ci, none], needs: {ci: cicd}, layer: project, description: Place of the final gates}
   merge:    {type: string, default: human, enum: [human, agent], layer: project, description: Who merges the PR}
-  link:     {type: string, default: Closes, enum: [Closes, Refs], description: PR link to the issue}   # Refs - задача остается открытой
+  link:     {type: string, default: Closes, enum: [Closes, Refs], description: Link between the PR and the issue}   # Refs - задача остается открытой
 
 outputs:
   change: ${{ .data.change }}
 
 settings:
   findings:    {type: "enum[same-pr, separate-pr, report, ignore]", default: same-pr, layer: project, description: Policy for findings outside the task}
-  mergeMethod: {type: "enum[squash, merge]", default: squash, description: Task PR merge method}
-  tests:       {type: map, default: {}, layer: project, description: "Test kinds by name; they run only with --tests"}
+  mergeMethod: {type: "enum[squash, merge]", default: squash}
+  tests:       {type: map, default: {}, layer: project, description: Test kinds by name}
 
 data:     # общие данные этапов в хранилище проекта: кто их пишет и читает, говорят writes и reads этапов
-  task:          {type: string, kind: task, input: text, description: Task text}   # текст поручения, при ключе - задача трекера
-  issue:         {type: string, input: issue, description: Tracker issue key}
-  branch:        {type: string, kind: branch, description: Task branch}
-  base:          {type: string, description: Base of the task branch and of the PR}
-  plan:          {type: string, file: true, description: Text of the plan or a path to it}
-  feedback:      {type: string, description: Findings of the human in the last acceptance}   # разобраны или человек согласен - значения нет
-  message:       {type: ChangeText, description: Title of the PR and slots of its body}
-  squash:        {type: map, description: Fields of the commit the accepted change folds into}
-  since:         {type: string, description: Head before the human findings were fixed}
-  change:        {type: int, description: PR number}
-  findings:      {type: "list[Finding]", description: "Findings of the last review round, advice when it approved"}
-  approved-head: {type: string, description: Head the last review round approved}
-  head:          {type: string, description: Head that is ready to merge}
-  link:          {type: string, input: link, description: PR link to the issue}   # Refs - задача остается открытой
-  task-edit:     {type: "enum[human, kit]", description: Who edited the issue during the run}
+  task:          {type: string, kind: task, input: text}   # текст поручения, при ключе - задача трекера
+  issue:         {type: string, input: issue}
+  branch:        {type: string, kind: branch}
+  base:          {type: string}
+  plan:          {type: string, file: true}
+  feedback:      {type: string}   # разобраны или человек согласен - значения нет
+  message:       {type: ChangeText}
+  squash:        {type: map}   # поля одного коммита принятого изменения
+  since:         {type: string}   # голова до правок по замечаниям человека
+  change:        {type: int}
+  findings:      {type: "list[Finding]"}   # последний круг ревью; он одобрил - это советы
+  approved-head: {type: string}   # голова, которую одобрил последний круг ревью
+  head:          {type: string}   # голова, готовая к мержу
+  link:          {type: string, input: link}   # Refs - задача остается открытой
+  task-edit:     {type: "enum[human, kit]"}   # кто исправил задачу во время запуска
 
 gates:    # общие для нескольких этапов; гейт одного этапа лежит у этапа
-  requirements-traced:   {run: gates/requirements_traced.py, format: sarif, description: "Every requirement the human has not dropped or deferred carries a verbatim quote from the task or from a human reply, and a repeated report keeps the numbers"}
-  requirements-covered:  {run: gates/requirements_covered.py, format: sarif, description: Every task line is covered by a requirement quote or the context list}
-  requirements-reported: {run: gates/requirements_reported.py, format: sarif, description: Every requirement in the step scope has a status and evidence}
-  feedback-resolved:     {run: gates/feedback_resolved.py, format: sarif, description: Every finding of the human reply has a kind and a resolution}
-  conflicts-traced:      {run: gates/conflicts_traced.py, format: sarif, description: Quotes in conflicts exist verbatim in base branch files and rule masks cover the affected files}
+  requirements-traced:   {run: gates/requirements_traced.py, format: sarif}   # у каждого неснятого и неотложенного требования цитата дословно из задачи или ответа человека
+  requirements-covered:  {run: gates/requirements_covered.py, format: sarif}   # каждая строка задачи - в цитате требования или в context
+  requirements-reported: {run: gates/requirements_reported.py, format: sarif}   # у каждого требования в области шага есть статус и свидетельство
+  feedback-resolved:     {run: gates/feedback_resolved.py, format: sarif}   # у каждого замечания человека есть вид и разбор
+  conflicts-traced:      {run: gates/conflicts_traced.py, format: sarif}   # цитаты дословно из базовой ветки, маски правил покрывают затронутые файлы
 
 hooks:
-  edit-outside-task: {event: tool.before, description: Deny edits outside the task worktree}
-  edit-before-code:  {event: tool.before, description: Deny edits until the run reaches the steps that change code}   # на шаге с процедурой молчит
+  edit-outside-task: {event: tool.before}
+  edit-before-code:  {event: tool.before}   # на шаге с процедурой молчит
 
 stages:
   - id: start            # задача и ветка

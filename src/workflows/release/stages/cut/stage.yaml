@@ -1,7 +1,6 @@
 # Имена веток и заголовки дает git.render-ref по настройкам модуля git.
-description: Computes the version, cuts the branch and opens the release PR
 inputs:
-  kind: {type: string, default: release, enum: [release, hotfix], description: Release or hotfix}
+  kind: {type: string, default: release, enum: [release, hotfix]}
 reads:
   version: optional      # версия из флага, нет - подсчет
 writes:

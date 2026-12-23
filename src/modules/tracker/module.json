@@ -1,6 +1,5 @@
 {
   "id": "tracker",
-  "description": "Read, comment, transition and link tracker issues to PRs",
   "required": false,
   "extensions": {"min": 0, "max": 1},
   "ask": "Tracker extension",
@@ -11,22 +10,22 @@
     "title": {
       "type": "string",
       "default": "${Summary}",
-      "description": "Title template for issues the kit creates"
+      "description": "Title template of issues the kit creates"
     }
   },
 
   "actions": {
-    "get-issue":      {"in": "IssueRef", "out": "Issue", "by": "extension", "artifact": "task", "description": "Read an issue and its comments"},
-    "find":           {"in": "FindIn", "out": "FindOut", "by": "extension", "description": "Find issues by label or text"},
-    "create":         {"in": "CreateIn", "out": "IssueRef", "by": "extension", "artifact": "task", "description": "Create an issue"},
-    "update":         {"in": "UpdateIn", "out": "Empty", "by": "extension", "description": "Update the title, body and labels"},
-    "find-or-create": {"in": "FindOrCreateIn", "out": "FindOrCreateOut", "by": "extension", "artifact": "task", "description": "Find or create the single issue for a key"},
-    "comment":        {"in": "CommentIn", "out": "CommentOut", "by": "extension", "description": "Post a comment updated by marker with the agent signature"},
-    "set-status":     {"in": "SetStatusIn", "out": "Empty", "by": "extension", "description": "Set the status to in progress, closed or reopened"},
-    "assign":         {"in": "AssignIn", "out": "Empty", "by": "extension", "description": "Assign the issue, including to self"},
-    "link-change":    {"in": "LinkChangeIn", "out": "Empty", "by": "extension", "description": "Link the issue to a PR"},
-    "get-data":       {"in": "IssueRef", "out": "IssueData", "by": "extension", "description": "Read kit data stored in the issue"},
-    "set-data":       {"in": "SetDataIn", "out": "Empty", "by": "extension", "description": "Write kit data to the issue"},
-    "init":           {"in": "InitIn", "out": "InitOut", "by": "extension", "description": "Ask ah init questions for the tracker project and verify the token"}
+    "get-issue":      {"in": "IssueRef", "out": "Issue", "by": "extension", "artifact": "task"},
+    "find":           {"in": "FindIn", "out": "FindOut", "by": "extension"},
+    "create":         {"in": "CreateIn", "out": "IssueRef", "by": "extension", "artifact": "task"},
+    "update":         {"in": "UpdateIn", "out": "Empty", "by": "extension"},
+    "find-or-create": {"in": "FindOrCreateIn", "out": "FindOrCreateOut", "by": "extension", "artifact": "task"},
+    "comment":        {"in": "CommentIn", "out": "CommentOut", "by": "extension"},
+    "set-status":     {"in": "SetStatusIn", "out": "Empty", "by": "extension"},
+    "assign":         {"in": "AssignIn", "out": "Empty", "by": "extension"},
+    "link-change":    {"in": "LinkChangeIn", "out": "Empty", "by": "extension"},
+    "get-data":       {"in": "IssueRef", "out": "IssueData", "by": "extension"},
+    "set-data":       {"in": "SetDataIn", "out": "Empty", "by": "extension"},
+    "init":           {"in": "InitIn", "out": "InitOut", "by": "extension"}
   }
 }

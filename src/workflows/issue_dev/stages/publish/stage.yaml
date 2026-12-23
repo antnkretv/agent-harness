@@ -1,7 +1,6 @@
-description: Folds the accepted change into one commit and opens a draft PR
 inputs:
-  accepted: {type: boolean, default: false, description: A human accepted the change}
-  push:     {type: boolean, default: false, description: The branch is already on the hosting}
+  accepted: {type: boolean, default: false}
+  push:     {type: boolean, default: false}
 reads:
   branch:  required
   base:    required

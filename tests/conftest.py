@@ -68,7 +68,6 @@ HOOK_EVENTS = ["session.start", "prompt.submit", "tool.before", "tool.after", "s
 AGENTS_FAKE: dict[str, Any] = {
     "id": "agents.fake",
     "implements": "agents",
-    "description": "Fake agent for core tests",
     "run": "ext.py",
     "actions": ["parse-hook", "render-hook", "run", "transcript", "permissions", "capture-plan"],
     "capabilities": {
@@ -90,12 +89,11 @@ AGENTS_FAKE: dict[str, Any] = {
 GIT_FAKE: dict[str, Any] = {
     "id": "git.fake",
     "implements": "git",
-    "description": "Fake git hosting for core tests",
     "run": "ext.py",
     "actions": ["get-change", "open-change", "file-url"],
     "settings": {
-        "token": {"type": "string", "secret": True, "env": "AH_FAKE_TOKEN", "description": "Hosting token"},
-        "host": {"type": "string", "default": "git.example.com", "description": "Hosting host"},
+        "token": {"type": "string", "secret": True, "env": "AH_FAKE_TOKEN"},
+        "host": {"type": "string", "default": "git.example.com"},
     },
 }
 

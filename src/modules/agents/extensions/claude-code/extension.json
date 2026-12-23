@@ -1,11 +1,10 @@
 {
   "id": "agents.claude-code",
   "implements": "agents",
-  "description": "Claude Code for IDE, terminal and CI",
   "detect": {},
   "settings": {
-    "apiKey": {"type": "string", "secret": true, "env": "ANTHROPIC_API_KEY", "description": "Agent key for headless mode in CI"},
-    "model":  {"type": "string", "description": "Headless mode model"}
+    "apiKey": {"type": "string", "secret": true, "env": "ANTHROPIC_API_KEY", "description": "Agent key for headless runs"},
+    "model":  {"type": "string", "description": "Model of headless runs"}
   },
   "actions": ["parse-hook", "render-hook", "run", "transcript", "permissions", "capture-plan"],
   "tools": {
@@ -58,6 +57,6 @@
     {"path": "~/.claude/settings.json", "by": "sync"}
   ],
   "hooks": {
-    "no-machine-file": {"event": "tool.before", "description": "Deny reading the machine file ~/.config/agent-harness/config.yaml"}
+    "no-machine-file": {"event": "tool.before"}
   }
 }

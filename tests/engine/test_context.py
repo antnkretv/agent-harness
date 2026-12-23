@@ -140,7 +140,7 @@ def built_in(project):
 def own_stage(project, name, stage):
     """Writes a stage of the project next to the stages of a workflow."""
     project.write(f".ah/workflows/{name}/stages/{stage}/stage.yaml",
-                  json.dumps({"description": "Own stage", "steps": echo("own")}))
+                  json.dumps({"steps": echo("own")}))
 
 
 def test_eject_copies_kit_workflow_and_doctor_reports_difference(project):
@@ -208,7 +208,7 @@ def test_directory_with_underscores_stands_for_a_name_with_hyphens(project, work
     project.write(f"{base}/workflow.yaml", json.dumps({"name": "t-own", "version": 1, "stages": [{"id": "first-one"}]}))
     project.write(f"{base}/words.py", "WORD = 'shared'\n")
     project.write(f"{base}/doctor/own.py", FOUND.format(root="..", where="workflow"))
-    project.write(f"{base}/stages/{stage}/stage.yaml", json.dumps({"description": "First", "steps": echo("a")}))
+    project.write(f"{base}/stages/{stage}/stage.yaml", json.dumps({"steps": echo("a")}))
     project.write(f"{base}/stages/{stage}/doctor/own.py", FOUND.format(root="....", where="stage"))
     assert project.ah("workflow", "show", "t-own").lines()[0] == "- first-one"
     assert not project.ah("doctor").findings() & {"core/config", "engine/config"}

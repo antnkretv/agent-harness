@@ -2,14 +2,16 @@
 # Общая часть задания - src/engine/prompts/, общие поля отчета - step-report.schema.json.
 id: diagnose.diagnose/diagnose
 report:
-  diagnosis: {type: string, description: "Диагноз - что сломалось и почему, по данным, а не по догадке"}
-  evidence:  {type: list, items: {server: string, query: string, result: string}, description: "Запросы к телеметрии, на которые опирается диагноз"}
+  diagnosis: {type: string, description: Что сломалось и почему}
+  evidence:  {type: list, items: {server: string, query: string, result: string}, description: Запросы к телеметрии}
   fix:       {type: bool, description: Нужна правка кода}
 ---
 
 ## Цель
 
 Поставить диагноз сработавшему алерту по метрикам, журналам и трассам вокруг него.
+
+Диагноз идет по данным, а не по догадке: в `evidence` - запросы, на которые он опирается.
 
 ## Входы
 

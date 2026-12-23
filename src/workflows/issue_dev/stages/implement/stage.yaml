@@ -1,9 +1,8 @@
-description: Writes the code, simplifies it once and answers human findings on the change
 inputs:
-  planner:  {type: string, default: agent, description: "agent or a methodology name, whoever builds the plan"}
-  parallel: {type: string, default: "0", description: Development subagents}
-  skill:    {type: string, default: "", description: Project skill}
-  push:     {type: boolean, default: false, description: Push the branch at the end of the visit}
+  planner:  {type: string, default: agent}
+  parallel: {type: string, default: "0"}
+  skill:    {type: string, default: ""}
+  push:     {type: boolean, default: false}
 reads:
   task:     required
   branch:   required

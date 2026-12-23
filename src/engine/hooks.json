@@ -1,12 +1,12 @@
 {
-  "run-inputs":      {"event": "prompt.submit", "description": "Parse the flags of a message that starts with a run skill <skillPrefix>ah-<workflow>, from a human or not; the next ah workflow run of that workflow in the worktree takes them; works before the run"},
-  "human-command":   {"event": "prompt.submit", "description": "Execute a human command sent by a human as a separate message"},
-  "human-reply":     {"event": "prompt.submit", "description": "Record a human message as engine/human.reply while a step waits for it"},
-  "session-bind":    {"event": "tool.after", "description": "Bind the session to the run that waits for one; emits engine/session.bound"},
-  "session-resume":  {"event": "session.start", "description": "Give the bound session the step task or the blocked reason as context"},
-  "stop-continue":   {"event": "stop", "description": "Continue the session with the step task while the run awaits its report; silent on a step with a procedure, whose process asks a human itself"},
-  "blocked-release": {"event": "stop", "description": "Release the session of a blocked run with a message to hand over to a human"},
-  "same-denial":     {"event": "tool.before", "description": "Block the run after engine.limits.sameDenial identical tool.before denials in a row"},
-  "subagent-record": {"event": "subagent.start", "description": "Record subagent start as engine/agent.subagent.started with the step attempt"},
-  "subagent-finish": {"event": "subagent.stop", "description": "Record subagent end as engine/agent.subagent.finished"}
+  "run-inputs":      {"event": "prompt.submit"},
+  "human-command":   {"event": "prompt.submit"},
+  "human-reply":     {"event": "prompt.submit"},
+  "session-bind":    {"event": "tool.after"},
+  "session-resume":  {"event": "session.start"},
+  "stop-continue":   {"event": "stop"},
+  "blocked-release": {"event": "stop"},
+  "same-denial":     {"event": "tool.before"},
+  "subagent-record": {"event": "subagent.start"},
+  "subagent-finish": {"event": "subagent.stop"}
 }

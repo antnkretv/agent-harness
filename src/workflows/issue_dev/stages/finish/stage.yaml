@@ -1,6 +1,5 @@
-description: Waits for the merge or merges, closes the issue and cleans up
 inputs:
-  merge: {type: string, default: human, enum: [human, agent], description: Who merges the PR}
+  merge: {type: string, default: human, enum: [human, agent]}
 reads:
   change:        required
   branch:        required

@@ -2,14 +2,16 @@
 # Общая часть задания - src/engine/prompts/, общие поля отчета - step-report.schema.json.
 id: issue-dev.accept/brief
 report:
-  summary:  {type: string, description: Что принимает человек и что уже сделано, коротко}
-  criteria: {type: list, items: {requirement: int, check: string}, description: Что проверить по каждому открытому требованию}
-  run:      {type: string, description: "Как запустить проект и где взять ветку; пусто, если запускать нечего"}
+  summary:  {type: string, description: Что сделано и что принимает человек}
+  criteria: {type: list, items: {requirement: int, check: string}, description: Проверка по каждому открытому требованию}
+  run:      {type: string, description: Запуск проекта и ветка}
 ---
 
 ## Цель
 
 Дать человеку все для приемки предмета `subject`: что сделано, что проверить по каждому требованию и как запустить.
+
+Текст короткий. В `run` - как запустить проект и где взять ветку, пусто, если запускать нечего.
 
 ## Входы
 

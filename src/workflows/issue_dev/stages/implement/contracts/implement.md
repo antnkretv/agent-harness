@@ -3,7 +3,7 @@
 id: issue-dev.implement/implement
 report:
   common: [requirements, conflicts, commit]   # статус и свидетельство каждого требования, новые расхождения правил, поля коммита
-  commands: {type: "list[string]", description: "Выполненные команды проверки, их сверяет agents/evidence-commands, если гейт включен"}
+  commands: {type: "list[string]", description: Выполненные команды проверки}
 ---
 
 ## Цель

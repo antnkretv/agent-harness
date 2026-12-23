@@ -18,7 +18,6 @@ def test_gate_requiring_hook_events_the_agent_lacks_is_capabilities_finding(proj
     project.write(".ah/workflows/t-reads/workflow.yaml", json.dumps(
         {"name": "t-reads", "version": 1, "stages": [{"id": "main"}]}))
     project.write(".ah/workflows/t-reads/stages/main/stage.yaml", json.dumps({
-        "description": "Agent step with a gate",
         "gates": {"reads": {"run": "true", "format": "exit-code", **gate}},
         "steps": [{"id": "work", "uses": "agent", "report": "t-reads.main/work", "acceptance": ["t-reads.main/reads"],
                    "with": {"role": "developer", "prompt": "t-reads.main/work"}}],

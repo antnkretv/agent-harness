@@ -29,7 +29,7 @@ CHOICE = "from .database import FORMAT, DatabaseStorage as open_storage"
 def syncing(request, project, cached):
     """Project whose release keeps the state of the machine by an adapter; hub writes a file outside of .ah/."""
     module = json.loads((cached / "modules/hub/module.json").read_text(encoding="utf-8"))
-    module["actions"]["sync"] = {"in": "SyncIn", "out": "SyncOut", "by": "module", "description": "Lay out a file"}
+    module["actions"]["sync"] = {"in": "SyncIn", "out": "SyncOut", "by": "module"}
     write_files(cached, {"modules/hub/module.json": module, "modules/hub/actions/sync.py": SYNC})
     if request.param == "file":
         chosen = cached / "core" / "storage"

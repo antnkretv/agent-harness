@@ -238,6 +238,7 @@
 ## Phase 22: US4, US7 - проверки отдельно, краткие описания (P1)
 
 - [X] T126 (S) [US4] Общий код проверок doctor и их запуск - `src/core/checks/{shared,run}.py`, в `src/core/install/` их нет [FR-012] [NFR-005]
+- [X] T127 (S) [US7] `description` только там, где его читают, до 8 слов; условия - в документах и комментариях - `src/**/*.{json,yaml}`, контракты шагов, фикстуры [NFR-005]
 
 ## Dependencies & Execution Order
 

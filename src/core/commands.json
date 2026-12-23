@@ -24,17 +24,17 @@
 
     "install": {
       "usage": "ah install",
-      "description": "Cache the lock.json release, verify its checksum and install tools pinned by extensions",
+      "description": "Install the pinned release and its tools",
       "runner": "launcher",
       "exit": [0, 2, 3]
     },
 
     "init": {
       "usage": "ah init [--answer <question>=<answer>]...",
-      "description": "Set up the project: mode, config, lock.json, .ah/.gitignore, module init and doctor checks",
+      "description": "Set up the project",
       "runner": "latest",
       "args": {
-        "--answer": {"repeat": true, "description": "Answer a question without a terminal"}
+        "--answer": {"repeat": true}
       },
       "questions": {
         "mode":     {"text": "Install mode", "options": ["local", "project"], "default": "local"},
@@ -53,51 +53,48 @@
 
     "sync": {
       "usage": "ah sync [--remove]",
-      "description": "Run sync of enabled modules for files and entries outside .ah/",
+      "description": "Write files of modules outside .ah/",
       "runner": "lock",
-      "args": {
-        "--remove": {"description": "Remove everything sync wrote"}
-      },
       "exit": [0, 1, 2, 3]
     },
 
     "doctor": {
       "usage": "ah doctor",
-      "description": "Run core, module and extension doctor checks",
+      "description": "Check the project setup",
       "runner": "lock",
       "exit": [0, 1, 2, 3]
     },
 
     "gate": {
       "usage": "ah gate [<id>]",
-      "description": "Run enabled gates, or one gate",
+      "description": "Run gates",
       "runner": "lock",
       "exit": [0, 1, 2, 3]
     },
 
     "call": {
       "usage": "ah call <module>.<action> [--file <input.json>]",
-      "description": "Execute an action from the calling extension's requires",
+      "description": "Run an action of another module",
       "runner": "lock",
       "exit": [0, 1, 2, 3]
     },
 
     "show": {
       "usage": "ah show <kind> [<id>]",
-      "description": "Print the effective text and the source of each part",
+      "description": "Print an effective text or the config",
       "runner": "lock",
       "args": {
-        "kind": {"positional": true, "values": ["prompt", "template", "config"], "description": "Kind"}
+        "kind": {"positional": true, "values": ["prompt", "template", "config"]}
       },
       "exit": [0, 2]
     },
 
     "eject": {
       "usage": "ah eject <kind> <id>",
-      "description": "Copy a kit prompt or template into .ah/",
+      "description": "Copy a kit text into the project",
       "runner": "lock",
       "args": {
-        "kind": {"positional": true, "values": ["prompt", "template"], "description": "Kind"}
+        "kind": {"positional": true, "values": ["prompt", "template"]}
       },
       "exit": [0, 2]
     },
@@ -106,9 +103,6 @@
       "usage": "ah config set <key> [<value>] [--machine]",
       "description": "Write a setting",
       "runner": "lock",
-      "args": {
-        "--machine": {"description": "Write a non-secret setting to the machine file ~/.config/agent-harness/config.yaml"}
-      },
       "exit": [0, 2]
     }
   }

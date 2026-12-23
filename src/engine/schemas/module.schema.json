@@ -8,7 +8,6 @@
   "$defs": {
     "hooks": {
       "type": "object",
-      "description": "Agent hook rules, active only within a run. Code: hooks/<name>.py with function rule, see spec/CONVENTIONS.md.",
       "propertyNames": {
         "$ref": "#/$defs/name"
       },
@@ -21,9 +20,6 @@
         "properties": {
           "event": {
             "$ref": "#/$defs/hookEvent"
-          },
-          "description": {
-            "type": "string"
           }
         }
       }
@@ -45,7 +41,7 @@
       "properties": {
         "artifact": {
           "enum": ["task", "change", "commit", "merge", "review"],
-          "description": "What the output of the action is for the journal of a run; ah workflow log export lists it in run.json."
+          "description": "What the output is for the journal"
         }
       }
     },
@@ -57,7 +53,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Hook events the gate uses to verify the step; an agent without them uses fallback."
+          "description": "Hook events the gate reads"
         },
         "fallback": {
           "type": "array",
@@ -68,7 +64,7 @@
             ]
           },
           "uniqueItems": true,
-          "description": "Sources tried in order when the agent lacks requires events; with none available the gate is skipped with engine/gate.skipped."
+          "description": "Sources that replace the hook events"
         }
       }
     }

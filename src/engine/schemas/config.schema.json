@@ -2,7 +2,7 @@
   "properties": {
     "roles": {
       "type": "object",
-      "description": "Execution mode per agent role.",
+      "description": "Execution mode of agent roles",
       "x-layer": "any",
       "default": {
         "developer": {
@@ -31,14 +31,14 @@
               "subagent",
               "headless"
             ],
-            "description": "Who runs the task; headless is only for runs without a human."
+            "description": "Who does the task"
           }
         }
       }
     },
     "workflows": {
       "type": "object",
-      "description": "Workflow settings: input defaults, parameters of places and steps, custom places and steps.",
+      "description": "Settings of workflows",
       "propertyNames": {
         "pattern": "^[a-z][a-z0-9-]*$"
       },
@@ -48,44 +48,43 @@
     },
     "engine": {
       "type": "object",
-      "description": "Workflow engine settings.",
       "x-layer": "stricter",
       "additionalProperties": false,
       "properties": {
         "limits": {
           "type": "object",
-          "description": "Engine limits: exceeding a loop protection limit blocks the run; lockWait bounds the wait for the task lock.",
+          "description": "Limits of loops and waits",
           "additionalProperties": false,
           "properties": {
             "maxIterations": {
               "type": "integer",
               "minimum": 1,
               "default": 3,
-              "description": "Visits to a place or a step that has no maxIterations of its own."
+              "description": "Visits to a place or a step"
             },
             "sameFinding": {
               "type": "integer",
               "minimum": 1,
               "default": 2,
-              "description": "Consecutive repeats of the same finding with unchanged diff and report."
+              "description": "Repeats of one finding in a row"
             },
             "stopContinues": {
               "type": "integer",
               "minimum": 1,
               "default": 3,
-              "description": "Consecutive continue decisions of the stop hook without progress."
+              "description": "Continues of the stop hook in a row"
             },
             "sameDenial": {
               "type": "integer",
               "minimum": 1,
               "default": 3,
-              "description": "Consecutive repeats of the same tool.before hook denial."
+              "description": "Repeats of one hook denial in a row"
             },
             "lockWait": {
               "type": "integer",
               "minimum": 0,
               "default": 60,
-              "description": "Seconds a taskLock command waits for the task lock before refusing with 3."
+              "description": "Wait for the task lock in seconds"
             }
           }
         }
@@ -99,7 +98,7 @@
       "properties": {
         "inputs": {
           "type": "object",
-          "description": "Input defaults; an input with layer project in workflow.yaml may be set only in the project.",
+          "description": "Defaults of the workflow inputs",
           "additionalProperties": {
             "type": [
               "string",
@@ -111,18 +110,17 @@
         },
         "settings": {
           "type": "object",
-          "description": "Values for the settings declared in the workflow.yaml settings section.",
           "additionalProperties": true
         },
         "data": {
           "$ref": "urn:agent-harness:schema:workflow#/$defs/data",
           "x-layer": "project",
-          "description": "Data that custom stages of the project share, added to the data section of workflow.yaml."
+          "description": "Data of the custom stages"
         },
         "stages": {
           "type": "object",
           "x-layer": "project",
-          "description": "Parameters by place id.",
+          "description": "Settings of places",
           "propertyNames": {
             "pattern": "^[a-z][a-z0-9-]*$"
           },
@@ -133,7 +131,7 @@
         "before": {
           "type": "object",
           "x-layer": "project",
-          "description": "Custom places before the named place: every transition to it enters through them.",
+          "description": "Custom places before the named one",
           "propertyNames": {
             "pattern": "^[a-z][a-z0-9-]*$"
           },
@@ -148,7 +146,7 @@
         "after": {
           "type": "object",
           "x-layer": "project",
-          "description": "Custom places after the named place: its success goes through them to its next, its failure and its skip go past them.",
+          "description": "Custom places after the named one",
           "propertyNames": {
             "pattern": "^[a-z][a-z0-9-]*$"
           },
@@ -168,19 +166,18 @@
       "properties": {
         "enabled": {
           "type": "boolean",
-          "default": true,
-          "description": "Turns the step on or off."
+          "default": true
         },
         "reviewers": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "Reviewer prompts, as in the step."
+          "description": "Prompts of the reviewers"
         },
         "with": {
           "type": "object",
-          "description": "Action parameters applied over with from the workflow."
+          "description": "Action parameters"
         },
         "maxIterations": {
           "oneOf": [
@@ -208,12 +205,11 @@
       "properties": {
         "enabled": {
           "type": "boolean",
-          "default": true,
-          "description": "false turns the place off by default, like --skip; only for an optional place."
+          "default": true
         },
         "with": {
           "type": "object",
-          "description": "Stage inputs applied over with from the workflow."
+          "description": "Inputs of the stage"
         },
         "maxIterations": {
           "oneOf": [
@@ -228,7 +224,7 @@
         },
         "steps": {
           "type": "object",
-          "description": "Step parameters by step id.",
+          "description": "Settings of steps",
           "propertyNames": {
             "pattern": "^[a-z][a-z0-9-]*$"
           },
@@ -239,7 +235,7 @@
         "before": {
           "type": "object",
           "x-layer": "project",
-          "description": "Custom steps before the named step: every transition to it enters through them.",
+          "description": "Custom steps before the named one",
           "propertyNames": {
             "pattern": "^[a-z][a-z0-9-]*$"
           },
@@ -254,7 +250,7 @@
         "after": {
           "type": "object",
           "x-layer": "project",
-          "description": "Custom steps after the named step: its success goes through them to its next, its failure and its skip go past them.",
+          "description": "Custom steps after the named one",
           "propertyNames": {
             "pattern": "^[a-z][a-z0-9-]*$"
           },

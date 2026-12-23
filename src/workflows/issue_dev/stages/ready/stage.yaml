@@ -1,6 +1,5 @@
-description: Runs all enabled gates on the full PR diff and marks the PR ready
 inputs:
-  checks: {type: string, default: local, enum: [local, ci, none], description: Where final gates run}
+  checks: {type: string, default: local, enum: [local, ci, none]}
 reads:
   change:   required
   branch:   required
@@ -9,8 +8,8 @@ reads:
 writes:
   head: ${{ .steps.push.output.head }}
 gates:
-  findings-in-pr:  {run: gates/findings_in_pr.py, format: sarif, description: Off-task findings follow the findings setting and the PR text has no deferral phrases}
-  accepted-advice: {run: gates/accepted_advice.py, format: sarif, description: Accepted review advice is resolved in the PR}
+  findings-in-pr:  {run: gates/findings_in_pr.py, format: sarif}   # находки вне задачи - по настройке findings, фраз отсрочки в PR нет
+  accepted-advice: {run: gates/accepted_advice.py, format: sarif}   # принятые советы ревью закрыты в PR
 steps:
   - id: ready            # итоговый шаг: checks - все включенные гейты
     uses: agent

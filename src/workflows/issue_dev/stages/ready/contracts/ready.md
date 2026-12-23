@@ -5,7 +5,7 @@ report:
   common: [commit]
   findings: {type: list, items: {id: string, resolution: "enum[fixed, rejected]", reason: string, evidence: "list[Evidence]"}, description: Ответ на каждую находку гейта}
   threads:  {type: list, items: {thread: string, answer: string}, description: Ответ на каждый тред}
-  advice:   {type: list, items: {advice: string, files: "list[string]"}, description: Принятый совет и файлы, которыми он закрыт}
+  advice:   {type: list, items: {advice: string, files: "list[string]"}, description: Принятые советы и файлы с правкой}
 ---
 
 ## Цель

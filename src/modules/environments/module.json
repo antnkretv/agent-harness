@@ -1,6 +1,5 @@
 {
   "id": "environments",
-  "description": "Environment host access, deploys, protected CI/CD environments and a read-only MCP server",
   "required": false,
   "extensions": {"min": 0},
   "layer": "project",
@@ -9,16 +8,16 @@
   "requires": ["observability.query"],
 
   "settings": {
-    "host":       {"type": "string", "required": true, "description": "Environment host"},
-    "deploy":     {"type": "map", "schema": "Deploy", "description": "Deploy method: a CI job or a command"},
-    "protection": {"type": "string", "description": "Protected CI/CD environment for the deploy job"},
-    "url":        {"type": "string", "description": "Stand URL for test kinds with the env field"}
+    "host":       {"type": "string", "required": true},
+    "deploy":     {"type": "map", "schema": "Deploy", "description": "CI job or command that deploys"},
+    "protection": {"type": "string", "description": "Protected environment of the CI system"},
+    "url":        {"type": "string", "description": "Address of the stand"}
   },
 
   "actions": {
-    "describe": {"in": "EnvRef", "out": "Environment", "by": "module", "description": "Describe the environment for deploy, diagnose and test kinds"},
-    "exec":     {"in": "ExecIn", "out": "ExecOut", "by": "extension", "description": "Run an allowed read command on the host"},
-    "serve":    {"in": "EnvRef", "out": "Empty", "by": "module", "description": "Serve the read-only environment MCP server"},
-    "servers":  {"in": "Empty", "out": "map", "by": "module", "description": "Return the read-only MCP server of every environment under the name from capabilities.server"}
+    "describe": {"in": "EnvRef", "out": "Environment", "by": "module"},
+    "exec":     {"in": "ExecIn", "out": "ExecOut", "by": "extension"},
+    "serve":    {"in": "EnvRef", "out": "Empty", "by": "module"},
+    "servers":  {"in": "Empty", "out": "map", "by": "module"}
   }
 }

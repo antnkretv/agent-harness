@@ -1,7 +1,6 @@
 # План строит агент или методология. Процесс методологии этапу не виден: внутрь идут задача и замечания, наружу - отчет.
-description: Splits the task into requirements and builds a plan
 inputs:
-  planner: {type: string, default: agent, description: agent or a methodology name}
+  planner: {type: string, default: agent}
 reads:
   task:     required
   feedback: optional     # замечания человека к прошлому плану

@@ -2,13 +2,15 @@
 # Общая часть задания - src/engine/prompts/, общие поля отчета - step-report.schema.json.
 id: reply.answer/answer
 report:
-  answer:   {type: string, description: Текст ответа на языке из настройки language}
-  evidence: {type: "list[Evidence]", description: "Файлы, цитаты и команды, на которые опирается ответ"}
+  answer:   {type: string, description: Текст ответа}
+  evidence: {type: "list[Evidence]", description: Опора ответа}
 ---
 
 ## Цель
 
 Ответить на обращение в комментарии по коду, задаче и журналам, ничего не меняя.
+
+Ответ пишется на языке из настройки `language` и опирается на файлы, цитаты и команды в `evidence`.
 
 ## Входы
 

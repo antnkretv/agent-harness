@@ -2,13 +2,13 @@
 # Общая часть задания - src/engine/prompts/, общие поля отчета - step-report.schema.json.
 id: issue-dev.plan/procedure
 report:
-  requirements: {type: "list[Requirement]", description: "Требования с номером, дословной цитатой задачи или ответа человека и формулировкой"}
-  context:      {type: "list[string]", description: "Дословные строки задачи, которые не требование, а контекст"}
-  paths:        {type: "list[string]", description: "Затронутые пути - маски, по ним отбираются правила проекта для работы над кодом"}
-  tests:        {type: "list[string]", description: Совет по видам тестирования из настройки tests; набор задает флаг --tests}
+  requirements: {type: "list[Requirement]", description: Требования задачи}
+  context:      {type: "list[string]", description: Дословные строки контекста из задачи}
+  paths:        {type: "list[string]", description: Маски затронутых путей}
+  tests:        {type: "list[string]", description: Совет по видам тестирования}
   plan:         {type: string, description: План или путь к нему}
-  findings:     {type: list, items: {quote: string, kind: "enum[missed, defect, question, outside]", requirement: int, answer: string, evidence: "list[Evidence]"}, description: "Каждое замечание человека из feedback: дословная цитата, вид, номер требования; answer - ответ на вопрос; без feedback пусто"}
-  tasks:        {type: list, items: {title: string, quote: string}, description: Предложенные отдельные задачи из замечаний outside}
+  findings:     {type: list, items: {quote: string, kind: "enum[missed, defect, question, outside]", requirement: int, answer: string, evidence: "list[Evidence]"}, description: Разбор замечаний человека}
+  tasks:        {type: list, items: {title: string, quote: string}, description: Предложенные отдельные задачи}
 ---
 
 ## Цель
@@ -16,6 +16,8 @@ report:
 Построить план задачи процедурой, промпт которой приложен к заданию. Как она идет, что спрашивает и какие файлы пишет, решает она сама. Комплект принимает только отчет.
 
 Повторный заход: требования запуска уже есть. Отчет правит требование по его номеру, новое получает следующий свободный номер. Требование, которого в отчете нет, остается в списке. Отложенное или снятое человеком отчет не меняет: снять и отложить может только человек.
+
+У каждого требования - номер, дословная цитата задачи или ответа человека и формулировка. Строки задачи, которые не требование, идут в `context` дословно. По маскам `paths` отбираются правила проекта для работы над кодом. Совет в `tests` берет виды из настройки `tests`, набор задает флаг `--tests`. В `findings` у каждого замечания - дословная цитата, вид и номер требования, ответ на вопрос - в `answer`; без `feedback` список пуст. Задачи в `tasks` - из замечаний `outside`.
 
 ## Входы
 

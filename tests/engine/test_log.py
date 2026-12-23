@@ -184,7 +184,7 @@ def test_runs_of_the_task_in_ci_are_shown_and_exported(flow, tmp_path):
     shutil.copytree(flow.root / ".ah" / "state", tmp_path / "remote")
     assert flow.ah("workflow", "log", "prune").code == 0
     write_extension(flow.fake("cicd.fake"), {
-        "id": "cicd.fake", "implements": "cicd", "description": "Fake CI", "run": "ext.py", "actions": ["logs"]})
+        "id": "cicd.fake", "implements": "cicd", "run": "ext.py", "actions": ["logs"]})
     flow.reply("cicd.fake", "logs", {"status": "success", "data": {
         "states": [{"source": "ci:1", "path": str(tmp_path / "remote")}]}})
     flow.config({"cicd": {"path": str(flow.fake("cicd.fake"))}})
@@ -198,7 +198,7 @@ def test_runs_of_the_task_in_ci_are_shown_and_exported(flow, tmp_path):
 
 def test_runs_of_this_machine_are_shown_when_the_others_are_out_of_reach(flow):
     write_extension(flow.fake("cicd.fake"), {
-        "id": "cicd.fake", "implements": "cicd", "description": "Fake CI", "run": "ext.py", "actions": ["logs"]})
+        "id": "cicd.fake", "implements": "cicd", "run": "ext.py", "actions": ["logs"]})
     flow.reply("cicd.fake", "logs", {"status": "error", "cause": "no token"})
     flow.config({"cicd": {"path": str(flow.fake("cicd.fake"))}})
     flow.commit("ci")

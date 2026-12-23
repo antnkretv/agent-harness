@@ -62,7 +62,7 @@ def test_init_asks_for_the_extension_of_a_module(bare):
 @pytest.mark.parametrize("mode, entry", [("project", {"on": ["nightly"]}), ("local", {})])
 def test_init_gives_preset_gates_the_labels_of_chosen_modules(bare, mode, entry):
     bare.manifest("hub.fake", gates={"ok": {
-        "run": "true", "format": "exit-code", "presets": ["minimal"], "description": "Always passes"}})
+        "run": "true", "format": "exit-code", "presets": ["minimal"]}})
     fakes_by_name(bare)
     result = bare.ah("init", *answers(mode=mode, board="paper"))
     assert result.code in (0, 1), result.err
