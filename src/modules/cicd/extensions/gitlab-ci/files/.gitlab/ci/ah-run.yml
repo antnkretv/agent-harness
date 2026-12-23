@@ -4,12 +4,12 @@
 # Плейсхолдеры:
 #   {{image}}       - настройка image
 #   {{#rows}}...{{/rows}} - блок повторяется на каждую строку triggers, кроме diagnose
-#   {{row}}         - имя строки; по умолчанию - имя workflow agent-harness
+#   {{row}}         - имя строки; workflow, этап и пропуски задает сама строка
 #   {{source}}      - CI_PIPELINE_SOURCE события: label, mention, review -> trigger (вебхук, TRIGGER_PAYLOAD; review - вывод); schedule -> schedule;
-#                     manual -> web; release -> push тега
+#                     manual -> web; event -> api (вывод); release -> push тега
 #   {{protection}}  - поле protection окружения строки; у строк без окружения ключ environment не пишется
-#   {{unset}}       - у строки review "env -u <переменные токенов записи> ", у остальных пусто: переменные проекта GitLab видны
-#                     всем заданиям, поэтому процесс ah review получает из секретов git только commentToken (вывод)
+#   {{unset}}       - у строки этапа review "env -u <переменные токенов записи> ", у остальных пусто: переменные проекта GitLab видны
+#                     всем заданиям, поэтому процесс этого задания получает из секретов git только commentToken (вывод)
 .ah-run:
   image: {{image}}
   variables:

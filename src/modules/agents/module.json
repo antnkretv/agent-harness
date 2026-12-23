@@ -27,7 +27,7 @@
     "transcript":   {"in": "TranscriptIn", "out": "TranscriptOut", "by": "extension", "description": "Return session tool and subagent calls in a common form with model usage"},
     "permissions":  {"in": "PermissionsIn", "out": "PermissionsOut", "by": "extension", "description": "Translate role permissions into an agent file or CLI arguments"},
     "capture-plan": {"in": "CapturePlanIn", "out": "CapturePlanOut", "by": "extension", "description": "Capture the plan from the native planning mode"},
-    "sync":         {"in": "SyncIn", "out": "SyncOut", "by": "module", "description": "Lay out ah-* files, a run skill ah-<workflow> from a template for each kit and project workflow with skill: true, and hook entries in the user hooks file"}
+    "sync":         {"in": "SyncIn", "out": "SyncOut", "by": "module", "description": "Lay out ah-* files, a run skill ah-<workflow> from a template for each kit and project workflow, and hook entries in the user hooks file"}
   },
 
   "events": {

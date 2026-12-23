@@ -3,15 +3,15 @@
 # Плейсхолдеры:
 #   {{on}}          - события строк: label -> pull_request_target [labeled]; mention -> issue_comment [created], issues [opened];
 #                     review -> pull_request_review [submitted] (проверяет этап 0);
-#                     schedule -> schedule (cron строки или настройка schedule); manual -> workflow_dispatch; release -> release [published]
+#                     schedule -> schedule (cron строки или настройка schedule); manual, event -> workflow_dispatch; release -> release [published]
 #   {{#rows}}...{{/rows}} - блок повторяется на каждую строку triggers
-#   {{row}}         - имя строки; по умолчанию - имя workflow agent-harness
+#   {{row}}         - имя строки; workflow, этап и пропуски задает сама строка
 #   {{if}}          - условие события строки: github.event_name и метка или обращение
-#   {{permissions}} - права GITHUB_TOKEN строки: review - pull-requests write; develop, reply - contents, pull-requests, issues write;
-#                     diagnose - issues write; release - contents, pull-requests write; deploy - contents read
+#   {{permissions}} - права GITHUB_TOKEN строки: этап review - pull-requests write; issue-dev, reply - contents, pull-requests, issues write;
+#                     diagnose - issues write; release - contents, pull-requests write; этап deploy - contents read
 #   {{environment}} - поле protection окружения строки; у строк без окружения ключ не пишется
 #   {{secrets}}     - строки NAME: ${{ secrets.NAME }} по секретным настройкам включенных расширений;
-#                     у строки review из секретов git - только commentToken (AH_GIT_COMMENT_TOKEN), токена записи нет (вывод)
+#                     у строки этапа review из секретов git - только commentToken (AH_GIT_COMMENT_TOKEN), токена записи нет (вывод)
 #   {{sha:<действие>}}, {{runsOn}} - как в ah-check.yml
 name: ah-run
 on: {{on}}

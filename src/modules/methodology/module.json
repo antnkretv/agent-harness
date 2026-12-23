@@ -12,6 +12,6 @@
     "init":   {"in": "InitIn", "out": "InitOut", "by": "extension", "description": "Return questions, files and findings for ah init"}
   },
   "gates": {
-    "requirements-registry": {"run": "gates/requirements_registry.py", "format": "sarif", "description": "Requirements registry rows the step diff touches are named in the registry field of the step report"}
+    "requirements-registry": {"run": "gates/requirements_registry.py", "format": "sarif", "description": "Requirements registry rows match the diff: the gate reads the registry of the methodology and compares its rows with the changed files"}
   }
 }

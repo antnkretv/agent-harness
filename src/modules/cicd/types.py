@@ -7,7 +7,7 @@ from core.api.types import ActionResult, Empty, Finding, InitIn, InitOut, SyncIn
 if TYPE_CHECKING:
     from engine.api.types import LogsIn, LogsOut
 
-TriggerOn = Literal["label", "mention", "schedule", "manual", "release"]   # события строк cicd.triggers
+TriggerOn = Literal["label", "mention", "schedule", "manual", "release", "event"]   # события строк cicd.triggers
 
 
 # Запись настройки triggers: ключ - имя строки, вариант задает on. Поля on и with - ключевые слова Python,
@@ -15,13 +15,15 @@ TriggerOn = Literal["label", "mention", "schedule", "manual", "release"]   # с�
 
 class _TriggerBase(TypedDict):
     workflow: NotRequired[str]        # по умолчанию - ключ строки
+    stage: NotRequired[str]           # одно место этапа вместо всего workflow, тогда with - входы этапа
+    skip: NotRequired[list[str]]      # места или этапы, которые запуск пропускает
     environment: NotRequired[str]     # окружение из environments
 
 
 _LabelTrigger = TypedDict("_LabelTrigger", {
     "on": Literal["label"],
     "label": str,                     # метка PR
-    "with": NotRequired[dict[str, Any]],   # входные параметры workflow, в том числе skill и parallel
+    "with": NotRequired[dict[str, Any]],   # входы workflow или этапа
 })
 _ScheduleTrigger = TypedDict("_ScheduleTrigger", {
     "on": Literal["schedule"],
@@ -31,6 +33,11 @@ _ScheduleTrigger = TypedDict("_ScheduleTrigger", {
 _PlainTrigger = TypedDict("_PlainTrigger", {
     "on": Literal["mention", "manual", "release"],
     "with": NotRequired[dict[str, Any]],
+})
+_EventTrigger = TypedDict("_EventTrigger", {
+    "on": Literal["event"],
+    "event": str,                     # полный тип события журнала <владелец>/<имя>
+    "with": NotRequired[dict[str, Any]],   # сильнее одноименных полей данных события
 })
 
 
@@ -46,7 +53,11 @@ class PlainTrigger(_TriggerBase, _PlainTrigger):
     pass
 
 
-Trigger: TypeAlias = LabelTrigger | ScheduleTrigger | PlainTrigger
+class EventTrigger(_TriggerBase, _EventTrigger):
+    pass
+
+
+Trigger: TypeAlias = LabelTrigger | ScheduleTrigger | PlainTrigger | EventTrigger
 """Entry of the triggers setting."""
 
 
@@ -56,7 +67,8 @@ class CheckOut(TypedDict):
     findings: list[Finding]
 
 
-# ci: context, stack.prepare, engine.api.workflows.start(attended=False, agent); все роли идут в режиме headless
+# ci: context, stack.prepare, engine.api.workflows.start(attended=False, agent, stage, skip); все роли идут в режиме headless
+# event: строка с on: event и типом события начинает задание действием dispatch; поля данных события - одноименные входы
 class CiIn(TypedDict):
     line: str                         # имя строки triggers
 
@@ -144,8 +156,10 @@ class RunJobOut(TypedDict):
 
 class DispatchIn(TypedDict):
     workflow: str                     # имя workflow для каждого задания
+    stage: NotRequired[str]           # одно место этапа
+    skip: NotRequired[list[str]]      # места или этапы, которые запуск пропускает
     items: list[dict[str, Any]]       # элементы списка, например алерты; каждое задание получает один
-    inputs: dict[str, str]            # общие входы workflow
+    inputs: dict[str, str]            # общие входы workflow или этапа
 
 
 class DispatchOut(TypedDict):

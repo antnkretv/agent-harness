@@ -1,32 +1,21 @@
-"""Contract of the methodology module: the detect action and procedures of the plan and implement steps."""
-from typing import Literal, NotRequired, Protocol, TypeAlias, TypedDict
+"""Contract of the methodology module: the detect action and procedures that workflow steps wrap."""
+from typing import Literal, NotRequired, Protocol, TypedDict
 
 from core.api.types import ActionResult, InitIn, InitOut
 from engine.api.types import DetectIn, DetectOut
 
 
-# Процедура - промпт или фрагмент workflow, ровно одно из двух (extension.schema.json, procedures).
-# requires: plan - implement берется, только если план строила та же методология.
-
-class PromptProcedure(TypedDict):
+class Procedure(TypedDict):
+    """Procedure of an extension that a workflow step wraps."""
     prompt: str                                  # путь к промпту процедуры в каталоге расширения
-    requires: NotRequired[Literal["plan"]]
-
-
-class StepsProcedure(TypedDict):
-    steps: list[dict[str, object]]               # фрагмент workflow вместо промпта, формат шага workflow
-    requires: NotRequired[Literal["plan"]]
-
-
-Procedure: TypeAlias = PromptProcedure | StepsProcedure
-"""Procedure of a plan or implement step."""
+    requires: NotRequired[Literal["plan"]]       # берется, только если в запуске пройдена и названная процедура
 
 
 # процедуры объявляет extension.json (ключ procedures); движок доставляет промпт процедуры в шаг вместе с контрактом шага
 # скиллы, скрипты и правила вендора зовет агент по промпту
 class Procedures(TypedDict):
-    plan: Procedure                   # процедура шага plan, по входному параметру plan
-    implement: NotRequired[Procedure] # без нее - implement по умолчанию
+    plan: Procedure                    # план задачи
+    implement: NotRequired[Procedure]  # код по плану; без нее код пишет агент по контракту шага
 
 
 # module.json: "capabilities": "MethodologyCapabilities"
