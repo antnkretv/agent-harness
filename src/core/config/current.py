@@ -19,8 +19,9 @@ def project() -> Project:
     return found
 
 
+# texts заменяет содержимое файлов слоев, mode - режим установки проекта.
 def load(texts: Mapping[Path, str] | None = None, mode: InstallMode | None = None) -> Config:
-    """Reads the config, valid or not; texts replace the content of layer files, mode - the one of the project."""
+    """Reads the config, valid or not."""
     here = project()
     return Config(here, Registry(running(), here.ah), texts=texts, mode=mode)
 

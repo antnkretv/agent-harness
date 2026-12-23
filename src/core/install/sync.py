@@ -18,8 +18,9 @@ from .sync_records import SyncRecords
 
 
 # warn получает предупреждение: прежние записи отложены в копию
+# remove берет и отключенных владельцев.
 def sync(config: Config, warn: Callable[[str], None], *, remove: bool = False) -> list[Finding]:
-    """Runs sync of enabled modules and remembers what each one wrote; remove also covers disabled owners."""
+    """Runs sync of enabled modules and remembers what each one wrote."""
     synced = SyncRecords(config.project.root, warn)
     before = synced.read()
     findings: list[Finding] = []
@@ -54,8 +55,9 @@ def sync(config: Config, warn: Callable[[str], None], *, remove: bool = False) -
     return findings
 
 
+# Вместе с версией - отличия файлов комплекта, которые проект скопировал.
 def upgrade(config: Config) -> tuple[str, list[str]]:
-    """Pins the running release; returns its version and diffs of kit files the project has ejected."""
+    """Pins the running release and returns its version."""
     new = config.registry.release.dir
     pinned = read_lock(config.project, new)["kit"]
     if release.order(new.name) <= release.order(pinned):

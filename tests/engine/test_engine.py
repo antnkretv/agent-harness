@@ -1,4 +1,4 @@
-"""Engine through the ah workflow commands; core events and schemas."""
+"""Engine through the ah workflow commands: core events and schemas."""
 
 import json
 import subprocess

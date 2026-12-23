@@ -1,4 +1,4 @@
-"""ah workflow log export: packs runs into an archive; the release cannot do it yet."""
+"""ah workflow log export: packs runs into an archive."""
 
 from core.cli.usage import Invocation
 

@@ -1,4 +1,4 @@
-"""The lock.json release is cached and its kit/<version>/.sha256 matches lock.json; no other ah is in PATH."""
+"""The release in the cache and in PATH is the one of lock.json."""
 
 import os
 import shutil

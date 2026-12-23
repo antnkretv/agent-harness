@@ -20,8 +20,9 @@ def eject(config: Config, kind: str, name: str) -> Path:
     return copy_of(config, kind, source, config.project.ah / KINDS[kind][0] / f"{name}.md")
 
 
+# Файлы проекта рядом с копией остаются, ни один не перезаписан.
 def copy_of(config: Config, kind: str, source: Path, target: Path) -> Path:
-    """Copies a kit file or directory; files the project already has next to the copy stay, none is overwritten."""
+    """Copies a kit file or directory."""
     files = [target / file for file in owner_files(source)] if source.is_dir() else [target]
     taken = next((file for file in files if file.exists()), None)
     if taken:
@@ -34,8 +35,9 @@ def copy_of(config: Config, kind: str, source: Path, target: Path) -> Path:
     return target
 
 
+# Часть владельца идет вместе с целым.
 def ejected_owners(config: Config) -> Iterator[tuple[Owner, Owner]]:
-    """Returns owners of parts that replace a built-in one, with the original; pieces go with their parent."""
+    """Returns owners of parts that replace a built-in one, with the original."""
     for name, original in config.registry.built_in.items():
         if original.parent is None and config.owners[name].dir != original.dir:
             yield config.owners[name], original

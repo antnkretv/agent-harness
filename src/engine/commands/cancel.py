@@ -1,4 +1,4 @@
-"""ah workflow cancel: cancels the run; the release cannot do it yet."""
+"""ah workflow cancel: cancels the run."""
 
 from core.cli.usage import Invocation
 

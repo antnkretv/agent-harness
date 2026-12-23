@@ -46,8 +46,9 @@ class Values:
     tree: dict[str, Any] = field(default_factory=dict)
     origin: dict[_Path, tuple[ValueSource, str | None]] = field(default_factory=dict)
 
+    # Объект сливается по ключам, остальное заменяет прежнее значение.
     def put(self, path: _Path, value: Any, source: ValueSource, file: str | None = None) -> None:
-        """Sets a value; an object is merged key by key, anything else replaces the previous value."""
+        """Sets a value."""
         node = self.tree
         for depth, name in enumerate(path[:-1]):
             self.origin.pop(path[:depth + 1], None)
@@ -89,8 +90,9 @@ class Values:
         for known in [known for known in self.origin if known[:len(path)] == path]:
             del self.origin[known]
 
+    # Источник объекта - последний слой, который что-то в нем задал.
     def _sourced(self, path: _Path) -> Sourced:
-        """Returns the value; the source of an object is the last layer that set something in it."""
+        """Returns a value with its source."""
         found = [origin for known, origin in self.origin.items() if known[:len(path)] == path]
         order = list(ValueSource.__args__)  # type: ignore[attr-defined]
         source, file = max(found, key=lambda item: order.index(item[0]), default=("default", None))
@@ -141,8 +143,9 @@ class Config:
         """Owners that parts of the kit find themselves, by id."""
         return self.registry.owners(self.values.tree)
 
+    # Остальных называет core/config.
     def sound_owners(self, names: Container[str] | None = None) -> Iterator[Owner]:
-        """Iterates over owners of parts with a usable declaration; the others are findings of core/config."""
+        """Iterates over owners of parts with a usable declaration."""
         for name, owner in self.owners.items():
             if names is None or name in names:
                 try:
@@ -157,8 +160,9 @@ class Config:
 
     # --- секреты ---
 
+    # Путь раздела проекта - только если секрет в нем уже есть.
     def secret_path(self, env: str) -> _Path:
-        """Returns the key path of a secret in the machine file: the one of the project if it is already there."""
+        """Returns the key path of a secret in the machine file."""
         own = ("projects", str(self.project.root))
         found = self._machine_secrets().get(own[0], {}).get(own[1], {})
         return ("secrets", *own, env) if env in found else ("secrets", env)
@@ -212,7 +216,7 @@ class Config:
         return next((entry for entry in self.entries if entry.extension.id == owner), None)
 
     def owner(self, name: str) -> Owner | None:
-        """Returns the owner that works under an id: an enabled extension, an enabled module, then an owner of a part."""
+        """Returns the owner that works under an id."""
         entry = self.entry(name)
         return entry.extension if entry else self.enabled.get(name) or self.owners.get(name)
 
@@ -220,8 +224,9 @@ class Config:
         """Tells whether the config enables a module or an extension."""
         return owner.id in self.enabled or self.entry(owner.id) is not None
 
+    # Секреты получает только их расширение.
     def settings(self, owner: str) -> dict[str, Any]:
-        """Returns the settings of an enabled module or extension; secrets only for their extension."""
+        """Returns the settings of an enabled module or extension."""
         entry = self.entry(owner)
         if entry:
             found: dict[str, Any] = {name: value for name, value in self.values.at(entry.prefix).items()
@@ -239,8 +244,9 @@ class Config:
         return [name for name, setting in owner.settings.items()
                 if setting.get("required") and self.values.at((*prefix, name)) is None]
 
+    # Ключ без значения дает null, секрет скрыт.
     def sourced(self, key: str) -> Sourced:
-        """Returns the value at a dotted key with its source; an unset key gives null. Secrets are hidden."""
+        """Returns the value at a dotted key with its source."""
         path = self.values.find(key)
         section, *names = key.split(".")
         # Объявления владельцев частей разбираются долго, готовому значению настройки они не нужны.
@@ -249,7 +255,7 @@ class Config:
         return self._shown(path) if path else Sourced(value=None, source="default")
 
     def effective(self) -> dict[str, Sourced]:
-        """Returns every leaf value by its dotted key; secrets are hidden."""
+        """Returns every leaf value by its dotted key."""
         return {".".join(path): self._shown(path) for path in self.values.origin}
 
     def _read(self, file: Path) -> dict[str, Any]:
@@ -425,8 +431,9 @@ class Config:
             self._put_secrets(entry)
         self.entries += entries
 
+    # Значения-списки называют расширения модуля.
     def _place_map(self, module: Module, plain: list[tuple[Layer, dict[str, Any]]], entries: list[Entry]) -> None:
-        """Places a section whose keys the project names; list values name extensions of the module."""
+        """Places a section whose keys the project names."""
         setting = module.settings["*"]
         for key, value in (setting.get("default") or {}).items():
             self.values.put((module.id, key), value, "default")

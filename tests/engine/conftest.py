@@ -18,11 +18,11 @@ class EngineProject(Project):
 
     reports: Iterator[int] = field(default_factory=itertools.count)
 
+    # Этап - список шагов или поля stage.yaml. Места по умолчанию - этапы по порядку. Отчет шага агента получает
+    # контракт с общими полями.
     def workflow(self, name: str, stages: Mapping[str, Any], places: Iterable[Mapping[str, Any]] | None = None,
                  commit: bool = True, **fields: Any) -> None:
-        """Writes a project workflow with its stages, each of them a list of steps or the fields of stage.yaml.
-
-        Places default to the stages in their order. A report of an agent step gets a contract of common fields."""
+        """Writes a project workflow with its stages."""
         files = {"workflow": {"name": name, "version": 1, **fields, "stages": list(places or ({"id": s} for s in stages))}}
         for stage, data in stages.items():
             files[f"stages/{stage}/stage"] = data if isinstance(data, Mapping) else {"steps": data}
@@ -64,7 +64,7 @@ class EngineProject(Project):
         return attempt
 
     def start(self, workflow: str = "t-flow", *args: str) -> str:
-        """ah workflow run executes steps up to the agent task; returns its attempt."""
+        """Runs ah workflow run up to the agent task and returns its attempt."""
         started = self.ah("workflow", "run", workflow, *args)
         assert started.code == 0, started.err
         return self.attempt()

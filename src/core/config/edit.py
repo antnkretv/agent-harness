@@ -80,8 +80,9 @@ def _save(file: Path, path: Sequence[str], value: Any) -> None:
         file.write_text(text, encoding="utf-8")
 
 
+# В id гейтов и именах событий есть свои точки.
 def _new_path(config: Config, key: str) -> tuple[str, ...]:
-    """Splits the key of a setting without a value; gate ids and event names have dots themselves."""
+    """Splits the key of a setting without a value."""
     gate = re.fullmatch(r"checks\.([^/]+/[^./]+)(?:\.(.+))?", key)
     if gate:
         return "checks", gate[1], *(gate[2].split(".") if gate[2] else ())
@@ -124,8 +125,9 @@ def _text(file: Path) -> str:
     return text
 
 
+# Списки других слоев не меняются.
 def _entry_value(config: Config, file: Path, entry: Entry, name: str, value: Any) -> tuple[tuple[str, ...], Any]:
-    """Returns the module list of a layer with a setting of one extension; other layers keep their lists."""
+    """Returns the module list of a layer with a setting of one extension."""
     module = entry.extension.module
     if not module.merges:
         raise Refusal(INVALID, msg("list_replaces_section", file.name, module.id, ".".join((*entry.prefix, name))))

@@ -50,7 +50,7 @@ def pinned(project: Project | None) -> tuple[Path, str]:
 
 
 def checksum(release: Path) -> str:
-    """Returns the archive checksum a cached release was installed with; empty when unknown."""
+    """Returns the archive checksum a cached release was installed with."""
     try:
         return (release / ".sha256").read_text(encoding="utf-8").strip()
     except FileNotFoundError:
@@ -161,8 +161,9 @@ def _source() -> str:
     return mirror.rstrip("/") if isinstance(mirror, str) and mirror else default
 
 
+# Ссылки и пути вне каталога - отказ.
 def _unpack(archive: Path, target: Path) -> None:
-    """Unpacks files of the single top directory; links and paths outside of it are refused."""
+    """Unpacks files of the single top directory."""
     with tarfile.open(archive, "r:gz") as tar:
         for member in tar:
             path = PurePosixPath(member.name)

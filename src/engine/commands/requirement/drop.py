@@ -1,4 +1,4 @@
-"""ah workflow requirement drop: drops a requirement with a reason; the release cannot do it yet."""
+"""ah workflow requirement drop: drops a requirement with a reason."""
 
 from core.cli.usage import Invocation
 

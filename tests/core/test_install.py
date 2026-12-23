@@ -1,4 +1,6 @@
-"""ah init, ah doctor and its core checks. ah sync is tested with the module that lays files out, stage 5."""
+"""ah init, ah doctor and its core checks."""
+
+# ah sync проверяет модуль, который раскладывает файлы, на этапе 5.
 
 import json
 

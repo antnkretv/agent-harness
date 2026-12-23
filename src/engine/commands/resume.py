@@ -1,4 +1,4 @@
-"""ah workflow resume: resumes a blocked run; the release cannot do it yet."""
+"""ah workflow resume: resumes a blocked run."""
 
 from core.cli.usage import Invocation
 

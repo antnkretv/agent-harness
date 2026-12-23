@@ -1,4 +1,6 @@
-"""Boundaries of the kit: a lower layer neither imports nor names an upper one. Names come from the release itself."""
+"""Boundaries of the kit: a lower layer neither imports nor names an upper one."""
+
+# Имена берутся из самого выпуска.
 
 import ast
 import json
@@ -51,9 +53,10 @@ STAGES = {f"{path.parents[2].name}.{path.parent.name}".replace("_", "-"): read(p
           for path in SRC.glob("workflows/*/stages/*/stage.yaml")}
 
 
+# Это модули, расширения, workflow и <workflow>.<этап>, программы агентов, метки, гейты и имена мест, этапов, шагов и
+# данных с дефисом.
 def upper_names() -> set[str]:
-    """Names of modules, extensions, workflows and <workflow>.<stage>, programs of agents, labels, names of gates,
-    places, stages, steps and data with a hyphen."""
+    """Names that only an upper layer may know."""
     owners = [*MODULES.values(), *EXTENSIONS.values(), *WORKFLOWS.values(), *STAGES.values()]
     inner = {name for owner in owners for name in owner.get("gates", {})} | {name.partition(".")[2] for name in STAGES}
     inner |= {place["id"] for workflow in WORKFLOWS.values() for place in workflow["stages"]}
@@ -90,8 +93,9 @@ def qualified() -> re.Pattern[str]:
     return re.compile(rf"(?<![\w.-])(?:{'|'.join(map(re.escape, names))})(?![\w-])")
 
 
+# У продукта регистр и разделитель не важны.
 def named(text: str, names: set[str]) -> set[str]:
-    """Finds names in a text as whole words; for a product neither the case nor the separator matters."""
+    """Finds names in a text as whole words."""
     return {name for name in names if pattern(name).search(text)}
 
 
@@ -178,10 +182,9 @@ def test_names_are_told_from_ordinary_words(text, found):
     assert named(text, upper_names()) == found
 
 
+# Имя - это id до косой черты или значение workflow в with: сами id - обычные слова.
 def foreign(text: str, own: str) -> set[str]:
-    """Finds what a file of a workflow or of a stage <workflow>.<stage> may not name.
-
-    A name is an id before a slash or the value of workflow in with: the ids themselves are ordinary words."""
+    """Finds what a file of a workflow or of a stage may not name."""
     workflow, _, stage = own.partition(".")
     found = {name for name in re.findall(r"(?<![\w./-])([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)?)/", text)
              if name.partition(".")[0] in WORKFLOWS}
@@ -219,11 +222,10 @@ def test_names_of_a_workflow_and_a_stage_are_told_from_words(own, text, found):
     assert foreign(text, own) == found
 
 
+# Относительный импорт становится абсолютным. Workflow переезжает в проект вместе с пакетом, поэтому свои файлы он
+# берет только относительно: каталог - <own> у относительного импорта и свой путь у абсолютного.
 def imports(path: Path) -> Iterator[str]:
-    """Returns modules a file imports by absolute names; relative imports become absolute.
-
-    A workflow moves to the project with its package, so its own files are only reached relatively: the directory is
-    <own> for a relative import and its path for an absolute one."""
+    """Returns modules a file imports by absolute names."""
     package = path.relative_to(SRC).parent.parts
     package = ("<own>", *package[2:]) if package[:1] == ("workflows",) else package
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):

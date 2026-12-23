@@ -11,8 +11,9 @@ from ..messages import msg
 # Оба каталога вне git в любом режиме установки: первая запись кладет в них .gitignore со строкой "*".
 
 
+# Он один на все задачи и лежит в основном клоне.
 def directory(project: Project) -> Path:
-    """Returns the directory of the project state: one for all tasks, in the main clone."""
+    """Returns the directory of the project state."""
     return project.ah / "state"
 
 

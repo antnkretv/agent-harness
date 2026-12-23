@@ -57,8 +57,9 @@ def failure(error: Exception) -> str:
     return ": ".join(filter(None, (type(error).__name__, str(error))))
 
 
+# Часть лежит в пакете целого, на два каталога глубже.
 def _root(owner: Owner) -> str:
-    """Returns the package of an owner; a piece lies in the package of its parent two directories deep."""
+    """Returns the package of an owner."""
     root = owner.parent or owner
     name = f"_ah_{root.kind}_{re.sub(r'[.-]', '_', root.id)}"
     _package(name, root.dir)

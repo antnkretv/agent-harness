@@ -1,4 +1,6 @@
-"""ah sync: records of what modules wrote outside .ah/. They work on any adapter of the storage."""
+"""ah sync: records of what modules wrote outside .ah/."""
+
+# Они работают на любом адаптере хранилища.
 
 import json
 import shutil
@@ -25,9 +27,10 @@ def sync(input):
 CHOICE = "from .database import FORMAT, DatabaseStorage as open_storage"
 
 
+# hub пишет файл вне .ah/.
 @pytest.fixture(params=["database", "file"])
 def syncing(request, project, cached):
-    """Project whose release keeps the state of the machine by an adapter; hub writes a file outside of .ah/."""
+    """Project whose release keeps the state of the machine by an adapter."""
     module = json.loads((cached / "modules/hub/module.json").read_text(encoding="utf-8"))
     module["actions"]["sync"] = {"in": "SyncIn", "out": "SyncOut", "by": "module"}
     write_files(cached, {"modules/hub/module.json": module, "modules/hub/actions/sync.py": SYNC})

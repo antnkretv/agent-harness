@@ -48,11 +48,10 @@ def implementers(config: Config, action: str) -> dict[str, Owner]:
             for owner in _providers(config, module, action)}
 
 
+# Вызывающий дополняет своими полями контекст, который получает свое расширение.
 def invoke(config: Config, owner: Owner, action: str, data: Mapping[str, Any], *,
            context: Mapping[str, Any] | None = None) -> ActionResult[Any]:
-    """Executes an action of its implementer and checks both sides against the module types.
-
-    The caller adds its own fields to the context that a custom extension gets."""
+    """Executes an action of its implementer and checks both sides against the module types."""
     module = owner.module if isinstance(owner, Extension) else config.registry.release.modules[owner.id]
     contract = module.actions[action]
     wrong = problem(data, short(contract["in"], module.id))
@@ -105,8 +104,9 @@ def call(config: Config, who: str | None, action: str, data: Mapping[str, Any]) 
     return result
 
 
+# Ключ ответа - id исполнителя.
 def call_each(config: Config, action: str, data: Mapping[str, Any]) -> dict[str, ActionResult[Any]]:
-    """Calls a common action of every enabled module that declares it; returns results by the id of the implementer."""
+    """Calls a common action of every enabled module that declares it."""
     secrets = config.secret_values()
     return {name: mask_json(invoke(config, owner, action, data), secrets)
             for name, owner in implementers(config, action).items()}

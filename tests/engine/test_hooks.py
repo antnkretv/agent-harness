@@ -7,8 +7,9 @@ import pytest
 from tests.engine.conftest import begun
 
 
+# agents.fake отдает общую форму без изменений.
 def hook(project, event, session="s1"):
-    """Sends a common hook event through ah agents hook fake <event>; agents.fake passes the common form through."""
+    """Sends a common hook event through ah agents hook fake <event>."""
     payload = {"agent": "fake", "session": session, **event}
     result = project.ah("agents", "hook", "fake", event["event"], input=json.dumps(payload))
     assert result.code == 0, result.err

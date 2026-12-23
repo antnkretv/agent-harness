@@ -26,8 +26,9 @@ def always(spec: Any) -> bool:
     return _rule(spec).get("default") != ""
 
 
+# shown - как вход называет человек.
 def input_problem(inputs: Mapping[str, Any], name: str, value: object, shown: str) -> str | None:
-    """Checks a value of an input of a workflow or a stage; shown is what a person calls the input."""
+    """Checks a value of an input of a workflow or a stage."""
     if name not in inputs:
         return msg("input_unknown", shown)
     rule = _rule(inputs[name])
@@ -48,10 +49,9 @@ def default_problems(inputs: Mapping[str, Any], where: str) -> Iterator[str]:
             yield text
 
 
+# Значение типа с частями - JSON. Не текст и текст, который не подошел, остаются как есть: их назовет проверка.
 def typed(types: Mapping[str, str], given: Mapping[str, object]) -> dict[str, Any]:
-    """Turns texts into values of the types in the short notation; a value that is not a text stays as it is.
-
-    A value of a type with parts is JSON. A text that does not fit stays for the check."""
+    """Turns texts into values of the types in the short notation."""
     def convert(type_: str | None, text: str) -> Any:
         if type_ is None or type_ == "string" or type_.startswith("enum["):
             return text
@@ -92,6 +92,7 @@ def input_expects(inputs: Mapping[str, Any], values: Mapping[str, Any]) -> Itera
                 yield msg("input_expected", f"--{other}", pattern, name, values[name])
 
 
+# Краткая форма - только тип.
 def _rule(spec: Any) -> Mapping[str, Any]:
-    """Returns the fields of an input; the short form is the type alone."""
+    """Returns the fields of an input."""
     return spec if isinstance(spec, dict) else {"type": spec}

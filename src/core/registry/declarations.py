@@ -29,9 +29,10 @@ class Owner:
     parent: "Owner | None" = field(default=None, kw_only=True)
     """Owner this one is a piece of: its shared code and texts serve the piece too."""
 
+    # Владелец части может читать ее здесь и отказать негодной.
     @cached_property
     def data(self) -> Mapping[str, Any]:
-        """Declaration in the form of module.json; an owner of a part may read it here and refuse a bad one."""
+        """Declaration in the form of module.json."""
         return self.declaration() if callable(self.declaration) else self.declaration
 
     @property
@@ -54,9 +55,10 @@ class Module(Owner):
         declared: Mapping[str, Any] = self.data.get("actions", {})
         return declared
 
+    # None - без предела.
     @property
     def limit(self) -> int | None:
-        """Largest number of enabled extensions; None means no limit."""
+        """Largest number of enabled extensions."""
         value: int | None = self.data["extensions"].get("max")
         return value
 
@@ -150,8 +152,9 @@ class Release:
                 found[data["id"]] = Extension(data["id"], "extension", path.parent, data, module, custom=False)
         return found
 
+    # Файл с _ в начале имени командой не считается.
     def _check_commands(self, file: str, directory: Path, commands: Iterable[str]) -> None:
-        """Refuses a command without its file and a file without its command; a name with _ in front is not a command."""
+        """Refuses a command without its file and a file without its command."""
         declared = {command_file(directory.name, command) for command in commands}
         found = {path.relative_to(directory).as_posix() for path in directory.glob("commands/**/[!_]*.py")}
         missing = [(directory / path).relative_to(self.dir).as_posix() for path in sorted(declared - found)]
@@ -172,9 +175,10 @@ class Release:
 
         return Owner(name, "part", directory, read)
 
+    # Слово называет владельца, поэтому он у слова один.
     @cached_property
     def _first_words(self) -> dict[str, str]:
-        """Parts by the first word of their commands: the word names the owner, so it has only one."""
+        """Parts by the first word of their commands."""
         found: dict[str, str] = {}
         for part in self.parts.values():
             for word in {name.partition(" ")[0] for name in part.data["commands"]}:
@@ -210,8 +214,9 @@ class Registry:
             raise Refusal(INVALID, f"{path}: {problem}")
         return Extension(data["id"], "extension", directory, data, module, custom=True)
 
+    # Расширение из .ah/extensions/ заменяет одноименное встроенное.
     def available(self, module: Module) -> dict[str, Extension]:
-        """Returns extensions of a module by name; one in .ah/extensions/ replaces the built-in one."""
+        """Returns extensions of a module by name."""
         found = {ext.name: ext for ext in self.release.extensions.values() if ext.module is module}
         for path in sorted(self.project_dir.glob(f"extensions/{module.id}.*/extension.json")):
             extension = self.custom(path.parent)
@@ -228,11 +233,10 @@ class Registry:
             raise Refusal(INVALID, msg("extension_unknown", module.id, name, known))
         return extension
 
+    # config - слитые слои конфига. Кроме ключей module.json в data владельца есть labels (метки поля on), always (гейты
+    # без записи в checks) и config (настройки по пути <раздел>.<владелец>.<...>).
     def owners(self, config: Mapping[str, Any]) -> dict[str, Owner]:
-        """Returns owners that parts find themselves, by id; config is the merged content of config layers.
-
-        Besides the keys of module.json their data has labels for the field on of checks, always - gates that work
-        without a checks entry, and config - settings by their path <section>.<owner>.<...>."""
+        """Returns owners that parts find themselves, by id."""
         found = {}
         for part in self.release.parts.values():
             if (part.dir / "definition" / "owners.py").is_file():
@@ -246,10 +250,9 @@ class Registry:
         return Registry(self.release, self.release.dir).owners({})
 
 
+# Первое слово называет владельца и в путь не входит, у команд ядра такого слова нет.
 def command_file(owner: str, command: str) -> str:
-    """Returns the file of a command in the directory of its owner, a part or a module: a directory per word, the last word is the file.
-
-    The first word names the owner and is not repeated in the path; commands of the core have no such word."""
+    """Returns the file of a command in the directory of its owner."""
     words = command if owner == "core" else command.partition(" ")[2]
     return f"commands/{words.replace(' ', '/').replace('-', '_')}.py"
 

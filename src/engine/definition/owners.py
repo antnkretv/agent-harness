@@ -15,16 +15,16 @@ from ..messages import msg
 from .places import places, section, stage_of, steps
 
 
+# В имени каталога вместо дефиса может стоять подчеркивание.
 def name_of(directory: Path) -> str:
-    """Returns the workflow or the stage a directory stands for: it may have underscores for hyphens of the name."""
+    """Returns the workflow or the stage a directory stands for."""
     return directory.name.replace("_", "-")
 
 
+# Workflow проекта заменяет одноименный встроенный вместе с этапами. Без такой копии этапы проекта добавляются к
+# встроенным.
 def owners(registry: Registry, config: Mapping[str, Any]) -> Iterator[Owner]:
-    """Returns workflows and stages of the release and of the project.
-
-    A workflow of the project replaces the built-in one with its stages. Without such a copy the project adds stages
-    of its own next to the built-in ones."""
+    """Returns workflows and stages of the release and of the project."""
     project = registry.project_dir / "workflows"
     found = {**_files(registry.release.dir / "workflows", file="workflow.yaml"), **_files(project, file="workflow.yaml")}
     for name, [file, *same] in found.items():
@@ -68,8 +68,9 @@ def _workflow(registry: Registry, directory: Path) -> Mapping[str, Any]:
     return {**data, "labels": [], "always": [], "config": settings}
 
 
+# Конфиг вставляет шаги по местам, поэтому метки и приемка идут по местам.
 def _stage(registry: Registry, config: Mapping[str, Any], workflow: Owner, directory: Path) -> Mapping[str, Any]:
-    """Declares a stage; the config inserts steps by place, so labels and acceptance follow the places."""
+    """Declares a stage."""
     data = _read(registry, directory / "stage.yaml")
     changes = section(config, workflow.id)
     try:
@@ -86,8 +87,9 @@ def _taken(path: Path, workflow: str) -> Mapping[str, Any]:
     raise Refusal(INVALID, f"{path}: {msg('stage_taken', name_of(path.parent), workflow, workflow)}")
 
 
+# name - имя по каталогу workflow, файл обязан его повторить.
 def _read(registry: Registry, path: Path, name: str | None = None) -> dict[str, Any]:
-    """Reads workflow.yaml or stage.yaml; name is the one the directory of the workflow stands for, which its file repeats."""
+    """Reads workflow.yaml or stage.yaml."""
     try:
         data: dict[str, Any] = yaml.load(path.read_text(encoding="utf-8"))
         problems = registry.release.schemas.check(data, path.stem)

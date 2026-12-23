@@ -1,4 +1,4 @@
-"""ah workflow log show: prints journal records as they are; the release cannot do it yet."""
+"""ah workflow log show: prints journal records as they are."""
 
 from core.cli.usage import Invocation
 

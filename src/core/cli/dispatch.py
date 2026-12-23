@@ -21,8 +21,9 @@ from .usage import Invocation, parse
 _HELP = ("-h", "--help")
 
 
+# Отказ - одна строка stderr, у команды с silent - ничего.
 def main(args: Sequence[str], silent: Callable[[], bool] = lambda: False) -> int:
-    """Runs a command and returns its exit code; a refusal is one stderr line, or nothing when silent says so."""
+    """Runs a command and returns its exit code."""
     # Без обработчика отмена завершает только ah, а команда гейта в своей группе работает дальше.
     signal.signal(signal.SIGTERM, lambda number, _: sys.exit(128 + number))
     try:
@@ -83,8 +84,9 @@ def _help(release: Release) -> int:
     return 0
 
 
+# У команды модуля первое слово - его имя.
 def _declared(owner: Owner) -> Mapping[str, Any]:
-    """Returns command declarations by name; the module name becomes the first word of a command."""
+    """Returns command declarations by name."""
     commands: Mapping[str, Any] = owner.data.get("commands", {})
     if not isinstance(owner, Module):
         return commands
@@ -96,8 +98,9 @@ def _print_usage(declarations: Iterable[Mapping[str, Any]]) -> None:
         print(f"{data['usage']}\n    {data['description']}")
 
 
+# Аргументы команды модуля разбирает он сам.
 def _run(owner: Owner, name: str, declaration: Mapping[str, Any], args: Sequence[str]) -> int:
-    """Runs a command by its file; a module parses the arguments itself."""
+    """Runs a command by its file."""
     call: Command | Invocation
     if isinstance(owner, Module):
         # Молчащую команду часто зовут чужие программы: конфиг прочитает первый вызов действия, если до него дойдет.

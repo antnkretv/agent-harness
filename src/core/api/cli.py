@@ -25,7 +25,7 @@ class Command:
 
 # модуль со своей формой аргументов разбирает command.args сам
 def parse(command: Command) -> dict[str, Any]:
-    """Parses the arguments by the usage string into values by name; a mismatch is a refusal."""
+    """Parses the arguments by the usage string into values by name."""
     from ..cli import usage
 
     return usage.parse({"usage": command.usage}, command.args).values

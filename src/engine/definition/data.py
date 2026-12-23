@@ -1,4 +1,4 @@
-"""Data the stages of a workflow share by name: their types, and whether every required value has a source before it is read."""
+"""Data the stages of a workflow share by name."""
 
 import re
 import typing
@@ -73,8 +73,9 @@ class _Flow:
         """Returns names a place gives a value to, or the ones it leaves without a value."""
         return {name for name, value in self._stages[place].get("writes", {}).items() if (value is None) == cleared}
 
+    # Условие спрашивает о значении или о месте, которое его пишет.
     def _implied(self, terms: frozenset[str]) -> set[str]:
-        """Returns names a condition itself proves: it asks about the value, or about the place that writes it."""
+        """Returns names a condition itself proves."""
         found = set()
         for term in terms:
             if done := re.fullmatch(r'\.stages\.([a-z][a-z0-9-]*)\.outcome == "success"', term):
@@ -100,14 +101,16 @@ def declared(config: Config, workflow: Owner) -> dict[str, Mapping[str, Any]]:
     return {**section(config.values.tree, workflow.id).get("data", {}), **workflow.data.get("data", {})}
 
 
+# Тип без краткой записи дает types.py workflow.
 def hint(workflow: Owner, spec: Mapping[str, Any]) -> Any:
-    """Returns the type of the data; types.py of the workflow gives the ones without a short notation."""
+    """Returns the type of the data."""
     path = workflow.dir / "types.py"
     return short(spec["type"], code.file(workflow, path) if path.is_file() else None)
 
 
+# None - тип их не называет.
 def fields(hint_: Any) -> Collection[str] | None:
-    """Returns the fields a value of the type has; None when the type does not tell them."""
+    """Returns the fields a value of the type has."""
     if typing.is_typeddict(hint_):
         return typing.get_type_hints(hint_)
     return () if hint_ in (str, int, bool) or typing.get_origin(hint_) is typing.Literal else None
@@ -152,8 +155,9 @@ def stage_problems(stage: Owner, names: Collection[str]) -> Iterator[str]:
     yield from (f"{file}: inputs.{msg('data_and_input', name)}" for name in stage.data.get("inputs", {}) if name in reads)
 
 
+# off - места, которые не идут.
 def source_problems(config: Config, workflow: Owner, places: _Places, off: Collection[str], file: str) -> Iterator[str]:
-    """Names data a place requires while a way to it leaves them without a value; off are places that do not run."""
+    """Names data a place requires while a way to it leaves them without a value."""
     flow = _Flow(config, workflow, places, off)
     stages = {place["id"]: stage for place, stage in places}
     for place, facts in flow.facts():
@@ -164,8 +168,9 @@ def source_problems(config: Config, workflow: Owner, places: _Places, off: Colle
                     if need == "required" and name not in present)
 
 
+# Условие с выбором или скобками - одно целое.
 def _terms(condition: str | None) -> frozenset[str]:
-    """Returns the terms a condition joins with &&; a condition with a choice or brackets is one term."""
+    """Returns the terms a condition joins with &&."""
     text = " ".join((condition or "")[3:-2].split())
     if not text:
         return frozenset()
@@ -177,7 +182,7 @@ def _certain(names: Collection[str]) -> set[_Fact]:
 
 
 def _sound(workflow: Owner, spec: Mapping[str, Any]) -> str | None:
-    """Returns why the type cannot be used; None when it can."""
+    """Returns why the type cannot be used."""
     try:
         hint(workflow, spec)
     except Exception as error:   # types.py пишет и проект

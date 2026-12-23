@@ -41,8 +41,9 @@ class Reader(Protocol):
         """Returns a long text by the hash of its UTF-8 bytes."""
 
 
+# Группа видит то, что сама записала.
 class Writer(Reader, Protocol):
-    """Reading and writing inside one group; it sees what it has written."""
+    """Reading and writing inside one group."""
 
     def append(self, stream: str, labels: Mapping[str, str], body: Any) -> None:
         """Adds a JSON record to the end of the common order."""

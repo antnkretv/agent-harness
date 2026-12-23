@@ -1,4 +1,4 @@
-"""ah workflow requirement defer: defers a requirement to the next PR; the release cannot do it yet."""
+"""ah workflow requirement defer: defers a requirement to the next PR."""
 
 from core.cli.usage import Invocation
 

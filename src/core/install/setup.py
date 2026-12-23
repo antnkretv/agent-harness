@@ -23,7 +23,7 @@ from ..registry.declarations import Extension, Module, Registry
 from . import release
 
 Prompt = Callable[[str, Sequence[str], str | None], str | None]
-"""Asks a person: a question, its options and the default; None when there is no answer."""
+"""Asks a person a question with options and a default."""
 
 _NONE = "none"
 _GITIGNORE = "# agent-harness: the personal config stays out of git\nconfig.local.yaml\n"
@@ -55,8 +55,9 @@ class _Answers:
             raise Refusal(INVALID, msg("question_unknown", unknown[0], ", ".join(sorted(self.used))))
 
 
+# До последнего ответа ничего не пишется.
 def set_up(project: Project, registry: Registry, given: dict[str, str], prompt: Prompt) -> list[Finding]:
-    """Asks the questions and writes .ah/; nothing is written before the last answer. Returns module findings."""
+    """Asks the questions, writes .ah/ and returns module findings."""
     kit = registry.release.dir
     checksum = release.checksum(kit)
     if not checksum:
@@ -129,8 +130,9 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
     return mode, draft, writes, findings
 
 
+# Путь вне проекта и файл, который уже есть, - отказ.
 def _targets(project: Project, writes: Sequence[FileWrite]) -> list[tuple[Path, str]]:
-    """Resolves files of modules; a path outside of the project and a file that is already there are refused."""
+    """Resolves files of modules."""
     found: dict[Path, str] = {}
     for item in writes:
         target = (project.workdir / item["path"]).resolve()
@@ -151,8 +153,9 @@ def _exclude(project: Project) -> None:
         project.exclude_file.write_bytes(old + gap + b".ah/\n")
 
 
+# Возвращает только отличия от умолчаний.
 def _owner_settings(registry: Registry, answers: _Answers) -> dict[str, Any]:
-    """Asks settings of owners of parts marked ask; returns the ones that differ from defaults."""
+    """Asks settings of owners of parts marked ask."""
     found = Values()
     for owner in registry.owners({}).values():
         for key, setting in owner.data["config"].items():
@@ -197,9 +200,10 @@ def _section(names: Sequence[str], module: Module) -> Any:
     return names[0] if module.single or (len(names) == 1 and not module.merges) else list(names)
 
 
+# Их настройки попадают в черновик конфига.
 def _module_questions(project: Project, draft: dict[str, Any], chosen: Sequence[Extension], answers: _Answers,
                       detected: dict[str, Any], mode: InstallMode) -> tuple[list[FileWrite], list[Finding]]:
-    """Runs init of chosen extensions until they have no questions; adds their settings to the draft."""
+    """Runs init of chosen extensions until they have no questions."""
     writes: list[FileWrite] = []
     findings: list[Finding] = []
     config = current.load({project.config_file: yaml.dump(draft)}, mode)

@@ -22,9 +22,10 @@ TAIL = 2000
 """Characters of a long output that are kept inline."""
 
 
+# errors отделен от output, только если у команды есть ввод.
 @dataclass(frozen=True)
 class Completed:
-    """Finished command with its whole output; stderr is apart only for a command with input."""
+    """Finished command with its whole output."""
 
     code: int
     output: str
@@ -32,9 +33,10 @@ class Completed:
     errors: str = ""
 
 
+# Программа не запустилась - код 126 или 127.
 def execute(command: str | Sequence[str], *, cwd: str | None = None, env: Mapping[str, str] | None = None,
             timeout: float | None = None, stdin: bytes | None = None) -> Completed:
-    """Runs a command, a string through the shell; a program that did not start gives 126 or 127."""
+    """Runs a command, a string through the shell."""
     # Вложенный ah держит свою команду в другой группе и завершает ее сам, поэтому ждет меньше внешнего.
     nested = {**(os.environ if env is None else env), GRACE_ENV: str(_grace() / 2)}
     # Файл, а не канал: фоновый потомок держит канал открытым, и чтение не закончится вместе с командой.
@@ -64,8 +66,9 @@ def execute(command: str | Sequence[str], *, cwd: str | None = None, env: Mappin
                          errors.read().decode("utf-8", "replace"))
 
 
+# None - и когда программу по команде не понять.
 def missing(command: str, directory: Path, tools: Path) -> str | None:
-    """Returns the program of a shell command that is neither installed nor in tools; None when it can be started or is not clear."""
+    """Returns the program of a shell command that is neither installed nor in tools."""
     try:
         words = shlex.split(command)
     except ValueError:
@@ -105,7 +108,7 @@ def _kill(process: subprocess.Popen[bytes]) -> None:
 
 
 def _signal(process: subprocess.Popen[bytes], number: int) -> bool:
-    """Signals the group of a command; False when the group is gone."""
+    """Signals the group of a command and tells whether it is still there."""
     try:
         os.killpg(process.pid, number)
     except (ProcessLookupError, PermissionError):

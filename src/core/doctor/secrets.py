@@ -8,8 +8,9 @@ from ..config.effective import Config
 from ..messages import msg
 
 
+# Настройку без пометки secret называет core/config.
 def check(config: Config) -> Iterator[Finding]:
-    """Names required settings without a value; one that is not a secret is a finding of core/config."""
+    """Names required settings without a value."""
     for entry in config.entries:
         for owner in (entry.extension, entry.extension.module):
             for name in config.missing(owner, entry.prefix):

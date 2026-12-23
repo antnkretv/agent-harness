@@ -1,4 +1,4 @@
-"""core.api.gates, ah gate, project checks; gate output formats."""
+"""Gates: core.api.gates, ah gate, project checks and output formats."""
 
 import json
 

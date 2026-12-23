@@ -1,4 +1,4 @@
-"""ah workflow report: accepts an agent report and advances the workflow; the release cannot do it yet."""
+"""ah workflow report: accepts an agent report and advances the workflow."""
 
 from core.cli.usage import Invocation
 

@@ -14,8 +14,9 @@ from ..registry.typecheck import problem
 from .shared import finding, owners
 
 
+# С негодным конфигом идут только проверки частей, которым он не нужен.
 def check_all(config: Config) -> list[Finding]:
-    """Runs every doctor check; with a broken config only the ones of parts that do not need it."""
+    """Runs every doctor check."""
     found = [item for part in config.registry.release.parts.values()
              for item in _of(part, config, valid=not config.problems)]
     if not config.problems and not config.violations:
@@ -25,7 +26,7 @@ def check_all(config: Config) -> list[Finding]:
 
 
 def _of(owner: Owner, *given: Any, valid: bool = True) -> Iterator[Finding]:
-    """Runs checks of an owner; without a valid config only files with NEEDS_VALID_CONFIG = False."""
+    """Runs checks of an owner."""
     for path in sorted((owner.code / "doctor").glob("[!_]*.py")):
         rule = f"{owner.id}/{path.stem.replace('_', '-')}"
         try:

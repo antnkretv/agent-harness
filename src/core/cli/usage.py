@@ -27,15 +27,16 @@ class _Syntax:
     wildcard: bool = False  # --<name> <value>: имя ключа задает объявление владельца
 
 
+# free - параметры, имена которых usage не называет.
 @dataclass
 class Invocation:
-    """Parsed arguments by name without dashes; free holds options whose names the usage does not fix."""
+    """Parsed arguments by name without dashes."""
 
     values: dict[str, Any] = field(default_factory=dict)
     free: list[tuple[str, str]] = field(default_factory=list)
 
     def text(self, name: str) -> str | None:
-        """Returns the argument; None when it is not given."""
+        """Returns an argument."""
         value = self.values.get(name)
         return None if value is None else str(value)
 
@@ -44,7 +45,7 @@ class Invocation:
         return bool(self.values.get(name))
 
     def number(self, name: str, least: int) -> int | None:
-        """Returns the argument as an integer not below the least one; None when it is not given."""
+        """Returns an argument as an integer not below the least one."""
         value = self.text(name)
         if value is None:
             return None
@@ -54,7 +55,7 @@ class Invocation:
 
 
 def parse(declaration: Mapping[str, Any], args: Sequence[str]) -> Invocation:
-    """Parses the arguments after the command name; a mismatch is an invalid invocation."""
+    """Parses the arguments after the command name."""
     syntax = _syntax(declaration)
     result = Invocation()
     metadata: Mapping[str, Any] = declaration.get("args", {})

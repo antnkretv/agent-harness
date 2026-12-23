@@ -90,8 +90,9 @@ def dump(data: Any) -> str:
                       sort_keys=False)
 
 
+# Комментарии пропадают, только если место нельзя править точечно.
 def set_value(text: str, path: Sequence[str], value: Any) -> str:
-    """Returns the text with the value at the key path; comments stay unless the layout cannot be edited in place."""
+    """Returns the text with the value at the key path."""
     expected = _merged(load(text), path, value)
     try:
         edited = _edited(text, path, value)

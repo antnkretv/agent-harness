@@ -1,4 +1,4 @@
-"""ah workflow log prune: deletes finished runs; the release cannot do it yet."""
+"""ah workflow log prune: deletes finished runs."""
 
 from core.cli.usage import Invocation
 

@@ -35,7 +35,7 @@ def built_in(registry: Registry, kind: str, name: str) -> Path | None:
 
 
 def find(config: Config, kind: str, name: str) -> list[Part]:
-    """Returns parts of a prompt or template <owner>/<name>; empty when no owner has it."""
+    """Returns parts of a prompt or template <owner>/<name>."""
     owner, _, file = name.partition("/")
     if not _NAME.fullmatch(name):
         return []
@@ -58,13 +58,15 @@ def joined(parts: Sequence[Part]) -> str:
     return "\n".join(part.text.rstrip("\n") + "\n" for part in parts)
 
 
+# Незнакомое имя остается как есть.
 def substitute(text: str, values: Mapping[str, Any]) -> str:
-    """Replaces ${Name} with values; an unknown name stays as is."""
+    """Replaces ${Name} with values."""
     return re.sub(r"\$\{(\w+)\}", lambda found: _shown(values[found[1]]) if found[1] in values else found[0], text)
 
 
+# Текст, которого нет у части, ищут у целого.
 def _chain(owners: Mapping[str, Owner], name: str) -> list[str]:
-    """Returns ids of an owner and of the one it is a piece of: a text missing in the piece is looked up there."""
+    """Returns ids of an owner and of the one it is a piece of."""
     parent = owners[name].parent if name in owners else None
     return [name, parent.id] if parent else [name]
 
@@ -87,7 +89,7 @@ def _read(file: Path) -> str:
 
 
 def _shown(value: Any) -> str:
-    """Returns the text of a slot: a list has a line for each item."""
+    """Returns the text of a slot."""
     if isinstance(value, list):
         # Продолжение многострочного пункта остается внутри него.
         return "\n".join("- " + _line(item).replace("\n", "\n  ") for item in value)

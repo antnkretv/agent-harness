@@ -1,4 +1,4 @@
-"""ah workflow skip: skips a step or a whole stage of a blocked run; the release cannot do it yet."""
+"""ah workflow skip: skips a step or a whole stage of a blocked run."""
 
 from core.cli.usage import Invocation
 

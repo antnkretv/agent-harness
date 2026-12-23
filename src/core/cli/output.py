@@ -43,7 +43,7 @@ def print_check(findings: Sequence[Finding]) -> int:
 
 
 def result_lines(result: GateResult) -> list[str]:
-    """Returns lines of a gate result; nothing for a passed gate."""
+    """Returns lines of a gate result."""
     if result["status"] == "error":
         return [msg("gate_error", result["gate"], _short(result["cause"]))]
     return [_finding_line(finding) for finding in result["findings"]] if result["status"] == "failure" else []

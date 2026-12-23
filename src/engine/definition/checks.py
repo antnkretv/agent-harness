@@ -21,8 +21,9 @@ _ENDS = {"end", "fail"}
 _Fields = Mapping[str, Collection[str] | None]
 
 
+# skipped - места, которые отключил флаг.
 def problems(config: Config, workflow: Owner, skipped: Collection[str] = ()) -> list[str]:
-    """Returns what is wrong in the files of a workflow, its stages and its config section; skipped are places a flag turns off."""
+    """Returns what is wrong in the files of a workflow, its stages and its config section."""
     return list(dict.fromkeys([*_places(config, workflow, skipped), *_section(config, workflow)]))
 
 
@@ -145,10 +146,9 @@ def _expects(inputs: Mapping[str, Any], known: Collection[str], where: str) -> I
                 for other in others if other not in known)
 
 
+# known - имена под корнем и поля каждого, None - поля не проверяются.
 def _unknown(values: Any, context: type, **known: _Fields) -> Iterator[str]:
-    """Names functions there are none of and paths that start with no root of the context, or with a name or a field nothing gives.
-
-    known holds names under a root with the fields of each; None where the fields are not checked."""
+    """Names unknown functions and paths nothing gives."""
     yield from (msg("function_unknown", name, ", ".join(FUNCTIONS)) for name in dict.fromkeys(calls(values)) if name not in FUNCTIONS)
     roots = typing.get_type_hints(context)
     for path in dict.fromkeys(paths(values)):
@@ -204,8 +204,9 @@ def _step(config: Config, step: Mapping[str, Any], where: str) -> Iterator[str]:
             yield f"{where}: {msg('step_prompt_missing', name)}"
 
 
+# О негодном владельце говорит своя находка.
 def _declared(config: Config, kind: str, name: str) -> bool:
-    """Tells whether the owner of a gate or an event declares it; a broken owner is a finding of its own."""
+    """Tells whether the owner of a gate or an event declares it."""
     prefix, _, key = name.partition("/")
     if prefix == "project":
         return isinstance(config.checks().get(name), dict)

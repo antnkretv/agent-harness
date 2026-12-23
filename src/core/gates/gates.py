@@ -21,18 +21,20 @@ from .formats import parse
 _ENTRY_KEYS = {"on", "baseline", "paths"}
 
 
+# У проверки проекта владельца нет.
 @dataclass(frozen=True)
 class Gate:
-    """Gate with its checks entry; a project check has no owner."""
+    """Gate with its checks entry."""
 
     id: str
     spec: Mapping[str, Any]
     owner: Owner | None = None
     entry: Mapping[str, Any] = field(default_factory=dict)
 
+    # None - гейт смотрит все файлы.
     @property
     def paths(self) -> list[str] | None:
-        """Globs of covered files; None covers everything."""
+        """Globs of covered files."""
         found: list[str] | None = self.entry.get("paths", self.spec.get("paths"))
         return found
 
@@ -82,8 +84,9 @@ def find(config: Config, gate: str) -> Gate | None:
     return Gate(gate, spec, owner, settings) if spec else None
 
 
+# Негодного владельца и запись checks называет core/config.
 def sound(config: Config, names: Iterable[str]) -> list[Gate]:
-    """Returns gates by id; a broken owner and a wrong checks entry are findings of core/config."""
+    """Returns gates by id."""
     broken = config.owners.keys() - {owner.id for owner in config.sound_owners()}
     return [gate for name in names if name.partition("/")[0] not in broken
             and (gate := find(config, name)) and not gate.problem()]
@@ -95,8 +98,9 @@ def working(config: Config) -> list[Gate]:
     return sound(config, dict.fromkeys(name for name in (*config.always(), *checks) if checks.get(name) != "off"))
 
 
+# Команда из настройки идет по разу на каждое подключенное приложение.
 def commands(config: Config, gate: Gate) -> list[tuple[str, Path]]:
-    """Returns the commands of a gate with their directories: one per enabled app of a settings command."""
+    """Returns the commands of a gate with their directories."""
     workdir = config.project.workdir
     name = gate.spec["run"].removeprefix("settings.")
     if name == gate.spec["run"] or gate.owner is None:
@@ -138,8 +142,9 @@ def run(config: Config, ids: Iterable[str] | None = None, *, on: str | None = No
     return results
 
 
+# Записи незнакомых гейтов называет doctor.
 def _enabled(config: Config) -> list[Gate]:
-    """Returns gates turned on by checks entries; entries of unknown gates are left to doctor."""
+    """Returns gates turned on by checks entries."""
     return [gate for name, entry in config.checks().items() if entry != "off" and (gate := find(config, name))]
 
 

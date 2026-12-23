@@ -29,8 +29,9 @@ def call(action: str, input: Mapping[str, Any]) -> ActionResult[Any]:
 
 
 # в requires общее действие не пишут; ответ error одного владельца не мешает остальным; негодный конфиг - ConfigError
+# Ключ ответа - id модуля или расширения.
 def call_each(action: str, input: Mapping[str, Any]) -> dict[str, ActionResult[Any]]:
-    """Calls a common action of every enabled module that declares it; returns results by module or extension id."""
+    """Calls a common action of every enabled module that declares it."""
     from ..config import current
     from ..registry import calls
 

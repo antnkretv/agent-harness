@@ -17,12 +17,12 @@ LONG = "x" * 200_000
 
 
 def run(project, workflow: str, *args: str) -> str:
-    """Starts or continues a run; returns its id."""
+    """Starts or continues a run and returns its id."""
     return begun(project.ah("workflow", "run", workflow, *args))
 
 
 def finished(project, count: int) -> list[str]:
-    """Finishes runs with a long output; returns their ids in the order of their start."""
+    """Finishes runs with a long output and returns their ids in the order of their start."""
     project.shell_workflow("t-loud", f"python3 -c \"print('x' * {len(LONG)})\"")
     return [run(project, "t-loud") for _ in range(count)]
 

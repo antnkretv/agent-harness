@@ -49,8 +49,9 @@ _FORMATS: dict[str, Callable[[str], bool]] = {
 }
 
 
+# Часть добавляет свои схемы и ключи к одноименным.
 class Schemas:
-    """Schemas of one release, addressed by $id; a part adds its own schemas and keys to schemas of the same name."""
+    """Schemas of one release, addressed by $id."""
 
     def __init__(self, release: Path, parts: Iterable[str] = ()) -> None:
         self._release = release
@@ -244,8 +245,9 @@ def describe(problems: list[Problem]) -> str:
     return f"{path} {text}" if path else text
 
 
+# Повтор ключевого слова или ключа properties - ошибка.
 def _extended(base: dict[str, Any], extra: Any, path: tuple[str, ...] = ()) -> dict[str, Any]:
-    """Adds keys to a schema; a key of properties and a keyword that are already there may not be repeated."""
+    """Adds keys to a schema."""
     if not isinstance(extra, dict):
         raise ValueError(msg("must_be", "object"))
     result = dict(base)

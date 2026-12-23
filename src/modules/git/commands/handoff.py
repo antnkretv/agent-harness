@@ -1,4 +1,4 @@
-"""ah git handoff: hands off the task copy, the current branch by default."""
+"""ah git handoff: hands off the task copy."""
 
 from core.api import cli, process
 

@@ -1,8 +1,8 @@
-"""Core test fixtures: a release of the core with its own part and modules, so a change of the kit does not touch them.
+"""Core test fixtures: a release of the core with its own part and modules."""
 
-hub - required, one extension, project only. bots - several extensions merged over the layers, a silent command.
-board - optional, works only in the project mode, gives the label nightly. unit - a part with a config section.
-"""
+# Правка комплекта их не задевает. hub - обязателен, одно расширение, только слой проекта. bots - несколько расширений
+# складываются по слоям, тихая команда. board - необязателен, только режим project, дает метку nightly. unit - часть с
+# разделом конфига.
 
 import json
 import shutil
@@ -142,7 +142,7 @@ RELEASE: dict[str, Any] = {
 
 
 def write_files(directory: Path, contents: Mapping[str, Any]) -> None:
-    """Writes files; a value that is not a text is written as JSON."""
+    """Writes files, a value that is not a text as JSON."""
     for path, content in contents.items():
         target = directory / path
         target.parent.mkdir(parents=True, exist_ok=True)

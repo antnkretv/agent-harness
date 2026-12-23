@@ -1,4 +1,6 @@
-"""ah install: puts the release of lock.json into the cache; the launcher runs this command itself."""
+"""ah install: puts the release of lock.json into the cache."""
+
+# Команду исполняет сам лаунчер.
 
 from pathlib import Path
 

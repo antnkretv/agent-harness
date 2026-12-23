@@ -1,4 +1,6 @@
-"""ah version: prints the versions of the launcher, which runs this command itself, and of the project release."""
+"""ah version: prints the versions of the launcher and of the project release."""
+
+# Команду исполняет сам лаунчер.
 
 from pathlib import Path
 

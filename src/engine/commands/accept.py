@@ -1,4 +1,4 @@
-"""ah workflow accept: answers a step waiting for a human; the release cannot do it yet."""
+"""ah workflow accept: answers a step waiting for a human."""
 
 from core.cli.usage import Invocation
 

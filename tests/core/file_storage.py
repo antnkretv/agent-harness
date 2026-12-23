@@ -1,5 +1,6 @@
-"""Second adapter of the storage contract: one JSON file replaced as a whole. It lives only in tests and shows that services
-do not depend on the adapter of the kit."""
+"""Second adapter of the storage contract: one JSON file replaced as a whole."""
+
+# Он есть только в тестах: службы не зависят от адаптера комплекта.
 
 import fcntl
 import hashlib

@@ -13,7 +13,7 @@ _OWN_PREFIX = "ah-"
 
 
 def check() -> Iterator[Finding]:
-    """Names files outside of the registry; a project without a registry has none to compare with."""
+    """Names files outside of the registry."""
     listed = run_context.registered()
     if listed is None:
         return

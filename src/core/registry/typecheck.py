@@ -14,7 +14,7 @@ _NAMES: dict[str, Any] = {"string": str, "int": int, "bool": bool, "list": list[
 
 
 def problem(value: Any, hint: Any, path: str = "") -> str | None:
-    """Returns the first mismatch between a JSON value and a type; None when the value fits."""
+    """Returns the first mismatch between a JSON value and a type."""
     origin, args = get_origin(hint), get_args(hint)
     if hint is Any:
         return None

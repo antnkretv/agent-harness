@@ -38,7 +38,7 @@ def _answers(pairs: Sequence[str]) -> dict[str, str]:
 
 
 def _prompt(text: str, options: Sequence[str], default: str | None) -> str | None:
-    """Asks a person in the terminal; None without a terminal or an answer."""
+    """Asks a person in the terminal."""
     if not sys.stdin.isatty():
         return None
     hint = f" ({', '.join(options)})" if options else ""

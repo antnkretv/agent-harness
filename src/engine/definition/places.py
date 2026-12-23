@@ -10,10 +10,9 @@ from core.registry.declarations import Owner
 from ..messages import msg
 
 
+# Без переходов - следующий по порядку, при падении идти некуда. skip - куда идет место, которое не исполняется.
 class Way(NamedTuple):
-    """Place or step with its transitions; without them it goes to the next one in the order and has no way for a failure.
-
-    skip is where a place goes when it does not run."""
+    """Place or step with its transitions."""
 
     item: Mapping[str, Any]
     next: list[str]
@@ -27,22 +26,22 @@ def section(config: Mapping[str, Any], workflow: str) -> Mapping[str, Any]:
     return found
 
 
+# Пусто - следующий по порядку.
 def targets(item: Mapping[str, Any]) -> list[str]:
-    """Returns where a success of a place or a step goes; empty means the next one in the order."""
+    """Returns where a success of a place or a step goes."""
     return [item["next"]] if "next" in item else [way["next"] for way in item.get("switch", [])]
 
 
 def failures(item: Mapping[str, Any]) -> list[str]:
-    """Returns where a failure of a place or a step goes; empty means nowhere."""
+    """Returns where a failure of a place or a step goes."""
     found = item.get("onFailure", [])
     return [found] if isinstance(found, str) else [way["next"] for way in found]
 
 
+# Переход к X входит через его вставки before. Успех X идет через вставки after, поэтому переходы X несет последняя из
+# них, а падение X их минует.
 def ways(items: Sequence[Mapping[str, Any]], changes: Mapping[str, Any]) -> list[Way]:
-    """Returns places or steps in their order with the transitions of each.
-
-    A transition to X enters through its inserts before. A success of X goes through its inserts after, so the transitions
-    of X belong to the last of them; a failure of X goes past them."""
+    """Returns places or steps in their order with the transitions of each."""
     before, after = changes.get("before", {}), changes.get("after", {})
     first = {name: found[0]["id"] for name, found in before.items()}
 
@@ -83,8 +82,9 @@ def workflows(owners: Mapping[str, Owner]) -> dict[str, Owner]:
     return {name: owner for name, owner in owners.items() if owner.kind == "workflow"}
 
 
+# Негодный отказывает, когда читают его data.
 def workflow_named(owners: Mapping[str, Owner], name: str) -> Owner:
-    """Returns a workflow by name; reading its data refuses an unusable one."""
+    """Returns a workflow by name."""
     known = workflows(owners)
     if name not in known:
         raise Refusal(INVALID, msg("workflow_unknown", name, ", ".join(known)))
@@ -92,7 +92,8 @@ def workflow_named(owners: Mapping[str, Owner], name: str) -> Owner:
     return known[name]
 
 
+# None - такого этапа нет.
 def stages(config: Config, workflow: Owner) -> Iterator[tuple[Mapping[str, Any], Owner | None]]:
-    """Iterates over places of a workflow with the owner of the stage; None when there is no such stage."""
+    """Iterates over places of a workflow with the owner of the stage."""
     for place in places(workflow.data, section(config.values.tree, workflow.id)):
         yield place, config.owners.get(f"{workflow.id}.{stage_of(place)}")

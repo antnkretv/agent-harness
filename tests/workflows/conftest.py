@@ -72,10 +72,9 @@ class Workflow:
                 found |= {f"{stage}.{step['id']}.{name}" for name in names if name in step["with"] and name not in named}
         return found
 
+    # Вставка проекта его меняет. В условии шага wait это событие, которого он ждет.
     def last(self) -> set[str]:
-        """Places and steps that read the previous step: an insert of the project changes it.
-
-        In the condition of a wait step it is the event the step looks at."""
+        """Places and steps that read the previous step."""
         waits = {id(step["with"]) for _, step in self.steps() if step.get("uses") == "wait"}
         read = [("workflow", self.data)] + [(f"{name}.writes", data.get("writes")) for name, data in self.stages.items()]
         read += [(f"{stage}.{step['id']}", {key: value for key, value in step.items() if id(value) not in waits})
@@ -87,9 +86,10 @@ class Workflow:
         return {step["with"]["type"] for _, step in self.steps() if step.get("uses") == "emit"}
 
 
+# findings - что говорит ah doctor о его файлах.
 @pytest.fixture
 def workflow(request: pytest.FixtureRequest, project: Project) -> Workflow:
-    """Workflow the test directory is named after; findings are what ah doctor says about its files."""
+    """Workflow the test directory is named after."""
     name = request.path.parent.name
     directory = SRC / "workflows" / name
     data = yaml.load((directory / "workflow.yaml").read_text(encoding="utf-8"))

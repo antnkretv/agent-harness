@@ -12,7 +12,7 @@ from typing import Any
 from .contract import LOCK_WAIT, Reader, SetAside, Storage, StorageError, Writer
 
 FORMAT = 2
-"""Version of the tables; a change of them raises it."""
+"""Version of the tables."""
 
 _FILE = "state.db"
 _TABLES = (
@@ -64,9 +64,10 @@ class DatabaseStorage(Storage):
         for copy in self._file.parent.glob(f"{_FILE}.v*"):
             copy.unlink(missing_ok=True)
 
+    # При закрытии незавершенное откатывается.
     @contextmanager
     def _connection(self) -> Iterator[sqlite3.Connection]:
-        """Opens the database with tables of this format; closing it rolls back what is not committed."""
+        """Opens the database with tables of this format."""
         try:
             self._file.parent.mkdir(parents=True, exist_ok=True)
         except OSError as error:
@@ -79,8 +80,9 @@ class DatabaseStorage(Storage):
         except sqlite3.Error as error:
             raise StorageError(f"{self._file}: {error}") from None
 
+    # База другого формата сначала уходит в копию.
     def _prepare(self, connection: sqlite3.Connection) -> None:
-        """Creates the tables; a database of another format goes to a copy first."""
+        """Creates the tables."""
         self._turn_wal_on(connection)
         connection.execute("BEGIN IMMEDIATE")
         found = _format(connection)
@@ -94,8 +96,9 @@ class DatabaseStorage(Storage):
         else:
             connection.execute("COMMIT")
 
+    # Режим хранится в файле базы.
     def _turn_wal_on(self, connection: sqlite3.Connection) -> None:
-        """Lets readers work next to a writer; the mode stays in the file."""
+        """Lets readers work next to a writer."""
         deadline = time.monotonic() + self._wait
         while True:
             try:

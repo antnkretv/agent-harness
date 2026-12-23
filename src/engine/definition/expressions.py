@@ -1,4 +1,6 @@
-"""Paths and functions in the expressions ${{ ... }} of workflow files; the values they give are computed by the run."""
+"""Paths and functions in the expressions of workflow files."""
+
+# Значения выражений считает запуск, а не этот код.
 
 import re
 from collections.abc import Iterator, Mapping
@@ -15,8 +17,9 @@ _CALL = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*\(")
 _PATH = re.compile(r"(?<![\w.)\]-])\.([A-Za-z]\w*)(?:\.([a-z][a-z0-9-]*)((?:\.[A-Za-z][\w-]*)*))?")
 
 
+# Недостающая часть пуста, rest - все после имени.
 class ExprPath(NamedTuple):
-    """Path of an expression: .<root>.<name>.<field>; a missing part is empty, rest is all that follows the name."""
+    """Path of an expression: .<root>.<name>.<field>."""
 
     root: str
     name: str

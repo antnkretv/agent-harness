@@ -9,7 +9,7 @@ from ..messages import msg
 
 
 def git(workdir: Path, *args: str) -> str | None:
-    """Returns the output of a git command; None when it fails."""
+    """Returns the output of a git command."""
     output = _output(workdir, *args)
     return None if output is None else output.decode("utf-8", "replace")
 
@@ -49,7 +49,7 @@ def files(workdir: Path) -> list[str]:
 
 
 def read_at(workdir: Path, ref: str, path: str) -> bytes | None:
-    """Returns a file at a commit; None when it is not there."""
+    """Returns a file at a commit."""
     return _output(workdir, "cat-file", "blob", f"{ref}:{path}")
 
 
@@ -66,8 +66,9 @@ def _default_branch(workdir: Path) -> str:
     return (git(workdir, "symbolic-ref", "--short", "HEAD") or "HEAD").strip()
 
 
+# Сбой команды - отказ, а не пустой список.
 def _files(workdir: Path, *args: str) -> set[str]:
-    """Returns files that a git command lists; its failure is a refusal, not an empty list."""
+    """Returns files that a git command lists."""
     done = _run(workdir, *args)
     if done.returncode:
         raise Refusal(UNAVAILABLE, msg("git_command_failed", args[0], done.stderr.decode("utf-8", "replace").strip()))

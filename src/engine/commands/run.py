@@ -1,4 +1,4 @@
-"""ah workflow run: checks what the run needs; the release cannot run its steps yet."""
+"""ah workflow run: checks what the run needs."""
 
 from core.cli.usage import Invocation
 from core.config import current

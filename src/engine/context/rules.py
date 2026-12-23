@@ -15,7 +15,7 @@ from core.lib.refusal import INVALID, Refusal
 from ..messages import msg
 
 def read(config: Config) -> dict[str, Any] | None:
-    """Returns the registry; None when the project has none."""
+    """Returns the registry of the project."""
     file = config.project.ah / "registry.yaml"
     try:
         data = yaml.load(file.read_text(encoding="utf-8"))

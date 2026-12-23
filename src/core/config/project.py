@@ -48,7 +48,7 @@ class Project:
 
 
 def find(start: Path) -> Project | None:
-    """Returns the git repository around a directory; None outside of one."""
+    """Returns the git repository around a directory."""
     for workdir in (start, *start.parents):
         git = workdir / ".git"
         if git.is_dir():

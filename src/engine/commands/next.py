@@ -1,4 +1,4 @@
-"""ah workflow next: executes steps up to pending and prints the current agent task; the release cannot do it yet."""
+"""ah workflow next: executes steps up to pending and prints the current agent task."""
 
 from core.cli.usage import Invocation
 

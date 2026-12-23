@@ -24,8 +24,9 @@ class SyncRecords:
         with self._storage.reading() as group:
             return group.values(self._space)
 
+    # Пустой список их удаляет.
     def save(self, owner: str, records: list[SyncRecord]) -> None:
-        """Replaces records of an owner; an empty list removes them."""
+        """Replaces records of an owner."""
         with self._storage.writing() as group:
             if records:
                 group.put(self._space, owner, records)

@@ -36,7 +36,7 @@ def run(project, *args):
 
 
 def working(project, *args):
-    """Starts a run that has its own branch; returns its id."""
+    """Starts a run that has its own branch and returns its id."""
     found = begun(run(project, *args))
     assert project.ah("workflow", "accept").code == 0
     return found

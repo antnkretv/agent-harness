@@ -28,7 +28,7 @@ def sample(type_: str, items: Any = None) -> Any:
 
 
 def reported(stage: Any, step: str) -> Any:
-    """Report of an agent step in the form of its contract; None for a step without one."""
+    """Report of an agent step in the form of its contract."""
     [found] = [item for item in STAGES[stage]["steps"] if item["id"] == step]
     if "report" not in found:
         return None

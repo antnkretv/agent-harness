@@ -1,4 +1,6 @@
-"""ah workflow show: prints places in the order of the run with the steps the project inserts into, then the files."""
+"""ah workflow show: prints places in the order of the run and the files."""
+
+# У места стоят и шаги, если проект вставил в него свои.
 
 from collections.abc import Sequence
 

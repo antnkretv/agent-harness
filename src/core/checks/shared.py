@@ -10,9 +10,10 @@ from ..messages import msg
 from ..registry.declarations import Owner
 
 
+# advice код выхода не меняет.
 def finding(rule: str, text: str, *, fix: str | None = None, path: str | None = None,
             advice: bool = False) -> Finding:
-    """Builds a finding of a doctor check; advice does not change the exit code."""
+    """Builds a finding of a doctor check."""
     result: Finding = {"ruleId": rule, "message": {"text": text}}
     if path:
         result["locations"] = [{"physicalLocation": {"artifactLocation": {"uri": path}}}]

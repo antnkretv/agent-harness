@@ -1,9 +1,8 @@
-"""Shared test fixtures: an isolated machine, a git project and fake agents and git extensions.
+"""Shared test fixtures: an isolated machine, a git project and fake agents and git extensions."""
 
-The kit is tested through its contracts only: the `ah` entry point in a separate process and `core.api` in
-process. Modules are replaced by custom code extensions that speak the action protocol, so no module code runs.
-Configs are written as JSON, which is valid YAML.
-"""
+# Комплект проверяют только через контракты: вход ah отдельным процессом и core.api в своем процессе. Модули заменяют
+# свои расширения, которые говорят на протоколе действий, поэтому код модулей не идет. Конфиг пишется как JSON, это
+# годный YAML.
 
 import copy
 import json
@@ -104,8 +103,9 @@ def commands(part: str) -> dict[str, Any]:
     return found
 
 
+# None удаляет ключ.
 def merge(base: Mapping[str, Any], extra: Mapping[str, Any]) -> dict[str, Any]:
-    """Deep merge of dicts; None removes a key."""
+    """Deep merge of dicts."""
     result = copy.deepcopy(dict(base))
     for key, value in extra.items():
         if value is None:
@@ -248,8 +248,9 @@ class Project:
     def lock(self, kit: str = VERSION, **fields: Any) -> None:
         self.write(".ah/lock.json", json.dumps({"kit": kit, "sha256": SHA256, "schema": KIT["schema"], **fields}))
 
+    # None удаляет поле.
     def manifest(self, name: str, **changes: Any) -> None:
-        """Changes fields of a fake extension manifest; None removes a field."""
+        """Changes fields of a fake extension manifest."""
         path = self.fake(name) / "extension.json"
         path.write_text(json.dumps(merge(json.loads(path.read_text(encoding="utf-8")), changes)), encoding="utf-8")
 

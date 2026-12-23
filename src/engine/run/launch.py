@@ -19,12 +19,11 @@ from ..messages import msg
 _Places = Sequence[tuple[Mapping[str, Any], Owner | None]]
 
 
+# Со stage идет только это место: входы - его этапа и данные, которые он читает. skip называет места или этапы. Текст
+# заменяет значение по типу входа.
 def check(config: Config, workflow: Owner, inputs: Mapping[str, object], *, stage: str | None = None,
           skip: Sequence[str] = ()) -> None:
-    """Refuses a run that lacks something, with the first reason.
-
-    With stage only that place runs, and inputs are the ones of its stage and the data it reads; skip names places or
-    stages. A text stands for a value of the type of its input."""
+    """Refuses a run that lacks something, with the first reason."""
     found = list(stages(config, workflow))
     wrong = [*required_modules(config), *problems(config, workflow, [item["id"] for name in skip for item in _named(found, name)])]
     for _, item in found:
@@ -42,16 +41,18 @@ def check(config: Config, workflow: Owner, inputs: Mapping[str, object], *, stag
         raise Refusal(INVALID, wrong[0])
 
 
+# Исполнителя этапов в выпуске еще нет.
 def refuse_without_runner() -> NoReturn:
-    """Refuses what only the runner of stages can do: the release has none yet."""
+    """Refuses what only the runner of stages can do."""
     release = running()
     for name in ("events", "hooks"):
         release.declaration(f"engine/{name}.json", f"module#/$defs/{name}")
     raise Refusal(UNAVAILABLE, msg("engine_missing", release.dir.name))
 
 
+# Имя этапа значит все его места.
 def _named(found: _Places, name: str) -> list[Mapping[str, Any]]:
-    """Returns places a name to skip stands for: a stage name means every place of the stage."""
+    """Returns places a name to skip stands for."""
     return [place for place, _ in found if name in (place["id"], stage_of(place))]
 
 
@@ -60,9 +61,10 @@ def _input_problems(declared: Mapping[str, Any], given: Mapping[str, Any]) -> li
     return [text for text in found if text]
 
 
+# Другие места не идут: ни их данные, ни итог не считаются.
 def _place_problems(config: Config, workflow: Owner, place: Mapping[str, Any], stage: Owner,
                     flags: Mapping[str, object]) -> Iterator[str]:
-    """Names what a run of one place lacks: other places do not run, so neither their data nor their outcome counts."""
+    """Names what a run of one place lacks."""
     # Данные прошлого запуска задачи добавит исполнитель: без него хранилища нет.
     inputs, reads = stage.data.get("inputs", {}), stage.data.get("reads", {})
     declared = {name: spec for name, spec in data.declared(config, workflow).items() if name in reads}
