@@ -46,10 +46,10 @@ class Gate:
         found: str | list[str] = self.entry.get("on", [])
         return [found] if isinstance(found, str) else found
 
-    def scope(self, files: Iterable[str]) -> list[str]:
+    def _scope(self, files: Iterable[str]) -> list[str]:
         return list(files) if self.paths is None else masks.matching(files, self.paths)
 
-    def params(self) -> dict[str, Any]:
+    def _params(self) -> dict[str, Any]:
         """Returns gate parameters: declared defaults under the values of the checks entry."""
         declared = self.spec.get("params", {})
         given = {name: value for name, value in self.entry.items() if name not in _ENTRY_KEYS} if self.owner else {}
@@ -61,7 +61,7 @@ class Gate:
         if wrong:
             return f"checks.{self.id}.paths: {wrong}"
         declared = self.spec.get("params", {})
-        for name, value in self.params().items():
+        for name, value in self._params().items():
             if name not in declared:
                 return msg("gate_parameter_unknown", self.id, name)
             text = problem(value, short(declared[name]["type"]), f"checks.{self.id}.{name}")
@@ -70,7 +70,7 @@ class Gate:
         return None
 
 
-def owner_of(config: Config, prefix: str) -> Owner | None:
+def _owner_of(config: Config, prefix: str) -> Owner | None:
     """Returns the enabled module or extension, or the owner of a part, with this id."""
     entry = config.entry(prefix)
     if entry:
@@ -87,12 +87,12 @@ def find(config: Config, gate: str) -> Gate | None:
     prefix, _, name = gate.partition("/")
     if prefix == "project":
         return Gate(gate, settings, entry=settings) if settings else None
-    owner = owner_of(config, prefix)
+    owner = _owner_of(config, prefix)
     spec = owner.data.get("gates", {}).get(name) if owner else None
     return Gate(gate, spec, owner, settings) if spec else None
 
 
-def enabled(config: Config) -> list[Gate]:
+def _enabled(config: Config) -> list[Gate]:
     """Returns gates turned on by checks entries; entries of unknown gates are left to doctor."""
     return [gate for name, entry in config.checks().items() if entry != "off" and (gate := find(config, name))]
 
@@ -124,7 +124,7 @@ def commands(config: Config, gate: Gate) -> list[tuple[str, Path]]:
 
 def _run_python(gate: Gate, files: list[str], base: str) -> GateResult:
     assert gate.owner is not None
-    data: GateInput = {"gate": gate.id, "files": files, "base": base, "params": gate.params()}
+    data: GateInput = {"gate": gate.id, "files": files, "base": base, "params": gate._params()}
     try:
         with acting_as(gate.owner.id):
             result: GateResult = code.file(gate.owner, gate.owner.dir / gate.spec["run"]).gate(data)
@@ -160,7 +160,7 @@ def run(config: Config, ids: Iterable[str] | None = None, *, on: str | None = No
         files: Iterable[str] | None = None) -> list[GateResult]:
     """Runs gates by id, or the enabled ones whose paths cover the changed files."""
     if ids is None:
-        gates = enabled(config)
+        gates = _enabled(config)
     else:
         gates = []
         for name in ids:
@@ -180,7 +180,7 @@ def run(config: Config, ids: Iterable[str] | None = None, *, on: str | None = No
     known = list(files) if files is not None else git.changed(workdir, base) if base else []
     results = []
     for gate in gates:
-        scope = gate.scope(known)
+        scope = gate._scope(known)
         if ids is None and gate.paths is not None and not scope:
             continue
         results.append(_run_python(gate, scope, base) if gate.is_python else _run_command(config, gate))

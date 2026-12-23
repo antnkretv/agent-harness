@@ -8,7 +8,7 @@ from core.api.types import DataError
 from workflows.develop.messages import msg
 from workflows.develop.types import AgentKind, RunKind, Scenario, TestKind
 
-SETTING = "workflows.develop.settings.tests"
+_SETTING = "workflows.develop.settings.tests"
 
 
 def _scenarios(directory: str, where: str) -> Iterator[str]:
@@ -49,8 +49,8 @@ def _kind(kind: TestKind, where: str) -> Iterator[str]:
 
 def check() -> Iterator[Finding]:
     """Names test kinds that cannot run."""
-    for name, kind in (config.get(SETTING) or {}).items():
-        where = f"{SETTING}.{name}"
+    for name, kind in (config.get(_SETTING) or {}).items():
+        where = f"{_SETTING}.{name}"
         run = isinstance(kind, dict) and "run" in kind
         text = data.problem(kind, RunKind if run else AgentKind, where)
         for found in [text] if text else _kind(kind, where):

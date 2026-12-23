@@ -34,7 +34,7 @@ def _files(workdir: Path, *args: str) -> set[str]:
     return set(filter(None, done.stdout.decode("utf-8", "replace").split("\0")))
 
 
-def default_branch(workdir: Path) -> str:
+def _default_branch(workdir: Path) -> str:
     """Returns the default branch of origin, otherwise the current branch."""
     remote = git(workdir, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
     if remote:
@@ -44,7 +44,7 @@ def default_branch(workdir: Path) -> str:
 
 def base_branch(config: Config) -> str:
     """Returns the development branch: setting base, otherwise the default branch."""
-    return config.values.at(("base",)) or default_branch(config.project.workdir)
+    return config.values.at(("base",)) or _default_branch(config.project.workdir)
 
 
 def base_refs(workdir: Path, base: str) -> list[str]:

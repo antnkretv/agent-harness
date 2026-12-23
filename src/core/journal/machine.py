@@ -13,7 +13,7 @@ from ..messages import msg
 from ..refusal import UNAVAILABLE, Refusal
 
 
-SCHEMA = 1
+_SCHEMA = 1
 """Version of the database schema; a change of tables raises it."""
 
 
@@ -33,12 +33,12 @@ def _put_aside(connection: sqlite3.Connection, file: Path) -> None:
 def _prepare(connection: sqlite3.Connection, file: Path) -> None:
     """Takes the write lock and creates tables unless they have the current schema."""
     connection.execute("BEGIN IMMEDIATE")
-    if connection.execute("PRAGMA user_version").fetchone()[0] == SCHEMA:
+    if connection.execute("PRAGMA user_version").fetchone()[0] == _SCHEMA:
         return
     if connection.execute("SELECT count(*) FROM sqlite_master").fetchone()[0]:
         _put_aside(connection, file)
     connection.execute("CREATE TABLE sync (project TEXT, owner TEXT, records TEXT, PRIMARY KEY (project, owner))")
-    connection.execute(f"PRAGMA user_version = {SCHEMA}")
+    connection.execute(f"PRAGMA user_version = {_SCHEMA}")
 
 
 @contextmanager

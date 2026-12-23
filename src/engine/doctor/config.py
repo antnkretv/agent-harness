@@ -1,7 +1,7 @@
 """Sections of workflows in the config refer to existing steps, inputs, settings and prompts."""
 
 from collections.abc import Iterator, Mapping
-from typing import Any, Literal
+from typing import Any
 
 from core.api.types import Finding
 from core.config.effective import Config
@@ -11,16 +11,8 @@ from core.refusal import Refusal
 from core.registry.declarations import Owner
 from core.registry.typecheck import problem, short
 
+from ..inputs import input_problem
 from ..messages import msg
-
-
-def input_problem(workflow: Owner, name: str, value: object, shown: str) -> str | None:
-    """Checks a value of a workflow input; shown is what a person calls the input."""
-    spec = workflow.data.get("inputs", {}).get(name)
-    if spec is None:
-        return msg("input_unknown", shown)
-    allowed = spec.get("enum") if isinstance(spec, dict) else None
-    return problem(value, Literal[tuple(allowed)], shown) if allowed else None
 
 
 def _section(config: Config, workflow: Owner, section: Mapping[str, Any]) -> Iterator[str]:

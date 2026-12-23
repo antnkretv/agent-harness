@@ -20,7 +20,7 @@ from ..lib.json_schema import Schemas, describe
 from ..messages import msg
 from ..refusal import INVALID, UNAVAILABLE, Refusal, damaged
 
-SUM_FILE = "agent-harness.sha256"
+_SUM_FILE = "agent-harness.sha256"
 _VERSION = r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?"
 _TIMEOUT = 60
 
@@ -61,11 +61,11 @@ def _open(url: str) -> Iterator[IO[bytes]]:
 
 def latest() -> tuple[str, str]:
     """Returns the version and the archive checksum of the latest published release."""
-    with _open(f"{_source()}/latest/download/{SUM_FILE}") as response:
+    with _open(f"{_source()}/latest/download/{_SUM_FILE}") as response:
         text = response.read(4096).decode("utf-8", "replace")
     found = re.fullmatch(rf"([0-9a-f]{{64}}) [ *]agent-harness-({_VERSION})\.tar\.gz\s*", text)
     if not found:
-        raise Refusal(UNAVAILABLE, msg("latest_no_archive", SUM_FILE))
+        raise Refusal(UNAVAILABLE, msg("latest_no_archive", _SUM_FILE))
     return found[2], found[1]
 
 

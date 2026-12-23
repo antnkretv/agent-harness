@@ -14,7 +14,7 @@ from ..lib.json_schema import Schemas, describe
 from ..messages import msg
 from ..refusal import INVALID, Refusal, damaged
 
-ALL_MODES = ["local", "project"]
+_ALL_MODES = ["local", "project"]
 _NAME = r"[a-z][a-z0-9-]*"
 
 
@@ -73,7 +73,7 @@ class Module(Owner):
         return bool(self.data["extensions"].get("layers") == "merge")
 
     def works_in(self, mode: str) -> bool:
-        return mode in self.data.get("modes", ALL_MODES)
+        return mode in self.data.get("modes", _ALL_MODES)
 
 
 @dataclass(frozen=True)
@@ -142,7 +142,7 @@ class Release:
         return Owner(name, "part", directory, read)
 
     @cached_property
-    def first_words(self) -> dict[str, str]:
+    def _first_words(self) -> dict[str, str]:
         """Parts by the first word of their commands: the word names the owner, so it has only one."""
         found: dict[str, str] = {}
         for part in self.parts.values():
@@ -167,10 +167,10 @@ class Release:
     def modules(self) -> dict[str, Module]:
         """Modules by id."""
         found = {path.parent.name: self._module(path.parent.name) for path in sorted(self.dir.glob("modules/*/module.json"))}
-        taken = next((name for name in found if name in self.first_words), None)
+        taken = next((name for name in found if name in self._first_words), None)
         if taken:
             raise damaged(self.dir, f"modules/{taken}/module.json",
-                          msg("first_word_taken", taken, self.first_words[taken]))
+                          msg("first_word_taken", taken, self._first_words[taken]))
         return found
 
     @cached_property

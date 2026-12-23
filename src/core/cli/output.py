@@ -26,7 +26,7 @@ def _short(text: str) -> str:
     return line if len(line) <= _WIDTH else line[:_WIDTH] + "..."
 
 
-def finding_line(finding: Finding) -> str:
+def _finding_line(finding: Finding) -> str:
     """Returns a finding as one line: check, place, message and fix command."""
     place = ""
     for location in finding.get("locations", [])[:1]:
@@ -41,7 +41,7 @@ def finding_line(finding: Finding) -> str:
 def print_findings(findings: Sequence[Finding]) -> int:
     """Prints findings with secrets masked and returns the exit code."""
     for finding in hide(findings) if findings else []:
-        print(finding_line(finding))
+        print(_finding_line(finding))
     return NOT_CLEAN if findings else 0
 
 
@@ -49,7 +49,7 @@ def result_lines(result: GateResult) -> list[str]:
     """Returns lines of a gate result; nothing for a passed gate."""
     if result["status"] == "error":
         return [msg("gate_error", result["gate"], _short(result["cause"]))]
-    return [finding_line(finding) for finding in result["findings"]] if result["status"] == "failure" else []
+    return [_finding_line(finding) for finding in result["findings"]] if result["status"] == "failure" else []
 
 
 def print_parts(config: Config, parts: Sequence[Part]) -> None:

@@ -1,11 +1,12 @@
 """Functions shared by doctor checks and commands."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
 from ..api.types import Finding
 from ..config.effective import Config
 from ..gates import gates
+from ..messages import msg
 from ..registry.declarations import Owner
 
 
@@ -23,6 +24,18 @@ def owners(config: Config) -> list[Owner]:
     """Returns enabled modules that work in the install mode and their extensions."""
     return [owner for module in config.enabled.values() if module.works_in(config.mode)
             for owner in (module, *{extension.id: extension for extension in config.of(module.id)}.values())]
+
+
+def required_modules(config: Config) -> Iterator[str]:
+    """Names required slots without an extension and counts outside of the limits."""
+    for module in config.registry.release.modules.values():
+        limits = module.data["extensions"]
+        count = len(config.of(module.id))
+        least = limits["min"] if module.data.get("required") or module.id in config.enabled else 0
+        if count < least:
+            yield msg("module_needs_extension", module.id, module.id)
+        if module.limit is not None and count > module.limit:
+            yield msg("module_extension_limit", module.id, count, module.limit)
 
 
 def enabled_gates(config: Config) -> list[gates.Gate]:

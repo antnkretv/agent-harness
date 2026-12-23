@@ -23,8 +23,8 @@ from ..registry.declarations import Extension, Module, Registry
 from . import release
 from .checks import preset_gates
 
-NONE = "none"
-GITIGNORE = "# agent-harness: the personal config stays out of git\nconfig.local.yaml\n"
+_NONE = "none"
+_GITIGNORE = "# agent-harness: the personal config stays out of git\nconfig.local.yaml\n"
 
 
 @dataclass
@@ -202,7 +202,7 @@ def set_up(project: Project, registry: Registry, given: dict[str, str]) -> list[
         raise Refusal(INVALID, msg("init_done"))
     ignore = project.ah / ".gitignore"
     if not ignore.exists():
-        ignore.write_text(GITIGNORE, encoding="utf-8")
+        ignore.write_text(_GITIGNORE, encoding="utf-8")
     write_lock(project, kit.name, checksum, machine.kit()["schema"])
     return findings
 
@@ -217,9 +217,9 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
         replies[key] = answers.ask(key, question["text"], question.get("options", []), question.get("default"))
     asked = {name: module for name, module in modules.items() if "ask" in module.data}
     for name, module in asked.items():
-        others = [] if module.data.get("required") else [NONE]
+        others = [] if module.data.get("required") else [_NONE]
         answer = answers.ask(name, module.data["ask"], [*registry.available(module), *others], next(iter(others), None))
-        if answer != NONE:
+        if answer != _NONE:
             chosen.append(registry.extension(module, answer))
     mode: InstallMode = "local" if replies["mode"] == "local" else "project"
     if mode == "project" and project.is_local():

@@ -38,7 +38,7 @@ def _text(file: Path) -> str:
     return text
 
 
-def save(file: Path, path: Sequence[str], value: Any) -> None:
+def _save(file: Path, path: Sequence[str], value: Any) -> None:
     """Writes a value after the whole config with it is checked."""
     known = current.load().violations
     text = yaml.set_value(_text(file), path, value)
@@ -60,7 +60,7 @@ def secret_setting(config: Config, key: str) -> Mapping[str, Any] | None:
 
 def set_secret(config: Config, setting: Mapping[str, Any], value: str) -> None:
     """Writes a secret value to the machine file."""
-    save(machine.config_file(), config.secret_path(setting["env"]), value)
+    _save(machine.config_file(), config.secret_path(setting["env"]), value)
 
 
 def add_extension(config: Config, module: str, name: str) -> None:
@@ -69,7 +69,7 @@ def add_extension(config: Config, module: str, name: str) -> None:
     if any(extension.name == name for extension in config.of(module)):
         return
     section = config.layer("local").get(module, [])
-    save(config.project.local_file, [module], [*(section if isinstance(section, list) else [section]), name])
+    _save(config.project.local_file, [module], [*(section if isinstance(section, list) else [section]), name])
 
 
 def _new_path(config: Config, key: str) -> tuple[str, ...]:
@@ -97,7 +97,7 @@ def set_value(config: Config, key: str, text: str, *, to_machine: bool) -> None:
     if isinstance(config.values.at(path), str):
         value = text
     try:
-        save(file, *_target(config, file, path, value))
+        _save(file, *_target(config, file, path, value))
     except Refusal:
         # Тип настройки без значения знает только проверка конфига: 2024 для строковой настройки читается числом.
         if isinstance(value, str) or not _saved(file, *_target(config, file, path, text)):
@@ -106,7 +106,7 @@ def set_value(config: Config, key: str, text: str, *, to_machine: bool) -> None:
 
 def _saved(file: Path, path: Sequence[str], value: Any) -> bool:
     try:
-        save(file, path, value)
+        _save(file, path, value)
     except Refusal:
         return False
     return True

@@ -8,7 +8,7 @@ from engine.api import context as run_context
 
 from ..messages import msg
 
-OWN_PREFIX = "ah-"
+_OWN_PREFIX = "ah-"
 """Prefix of files the kit itself puts into agent directories."""
 
 
@@ -32,7 +32,7 @@ def check() -> Iterator[Finding]:
     if listed is None:
         return
     for path in context.files(_masks()):
-        own = any(part.startswith(OWN_PREFIX) for part in PurePosixPath(path).parts[-2:])
+        own = any(part.startswith(_OWN_PREFIX) for part in PurePosixPath(path).parts[-2:])
         if path not in listed and not own:
             yield {"ruleId": "agents/rules-unregistered", "message": {"text": msg("rule_unregistered")},
                    "locations": [{"physicalLocation": {"artifactLocation": {"uri": path}}}]}

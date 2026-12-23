@@ -4,14 +4,13 @@ from core.cli.output import print_copied, print_parts
 from core.cli.usage import Invocation
 from core.config import current
 from core.context.texts import Part
-from core.doctor.required_modules import required_modules
+from core.install.checks import required_modules
 from core.install.eject import copy_of
 from core.refusal import INVALID, UNAVAILABLE, Refusal
 from core.registry.declarations import Owner, running
 
 from .context import rules
-from .doctor.config import input_problem
-from .doctor.input_needs import input_needs
+from .inputs import input_needs, input_problem
 from .messages import msg
 
 

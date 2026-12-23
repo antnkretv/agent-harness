@@ -18,7 +18,7 @@ from ..registry.typecheck import problem, short
 from . import machine
 from .project import Project
 
-Path_ = tuple[str, ...]
+_Path = tuple[str, ...]
 
 HIDDEN = "***"
 
@@ -37,7 +37,7 @@ class Entry:
 
     extension: Extension
     parts: list[tuple[Layer, dict[str, Any]]]
-    prefix: Path_ = ()
+    prefix: _Path = ()
 
 
 @dataclass
@@ -45,9 +45,9 @@ class Values:
     """Tree of effective values with the origin of each leaf."""
 
     tree: dict[str, Any] = field(default_factory=dict)
-    origin: dict[Path_, tuple[ValueSource, str | None]] = field(default_factory=dict)
+    origin: dict[_Path, tuple[ValueSource, str | None]] = field(default_factory=dict)
 
-    def put(self, path: Path_, value: Any, source: ValueSource, file: str | None = None) -> None:
+    def put(self, path: _Path, value: Any, source: ValueSource, file: str | None = None) -> None:
         """Sets a value; an object is merged key by key, anything else replaces the previous value."""
         node = self.tree
         for depth, name in enumerate(path[:-1]):
@@ -58,23 +58,23 @@ class Values:
         # Пустой словарь слоя ничего не меняет: иначе checks: {} личного слоя снял бы гейты проекта.
         if isinstance(value, dict) and (value or isinstance(old, dict)):
             if not isinstance(old, dict):
-                self.drop(path)
+                self._drop(path)
                 node[path[-1]] = {}
             for key, item in value.items():
                 self.put((*path, str(key)), item, source, file)
             return
-        self.drop(path)
+        self._drop(path)
         node[path[-1]] = value
         self.origin[path] = (source, file)
 
-    def drop(self, path: Path_) -> None:
+    def _drop(self, path: _Path) -> None:
         """Forgets the origin of a value and of everything inside it."""
         for known in [known for known in self.origin if known[:len(path)] == path]:
             del self.origin[known]
 
-    def find(self, key: str) -> Path_ | None:
+    def find(self, key: str) -> _Path | None:
         """Splits a dotted key by the keys of the tree, which may have dots themselves."""
-        def walk(node: Any, rest: str, path: Path_) -> Path_ | None:
+        def walk(node: Any, rest: str, path: _Path) -> _Path | None:
             if not isinstance(node, dict):
                 return None
             for name in node:
@@ -87,10 +87,10 @@ class Values:
             return None
         return walk(self.tree, key, ())
 
-    def at(self, path: Path_) -> Any:
+    def at(self, path: _Path) -> Any:
         return _at(self.tree, path)
 
-    def sourced(self, path: Path_) -> Sourced:
+    def _sourced(self, path: _Path) -> Sourced:
         """Returns the value; the source of an object is the last layer that set something in it."""
         found = [origin for known, origin in self.origin.items() if known[:len(path)] == path]
         order = list(ValueSource.__args__)  # type: ignore[attr-defined]
@@ -101,7 +101,7 @@ class Values:
         return result
 
 
-def _defaults(schema: Mapping[str, Any], path: Path_ = ()) -> Iterator[tuple[Path_, Any]]:
+def _defaults(schema: Mapping[str, Any], path: _Path = ()) -> Iterator[tuple[_Path, Any]]:
     if "default" in schema:
         yield path, schema["default"]
     for name, sub in schema.get("properties", {}).items():
@@ -116,7 +116,7 @@ def _strings(value: Any) -> Iterator[str]:
             yield from _strings(item)
 
 
-def _at(tree: Any, path: Path_) -> Any:
+def _at(tree: Any, path: _Path) -> Any:
     for name in path:
         if not isinstance(tree, dict) or name not in tree:
             return None
@@ -180,10 +180,10 @@ class Config:
     def _restricted(self, layer: Layer) -> bool:
         return self.mode == "project" and layer.source != "project"
 
-    def _violation(self, layer: Layer, path: Path_, why: str) -> None:
+    def _violation(self, layer: Layer, path: _Path, why: str) -> None:
         self.violations.append(f"{layer.file}: {'.'.join(path)} {why}")
 
-    def _marks(self, value: Any, schema: Mapping[str, Any], path: Path_ = ()) -> Iterator[tuple[Path_, Any, str]]:
+    def _marks(self, value: Any, schema: Mapping[str, Any], path: _Path = ()) -> Iterator[tuple[_Path, Any, str]]:
         """Finds values under schema nodes that carry x-layer."""
         if "$ref" in schema:
             schema = {**self._schemas.resolve(schema["$ref"], "config")[0], **schema}
@@ -216,7 +216,7 @@ class Config:
                     if setting.get("layer") == "project" and _at(layer.data, path) is not None:
                         self._violation(layer, path, msg("only_project"))
 
-    def _check_limits(self, layer: Layer, path: Path_, value: Any) -> None:
+    def _check_limits(self, layer: Layer, path: _Path, value: Any) -> None:
         if isinstance(value, dict):
             for key, item in value.items():
                 self._check_limits(layer, (*path, key), item)
@@ -277,7 +277,7 @@ class Config:
             self._add_module(module, sections)
 
     def _add_module(self, module: Module, sections: list[tuple[Layer, Any]]) -> None:
-        table: dict[Path_, Entry] = {}
+        table: dict[_Path, Entry] = {}
         plain: list[tuple[Layer, dict[str, Any]]] = []  # раздел без use и path
         for layer, section in sections:
             items: list[tuple[str | None, Any]]
@@ -380,12 +380,12 @@ class Config:
             layer = next((layer for layer in self.layers if layer.source == source), self.layers[0])
             entries += self._entries(module, layer, [(None, name)])
 
-    def _put_defaults(self, prefix: Path_, owner: Owner) -> None:
+    def _put_defaults(self, prefix: _Path, owner: Owner) -> None:
         for name, setting in owner.settings.items():
             if name != "*" and setting.get("default") is not None:
                 self.values.put((*prefix, name), setting["default"], "default")
 
-    def _set(self, prefix: Path_, data: Mapping[str, Any], layer: Layer, owners: list[Any], shown: str) -> None:
+    def _set(self, prefix: _Path, data: Mapping[str, Any], layer: Layer, owners: list[Any], shown: str) -> None:
         for name, value in data.items():
             owner = next((owner for owner in owners if name in owner.settings), None)
             path = (*prefix, name)
@@ -401,7 +401,7 @@ class Config:
             self._check_type(path, value, setting, owners[-1], layer)
             self.values.put(path, value, layer.source, str(layer.file))
 
-    def _check_type(self, path: Path_, value: Any, setting: Mapping[str, Any], module: Module, layer: Layer) -> None:
+    def _check_type(self, path: _Path, value: Any, setting: Mapping[str, Any], module: Module, layer: Layer) -> None:
         text = problem(value, short(setting["type"], module.id), ".".join(path))
         if text is None and setting["type"] == "map" and "schema" in setting:
             hint = short(setting["schema"], module.id)
@@ -427,7 +427,7 @@ class Config:
         found: dict[str, Any] = self.layer("machine").get("secrets", {})
         return found
 
-    def secret_path(self, env: str) -> Path_:
+    def secret_path(self, env: str) -> _Path:
         """Returns the key path of a secret in the machine file: the one of the project if it is already there."""
         own = ("projects", str(self.project.root))
         found = self._machine_secrets().get(own[0], {}).get(own[1], {})
@@ -439,7 +439,7 @@ class Config:
             if found:
                 self.values.put((*entry.prefix, name), *found)
 
-    def secret_paths(self) -> dict[Path_, Mapping[str, Any]]:
+    def secret_paths(self) -> dict[_Path, Mapping[str, Any]]:
         """Returns declared secret settings of enabled extensions by their path."""
         return {(*entry.prefix, name): setting for entry in self.entries
                 for name, setting in entry.extension.settings.items() if setting.get("secret")}
@@ -473,7 +473,7 @@ class Config:
                     self._fill(tuple(key.split(".")), setting.get("default"))
         return self
 
-    def _fill(self, path: Path_, default: Any) -> None:
+    def _fill(self, path: _Path, default: Any) -> None:
         """Puts a default below the values that are already set."""
         value = self.values.at(path)
         if isinstance(default, dict) and default and (value is None or isinstance(value, dict)):
@@ -524,7 +524,7 @@ class Config:
                               if name in module.settings}
         return found
 
-    def missing(self, owner: Owner, prefix: Path_ | None = None) -> list[str]:
+    def missing(self, owner: Owner, prefix: _Path | None = None) -> list[str]:
         """Returns names of required settings without a value, by default in the first section of the owner."""
         if prefix is None:
             entry = self.entry(owner.id)
@@ -545,12 +545,12 @@ class Config:
         """Returns every leaf value by its dotted key; secrets are hidden."""
         return {".".join(path): self._shown(path) for path in self.values.origin}
 
-    def _shown(self, path: Path_) -> Sourced:
-        found = self.values.sourced(path)
+    def _shown(self, path: _Path) -> Sourced:
+        found = self.values._sourced(path)
         found["value"] = self._hidden(found["value"], path, set(self.secret_paths()))
         return found
 
-    def _hidden(self, value: Any, path: Path_, secrets: set[Path_]) -> Any:
+    def _hidden(self, value: Any, path: _Path, secrets: set[_Path]) -> Any:
         if path in secrets:
             return HIDDEN
         if path == ("mirror",):

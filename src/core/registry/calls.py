@@ -42,7 +42,7 @@ def _error(cause: str) -> ActionResult[Any]:
     return {"status": "error", "cause": cause}
 
 
-def providers(config: Config, module: Module, action: str) -> list[Owner]:
+def _providers(config: Config, module: Module, action: str) -> list[Owner]:
     """Returns who implements an action: the module or its enabled extensions that have it."""
     if module.actions[action]["by"] == "module":
         return [module]
@@ -51,13 +51,13 @@ def providers(config: Config, module: Module, action: str) -> list[Owner]:
 
 def provider(config: Config, module: Module, action: str) -> Owner | None:
     """Returns who executes a call of an action: its first implementer."""
-    return next(iter(providers(config, module, action)), None)
+    return next(iter(_providers(config, module, action)), None)
 
 
 def implementers(config: Config, action: str) -> dict[str, Owner]:
     """Returns who implements a common action in enabled modules that work in the install mode, by id."""
     return {owner.id: owner for module in config.enabled.values() if action in module.actions and module.works_in(config.mode)
-            for owner in providers(config, module, action)}
+            for owner in _providers(config, module, action)}
 
 
 def _context(config: Config, owner: Owner) -> ActionContext:
@@ -101,10 +101,10 @@ def _event_problem(owner: Owner, event: Mapping[str, Any]) -> str | None:
     if declared is None:
         return msg("event_undeclared", event["type"])
     module = owner.module.id if isinstance(owner, Extension) else owner.id
-    return data_problem(event["data"], declared["data"], module)
+    return _data_problem(event["data"], declared["data"], module)
 
 
-def data_problem(data: Any, declared: str | Mapping[str, str], module: str | None) -> str | None:
+def _data_problem(data: Any, declared: str | Mapping[str, str], module: str | None) -> str | None:
     """Checks event data against its declaration: a type name or a map of fields to types."""
     if isinstance(declared, str):
         return problem(data, named(declared, module))

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from core.config.project import Project
 
-OWN = Path(__file__).resolve().parent
+_OWN = Path(__file__).resolve().parent
 
 
 def _forget_core() -> None:
@@ -20,7 +20,7 @@ def _forget_core() -> None:
 def _hand_over(release: Path, args: list[str]) -> int:
     """Runs the command by the code of a cached release in this process."""
     _forget_core()
-    sys.path[:] = [str(release), *(path for path in sys.path if path != str(OWN))]
+    sys.path[:] = [str(release), *(path for path in sys.path if path != str(_OWN))]
     from core import cli
 
     code: int = cli.main(args, lambda: _silent(args))
@@ -34,7 +34,7 @@ def _silent(args: list[str]) -> bool:
         return False
     try:
         # Объявление своего пакета: выпуска в кеше может не быть, или испорчен как раз он.
-        module = json.loads((OWN / "modules" / word / "module.json").read_text(encoding="utf-8"))
+        module = json.loads((_OWN / "modules" / word / "module.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
     return any(data.get("silent") and args[1:1 + len(name.split())] == name.split()
@@ -49,14 +49,14 @@ def _pinned(project: "Project | None") -> tuple[Path, str]:
 
     if project is None:
         raise Refusal(INVALID, msg("no_project"))
-    lock = read_lock(project, OWN)
+    lock = read_lock(project, _OWN)
     return release.cached(lock["kit"]), lock["sha256"]
 
 
 def _version(project: "Project | None") -> int:
     from core.messages import msg
 
-    own = json.loads((OWN / "kit.json").read_text(encoding="utf-8"))["version"]
+    own = json.loads((_OWN / "kit.json").read_text(encoding="utf-8"))["version"]
     pinned = _pinned(project)[0].name if project and project.lock_file.exists() else "none"
     print(msg("version_line", own, pinned))
     return 0
@@ -84,7 +84,7 @@ def _run(args: list[str]) -> int:
     from core.config.project import find
     from core.install import release
 
-    commands = json.loads((OWN / "core" / "commands.json").read_text(encoding="utf-8"))["commands"]
+    commands = json.loads((_OWN / "core" / "commands.json").read_text(encoding="utf-8"))["commands"]
     project = find(Path.cwd())
     pinned = project is not None and project.lock_file.exists()
     command = args[0] if args else ""
@@ -97,7 +97,7 @@ def _run(args: list[str]) -> int:
     if runner == "launcher":
         return _version(project) if command == "version" else _install(project)
     if command in ("", "-h", "--help") and not pinned:
-        return _hand_over(OWN, args)
+        return _hand_over(_OWN, args)
     # init ставит выпуск проекту без lock.json, upgrade - проекту с ним; остальное идет по закрепленному.
     if project and runner == "latest" and pinned == (command == "upgrade"):
         target = _latest(command)
@@ -113,7 +113,7 @@ def _run(args: list[str]) -> int:
 def main() -> int:
     """Runs one ah command and returns its exit code."""
     args = sys.argv[1:]
-    sys.path.insert(0, str(OWN))
+    sys.path.insert(0, str(_OWN))
     from core.refusal import UNAVAILABLE, Refusal
 
     try:
