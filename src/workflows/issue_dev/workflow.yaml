@@ -38,9 +38,10 @@ data:     # общие данные этапов в хранилище прое�
   feedback:      {type: string}   # разобраны или человек согласен - значения нет
   message:       {type: ChangeText}
   squash:        {type: map}   # поля одного коммита принятого изменения
-  since:         {type: string}   # голова до правок по замечаниям человека
+  built:         {type: string}   # голова первой реализации, без правок по замечаниям человека
+  since:         {type: string}   # она же, если человек изменение правил
   change:        {type: int}
-  findings:      {type: "list[Finding]"}   # последний круг ревью; он одобрил - это советы
+  findings:      {type: "list[Finding]"}   # последний круг ревью; он одобрил - это советы, fix разобрал - значения нет
   approved-head: {type: string}   # голова, которую одобрил последний круг ревью
   head:          {type: string}   # голова, готовая к мержу
   conflicts:     {type: "list[string]"}   # файлы с конфликтом базы и ветки, слияние не закончено
@@ -107,6 +108,7 @@ stages:
     next: review
 
   - id: verify           # итог требований и виды тестирования
+    maxIterations: 10    # как у ready и finish: новая голова после мержа соседних PR проходит и его
     with: {tests: "${{ .inputs.tests }}"}
     onFailure:           # задачу исправили во время запуска - снова с начала; другое падение кончает запуск
       - {if: "${{ .data.task-edit == \"human\" }}", next: start, resetIterations: true}

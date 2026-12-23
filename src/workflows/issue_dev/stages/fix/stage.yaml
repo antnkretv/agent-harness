@@ -5,6 +5,8 @@ reads:
   branch:   required
   issue:    optional
   findings: required
+writes:
+  findings: null         # разобраны
 gates:
   findings-resolved: {run: gates/findings_resolved.py, format: sarif}   # каждая находка вердикта исправлена или отклонена с причиной
 steps:

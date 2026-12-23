@@ -45,7 +45,7 @@ steps:
       slots: "${{ .data.since != null ? .steps.wrap-up.output.message.slots : .data.message.slots }}"
       draft: true
       issue: "${{ .data.issue }}"
-      link: "${{ .data.link }}"
+      link: "${{ len(.run.deferred) > 0 ? \"Refs\" : .data.link }}"
   - id: link-issue
     if: ${{ .settings.tracker != null && .data.issue != null }}
     uses: tracker.link-change

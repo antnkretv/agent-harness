@@ -1,15 +1,10 @@
 inputs:
   tests: {type: string, default: ""}
 reads:
-  task:    required      # текст, по которому шла работа
-  branch:  required
-  base:    required
-  issue:   optional
-  link:    required
-  message: required
+  task:  required        # текст, по которому шла работа
+  issue: optional
 writes:
   task-edit: '${{ .steps.issue == null || .steps.issue.output.title + "\n\n" + .steps.issue.output.body == .data.task ? null : .steps.issue.output.editedByHuman ? "human" : "kit" }}'
-  link:      '${{ .steps.relink != null ? .steps.relink.output.link : .data.link }}'
 gates:
   definition-of-done: {run: gates/definition_of_done.py, format: sarif}   # у требования принятое свидетельство, или его отложил либо снял человек
   tests-passed:       {run: gates/tests_passed.py, format: sarif}   # виды из --tests со способом run
@@ -27,13 +22,3 @@ steps:
     with: {role: developer, prompt: issue-dev.verify/verify, tests: "${{ .inputs.tests }}"}
     report: issue-dev.verify/verify
     acceptance: [issue-dev.verify/definition-of-done, issue-dev.verify/tests-passed, issue-dev.verify/scenarios-reported]
-  - id: relink           # Refs, если человек отложил требование
-    uses: git.open-change
-    with:
-      branch: "${{ .data.branch }}"
-      base: "${{ .data.base }}"
-      title: "${{ .data.message.title }}"
-      slots: "${{ .data.message.slots }}"
-      draft: true
-      issue: "${{ .data.issue }}"
-      link: "${{ len(.run.deferred) > 0 ? \"Refs\" : .data.link }}"

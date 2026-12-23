@@ -16,9 +16,12 @@ class ChangeRef(TypedDict):
     number: int                       # номер PR или MR
 
 
+# Движок повторяет шаг после обрыва, а место - после смены флага. Действие узнает сделанное и второй раз его не делает.
+
 # --- общий код модуля ---
 
 # start: чужая ветка или PR из форка - отказ; тип коммита без записи в type-flows дает flow chore
+# Ветка задачи уже есть - берет ее: без своих коммитов ставит на base, с ними не двигает; worktree действует в обоих случаях
 class StartIn(TypedDict):
     issue: NotRequired[str]           # ключ задачи; без трекера - нет, ветка без ключа по шаблону branch-name
     type: NotRequired[CommitType]     # тип работы, из него flow ветки по type-flows; сильнее issueType
@@ -116,6 +119,7 @@ class CommitOut(TypedDict):
 
 
 # sync-base и push сначала вливают коммиты этой же ветки с origin: в нее могли влить PR дочернего запуска
+# Правки рабочей копии sync-base сохраняет: вливание их задело бы - не вливает, success. Слияние уже начато - отдает его конфликты
 class SyncBaseIn(TypedDict):
     branch: str
     base: str
@@ -126,7 +130,7 @@ class SyncBaseOut(TypedDict):
     conflicts: list[str]              # файлы с конфликтом, слияние заканчивает следующий git.commit
 
 
-# push: force запрещен; коммиты origin с веткой не сливаются - error
+# push: force запрещен; коммиты origin с веткой не сливаются - error; пушить нечего - success с той же головой
 class PushIn(TypedDict):
     branch: str
 
@@ -199,7 +203,7 @@ class TakeOut(TypedDict):
     taskDir: str
 
 
-# cleanup возвращает основной клон на базу, только если он стоит на удаляемой ветке; чужие рабочие копии не трогает
+# cleanup возвращает основной клон на базу, только если он стоит на удаляемой ветке; чужие рабочие копии не трогает; ветки уже нет - success
 class CleanupIn(TypedDict):
     merged: list[str]                 # ветки, влитые по данным хостинга
 
@@ -257,12 +261,13 @@ GetChangeIn: TypeAlias = GetChangeByNumber | GetChangeByBranch | Empty
 """Input of get-change."""
 
 
+# open-change: у ветки уже есть открытый PR - обновляет его заголовок, тело, базу и связь
 class OpenChangeIn(TypedDict):
     branch: str
     base: str
     title: str                        # заголовок по шаблону commit-title
     slots: Slots                      # значения слотов шаблона change-body; готовый текст агент не передает
-    draft: bool
+    draft: bool                       # только у нового PR
     issue: NotRequired[str]
     link: NotRequired[IssueLink]      # Refs - при требовании, которое отложил человек
 
@@ -280,7 +285,7 @@ class CloseChangeIn(TypedDict):
 
 
 # merge вливает в базу PR, она бывает и не базой проекта. failure: конфликт, база ушла вперед, голова уже другая;
-# error: нет прав или одобрения, которое требует защита ветки
+# error: нет прав или одобрения, которое требует защита ветки. PR уже влит, кто бы ни влил, - success с его коммитом
 class MergeIn(TypedDict):
     number: int
     headSha: str                      # ожидаемая голова
@@ -350,6 +355,7 @@ class ThreadAnswer(TypedDict):
     body: str
 
 
+# reply-thread: такой же ответ комплекта в треде уже есть - второй не пишет
 class ReplyThreadIn(TypedDict):
     number: int
     answers: list[ThreadAnswer]       # ответы шага fix на треды одним вызовом
@@ -412,6 +418,7 @@ class Hosting(Protocol):
     """Interface of git.* extensions."""
     def get_change(self, i: GetChangeIn, /) -> ActionResult[Change]: ...
     def open_change(self, i: OpenChangeIn, /) -> ActionResult[OpenChangeOut]: ...
+    # PR уже не черновик - success
     def mark_ready(self, i: ChangeRef, /) -> ActionResult[Empty]: ...
     def close_change(self, i: CloseChangeIn, /) -> ActionResult[Empty]: ...
     def merge(self, i: MergeIn, /) -> ActionResult[MergeOut]: ...

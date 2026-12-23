@@ -10,10 +10,14 @@ reads:
   issue:    optional
   plan:     optional     # нет - плана не строили
   feedback: optional     # замечания человека к изменению
+  message:  optional     # прошлого захода: на замечаниях упрощения нет
+  squash:   optional
+  built:    optional
 writes:
-  message:  ${{ .steps.simplify.output.message }}
-  squash:   ${{ .steps.simplify.output.squash }}
-  since:    '${{ .data.feedback != null ? .steps.head.output.head : null }}'
+  message:  '${{ .data.feedback == null ? .steps.simplify.output.message : .data.message }}'
+  squash:   '${{ .data.feedback == null ? .steps.simplify.output.squash : .data.squash }}'
+  built:    '${{ .data.feedback == null ? .steps.head.output.head : .data.built }}'
+  since:    '${{ .data.feedback == null ? null : .data.built }}'
   feedback: null         # разобраны
 steps:
   - id: sync-base

@@ -46,6 +46,7 @@ steps:
       prompt: issue-dev.review/round
       reviewers: [code, requirements, architecture, project-rules]
       budget: {code: 3, requirements: 2, architecture: 1}
+      base: "${{ .steps.prepare.output.base }}"   # отдельный запуск базы PR не знает
       task: '${{ .steps.issue != null ? .steps.issue.output.title + "\n\n" + .steps.issue.output.body : .data.task }}'
     report: issue-dev.review/round
     acceptance: [agents/evidence-read]

@@ -54,6 +54,12 @@ def test_round_limit_covers_both_places_of_the_loop(workflow):
     assert (review["onFailure"], review["next"], fix["next"]) == ("fix", "verify", "review")
     assert workflow.writers("findings") == {"review"}
     assert workflow.readers("findings")["fix"] == "required"
+    assert workflow.stages["fix"]["writes"] == {"findings": None}   # разобранное не доходит до ready, если ревью дальше пропустят
+
+
+# Мерж, который сорвали соседние PR, проводит новую голову через все три.
+def test_places_a_new_head_goes_through_have_one_limit(workflow):
+    assert [workflow.places[name]["maxIterations"] for name in ("verify", "ready", "finish")] == [10, 10, 10]
 
 
 @pytest.mark.parametrize("work, acceptance", [("plan", "plan-accept"), ("implement", "change-accept")])
@@ -85,6 +91,23 @@ def test_text_of_the_plan_reaches_every_step_that_writes_the_code(workflow):
     assert (workflow.writers("plan"), workflow.readers("plan")) == ({"plan"}, {"implement": "optional"})
     work = steps(workflow, "implement")
     assert {work[name]["with"]["plan"] for name in ("implement", "revise", "procedure")} == {"${{ .data.plan }}"}
+
+
+def test_plan_of_the_task_as_it_was_is_dropped(workflow):
+    assert workflow.stages["start"]["writes"]["plan"] is None
+
+
+# Шаги прошлого захода выражение не видит, поэтому нужное после замечаний человека несут данные.
+def test_visit_with_findings_of_a_human_keeps_what_the_first_one_made(workflow):
+    writes = workflow.stages["implement"]["writes"]
+    assert writes == {
+        "message": "${{ .data.feedback == null ? .steps.simplify.output.message : .data.message }}",
+        "squash": "${{ .data.feedback == null ? .steps.simplify.output.squash : .data.squash }}",
+        "built": "${{ .data.feedback == null ? .steps.head.output.head : .data.built }}",
+        "since": "${{ .data.feedback == null ? null : .data.built }}",
+        "feedback": None}
+    work = steps(workflow, "implement")
+    assert {work[name]["if"] for name in ("simplify", "head")} == {"${{ .data.feedback == null }}"}
 
 
 def test_task_text_has_one_source_and_the_same_form_wherever_it_is_read(workflow):
@@ -121,6 +144,10 @@ def test_review_on_its_own_finds_the_issue_and_reads_it(workflow):
     assert set(workflow.stages["review"]["reads"].values()) == {"optional"}
 
 
+def test_review_looks_at_the_change_from_the_base_of_its_own(workflow):
+    assert steps(workflow, "review")["round"]["with"]["base"] == "${{ .steps.prepare.output.base }}"
+
+
 APPROVED = '.stages.review.outcome != "success" || .data.approved-head == .data.head'
 
 
@@ -136,12 +163,20 @@ def test_agent_merges_only_the_head_the_review_approved(workflow):
     assert steps(workflow, "finish")["merge-agent"]["with"]["headSha"] == "${{ .data.head }}"
 
 
-# Условие шага, а не переход до него: новое значение merge действует и на запуск, который уже ждет.
 def test_merge_is_chosen_by_the_step_itself(workflow):
     finish = steps(workflow, "finish")
     assert {name: finish[name]["if"] for name in ("merge-human", "merge-agent")} == {
         "merge-human": '${{ .inputs.merge == "human" }}', "merge-agent": '${{ .inputs.merge == "agent" }}'}
-    assert finish["merged"]["switch"][0]["next"] == "merge-human"
+
+
+# Флаг не перекрывает ни один этап: он действует, пока задача не закрыта. Отложенное требование задачу не закрывает.
+def test_link_to_the_issue_is_what_the_flag_and_the_human_say_until_the_end(workflow):
+    assert (workflow.writers("link"), workflow.readers("link")) == (set(), {"publish": "required", "finish": "required"})
+    link = '${{ len(.run.deferred) > 0 ? "Refs" : .data.link }}'
+    finish = steps(workflow, "finish")
+    assert steps(workflow, "publish")["open"]["with"]["link"] == finish["link"]["with"]["link"] == link
+    assert next(iter(finish)) == "link" and ".run.change != null" in finish["link"]["if"]
+    assert '.data.link == "Closes" && len(.run.deferred) == 0' in finish["after-merge"]["if"]
 
 
 def test_agent_that_could_not_merge_goes_on_without_a_human(workflow):

@@ -2,15 +2,27 @@ inputs:
   merge:    {type: string, default: human, enum: [human, agent]}
   approved: {type: boolean, default: true}   # голова одобрена или ревью не было
 reads:
-  change: required
-  branch: required
-  issue:  optional
-  link:   required
-  base:   required
-  head:   required
+  change:  required
+  branch:  required
+  issue:   optional
+  link:    required
+  message: required
+  base:    required
+  head:    required
 writes:
-  conflicts: '${{ .inputs.approved ? .steps.sync-base.output.conflicts : null }}'
+  conflicts: ${{ .steps.sync-base.output.conflicts }}
 steps:
+  - id: link             # связь PR до мержа: Refs, если так велит флаг или человек отложил требование
+    if: ${{ .data.issue != null && .run.change != null }}
+    uses: git.open-change
+    with:
+      branch: "${{ .data.branch }}"
+      base: "${{ .data.base }}"
+      title: "${{ .data.message.title }}"
+      slots: "${{ .data.message.slots }}"
+      draft: false
+      issue: "${{ .data.issue }}"
+      link: "${{ len(.run.deferred) > 0 ? \"Refs\" : .data.link }}"
   - id: merge-human      # каждый ah workflow next спрашивает хостинг
     if: ${{ .inputs.merge == "human" }}
     uses: wait
@@ -23,11 +35,8 @@ steps:
     uses: git.merge
     with: {number: "${{ .data.change }}", headSha: "${{ .data.head }}", method: "${{ .workflow.settings.mergeMethod }}"}
     onFailure: sync-base
-  - id: merged           # merge сменили на human до мержа агентом
-    switch:
-      - {if: "${{ .steps.merge-human.outcome != \"success\" && .steps.merge-agent.outcome != \"success\" }}", next: merge-human}
   - id: after-merge      # хостинг закрывает задачу, только когда PR влит в ветку по умолчанию
-    if: ${{ .settings.tracker != null && .data.issue != null && .data.link == "Closes" }}
+    if: ${{ .settings.tracker != null && .data.issue != null && .data.link == "Closes" && len(.run.deferred) == 0 }}
     uses: tracker.set-status
     with: {key: "${{ .data.issue }}", status: closed}
   - id: cleanup
