@@ -111,7 +111,7 @@ def commands(config: Config, gate: Gate) -> list[tuple[str, Path]]:
     return [(values[name], workdir / values.get(directory, ".")) for values in found if values.get(name)]
 
 
-# context - поля, которые вызвавшая часть добавляет ко входу гейта на Python.
+# context - поля, которые вызвавшая часть добавляет ко входу гейта на Python; его params сильнее записи checks.
 def run(config: Config, ids: Iterable[str] | None = None, *, on: str | None = None, files: Iterable[str] | None = None,
         base: str | None = None, context: Mapping[str, Any] | None = None) -> list[GateResult]:
     """Runs gates by id, or the enabled ones whose paths cover the changed files."""
@@ -151,7 +151,8 @@ def _enabled(config: Config) -> list[Gate]:
 
 def _run_python(gate: Gate, files: list[str], base: str, context: Mapping[str, Any]) -> GateResult:
     assert gate.owner is not None
-    data: GateInput = {"gate": gate.id, "files": files, "base": base, "params": gate._params()}
+    params = gate._params() | context.get("params", {})
+    data: GateInput = {"gate": gate.id, "files": files, "base": base, "params": params}
     try:
         with acting_as(gate.owner.id):
             result: GateResult = code.file(gate.owner, gate.owner.dir / gate.spec["run"]).gate({**context, **data})
