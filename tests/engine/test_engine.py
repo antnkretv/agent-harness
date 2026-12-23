@@ -73,6 +73,16 @@ def test_run_started_records_inputs_and_their_sources(flow):
     assert (data["inputs"]["note"], data["sources"]["note"]) == ("hello", "shell")
 
 
+def test_run_takes_every_flag_from_an_argument(accepting):
+    assert accepting.ah("workflow", "run", "t-accept", "--replies", "1", "--skip", "ask").code == 0
+    data = accepting.data("engine/run.started")[0]
+    assert (data["inputs"]["replies"], data["skip"]) == ("1", ["draft-ask"])
+    assert (data["sources"]["replies"], data["sources"]["skip"]) == ("shell", "shell")
+    assert accepting.ah("workflow", "run", "t-accept", "--stage", "draft").code == 0
+    data = accepting.data("engine/run.started")[-1]
+    assert (data["stage"], data["sources"]["stage"]) == ("draft", "shell")
+
+
 def test_input_default_comes_from_config(flow):
     flow.config({"workflows": {"t-flow": {"inputs": {"note": "preset"}}}})
     flow.commit("preset")

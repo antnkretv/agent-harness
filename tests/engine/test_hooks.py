@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 
 def hook(project, event, session="s1"):
     """Sends a common hook event through ah agents hook fake <event>; agents.fake passes the common form through."""
@@ -132,16 +134,42 @@ def test_agent_command_message_is_not_executed_as_human(flow):
     assert not flow.events("engine/run.cancelled")
 
 
-def test_run_inputs_from_message_reach_the_run(flow):
-    assert hook(flow, {"event": "prompt.submit", "prompt": "/ah-t-flow --note hello", "human": True}) in (
-        None, {"decision": "allow"})
+def test_message_that_is_not_from_a_human_does_not_accept(accepting):
+    bound(accepting, "t-accept")
+    hook(accepting, {"event": "prompt.submit", "prompt": "ah workflow accept", "human": False})
+    assert not accepting.events("engine/human.reply")
+
+
+def run_skill(flow, flags, human):
+    """Sends a message that starts with the run skill of t-flow."""
+    return hook(flow, {"event": "prompt.submit", "prompt": f"/ah-t-flow {flags}", "human": human})
+
+
+@pytest.mark.parametrize("human, args, note, source", [
+    (True, (), "asked", "message"),
+    (False, (), "asked", "session"),
+    (True, ("--note", "asked"), "asked", "message"),
+    (True, ("--note", "changed"), "asked", "message"),
+    (False, ("--note", "changed"), "changed", "shell"),
+])
+def test_run_takes_the_flags_of_a_message_and_a_human_value_wins(flow, human, args, note, source):
+    assert run_skill(flow, "--note asked", human) in (None, {"decision": "allow"})
+    assert flow.ah("workflow", "run", "t-flow", *args).code == 0
+    data = flow.data("engine/run.started")[0]
+    assert (data["inputs"]["note"], data["sources"]["note"]) == (note, source)
+
+
+def test_message_of_another_session_does_not_change_what_a_human_said(flow):
+    run_skill(flow, "--note asked", True)
+    run_skill(flow, "--note changed", False)
     assert flow.ah("workflow", "run", "t-flow").code == 0
     data = flow.data("engine/run.started")[0]
-    assert (data["inputs"]["note"], data["sources"]["note"]) == ("hello", "message")
+    assert (data["inputs"]["note"], data["sources"]["note"]) == ("asked", "message")
 
 
-def test_unknown_run_input_in_message_is_denied(flow):
-    decision = hook(flow, {"event": "prompt.submit", "prompt": "/ah-t-flow --no-such-input 1", "human": True})
+@pytest.mark.parametrize("human", [True, False])
+def test_unknown_run_input_in_message_is_denied(flow, human):
+    decision = run_skill(flow, "--no-such-input 1", human)
     assert decision["decision"] == "deny"
     assert decision["reason"]
 

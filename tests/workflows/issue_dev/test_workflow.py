@@ -143,6 +143,12 @@ def test_every_required_value_has_a_source_without_the_optional_places(project, 
     assert result.refused(3), result.err
 
 
+def test_run_takes_flags_that_weaken_the_control_as_arguments(project):
+    result = project.ah("workflow", "run", "issue-dev", "--issue", "7", "--merge", "agent", "--checks", "none", "--rounds", "max",
+                        "--parallel", "max", "--skill", "port-ui", "--skip", "plan,accept,review")
+    assert result.refused(3), result.err
+
+
 @pytest.mark.parametrize("place, args, code, named", [
     ("review", (), 3, ""),
     ("review", ("--change", "7", "--issue", "PROJ-1"), 3, ""),
