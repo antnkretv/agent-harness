@@ -4,13 +4,13 @@ inputs:
   worktree: {type: boolean, default: false, description: Separate worktree}
 reads:
   issue: optional
-  task:  optional        # текст человека
+  task:  optional        # текст поручения
 writes:
   task:   '${{ .steps.issue != null ? .steps.issue.output.title + "\n\n" + .steps.issue.output.body : .data.task }}'
   branch: ${{ .steps.start.output.branch }}
   base:   ${{ .steps.start.output.base }}
 steps:
-  - id: issue            # без трекера или ключа задача - текст человека
+  - id: issue            # без трекера или ключа задача - текст поручения
     if: ${{ .settings.tracker != null && .data.issue != null }}
     uses: tracker.get-issue
     with: {key: "${{ .data.issue }}"}

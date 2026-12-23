@@ -163,7 +163,7 @@ class FileRead(TypedDict):
 
 class Agent(Protocol):
     """Required actions of agents.* extensions."""
-    # отличает сообщение человека от уведомления среды и субагента от основной сессии
+    # отличает сообщение человека от сообщения другой сессии и уведомления среды и субагента от основной сессии
     def parse_hook(self, i: HookCall, /) -> ActionResult[HookIn]: ...
     def render_hook(self, i: RenderHookIn, /) -> ActionResult[HookReply]: ...
     # только в CI; переменных секретов git CLI агента не получает

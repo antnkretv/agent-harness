@@ -270,9 +270,10 @@ class ExportedText(TextRef):
 
 # Данные событий движка, типы - engine/events.json. Длинную строку в любых данных движок до записи заменяет на TextRef.
 
-# сообщение человека, код, который начал запуск, умолчание конфига, аргумент ah workflow run из оболочки;
-# агент по контракту передает только --issue, хуки текст команд не разбирают
-InputsSource = Literal["message", "caller", "config", "shell"]  # вывод: значения
+# message - сообщение человека со скиллом запуска, session - такое же сообщение не от человека, shell - аргумент
+# ah workflow run, caller - код, который начал запуск, config - умолчание конфига.
+# Флаг задан по-разному - действует первый из message, shell, session, config; одно значение - источник тоже первый из них.
+InputsSource = Literal["message", "session", "shell", "caller", "config"]  # вывод: значения
 """Source of an input parameter."""
 
 
@@ -292,7 +293,7 @@ class RunStarted(TypedDict):
     stage: NotRequired[str]             # место из --stage, запуск исполняет только его
     skip: NotRequired[list[str]]        # пропущенные места: флаг --skip и конфиг
     inputs: dict[str, Any]              # входные параметры
-    sources: dict[str, InputsSource]    # источник каждого параметра
+    sources: dict[str, InputsSource]    # источник каждого параметра, а с флагами --stage и --skip - еще stage и skip
     # Значения, с которых начинает запуск: поле input данных. У запуска одного места - еще флаги, а без флагов данных -
     # данные прошлого запуска этого workflow в том же хранилище.
     data: NotRequired[dict[str, Any]]
@@ -503,7 +504,7 @@ class AgentSubagent(TypedDict):
 
 # Модуль, который ведет агентов, переводит их формат в эти типы.
 # Правила хуков действуют только внутри запуска: вне его команда хука завершается с кодом 0 и пустым выводом.
-# Исключение - вход в запуск: run-inputs разбирает сообщение со скиллом запуска до ah workflow run, session-bind
+# Исключение - вход в запуск: run-inputs разбирает сообщение со скиллом запуска, от человека или нет, до ah workflow run, session-bind
 # привязывает сессию ее первым tool.after после engine/run.started или engine/run.resumed от ah workflow run.
 
 HookEvent = Literal[
@@ -530,7 +531,7 @@ class SessionHookIn(_HookInBase):
 class PromptHookIn(_HookInBase):
     event: Literal["prompt.submit"]
     prompt: str                            # сообщение
-    human: bool                            # сообщение от человека, а не уведомление среды
+    human: bool                            # сообщение от человека, а не от другой сессии или среды
 
 
 class ToolBeforeHookIn(_HookInBase):

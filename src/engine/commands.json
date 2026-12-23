@@ -23,7 +23,7 @@
         "--issue":   {"description": "Issue key"},
         "--stage":   {"description": "Run one stage and stop; inputs are the inputs of the stage and the data it reads"},
         "--skip":    {"description": "Optional stages to skip, comma-separated"},
-        "--<input>": {"repeat": true, "description": "Workflow input"}
+        "--<input>": {"repeat": true, "description": "Workflow input; a value from a human message with the run skill wins"}
       },
       "exit": [0, 1, 2, 3]
     },

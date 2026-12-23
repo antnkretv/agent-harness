@@ -1,12 +1,12 @@
-# Задача трекера или текст человека до PR, готового к мержу; с merge: agent - до мержа.
+# Задача трекера или текст поручения до PR, готового к мержу; с merge: agent - до мержа.
 # Файл знает этапы, их порядок и общие данные. Что делает этап - в stages/<этап>/stage.yaml.
 name: issue-dev
 version: 1
 description: Drives a tracker issue or a text task to a merge-ready PR
 
-inputs:   # задает только человек сообщением или строка triggers; умолчание проекта - workflows.issue-dev.inputs
+inputs:   # передает тот, кто запускает: человек, агент или строка triggers; умолчание проекта - workflows.issue-dev.inputs
   issue:    {type: string, default: "", description: Tracker issue key}   # пусто - задача текстом из входа text
-  text:     {type: string, default: "", description: Task text from a human message without a key}
+  text:     {type: string, default: "", description: Task text of a run without an issue key}
   base:     {type: string, default: "", layer: project, description: Base for the task branch and PR}   # пусто - настройка base
   worktree: {type: boolean, default: false, description: Separate tree/ worktree in the task directory}
   plan:     {type: string, default: agent, description: Who builds the plan (agent or a methodology name)}
@@ -30,7 +30,7 @@ settings:
   tests:       {type: map, default: {}, layer: project, description: "Test kinds by name; they run only with --tests"}
 
 data:     # общие данные этапов в хранилище проекта: кто их пишет и читает, говорят writes и reads этапов
-  task:          {type: string, kind: task, input: text, description: Task text}   # текст человека, при ключе - задача трекера
+  task:          {type: string, kind: task, input: text, description: Task text}   # текст поручения, при ключе - задача трекера
   issue:         {type: string, input: issue, description: Tracker issue key}
   branch:        {type: string, description: Task branch}
   base:          {type: string, description: Base of the task branch and of the PR}

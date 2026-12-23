@@ -3,7 +3,7 @@ description: Computes the version, cuts the branch and opens the release PR
 inputs:
   kind: {type: string, default: release, enum: [release, hotfix], description: Release or hotfix}
 reads:
-  version: optional      # версия от человека, нет - подсчет
+  version: optional      # версия из флага, нет - подсчет
 writes:
   version: ${{ .steps.version.output.version }}
   tag:     ${{ .steps.version.output.tag }}

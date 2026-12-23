@@ -18,7 +18,7 @@ inputs:
   environment: {type: string, default: "", description: Environment to deploy to}   # пусто - без деплоя; откату нужно
 
 data:     # общие данные этапов в хранилище проекта: кто их пишет и читает, говорят writes и reads этапов
-  version: {type: string, input: version, description: "Version X.Y.Z or X.Y.Z-rc.N"}   # от человека, после cut и prerelease - действующая
+  version: {type: string, input: version, description: "Version X.Y.Z or X.Y.Z-rc.N"}   # из флага, после cut и prerelease - действующая
   tag:     {type: string, description: Tag of the version}   # у отката нет
   branch:  {type: string, description: Release branch}
   change:  {type: int, description: Release PR number}   # у предвыпуска нет
@@ -52,7 +52,7 @@ stages:
     if: ${{ .stages.cut.outcome == "success" }}
     onFailure: failed
 
-  - id: deploy           # версия есть всегда: ее дает cut, prerelease или человек при откате
+  - id: deploy           # версия есть всегда: ее дает cut, prerelease или флаг при откате
     if: ${{ .data.version != null && .inputs.environment != "" }}
     with:
       environment: "${{ .inputs.environment }}"

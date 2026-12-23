@@ -5,7 +5,7 @@ report:
   requirements: {type: "list[Requirement]", description: "Требования с номером, дословной цитатой задачи или ответа человека и формулировкой"}
   context:      {type: "list[string]", description: "Дословные строки задачи, которые не требование, а контекст"}
   paths:        {type: "list[string]", description: "Затронутые пути - маски, по ним отбираются правила проекта для работы над кодом"}
-  tests:        {type: "list[string]", description: Совет по видам тестирования из настройки tests; набор решает человек флагом --tests}
+  tests:        {type: "list[string]", description: Совет по видам тестирования из настройки tests; набор задает флаг --tests}
   plan:         {type: string, description: План или путь к нему}
   findings:     {type: list, items: {quote: string, kind: "enum[missed, defect, question, outside]", requirement: int, answer: string, evidence: "list[Evidence]"}, description: "Каждое замечание человека из feedback: дословная цитата, вид, номер требования; answer - ответ на вопрос; без feedback пусто"}
   tasks:        {type: list, items: {title: string, quote: string}, description: Предложенные отдельные задачи из замечаний outside}

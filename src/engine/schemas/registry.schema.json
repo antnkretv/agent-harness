@@ -19,7 +19,7 @@
     "accepted": {"type": ["string", "null"], "description": "Human PR that accepted the registry; null means draft."},
     "rules": {"type": "array", "items": {"$ref": "#/$defs/rule"}, "description": "Rules enter a step context by their paths globs."},
     "knowledge": {"type": "array", "items": {"$ref": "#/$defs/doc"}, "description": "Docs by reference; the agent opens them as needed."},
-    "skills": {"type": "array", "items": {"$ref": "#/$defs/skill"}, "description": "Project skills; only a human runs them."},
+    "skills": {"type": "array", "items": {"$ref": "#/$defs/skill"}, "description": "Project skills; one runs only when a run names it with --skill, the agent does not choose it."},
     "overrides": {"type": "array", "items": {"$ref": "#/$defs/override"}, "description": "Human answers to conflicts between project rules."}
   },
   "$defs": {
@@ -62,7 +62,7 @@
         "id": {"$ref": "#/$defs/entryId"},
         "path": {"type": "string", "description": "Path to SKILL.md."},
         "hash": {"$ref": "#/$defs/hash"},
-        "step": {"type": "string", "description": "Step where the skill runs with --skill."},
+        "step": {"type": "string", "description": "Step where the skill runs with --skill, whoever starts the run."},
         "as": {"enum": ["reviewer"], "description": "The skill runs as a reviewer."},
         "writeScope": {"$ref": "#/$defs/globs", "description": "Files the skill may change."},
         "proposeWhen": {"$ref": "#/$defs/globs", "description": "Path globs that make the agent propose the skill."},
