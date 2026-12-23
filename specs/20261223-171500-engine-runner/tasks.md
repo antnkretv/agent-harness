@@ -14,10 +14,10 @@
 
 ## Phase 2: US1 - шаги по порядку (P1)
 
-- [ ] T006 ⭐ (L) Места, шаги, переходы, пределы в `src/engine/run/walk.py` [FR-002]
-- [ ] T007 (M) Шаги `shell`, `gate`, `emit`, `wait` и действия модулей в `src/engine/run/steps.py` [FR-003]
-- [ ] T008 (S) Блокировка запуска в `src/engine/run/lock.py` [FR-008]
-- [ ] T009 (M) Команды `run`, `next`, `resume`, `skip`, `cancel`, `accept` в `src/engine/commands/` [FR-030]
+- [X] T006 ⭐ (L) Места, шаги, переходы, пределы в `src/engine/run/walk.py` [FR-002]
+- [X] T007 (M) Шаги `shell`, `gate`, `emit`, `wait` и действия модулей в `src/engine/run/steps.py` [FR-003]
+- [X] T008 (S) Блокировка запуска в `src/engine/run/lock.py` [FR-008]
+- [X] T009 (M) Команды `run`, `next`, `resume`, `skip`, `cancel`, `accept` в `src/engine/commands/` [FR-030]
 
 ## Phase 3: US2 - приемка отчета (P1)
 
