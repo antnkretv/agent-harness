@@ -1,0 +1,39 @@
+# План строит агент или методология. Процесс методологии этапу не виден: внутрь идут задача и замечания, наружу - отчет.
+inputs:
+  planner: {type: string, default: agent}
+reads:
+  task:     required
+  feedback: optional     # замечания человека к прошлому плану
+writes:
+  plan:     '${{ .inputs.planner == "agent" ? .steps.plan.output.plan : .steps.procedure.output.plan }}'
+  feedback: null         # разобраны
+steps:
+  - id: plan             # свое планирование агента с проверяющими постановки
+    if: ${{ .inputs.planner == "agent" }}
+    uses: agent
+    with:
+      role: developer
+      prompt: issue-dev.plan/plan
+      capability: plan
+      reviewers: [requirements, architecture, performance, complexity]
+      task: "${{ .data.task }}"
+      feedback: "${{ .data.feedback }}"
+    report: issue-dev.plan/plan
+    acceptance:
+      - issue-dev/requirements-traced
+      - issue-dev/requirements-covered
+      - {gate: issue-dev/feedback-resolved, if: "${{ .data.feedback != null }}"}
+  - id: procedure        # процесс методологии целиком: свои циклы, вопросы и проверки
+    if: ${{ .inputs.planner != "agent" }}
+    uses: agent
+    with:
+      role: developer
+      prompt: issue-dev.plan/procedure
+      procedure: {from: "${{ .inputs.planner }}", name: plan}
+      task: "${{ .data.task }}"
+      feedback: "${{ .data.feedback }}"
+    report: issue-dev.plan/procedure
+    acceptance:
+      - issue-dev/requirements-traced
+      - issue-dev/requirements-covered
+      - {gate: issue-dev/feedback-resolved, if: "${{ .data.feedback != null }}"}

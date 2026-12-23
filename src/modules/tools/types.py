@@ -1,18 +1,21 @@
 """Contract of the tools module: MCP servers and the LSP bridge for agents."""
-from typing import Literal, NotRequired, TypeAlias, TypedDict
+from typing import Literal, NotRequired, Protocol, TypeAlias, TypedDict
+
+from core.api.types import ActionResult, Empty
 
 
-# Серверы объявляют расширения (ключ servers описания) и раздел tools конфига; вариант задает kind.
-# Действий by: extension у модуля нет, поэтому Protocol расширения нет.
+# Серверы дают модули общим действием servers и раздел tools конфига; вариант задает kind.
+# Модуль собирает их вызовом core.api.call_each("servers", {}). Остальные модули формы записи не знают и отдают map,
+# поэтому каждую запись сверяет с типом Server этот модуль.
 
 class _ServerBase(TypedDict):
     run: str                          # команда запуска
     env: NotRequired[list[str]]       # переменные окружения с секретами сервера
-    roles: NotRequired[list[str]]     # роли, которым сервер разрешен
+    roles: NotRequired[list[str]]     # роли, которым сервер разрешен; пусто - всем
 
 
 class McpServer(_ServerBase):
-    kind: Literal["mcp"]              # сервер MCP
+    kind: Literal["mcp"]
 
 
 class LspServer(_ServerBase):
@@ -32,7 +35,7 @@ class ServerEntry(TypedDict):
     roles: list[str]                  # разрешенные роли
 
 
-# место и формат записи в конфиге агента ядро берет из extension.json расширения агента, как для ah sync
+# место и формат записи в конфиге агента модуль берет из extension.json расширения агента, как для ah sync
 class McpAddIn(TypedDict):  # вывод
     name: str                         # имя сервера, lsp - мост LSP
 
@@ -59,13 +62,14 @@ class McpServeIn(TypedDict):
     name: str                         # сервер, который проксировать через stdio
 
 
-# servers: серверы роли передает агенту режим headless
-class ServersIn(TypedDict):
+# role-servers: общее действие, движок отдает серверы роли расширению агента в режиме headless
+class RoleServersIn(TypedDict):
     role: str                         # роль шага
 
 
-class ServersOut(TypedDict):
-    servers: dict[str, Server]        # разрешенные роли серверы
+class ServerSource(Protocol):
+    """Interface of tools.* extensions."""
+    def servers(self, i: Empty, /) -> ActionResult[dict[str, Server]]: ...   # серверы по имени
 
 
 class McpCalled(TypedDict):

@@ -1,10 +1,9 @@
 {
   "id": "observability.prometheus",
   "implements": "observability",
-  "description": "Metrics via the Prometheus HTTP query API",
   "settings": {
-    "url":   {"type": "string", "required": true, "description": "API URL or Grafana source proxy"},
-    "token": {"type": "string", "secret": true, "env": "OBSERVABILITY_TOKEN", "description": "API access token"}
+    "url":   {"type": "string", "required": true, "description": "Address of the API or Grafana proxy"},
+    "token": {"type": "string", "secret": true, "env": "OBSERVABILITY_TOKEN"}
   },
   "actions": ["query"],
   "capabilities": {"signal": "metrics"}

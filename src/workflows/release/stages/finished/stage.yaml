@@ -1,0 +1,10 @@
+inputs:
+  prerelease: {type: boolean, default: false}
+reads:
+  version: required
+  tag:     required
+  change:  optional      # у предвыпуска PR нет, в событии 0
+steps:
+  - id: emit
+    uses: emit
+    with: {type: release/release.finished, data: {version: "${{ .data.version }}", tag: "${{ .data.tag }}", prerelease: "${{ .inputs.prerelease }}", change: "${{ .data.change != null ? .data.change : 0 }}"}}

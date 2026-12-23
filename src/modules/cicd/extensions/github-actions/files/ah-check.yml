@@ -1,5 +1,5 @@
 # agent-harness: проверка PR. Пишет ah init, если у проекта нет своего CI.
-# Защита ветки требует это задание и одобрение PR. PR без метки ah команда ah check пропускает.
+# Защита ветки требует это задание и одобрение PR. PR без метки ah команда ah cicd check пропускает.
 # Плейсхолдеры: {{sha:<действие>}} - закрепленный хеш действия, {{runsOn}} - настройка runsOn.
 name: ah-check
 on:
@@ -21,4 +21,4 @@ jobs:
       - uses: astral-sh/setup-uv@{{sha:astral-sh/setup-uv}}
       - run: uv tool install agent-harness
       - run: ah install               # выпуск из .ah/lock.json
-      - run: ah check                 # гейты с ci true по диффу PR; итог - код выхода
+      - run: ah cicd check            # гейты с меткой ci по диффу PR; итог - код выхода

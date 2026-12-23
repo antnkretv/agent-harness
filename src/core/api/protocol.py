@@ -3,7 +3,8 @@
 from collections.abc import Mapping
 from typing import Any
 
-from .types import ActionResult
+from .types import ActionResult, ConfigError
+from ..lib.refusal import raised_as
 
 PROTOCOL: int = 1
 """Protocol version of a custom code extension."""
@@ -13,8 +14,27 @@ PROTOCOL: int = 1
 # вывод: свое расширение с кодом вызывает чужое действие командой ah call; ядро сверяет его по requires.
 
 # действие стоит в requires модуля или расширения, от имени которого идет вызов, иначе status error;
-# ядро берет расширение модуля по конфигу, сверяет вход со схемой действия и пишет вызов в журнал;
+# ядро берет расширение модуля по конфигу, сверяет вход и выход с типами действия;
 # модуль не подключен - status error, находка core/requires
 def call(action: str, input: Mapping[str, Any]) -> ActionResult[Any]:
     """Calls action <module>.<action> of another module through the core."""
-    raise NotImplementedError
+    from ..config import current
+    from ..lib.refusal import Refusal
+    from ..registry import calls
+
+    try:
+        return calls.call(current.valid(), calls.caller(), action, input)
+    except Refusal as refusal:
+        return {"status": "error", "cause": str(refusal)}
+
+
+# в requires общее действие не пишут; ответ error одного владельца не мешает остальным; негодный конфиг - ConfigError
+# Ключ ответа - id модуля или расширения.
+def call_each(action: str, input: Mapping[str, Any]) -> dict[str, ActionResult[Any]]:
+    """Calls a common action of every enabled module that declares it."""
+    from ..config import current
+    from ..registry import calls
+
+    with raised_as(ConfigError):
+        config = current.valid()
+    return calls.call_each(config, action, input)

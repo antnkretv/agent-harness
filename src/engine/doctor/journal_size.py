@@ -1,0 +1,19 @@
+"""The journal of the project does not take too much space."""
+
+from collections.abc import Iterator
+
+from core.api.types import Finding
+from core.checks.shared import finding
+from core.config.effective import Config
+
+from ..journal import state
+from ..messages import msg
+
+_LIMIT = 500   # МБ; журнал комплект не удаляет, поэтому о росте только советует
+
+
+def check(config: Config) -> Iterator[Finding]:
+    """Advises to delete finished runs."""
+    size = state.opened(state.directory(config.project), lambda text: None).size() // 1_000_000
+    if size > _LIMIT:
+        yield finding("engine/journal-size", msg("state_large", size), fix="ah workflow log prune", advice=True)

@@ -1,24 +1,29 @@
 """Action types and CI/CD system extension interface of the cicd module."""
-from typing import Any, Literal, NotRequired, Protocol, TypeAlias, TypedDict
+from typing import TYPE_CHECKING, Any, Literal, NotRequired, Protocol, TypeAlias, TypedDict
 
-from core.api.types import ActionResult, Empty, Finding, InitIn, InitOut, LogsIn, LogsOut, SyncIn, SyncOut
+from core.api.types import ActionResult, Empty, Finding, InitIn, InitOut, SyncIn, SyncOut
 
-TriggerOn = Literal["label", "mention", "schedule", "manual", "release", "review"]   # события строк cicd.triggers; review - вывод
+# Тип записи triggers ядро сверяет и в выпуске без движка.
+if TYPE_CHECKING:
+    from engine.api.types import LogsIn, LogsOut
+
+TriggerOn = Literal["label", "mention", "schedule", "manual", "release", "event"]   # события строк cicd.triggers
 
 
 # Запись настройки triggers: ключ - имя строки, вариант задает on. Поля on и with - ключевые слова Python,
 # поэтому функциональная форма.
-# review - отзыв на PR с меткой ah; строка develop с with.from: fix ведет задачу с шага fix.
 
 class _TriggerBase(TypedDict):
     workflow: NotRequired[str]        # по умолчанию - ключ строки
+    stage: NotRequired[str]           # одно место этапа вместо всего workflow, тогда with - входы этапа и данные, которые он читает
+    skip: NotRequired[list[str]]      # места или этапы, которые запуск пропускает
     environment: NotRequired[str]     # окружение из environments
 
 
 _LabelTrigger = TypedDict("_LabelTrigger", {
     "on": Literal["label"],
     "label": str,                     # метка PR
-    "with": NotRequired[dict[str, Any]],   # входные параметры workflow, в том числе skill и parallel
+    "with": NotRequired[dict[str, Any]],   # входы workflow или этапа
 })
 _ScheduleTrigger = TypedDict("_ScheduleTrigger", {
     "on": Literal["schedule"],
@@ -26,8 +31,13 @@ _ScheduleTrigger = TypedDict("_ScheduleTrigger", {
     "with": NotRequired[dict[str, Any]],
 })
 _PlainTrigger = TypedDict("_PlainTrigger", {
-    "on": Literal["mention", "manual", "release", "review"],
+    "on": Literal["mention", "manual", "release"],
     "with": NotRequired[dict[str, Any]],
+})
+_EventTrigger = TypedDict("_EventTrigger", {
+    "on": Literal["event"],
+    "event": str,                     # полный тип события журнала <владелец>/<имя>
+    "with": NotRequired[dict[str, Any]],   # сильнее одноименных полей данных события
 })
 
 
@@ -43,7 +53,11 @@ class PlainTrigger(_TriggerBase, _PlainTrigger):
     pass
 
 
-Trigger: TypeAlias = LabelTrigger | ScheduleTrigger | PlainTrigger
+class EventTrigger(_TriggerBase, _EventTrigger):
+    pass
+
+
+Trigger: TypeAlias = LabelTrigger | ScheduleTrigger | PlainTrigger | EventTrigger
 """Entry of the triggers setting."""
 
 
@@ -53,26 +67,36 @@ class CheckOut(TypedDict):
     findings: list[Finding]
 
 
-# ci: context, stack.prepare, core.api.workflows.start(ci=True, agent); все роли идут в режиме headless
+# ci: context, stack.prepare, engine.api.workflows.start(attended=False, agent, stage, skip); все роли идут в режиме headless
+# Входы запуска дает событие строки, расширение кладет его в context:
+# - label: номер PR - вход change, задача PR - вход issue;
+# - mention: номер PR - вход change, задача - вход issue, комментарий - вход comment;
+# - manual: значения формы - одноименные входы;
+# - event: строка с типом события начинает задание действием dispatch, поля данных события - одноименные входы.
+# Доходят только входы workflow строки, а у строки со stage - входы этапа и данные, которые он читает;
+# with строки сильнее одноименных.
 class CiIn(TypedDict):
     line: str                         # имя строки triggers
 
 
 class CiOut(TypedDict):
     skipped: bool                     # событие не подходит строке или у PR нет метки ah
-    run: NotRequired[str]             # id запуска в run.db задания
+    run: NotRequired[str]             # id запуска в журнале задания
 
 
 # Событие задания CI; вариант задает on.
 
 class _TriggerEventBase(TypedDict):
     author: NotRequired[str]          # кто вызвал; участник ли проекта - решает расширение
-    issue: NotRequired[str]           # задача события
+    issue: NotRequired[str]           # задача события, у PR - связанная с ним
 
 
 _LabelEvent = TypedDict("_LabelEvent", {"on": Literal["label"], "label": str})
-_MentionEvent = TypedDict("_MentionEvent", {"on": Literal["mention"], "mention": str})       # обращение агента
-_ReviewEvent = TypedDict("_ReviewEvent", {"on": Literal["review"], "verdict": str})         # вердикт отзыва на PR (вывод)
+_MentionEvent = TypedDict("_MentionEvent", {
+    "on": Literal["mention"],
+    "mention": str,                   # обращение агента
+    "comment": str,                   # id комментария с обращением
+})
 _ManualEvent = TypedDict("_ManualEvent", {"on": Literal["manual"], "inputs": dict[str, str]})
 _PlainEvent = TypedDict("_PlainEvent", {"on": Literal["schedule", "release"]})
 
@@ -85,10 +109,6 @@ class MentionTriggerEvent(_TriggerEventBase, _MentionEvent):
     pass
 
 
-class ReviewTriggerEvent(_TriggerEventBase, _ReviewEvent):
-    pass
-
-
 class ManualTriggerEvent(_TriggerEventBase, _ManualEvent):
     pass
 
@@ -97,18 +117,16 @@ class PlainTriggerEvent(_TriggerEventBase, _PlainEvent):
     pass
 
 
-TriggerEvent: TypeAlias = (
-    LabelTriggerEvent | MentionTriggerEvent | ReviewTriggerEvent | ManualTriggerEvent | PlainTriggerEvent
-)
+TriggerEvent: TypeAlias = LabelTriggerEvent | MentionTriggerEvent | ManualTriggerEvent | PlainTriggerEvent
 """Event that started the CI job."""
 
 
 class JobContext(TypedDict):
     job: str                          # имя задания для source ci:<задание> в журнале
     trusted: bool                     # задание с секретами, код PR не исполняет
-    event: NotRequired[TriggerEvent]  # нет у ah check
+    event: NotRequired[TriggerEvent]  # нет у ah cicd check
     change: NotRequired[int]          # номер PR
-    labels: list[str]                 # метки PR; без метки ah - ah check и ah ci пропускают
+    labels: list[str]                 # метки PR; без метки ah - ah cicd check и ah cicd ci пропускают
     base: str
     headSha: NotRequired[str]
 
@@ -129,6 +147,7 @@ class CheckJob(TypedDict):
     url: str
 
 
+# PR не в базу проекта CI может не проверять: заданий на голове нет и к концу ожидания - success и пустой jobs
 class GetChecksOut(TypedDict):
     state: Literal["success", "failure", "pending"]
     jobs: list[CheckJob]
@@ -148,8 +167,10 @@ class RunJobOut(TypedDict):
 
 class DispatchIn(TypedDict):
     workflow: str                     # имя workflow для каждого задания
+    stage: NotRequired[str]           # одно место этапа
+    skip: NotRequired[list[str]]      # места или этапы, которые запуск пропускает
     items: list[dict[str, Any]]       # элементы списка, например алерты; каждое задание получает один
-    inputs: dict[str, str]            # общие входы workflow
+    inputs: dict[str, str]            # общие входы workflow или этапа; числа и булевы - текстом
 
 
 class DispatchOut(TypedDict):
@@ -158,7 +179,7 @@ class DispatchOut(TypedDict):
 
 class Cicd(Protocol):
     """Interface of cicd.* extensions."""
-    # есть CI проекта - находка с текстом шага ah check; CI нет - пишет файл проверки PR
+    # есть CI проекта - находка с текстом шага ah cicd check; CI нет - пишет файл проверки PR
     def init(self, i: InitIn, /) -> ActionResult[InitOut]: ...
     # без triggers - убирает ah-run.yml
     def sync(self, i: SyncIn, /) -> ActionResult[SyncOut]: ...
@@ -167,5 +188,5 @@ class Cicd(Protocol):
     def get_checks(self, i: GetChecksIn, /) -> ActionResult[GetChecksOut]: ...
     def run_job(self, i: RunJobIn, /) -> ActionResult[RunJobOut]: ...
     def dispatch(self, i: DispatchIn, /) -> ActionResult[DispatchOut]: ...
-    # его зовет ah log
-    def logs(self, i: LogsIn, /) -> ActionResult[LogsOut]: ...
+    # скачивает каталоги состояния из артефактов заданий, их содержимое не читает; его зовут ah workflow log show и export
+    def logs(self, i: "LogsIn", /) -> "ActionResult[LogsOut]": ...

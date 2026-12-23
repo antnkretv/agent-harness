@@ -1,17 +1,12 @@
 {
   "id": "git.github",
   "implements": "git",
-  "description": "GitHub and GitHub Enterprise via REST and GraphQL",
   "detect": {"remote": "github.com"},
   "settings": {
     "repo":         {"type": "string", "description": "Repository as owner/name"},
-    "url":          {"type": "string", "default": "https://github.com", "description": "GitHub or GitHub Enterprise URL"},
-    "token":        {"type": "string", "secret": true, "env": "GH_TOKEN", "description": "API token"},
-    "commentToken": {"type": "string", "secret": true, "env": "AH_GIT_COMMENT_TOKEN", "description": "Token for reading PRs and posting reviews and comments without code write access"}
+    "url":          {"type": "string", "default": "https://github.com"},
+    "token":        {"type": "string", "secret": true, "env": "GH_TOKEN"},
+    "commentToken": {"type": "string", "secret": true, "env": "AH_GIT_COMMENT_TOKEN", "description": "Token for reviews and comments"}
   },
-  "actions": ["get-change", "open-change", "mark-ready", "mark-draft", "close-change", "merge", "set-base", "comment", "label", "submit-review", "reply-thread", "resolve-thread", "review-author", "create-branch", "create-tag", "write-file", "file-url", "init"],
-  "doctor": {
-    "token-scopes":      {"description": "Token source and scopes for reading and writing PRs, labels and comments"},
-    "branch-protection": {"description": "Reports whether base branch protection requires a project CI job and PR approval"}
-  }
+  "actions": ["get-change", "open-change", "mark-ready", "close-change", "merge", "set-base", "comment", "label", "submit-review", "get-review", "reply-thread", "resolve-thread", "create-branch", "create-tag", "write-file", "file-url", "init"]
 }

@@ -1,0 +1,72 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "hooks": {
+      "$ref": "#/$defs/hooks"
+    }
+  },
+  "$defs": {
+    "hooks": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "event"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "event": {
+            "$ref": "#/$defs/hookEvent"
+          }
+        }
+      }
+    },
+    "hookEvent": {
+      "enum": [
+        "session.start",
+        "prompt.submit",
+        "tool.before",
+        "tool.after",
+        "file.read",
+        "stop",
+        "subagent.start",
+        "subagent.stop"
+      ]
+    },
+    "action": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "enum": ["task", "change", "commit", "merge", "review"],
+          "description": "What the output is for the journal"
+        }
+      }
+    },
+    "gate": {
+      "additionalProperties": false,
+      "properties": {
+        "requires": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Hook events the gate reads"
+        },
+        "fallback": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "tool.after",
+              "transcript"
+            ]
+          },
+          "uniqueItems": true,
+          "description": "Sources that replace the hook events"
+        }
+      }
+    }
+  }
+}

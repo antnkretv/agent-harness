@@ -14,8 +14,8 @@
 | Файл | Что показывает |
 | --- | --- |
 | [layers-and-modules.drawio](diagrams/layers-and-modules.drawio) | Слои и модули |
-| [workflow-develop.drawio](diagrams/workflow-develop.drawio) | Workflow `develop` |
-| [ci-trust.drawio](diagrams/ci-trust.drawio) | CI проекта: `ah check` и запуски агента |
+| [workflow-issue-dev.drawio](diagrams/workflow-issue-dev.drawio) | Этапы workflow `issue-dev` |
+| [ci-trust.drawio](diagrams/ci-trust.drawio) | CI проекта: `ah cicd check` и запуски агента |
 | [project-methodology.drawio](diagrams/project-methodology.drawio) | Правила проекта и реестр |
 
 Полигон обезличен: имена проекта, путей, правил, скиллов и ключей задач заменены условными, хеши - заглушками.

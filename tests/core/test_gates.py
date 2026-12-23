@@ -1,4 +1,4 @@
-"""core.api.gates, ah gate, project checks and gate step; gate output formats."""
+"""Gates: core.api.gates, ah gate, project checks and output formats."""
 
 import json
 
@@ -104,24 +104,30 @@ def test_run_by_ids_and_files(in_project):
     assert [(r["gate"], r["status"]) for r in results] == [("project/md", "success")]
 
 
-def test_run_ci_takes_only_gates_with_ci_field(in_project):
-    checks(in_project, **{"project/ci": {"run": "true", "format": "exit-code", "ci": True}})
+def test_run_by_label_takes_only_gates_that_have_it(in_project):
+    ok = {"run": "true", "format": "exit-code"}
+    checks(in_project, **{"project/one": {**ok, "on": "late"}, "project/two": {**ok, "on": ["early", "late"]},
+                          "project/other": {**ok, "on": ["early"]}})
     in_project.write("a.py", "x = 1\n")
-    assert [r["gate"] for r in gates.run(ci=True)] == ["project/ci"]
+    assert [r["gate"] for r in gates.run(on="late")] == ["project/one", "project/two"]
+    assert len(gates.run()) == 4
 
 
-def test_run_by_step_takes_gates_assigned_to_it(flow, in_project):
-    checks(flow, **{"project/on-work": {"run": "true", "format": "exit-code", "on": "work"}})
-    flow.start()
-    assert "project/on-work" in [r["gate"] for r in gates.run(step="work")]
-    assert "project/on-work" not in [r["gate"] for r in gates.run(step="prepare")]
+def test_changes_are_counted_from_the_base_that_is_named(in_project):
+    checks(in_project)
+    in_project.write("a.py", "x = 1\n")
+    in_project.commit("parent")
+    in_project.git("checkout", "-q", "-b", "child")
+    in_project.write("b.md", "# b\n")
+    assert [r["gate"] for r in gates.run()] == ["project/py", "project/md"]
+    assert [r["gate"] for r in gates.run(base="task")] == ["project/md"]
 
 
-def test_off_entry_removes_workflow_gate_from_acceptance(flow):
-    flow.config({"checks": {"t-flow/done-file": "off"}})
-    flow.commit("off")
-    assert flow.report(flow.start()).code == 0
-    assert "t-flow/done-file" not in [d["gate"] for d in flow.data("core/gate.finished")]
+def test_command_from_settings_runs_in_the_directory_the_gate_names(in_project):
+    in_project.config({"board": {"use": "paper", "dir": "lists"}, "checks": {"board.paper/lines": {}}})
+    in_project.write("lists/list.txt", "one\n")
+    [result] = gates.run()
+    assert [finding["message"]["text"] for finding in result["findings"]] == ["one"]
 
 
 def test_gate_command_exit_codes(project):
@@ -149,41 +155,3 @@ def test_gate_output_goes_to_journal_not_console(project):
     assert result.code == 1
     assert result.lines()
     assert "x" * 1000 not in result.out + result.err
-
-
-def test_gate_step_runs_gates_and_records_results(flow):
-    checks(flow)
-    flow.workflow("t-gate", {"steps": [{"id": "g", "uses": "gate", "with": {"id": "project/md"}}]})
-    assert flow.ah("run", "t-gate").code == 0
-    assert flow.data("core/gate.finished")[-1]["gate"] == "project/md"
-    assert flow.events("core/run.finished")
-
-
-def test_check_assigned_to_step_joins_acceptance(flow):
-    flow.config({"checks": {"project/never": {"run": FAIL, "format": "exit-code", "on": "work"}}})
-    flow.commit("on")
-    attempt = flow.start()
-    flow.done()
-    assert flow.report(attempt).code == 1
-    assert flow.data("core/agent.report.rejected")[-1]["gate"] == "project/never"
-
-
-def test_baseline_failure_present_on_base_is_pre_existing(flow):
-    old = "python3 -c \"import sys; print('a.py:1: old finding'); sys.exit(1)\""
-    flow.config({"checks": {"project/always": {"run": old, "format": "pattern", "pattern": PATTERN,
-                                               "on": "work", "baseline": True}}})
-    flow.commit("baseline")
-    flow.git("checkout", "-q", "-b", "task")
-    attempt = flow.start()
-    flow.done()
-    assert flow.report(attempt).code == 0
-    findings = [f for d in flow.data("core/gate.finished") if d["gate"] == "project/always" for f in d.get("findings", [])]
-    assert findings
-    assert all(f["baselineState"] == "unchanged" for f in findings)
-
-
-def test_gate_requiring_missing_hook_events_is_skipped(reads_gate):
-    assert reads_gate.report(reads_gate.start("t-reads")).code == 0
-    skipped = reads_gate.data("core/gate.skipped")[-1]
-    assert (skipped["gate"], skipped["step"], skipped["agent"]) == ("t-reads/reads", "work", "agents.fake")
-    assert skipped["missing"] == ["file.read"]

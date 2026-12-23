@@ -4,8 +4,8 @@ from typing import Literal, NotRequired, Protocol, TypeAlias, TypedDict
 from core.api.types import ActionResult
 
 
-# serve (вход EnvRef) - общий код модуля: сервер MCP окружения только на чтение, по одному на окружение; его подключает модуль tools,
-# вызывает прокси ah mcp serve. telemetry_read зовет observability.query; без observability инструмент отдает error
+# serve (вход EnvRef) - общий код модуля: сервер MCP окружения только на чтение, по одному на окружение; имена отдает действие servers,
+# вызывает прокси сервера. telemetry_read зовет observability.query; без observability инструмент отдает error
 class EnvRef(TypedDict):
     name: str                         # ключ раздела environments
 
@@ -13,7 +13,7 @@ class EnvRef(TypedDict):
 # Способ деплоя: задание CI проекта или команда. Настройка deploy, "schema": "Deploy".
 
 class JobDeploy(TypedDict):
-    job: str                          # задание CI проекта; его запускает шаг run-job workflow deploy
+    job: str                          # задание CI проекта
 
 
 class CommandDeploy(TypedDict):

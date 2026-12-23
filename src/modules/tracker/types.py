@@ -1,7 +1,7 @@
 """Action types and tracker extension interface of the tracker module."""
 from typing import Any, Literal, NotRequired, Protocol, TypedDict
 
-from core.api.types import ActionResult, Empty, InitIn, InitOut
+from core.api.types import ActionResult, Empty, InitIn, InitOut, Slots
 
 Status = Literal["open", "in-progress", "closed", "reopened"]
 
@@ -22,7 +22,7 @@ class Issue(TypedDict):
     key: str
     url: str
     title: str
-    body: str
+    body: str                         # текст людей: данных комплекта и связи с PR в нем нет
     status: Status
     type: NotRequired[str]            # переменная Type заголовка
     priority: NotRequired[str]        # переменная Priority
@@ -30,6 +30,7 @@ class Issue(TypedDict):
     labels: list[str]
     assignees: list[str]
     comments: list[Comment]
+    editedByHuman: NotRequired[bool]  # последнюю правку заголовка или текста сделал человек, а не агент или комплект; нет - неизвестно
 
 
 class FindIn(TypedDict):
@@ -77,7 +78,7 @@ class CommentIn(TypedDict):
     key: str
     marker: NotRequired[str]          # обновить комментарий с этим маркером
     template: str                     # id шаблона <владелец>/<имя>
-    slots: dict[str, str]
+    slots: Slots
 
 
 class CommentOut(TypedDict):
@@ -118,6 +119,7 @@ class Tracker(Protocol):
     # закрытую задачу переоткрывает
     def find_or_create(self, i: FindOrCreateIn, /) -> ActionResult[FindOrCreateOut]: ...
     def comment(self, i: CommentIn, /) -> ActionResult[CommentOut]: ...
+    # статус уже такой - success
     def set_status(self, i: SetStatusIn, /) -> ActionResult[Empty]: ...
     def assign(self, i: AssignIn, /) -> ActionResult[Empty]: ...
     # зовут, если хостинг не связывает задачу с PR сам по Closes и Refs

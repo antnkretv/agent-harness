@@ -1,5 +1,5 @@
 # agent-harness: проверка MR. Пишет ah init, если у проекта нет своего CI.
-# MR без метки ah команда ah check пропускает.
+# MR без метки ah команда ah cicd check пропускает.
 # Плейсхолдер {{image}} - настройка image.
 workflow:
   rules:
@@ -19,4 +19,4 @@ ah-check:
     - export PATH="$HOME/.local/bin:$PATH"
     - uv tool install agent-harness
     - ah install                      # выпуск из .ah/lock.json
-    - ah check                        # гейты с ci true по диффу MR; итог - код выхода
+    - ah cicd check                   # гейты с меткой ci по диффу MR; итог - код выхода

@@ -1,14 +1,10 @@
 {
   "id": "tracker.github-issues",
   "implements": "tracker",
-  "description": "GitHub Issues",
   "settings": {
     "repo":  {"type": "string", "description": "Repository as owner/name"},
-    "url":   {"type": "string", "default": "https://github.com", "description": "GitHub or GitHub Enterprise URL"},
-    "token": {"type": "string", "secret": true, "env": "GH_TOKEN", "description": "API token"}
+    "url":   {"type": "string", "default": "https://github.com"},
+    "token": {"type": "string", "secret": true, "env": "GH_TOKEN"}
   },
-  "actions": ["get-issue", "find", "create", "update", "find-or-create", "comment", "set-status", "assign", "link-change", "get-data", "set-data", "init"],
-  "doctor": {
-    "token-scopes": {"description": "Token can read and write issues"}
-  }
+  "actions": ["get-issue", "find", "create", "update", "find-or-create", "comment", "set-status", "assign", "link-change", "get-data", "set-data", "init"]
 }

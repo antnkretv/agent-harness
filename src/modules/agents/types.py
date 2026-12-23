@@ -1,7 +1,8 @@
 """Action types, extension declarations and agent extension interface of the agents module."""
 from typing import Any, Literal, NotRequired, Protocol, TypedDict
 
-from core.api.types import ActionResult, Decision, HookEvent, HookIn, HookOut
+from core.api.types import ActionResult
+from engine.api.types import Decision, HookEvent, HookIn, HookOut
 
 Permission = Literal["read", "search", "edit", "shell", "subagent", "network", "mcp"]   # вывод: общие имена прав
 
@@ -64,7 +65,7 @@ class Capabilities(TypedDict):
 
 class HookCall(TypedDict):
     agent: str                        # имя расширения без модуля
-    event: str                        # событие агента из аргумента команды ядра ah hook
+    event: str                        # событие агента из аргумента команды ah agents hook
     payload: dict[str, Any]           # JSON входа хука как его дал агент
 
 
@@ -99,7 +100,7 @@ class Usage(TypedDict):  # вывод
 class RunOut(TypedDict):
     exitCode: int
     session: str                      # идентификатор сессии для transcript и capture-plan
-    model: NotRequired[str]           # модель, ядро пишет ее в конверт события usage
+    model: NotRequired[str]           # модель, движок пишет ее в конверт события usage
     usage: NotRequired[Usage]         # расход режима headless для события usage
 
 
@@ -162,7 +163,7 @@ class FileRead(TypedDict):
 
 class Agent(Protocol):
     """Required actions of agents.* extensions."""
-    # отличает сообщение человека от уведомления среды и субагента от основной сессии
+    # отличает сообщение человека от сообщения другой сессии и уведомления среды и субагента от основной сессии
     def parse_hook(self, i: HookCall, /) -> ActionResult[HookIn]: ...
     def render_hook(self, i: RenderHookIn, /) -> ActionResult[HookReply]: ...
     # только в CI; переменных секретов git CLI агента не получает

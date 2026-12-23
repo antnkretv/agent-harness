@@ -2,18 +2,16 @@
 
 # Границы импорта проверяет тест комплекта.
 
-from . import config, context, gates, journal, process, types, workflows
-from .protocol import call
+from . import cli, config, context, data, gates, messages, process, secrets, types
+from .protocol import call, call_each
 from .types import (
-    ActionContext, ActionRequest, ActionResult, Conflict, DetectIn, DetectOut, EmittedEvent, Event, Evidence,
-    FileWrite, Finding, GateResult, InitIn, InitOut, InstallMode, LogsIn, LogsOut, Question, Requirement,
-    RequirementReport, RoleMode, RunState, Severity, StepReport, StepStatus, SyncIn, SyncOut, SyncRecord,
+    ActionContext, ActionRequest, ActionResult, EmittedEvent, FileWrite, Finding, GateResult, InitIn, InitOut,
+    InstallMode, Question, Severity, SyncIn, SyncOut, SyncRecord,
 )
 
 __all__ = [
-    "config", "context", "gates", "journal", "process", "types", "workflows",
-    "ActionContext", "ActionRequest", "ActionResult", "DetectIn", "DetectOut", "EmittedEvent",
-    "FileWrite", "InitIn", "InitOut", "LogsIn", "LogsOut", "Question", "SyncIn", "SyncOut", "SyncRecord", "call",
-    "Conflict", "Event", "Evidence", "Finding", "GateResult", "InstallMode", "Requirement",
-    "RequirementReport", "RoleMode", "RunState", "Severity", "StepReport", "StepStatus",
+    "cli", "config", "context", "data", "gates", "messages", "process", "secrets", "types",
+    "ActionContext", "ActionRequest", "ActionResult", "EmittedEvent", "FileWrite", "InitIn", "InitOut", "Question",
+    "SyncIn", "SyncOut", "SyncRecord", "call", "call_each",
+    "Finding", "GateResult", "InstallMode", "Severity",
 ]

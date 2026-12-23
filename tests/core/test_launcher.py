@@ -19,7 +19,7 @@ def test_lock_is_found_from_a_subdirectory(project, kit):
 
 def test_release_missing_in_cache_refuses_with_install_hint(project):
     project.lock(kit="9.9.9")
-    result = project.ah("next")
+    result = project.ah("unit", "next")
     assert result.refused(3)
     assert "9.9.9" in result.err and "ah install" in result.err
 
@@ -50,14 +50,25 @@ def test_cached_release_with_unusable_kit_json_cannot_run(project, kit, kit_json
     fields = {**kit, "version": "7.7.7", **kit_json}
     (release / "kit.json").write_text(json.dumps({k: v for k, v in fields.items() if v is not None}), encoding="utf-8")
     project.lock(kit="7.7.7")
-    assert project.ah("next").refused(3)
+    assert project.ah("unit", "next").refused(3)
 
 
-@pytest.mark.parametrize("declaration", ["core/commands.json", "core/events.json", "modules/git/module.json"])
-def test_cached_release_with_declaration_outside_schema_cannot_run(project, kit, declaration):
-    path = project.machine.cache / "kit" / kit["version"] / declaration
-    path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), "unknown-key": 1}), encoding="utf-8")
-    assert project.ah("next").refused(3)
+@pytest.mark.parametrize("declaration, change", [
+    ("core/commands.json", {"unknown-key": 1}), ("unit/commands.json", {"unknown-key": 1}),
+    ("modules/hub/module.json", {"required": "yes"}),
+], ids=["core/commands.json", "unit/commands.json", "modules/hub/module.json"])
+def test_cached_release_with_declaration_outside_schema_cannot_run(project, cached, declaration, change):
+    path = cached / declaration
+    path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), **change}), encoding="utf-8")
+    assert project.ah("unit", "next").refused(3)
+
+
+def test_module_named_as_a_part_command_makes_the_release_unusable(project, kit):
+    modules = project.machine.cache / "kit" / kit["version"] / "modules"
+    shutil.copytree(modules / "board", modules / "unit")
+    result = project.ah("show", "config")
+    assert result.refused(3)
+    assert "modules/unit/module.json" in result.err
 
 
 def test_install_without_release_source_cannot_check_now(project, tmp_path):

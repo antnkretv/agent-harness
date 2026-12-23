@@ -1,0 +1,547 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-harness:schema:stage",
+  "title": "stage.yaml",
+  "type": "object",
+  "required": [
+    "steps"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "inputs": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/input"
+      }
+    },
+    "reads": {
+      "type": "object",
+      "description": "Data the stage takes",
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "enum": [
+          "required",
+          "optional"
+        ]
+      }
+    },
+    "writes": {
+      "type": "object",
+      "description": "Data the stage gives",
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/expr"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "gates": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/gates"
+    },
+    "events": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/events"
+    },
+    "hooks": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/hooks"
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "expr": {
+      "type": "string",
+      "pattern": "^\\$\\{\\{.+\\}\\}$"
+    },
+    "duration": {
+      "type": "string",
+      "pattern": "^[0-9]+(s|m|h|d)$"
+    },
+    "input": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "string",
+            "boolean",
+            "integer",
+            "map",
+            "list"
+          ]
+        },
+        "default": {
+          "type": [
+            "string",
+            "boolean",
+            "integer",
+            "object",
+            "array"
+          ]
+        },
+        "enum": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "expects": {
+          "$ref": "urn:agent-harness:schema:workflow#/$defs/expects",
+          "description": "Patterns for other inputs by value"
+        }
+      }
+    },
+    "uses": {
+      "type": "string",
+      "pattern": "^(shell|gate|agent|emit|wait|[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*)$",
+      "description": "Built-in action or <module>.<action>"
+    },
+    "step": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id",
+          "not": {
+            "enum": [
+              "end",
+              "fail"
+            ]
+          }
+        },
+        "uses": {
+          "$ref": "#/$defs/uses"
+        },
+        "with": {
+          "type": "object",
+          "description": "Action parameters"
+        },
+        "report": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)?/[a-z][a-z0-9-]*$",
+          "description": "Step contract"
+        },
+        "acceptance": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^(checks|[a-z][a-z0-9.-]*/[a-z][a-z0-9-]*)$"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "gate",
+                  "if"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "gate": {
+                    "const": "checks"
+                  },
+                  "if": {
+                    "$ref": "#/$defs/expr"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "gate"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "gate": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9.-]*/[a-z][a-z0-9-]*$"
+                  },
+                  "if": {
+                    "$ref": "#/$defs/expr"
+                  },
+                  "params": {
+                    "type": "object"
+                  }
+                }
+              }
+            ]
+          },
+          "description": "Gates that accept the report"
+        },
+        "if": {
+          "$ref": "#/$defs/expr"
+        },
+        "timeout": {
+          "$ref": "#/$defs/duration"
+        },
+        "retry": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "Retries after an error"
+        },
+        "onFailure": {
+          "$ref": "#/$defs/id",
+          "description": "Step to go to after a failure"
+        },
+        "next": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "Next step, end or fail"
+        },
+        "switch": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Conditional transitions",
+          "items": {
+            "type": "object",
+            "required": [
+              "next"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "if": {
+                "$ref": "#/$defs/expr"
+              },
+              "next": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              }
+            }
+          }
+        },
+        "maxIterations": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "$ref": "#/$defs/expr"
+            }
+          ],
+          "description": "Entries to the step in one visit"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "uses"
+          ]
+        },
+        {
+          "required": [
+            "switch"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "report": [
+          "acceptance"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "shell"
+              }
+            },
+            "required": [
+              "uses"
+            ]
+          },
+          "then": {
+            "required": [
+              "with"
+            ],
+            "properties": {
+              "with": {
+                "$ref": "#/$defs/withShell"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "gate"
+              }
+            },
+            "required": [
+              "uses"
+            ]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "$ref": "#/$defs/withGate"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "agent"
+              }
+            },
+            "required": [
+              "uses"
+            ]
+          },
+          "then": {
+            "required": [
+              "report",
+              "acceptance",
+              "with"
+            ],
+            "properties": {
+              "with": {
+                "$ref": "#/$defs/withAgent"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "emit"
+              }
+            },
+            "required": [
+              "uses"
+            ]
+          },
+          "then": {
+            "required": [
+              "with"
+            ],
+            "properties": {
+              "with": {
+                "$ref": "#/$defs/withEmit"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "wait"
+              }
+            },
+            "required": [
+              "uses"
+            ]
+          },
+          "then": {
+            "required": [
+              "with"
+            ],
+            "properties": {
+              "with": {
+                "$ref": "#/$defs/withWait"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "withShell": {
+      "type": "object",
+      "required": [
+        "run"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "type": "string"
+        },
+        "format": {
+          "enum": [
+            "exit-code",
+            "lines",
+            "pattern",
+            "sarif",
+            "junit"
+          ],
+          "default": "exit-code"
+        },
+        "env": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "withGate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "withAgent": {
+      "type": "object",
+      "required": [
+        "role",
+        "prompt"
+      ],
+      "properties": {
+        "role": {
+          "type": "string",
+          "description": "Agent role"
+        },
+        "prompt": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)?/[a-z][a-z0-9-]*$",
+          "description": "Step contract"
+        },
+        "mode": {
+          "enum": [
+            "session",
+            "subagent",
+            "headless"
+          ],
+          "description": "Who does the task"
+        },
+        "reviewers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Prompts of the reviewers"
+        },
+        "procedure": {
+          "type": "object",
+          "required": [
+            "from",
+            "name"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "type": "string",
+              "description": "Extension with the procedure"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "description": "Process of an extension"
+        },
+        "capability": {
+          "type": "string",
+          "description": "Capability of the agent the step uses"
+        },
+        "base": {
+          "type": "string",
+          "description": "Base of the diff"
+        }
+      },
+      "additionalProperties": true,
+      "$comment": "Other keys are task data for the agent; its contract names them."
+    },
+    "withEmit": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "pattern": "^[a-z0-9.-]+/[a-z0-9.-]+$"
+        },
+        "data": {
+          "type": "object"
+        }
+      }
+    },
+    "withWait": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9.-]+/[a-z0-9.-]+$",
+          "description": "Event that ends the wait"
+        },
+        "action": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$",
+          "description": "Module action that ends the wait"
+        },
+        "input": {
+          "type": "object"
+        },
+        "if": {
+          "$ref": "#/$defs/expr",
+          "description": "Condition on the event or the output"
+        },
+        "deadline": {
+          "$ref": "#/$defs/duration",
+          "description": "Limit of the wait"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "event"
+          ]
+        },
+        {
+          "required": [
+            "action",
+            "if"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "input": [
+          "action"
+        ]
+      }
+    }
+  }
+}

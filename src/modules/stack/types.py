@@ -1,11 +1,11 @@
 """Action types and stack extension interface of the stack module."""
-from typing import Literal, NotRequired, Protocol, TypedDict
+from typing import Any, NotRequired, Protocol, TypedDict
 
 from core.api.types import ActionResult, InitIn, InitOut
 
 
 class App(TypedDict):
-    dir: str                          # каталог приложения от корня репозитория
+    dir: str                          # каталог приложения от корня репозитория; path занят каталогом своего расширения
     use: str                          # расширение стека без модуля
     entry: NotRequired[str]           # файл, по которому расширение нашло приложение
 
@@ -38,22 +38,15 @@ class Facts(TypedDict):
     generated: list[str]              # маски порожденных файлов
 
 
-# форма записи - запись kind: lsp раздела tools; модули друг друга не импортируют, поэтому тип свой
-class LanguageServer(TypedDict):
-    kind: Literal["lsp"]
-    run: str                          # команда запуска
-    paths: list[str]                  # маски файлов
-
-
 # module.json: "capabilities": "StackCapabilities"
 class StackCapabilities(TypedDict):
-    servers: dict[str, LanguageServer]   # языковые серверы для моста LSP модуля tools
+    servers: dict[str, Any]           # языковые серверы по имени, их отдает действие servers; форму сверяет тот, кто их собирает
 
 
 class Stack(Protocol):
     """Interface of stack.* extensions."""
     # корневой workspace с пакетами - не приложение, корень - приложение только без пакетов
     def find_apps(self, i: FindAppsIn, /) -> ActionResult[FindAppsOut]: ...
-    def init(self, i: InitIn, /) -> ActionResult[InitOut]: ...            # checks и заготовки tests.kinds
+    def init(self, i: InitIn, /) -> ActionResult[InitOut]: ...            # записи checks; команды долгих тестов - находка
     def prepare(self, i: PrepareIn, /) -> ActionResult[PrepareOut]: ...
     def facts(self, i: FactsIn, /) -> ActionResult[Facts]: ...

@@ -1,0 +1,12 @@
+{
+  "run-inputs":      {"event": "prompt.submit"},
+  "human-command":   {"event": "prompt.submit"},
+  "human-reply":     {"event": "prompt.submit"},
+  "session-bind":    {"event": "tool.after"},
+  "session-resume":  {"event": "session.start"},
+  "stop-continue":   {"event": "stop"},
+  "blocked-release": {"event": "stop"},
+  "same-denial":     {"event": "tool.before"},
+  "subagent-record": {"event": "subagent.start"},
+  "subagent-finish": {"event": "subagent.stop"}
+}

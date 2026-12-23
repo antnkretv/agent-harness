@@ -1,11 +1,7 @@
 {
   "id": "tools.lsp",
   "implements": "tools",
-  "description": "LSP bridge for definitions, references and diagnostics",
-  "actions": [],
-  "servers": {
-    "lsp": {"kind": "mcp", "run": "lsp-mcp-server", "description": "Bridge to language servers named by stack.* extensions and kind lsp config entries"}
-  },
+  "actions": ["servers"],
   "tools": {
     "lsp-mcp-server": {"version": "1.1.26"}
   }

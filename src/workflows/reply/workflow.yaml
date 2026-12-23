@@ -1,35 +1,19 @@
-# Workflow reply: ответ на обращение к агенту в комментарии PR или задачи, код не правит. Запуск - строка triggers по упоминанию.
+# Ответ на обращение к агенту в комментарии PR или задачи, код не правит. Запуск - строка triggers по упоминанию.
 name: reply
-description: Answers a comment mention without changing code
+version: 1
+description: Answers a mention in a comment
 
-inputs:   # дает событие упоминания через cicd.context
-  change:  {type: string, default: "", description: PR number with the mention}
-  issue:   {type: string, default: "", description: Issue key with the mention}
-  comment: {type: string, description: Id of the comment with the mention}
+inputs:   # дает событие упоминания
+  change:  {type: integer, default: 0, task: true, description: PR with the mention}
+  issue:   {type: string, default: "", task: true, description: Issue with the mention}
+  comment: {type: string, task: true, description: Comment with the mention}
 
-# вывод: разделы gates в workflow.yaml
-gates:
-  answer-text: {run: gates/answer_text.py, format: sarif, description: "The answer addresses the input comment, relies on evidence and changes no files"}   # вывод: id и суть; снимок - "приемка проверяет текст ответа"
+data:     # общие данные этапов в хранилище проекта
+  answer: {type: map}
 
-steps:
+stages:
   - id: answer
-    uses: agent
-    with: {role: reviewer, prompt: reply/answer, change: "${{ .inputs.change }}", issue: "${{ .inputs.issue }}", comment: "${{ .inputs.comment }}"}   # вывод: роль reviewer - права только на чтение
-    report: reply/answer
-    acceptance: [reply/answer-text]
-    timeout: 50m
-    retry: 1
+    with: {change: "${{ .inputs.change }}", issue: "${{ .inputs.issue }}", comment: "${{ .inputs.comment }}"}
 
-  - id: route
-    switch:
-      - {if: "${{ .inputs.change != \"\" }}", next: post-change}
-      - {next: post-issue}
-
-  - id: post-change
-    uses: git.comment
-    with: {number: "${{ .inputs.change }}", template: reply/answer, slots: "${{ .steps.answer.output }}"}
-    next: end
-
-  - id: post-issue
-    uses: tracker.comment
-    with: {key: "${{ .inputs.issue }}", template: reply/answer, slots: "${{ .steps.answer.output }}"}
+  - id: post
+    with: {change: "${{ .inputs.change }}", issue: "${{ .inputs.issue }}"}

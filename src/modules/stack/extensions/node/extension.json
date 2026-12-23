@@ -1,29 +1,28 @@
 {
   "id": "stack.node",
   "implements": "stack",
-  "description": "Node.js apps found by package.json",
   "detect": {"files": ["package.json"]},
   "settings": {
-    "build":        {"type": "string", "default": "npm run build", "description": "Build"},
-    "test":         {"type": "string", "default": "npm test", "description": "Tests"},
-    "lint":         {"type": "string", "default": "npm run lint", "description": "Linter"},
-    "format":       {"type": "string", "description": "Format check"},
-    "analyze":      {"type": "string", "description": "Analysis"},
-    "architecture": {"type": "string", "description": "Layer boundaries"}
+    "build":        {"type": "string", "default": "npm run build", "description": "Build command"},
+    "test":         {"type": "string", "default": "npm test", "description": "Test command"},
+    "lint":         {"type": "string", "default": "npm run lint", "description": "Linter command"},
+    "format":       {"type": "string", "description": "Format check command"},
+    "analyze":      {"type": "string", "description": "Static analysis command"},
+    "architecture": {"type": "string", "description": "Layer boundary command"}
   },
   "actions": ["find-apps", "init", "prepare", "facts"],
   "gates": {
-    "build":                {"run": "settings.build", "format": "exit-code", "presets": ["recommended", "minimal"], "description": "Build"},
-    "test":                 {"run": "settings.test", "format": "junit", "presets": ["recommended"], "description": "Tests with a JUnit XML report"},
-    "lint":                 {"run": "settings.lint", "format": "exit-code", "description": "Linter"},
-    "format":               {"run": "settings.format", "format": "exit-code", "description": "Code format"},
-    "analyze":              {"run": "settings.analyze", "format": "exit-code", "description": "Analysis"},
-    "architecture":         {"run": "stack_node/gates/boundaries.py", "format": "sarif", "description": "Layer boundaries via eslint-boundaries"},
-    "diagnostic-integrity": {"run": "stack_node/gates/diagnostic_integrity.py", "format": "sarif", "presets": ["recommended"], "description": "No disable directives in code and no ESLint config weakening against the base"},
-    "tool-pins":            {"run": "stack_node/gates/tool_pins.py", "format": "sarif", "description": "Node and npm versions are pinned"}
+    "build":                {"run": "settings.build", "cwd": "settings.dir", "format": "exit-code", "presets": ["recommended", "minimal"]},
+    "test":                 {"run": "settings.test", "cwd": "settings.dir", "format": "junit", "presets": ["recommended"]},
+    "lint":                 {"run": "settings.lint", "cwd": "settings.dir", "format": "exit-code"},
+    "format":               {"run": "settings.format", "cwd": "settings.dir", "format": "exit-code"},
+    "analyze":              {"run": "settings.analyze", "cwd": "settings.dir", "format": "exit-code"},
+    "architecture":         {"run": "stack_node/gates/boundaries.py", "format": "sarif"},
+    "diagnostic-integrity": {"run": "stack_node/gates/diagnostic_integrity.py", "format": "sarif", "presets": ["recommended"]},
+    "tool-pins":            {"run": "stack_node/gates/tool_pins.py", "format": "sarif"}
   },
   "hooks": {
-    "eslint-file": {"event": "tool.after", "description": "Run ESLint with autofix on the changed file"}
+    "eslint-file": {"event": "tool.after"}
   },
   "capabilities": {
     "servers": {

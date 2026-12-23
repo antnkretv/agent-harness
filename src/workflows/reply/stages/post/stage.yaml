@@ -1,0 +1,14 @@
+inputs:
+  change: {type: integer, default: 0}
+  issue:  {type: string, default: ""}
+reads:
+  answer: required
+steps:
+  - id: change
+    if: ${{ .inputs.change != 0 }}
+    uses: git.comment
+    with: {number: "${{ .inputs.change }}", template: reply.post/answer, slots: "${{ .data.answer }}"}
+  - id: issue
+    if: ${{ .inputs.change == 0 }}
+    uses: tracker.comment
+    with: {key: "${{ .inputs.issue }}", template: reply.post/answer, slots: "${{ .data.answer }}"}

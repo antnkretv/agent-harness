@@ -4,10 +4,10 @@
 schema: 2                                     # project
 language: ru                                  # project
 mirror: https://mirror.example.com/agent-harness   # machine
+base: develop                                 # project
 git:
   use: github                                 # project
   repo: acme/shop                             # default: git.github, из origin
-  base: develop                               # project
   url: https://github.com                     # default: git.github
   token: "***"                                # machine: secrets.projects./home/dev/src/shop.GH_TOKEN
   commitTitleMax: 72                          # default: git
@@ -35,10 +35,9 @@ cicd:
   schedule: "*/10 * * * *"                    # default: cicd.github-actions
   agent: claude-code                          # default: единственный агент слоя project; CI читает только .ah/config.yaml базовой ветки
   triggers:
-    review: {on: label, label: run-review}    # project
-    develop: {on: mention}                    # project
+    review: {on: label, label: run-review, workflow: issue-dev, stage: review}   # project
+    issue-dev: {on: mention}                  # project
 security: {use: gitleaks}                     # project
-docs: {use: vale}                             # local
 stack:
   - dir: .                                    # project
     use: node                                 # project
@@ -50,19 +49,18 @@ roles:
   reviewer: {mode: subagent}                  # local
   tester: {mode: session}                     # default
 checks:
-  git/commit-format: {ci: true}                           # project
-  git/pr-size: {ci: true, files: 50, lines: 1500}          # project; files, lines - default: git
-  stack.node/build: {ci: true}                             # project
-  stack.node/test: {ci: true}                              # project
-  stack.node/diagnostic-integrity: {on: implement, ci: true}   # project
-  security.gitleaks/secrets: {on: implement, ci: true}     # project
-  cicd.github-actions/ci-shell: {ci: true}                 # project
-  cicd.github-actions/action-pins: {ci: true}              # project
-  docs.vale/prose: {on: implement}                         # local
-tests: {kinds: {}}                            # default: видов нет, тестов по умолчанию нет
+  git/commit-format: {on: [ci]}                            # project
+  git/pr-size: {on: [ci], files: 50, lines: 1500}          # project; files, lines - default: git
+  stack.node/build: {on: [ci]}                             # project
+  stack.node/test: {on: [ci]}                              # project
+  stack.node/diagnostic-integrity: {on: [implement, ci]}   # project
+  security.gitleaks/secrets: {on: [implement, ci]}         # project
+  cicd.github-actions/ci-shell: {on: [ci]}                 # project
+  cicd.github-actions/action-pins: {on: [ci]}              # project
+  stack.node/lint: {on: implement}                         # local
 workflows:
-  develop:
-    inputs:                                   # default: workflow develop
+  issue-dev:
+    inputs:                                   # default: workflow issue-dev
       plan: agent
       tests: ""
       worktree: false
@@ -72,7 +70,7 @@ workflows:
       checks: local
       merge: human
       link: Closes
-    settings: {findings: same-pr, mergeMethod: squash}   # default: workflow develop
+    settings: {findings: same-pr, mergeMethod: squash, tests: {}}   # default: workflow issue-dev; видов тестирования нет
   release:
     settings:
       versionFile: package.json               # project
@@ -82,7 +80,7 @@ workflows:
 engine:
   limits:
     maxIterations: 2                          # local, строже default 3
-    sameFinding: 2                            # default: ядро
-    stopContinues: 3                          # default: ядро
-    sameDenial: 3                             # default: ядро
-    lockWait: 60                              # default: ядро
+    sameFinding: 2                            # default: движок
+    stopContinues: 3                          # default: движок
+    sameDenial: 3                             # default: движок
+    lockWait: 60                              # default: движок

@@ -2,14 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:agent-harness:schema:extension",
   "title": "extension.json",
-  "description": "Extension: a module contract implementation for one product or methodology.",
   "type": "object",
   "required": [
     "id",
-    "implements",
-    "description"
+    "implements"
   ],
-  "additionalProperties": false,
+  "$comment": "Keys outside the list belong to parts of the kit; the part that knows them all closes the object with additionalProperties.",
   "properties": {
     "id": {
       "type": "string",
@@ -19,41 +17,19 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*$"
     },
-    "description": {
-      "type": "string"
-    },
     "detect": {
-      "type": "object",
-      "description": "How the kit detects the product; tracker extensions have none.",
-      "properties": {
-        "action": {
-          "const": "detect",
-          "description": "The core calls the detect action for detection that needs code."
-        },
-        "remote": {
-          "type": "string",
-          "description": "Host in the origin URL."
-        },
-        "files": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Globs of files whose presence reveals the product."
-        }
-      },
-      "additionalProperties": false
+      "$ref": "#/$defs/detect"
     },
     "run": {
       "type": "string",
-      "description": "Executable of a custom extension: ActionRequest on stdin, ActionResult on stdout."
+      "description": "Executable of a custom extension"
     },
     "requires": {
       "$ref": "urn:agent-harness:schema:module#/$defs/requires"
     },
     "versions": {
       "type": "string",
-      "description": "Supported product version range."
+      "description": "Supported product versions"
     },
     "settings": {
       "$ref": "urn:agent-harness:schema:module#/$defs/settings"
@@ -72,15 +48,9 @@
     "gates": {
       "$ref": "urn:agent-harness:schema:module#/$defs/gates"
     },
-    "hooks": {
-      "$ref": "urn:agent-harness:schema:module#/$defs/hooks"
-    },
-    "doctor": {
-      "$ref": "urn:agent-harness:schema:module#/$defs/doctor"
-    },
     "tools": {
       "type": "object",
-      "description": "External programs with pinned versions, installed by ah install.",
+      "description": "External programs the extension needs",
       "additionalProperties": {
         "type": "object",
         "required": [
@@ -96,7 +66,7 @@
     },
     "files": {
       "type": "array",
-      "description": "Files the extension writes to the project or user home from its files/ directory.",
+      "description": "Files the extension writes",
       "items": {
         "type": "object",
         "required": [
@@ -106,8 +76,7 @@
         "additionalProperties": false,
         "properties": {
           "path": {
-            "type": "string",
-            "description": "Target path from the project root or ~."
+            "type": "string"
           },
           "by": {
             "enum": [
@@ -117,69 +86,43 @@
           },
           "when": {
             "type": "string",
-            "description": "Condition over the config; without it the file is always written."
+            "description": "Condition over the config"
           }
         }
       }
     },
     "capabilities": {
       "type": "object",
-      "description": "What the extension offers others; the module contract defines the keys."
-    },
-    "procedures": {
-      "type": "object",
-      "propertyNames": {
-        "enum": [
-          "plan",
-          "implement"
-        ]
-      },
-      "additionalProperties": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "prompt": {
-            "type": "string",
-            "description": "Procedure prompt in the extension directory."
-          },
-          "steps": {
-            "type": "array",
-            "items": {
-              "$ref": "urn:agent-harness:schema:workflow#/$defs/step"
-            },
-            "description": "Workflow fragment instead of a prompt."
-          },
-          "requires": {
-            "const": "plan",
-            "description": "implement is used only if the same methodology built the plan."
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "prompt"
-            ]
-          },
-          {
-            "required": [
-              "steps"
-            ]
-          }
-        ]
-      }
+      "description": "What the extension offers others"
     },
     "presets": {
       "type": "object",
-      "description": "ah init presets that include the extension gates.",
+      "description": "Gates by preset of ah init",
       "additionalProperties": {
         "type": "array",
         "items": {
           "type": "string"
         }
       }
-    },
-    "servers": {
-      "$ref": "urn:agent-harness:schema:module#/$defs/servers"
+    }
+  },
+  "$defs": {
+    "detect": {
+      "type": "object",
+      "description": "Signs of the product",
+      "properties": {
+        "remote": {
+          "type": "string",
+          "description": "Host in the origin URL"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Globs of files of the product"
+        }
+      }
     }
   }
 }

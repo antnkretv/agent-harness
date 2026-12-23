@@ -1,8 +1,8 @@
 {
   "id": "docs",
-  "description": "Text checking tools",
   "required": false,
   "extensions": {"min": 0, "max": null},
+  "layer": "project",
   "types": "types.py",
   "settings": {},
   "actions": {}

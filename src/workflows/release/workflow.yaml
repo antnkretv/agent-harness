@@ -1,142 +1,74 @@
-# Workflow release: релиз по gitflow, как release/gitflow 1.1.0. Другая стратегия релиза - другой workflow.yaml.
-# Ветка выпуска от базы и ветка хотфикса от выпускной ветки, предвыпуск vX.Y.Z-rc.N, тег после деплоя, обратный мерж.
-# Имена веток workflow не пишет сам: их дает git.render-ref по настройкам git release-branch, hotfix-branch и back-merge-branch (умолчания gitflow).
+# Релиз и хотфикс по gitflow, предвыпуск vX.Y.Z-rc.N и откат. Другая стратегия релиза - свой workflow.yaml.
 name: release
-description: "Computes the version, cuts a release or hotfix branch, drives the PR to merge, calls deploy, tags and opens a back-merge"
+version: 1
+description: "Ships, deploys and rolls back versions"
 
 inputs:
-  version:     {type: string, default: "", pattern: "^([0-9]+\\.[0-9]+\\.[0-9]+)?$", description: Manual version X.Y.Z}   # пусто - подсчет
-  kind:        {type: string, default: release, enum: [release, hotfix], description: Release from the base or hotfix from the main branch}
-  rc:          {type: boolean, default: false, description: Prerelease vX.Y.Z-rc.N at the head of the current release or hotfix branch}
-  environment: {type: string, default: "", description: Environment for the deploy step}   # пусто - без деплоя
+  version:     {type: string, default: "", task: true, pattern: "^([0-9]+\\.[0-9]+\\.[0-9]+(-rc\\.[0-9]+)?)?$", description: Version to ship or to roll back to}   # пусто - подсчет
+  kind:
+    type: string
+    default: release
+    task: true
+    enum: [release, hotfix, rollback]
+    description: Kind of the release
+    expects:         # отказ до первого шага
+      release:  {version: "^([0-9]+\\.[0-9]+\\.[0-9]+)?$"}
+      hotfix:   {version: "^([0-9]+\\.[0-9]+\\.[0-9]+)?$"}
+      rollback: {version: ".+", environment: ".+"}
+  rc:          {type: boolean, default: false, task: true, description: Prerelease of the current release branch}
+  environment: {type: string, default: "", description: Environment to deploy to}   # пусто - без деплоя; откату нужно
 
-# вывод: разделы settings и events в workflow.yaml; ah init спрашивает настройки с ask: release.versionFile и release.versionField
+data:     # общие данные этапов в хранилище проекта: кто их пишет и читает, говорят writes и reads этапов
+  version: {type: string, input: version}   # из флага, после cut и prerelease - действующая
+  tag:     {type: string}   # у отката нет
+  branch:  {type: string}
+  change:  {type: int}   # у предвыпуска нет
+  head:    {type: string}   # голова ветки выпуска с зелеными проверками
+  ref:     {type: string}   # коммит версии
+  failure: {type: StageFailure, kind: failure}
+
 settings:
-  main:         {type: string, default: main, description: gitflow main branch}   # вывод: имя и умолчание
-  versionFile:  {type: string, default: "", ask: true, description: Version file}   # пусто - версия только в тегах
-  # путь через точки в .json, иначе regex с одной группой
-  versionField: {type: string, default: version, ask: true, description: Version field}   # вывод: умолчание
+  main:         {type: string, default: main, description: Main branch of gitflow}
+  versionFile:  {type: string, default: "", ask: true, description: File that holds the version}   # пусто - версия только в тегах
+  versionField: {type: string, default: version, ask: true, description: Field that holds the version}
   mergeMethods: {type: map, default: {task: squash, release: merge, back-merge: merge}, description: Merge method by branch role}
 
 events:
-  release.finished: {version: 1, data: {version: string, tag: string, prerelease: bool, change: int}, description: Release or prerelease succeeded}   # заметку в слитый PR пишет notify.change-comment по шаблону templates/notes.md
-  release.failed:   {version: 1, data: {version: string, step: string, reason: string}, description: Release failed}
+  release.finished: {version: 1, data: {version: string, tag: string, prerelease: bool, change: int}}
+  release.failed:   {version: 1, data: {version: string, step: string, reason: string}}
 
-steps:
-  - id: route
-    switch:
-      - {if: "${{ .inputs.rc }}", next: rc-version}
-      - {next: version}
+stages:
+  - id: cut              # версия, ветка выпуска и PR
+    if: ${{ !.inputs.rc && .inputs.kind != "rollback" }}
+    with: {kind: "${{ .inputs.kind }}"}
 
-  - id: version          # занятый тег и откат на тег старше установки комплекта отклоняются
-    uses: git.next-version
-    with: {kind: "${{ .inputs.kind }}", version: "${{ .inputs.version }}", versionFile: "${{ .workflow.settings.versionFile }}", versionField: "${{ .workflow.settings.versionField }}"}
+  - id: prerelease       # тег rc на голове ветки выпуска
+    if: ${{ .inputs.rc && .inputs.kind != "rollback" }}
 
-  - id: branch           # имя ветки по настройке git release-branch или hotfix-branch
-    uses: git.render-ref
-    with: {kind: "${{ .inputs.kind }}-branch", vars: {Version: "${{ .steps.version.output.version }}"}}
-
-  - id: title            # вывод: шаг; заголовок коммита версии и PR выпуска по настройке git commit-title
-    uses: git.render-ref
-    with: {kind: commit-title, vars: {Type: chore, Scope: release, Summary: "${{ .steps.version.output.version }}"}}
-
-  - id: cut
-    uses: git.create-branch
-    with: {name: "${{ .steps.branch.output.name }}", sha: "${{ .steps.version.output.fromSha }}"}   # вывод: fromSha - голова базы или выпускной ветки
-
-  - id: bump           # вывод: коммит версии в ветку релиза через API, как cut; текст файла дает next-version
-    if: ${{ .workflow.settings.versionFile != "" }}
-    uses: git.write-file
-    with: {branch: "${{ .steps.branch.output.name }}", path: "${{ .workflow.settings.versionFile }}", content: "${{ .steps.version.output.content }}", message: "${{ .steps.title.output.name }}"}
-
-  - id: open
-    uses: git.open-change
-    with: {branch: "${{ .steps.branch.output.name }}", base: "${{ .workflow.settings.main }}", title: "${{ .steps.title.output.name }}", slots: {}, draft: true}
-
-  - id: head             # вывод: шаг; текущая голова release PR, в том числе после правки
-    uses: git.get-change
-    with: {number: "${{ .steps.open.output.number }}"}
-
-  - id: checks           # снимок: шаг wait на событие проверок; ожидание итога - параметр wait действия
-    uses: cicd.get-checks
-    with: {headSha: "${{ .steps.head.output.headSha }}", wait: 2700}
-    onFailure: fix-issue
-
-  - id: ready            # ревью не нужно, если в ветке только коммит версии и слитые в нее PR
-    uses: git.mark-ready
-    with: {number: "${{ .steps.open.output.number }}"}
-
-  - id: merge            # мерж делает только workflow release
-    uses: git.merge
-    with: {number: "${{ .steps.open.output.number }}", headSha: "${{ .steps.head.output.headSha }}", method: "${{ .workflow.settings.mergeMethods.release }}"}
+  - id: checks           # зеленые проверки PR выпуска, правка - отдельным запуском по событию
+    if: ${{ .stages.cut.outcome == "success" }}
     onFailure: failed
 
-  - id: deploy
-    if: ${{ .inputs.environment != "" }}
-    uses: workflow
-    with: {name: deploy, inputs: {environment: "${{ .inputs.environment }}", version: "${{ .steps.version.output.version }}", ref: "${{ .steps.merge.output.sha }}", mode: release}}   # вывод: ref - коммит мержа, тега еще нет
+  - id: merge
+    if: ${{ .stages.cut.outcome == "success" }}
     onFailure: failed
 
-  - id: tag              # тег после успешного деплоя
-    uses: git.create-tag
-    with: {name: "${{ .steps.version.output.tag }}", sha: "${{ .steps.merge.output.sha }}"}
-
-  - id: back-merge-name  # имя ветки по настройке git back-merge-branch
-    uses: git.render-ref
-    with: {kind: back-merge-branch, vars: {Tag: "${{ .steps.version.output.tag }}"}}
-
-  - id: back-merge-title # вывод: шаг; заголовок PR обратного слияния по настройке git commit-title
-    uses: git.render-ref
-    with: {kind: commit-title, vars: {Type: chore, Scope: release, Summary: "back-merge ${{ .steps.version.output.tag }}"}}
-
-  - id: back-merge
-    uses: git.create-branch
-    with: {name: "${{ .steps.back-merge-name.output.name }}", sha: "${{ .steps.merge.output.sha }}"}
-
-  - id: back-merge-open
-    uses: git.open-change
-    with: {branch: "${{ .steps.back-merge-name.output.name }}", base: "${{ .settings.git.base }}", title: "${{ .steps.back-merge-title.output.name }}", slots: {}, draft: false}
-
-  - id: back-merge-merge
-    uses: git.merge
-    with: {number: "${{ .steps.back-merge-open.output.number }}", headSha: "${{ .steps.merge.output.sha }}", method: "${{ .workflow.settings.mergeMethods.back-merge }}"}
+  - id: deploy           # версия есть всегда: ее дает cut, prerelease или флаг при откате
+    if: ${{ .data.version != null && .inputs.environment != "" }}
+    with:
+      environment: "${{ .inputs.environment }}"
+      mode: "${{ .inputs.kind == \"rollback\" ? \"rollback\" : .inputs.rc ? \"prerelease\" : \"release\" }}"
     onFailure: failed
 
-  - id: finished
-    uses: emit
-    with: {type: release/release.finished, data: {version: "${{ .steps.version.output.version }}", tag: "${{ .steps.version.output.tag }}", prerelease: false, change: "${{ .steps.open.output.number }}"}}
+  - id: back-merge       # тег после деплоя и обратное слияние
+    if: ${{ .stages.cut.outcome == "success" }}
+    onFailure: failed
+
+  - id: finished         # у отката тега нет, о нем сообщает deploy
+    if: ${{ .data.tag != null }}
+    with: {prerelease: "${{ .inputs.rc }}"}
     next: end
 
-  # Обход release-fix 1.1.0: правка проверок release PR - запуск develop с base = ветка релиза или хотфикса
-  - id: fix-issue        # вывод: шаг; задача правки на ключ ветки
-    uses: tracker.find-or-create
-    with: {dedupKey: "release-fix/${{ .steps.version.output.version }}", create: {title: {Summary: "Fix checks of ${{ .steps.branch.output.name }}", Type: Bug}, body: "Checks failed on ${{ .steps.head.output.url }}"}}   # вывод: тексты задачи
-
-  - id: fix
-    uses: workflow
-    with: {name: develop, inputs: {issue: "${{ .steps.fix-issue.output.issue.key }}", base: "${{ .steps.branch.output.name }}"}}
-    next: head
-
-  # Предвыпуск: тег vX.Y.Z-rc.N на голову ветки и деплой в режиме prerelease
-  - id: rc-version
-    uses: git.next-version
-    with: {kind: prerelease, versionFile: "${{ .workflow.settings.versionFile }}", versionField: "${{ .workflow.settings.versionField }}"}
-
-  - id: rc-tag
-    uses: git.create-tag
-    with: {name: "${{ .steps.rc-version.output.tag }}", sha: "${{ .steps.rc-version.output.fromSha }}"}
-
-  - id: rc-deploy
-    if: ${{ .inputs.environment != "" }}
-    uses: workflow
-    with: {name: deploy, inputs: {environment: "${{ .inputs.environment }}", version: "${{ .steps.rc-version.output.version }}", ref: "${{ .steps.rc-version.output.fromSha }}", mode: prerelease}}   # вывод: ref - голова под тегом rc
-    onFailure: failed
-
-  - id: rc-finished
-    uses: emit
-    with: {type: release/release.finished, data: {version: "${{ .steps.rc-version.output.version }}", tag: "${{ .steps.rc-version.output.tag }}", prerelease: true, change: 0}}
-    next: end
-
-  - id: failed           # вывод: после цепочки onFailure запуск завершается failed - семантику держит движок
-    uses: emit
-    with: {type: release/release.failed, data: {version: "${{ .steps.version.output.version }}", step: "${{ .last.step }}", reason: "${{ .last.cause }}"}}
+  - id: failed
+    if: ${{ .inputs.kind != "rollback" }}
+    next: fail

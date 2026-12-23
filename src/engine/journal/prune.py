@@ -1,0 +1,22 @@
+"""Deletion of finished runs."""
+
+from typing import NamedTuple
+
+from core.storage import Storage
+
+
+class Pruned(NamedTuple):
+    """What the deletion did."""
+
+    deleted: int            # сколько запусков удалено
+    kept: int               # сколько законченных оставлено
+    unfinished: list[str]   # id незаконченных: их сначала отменяют командой ah workflow cancel
+    freed: int              # на сколько байт меньше стало хранилище
+
+
+# Одной группой: журнал, данные этапов и длинные тексты, на которые больше никто не ссылается. Затем место на диске и отложенные
+# копии другой версии формата: они старше любого запуска, поэтому остаются, пока законченных запусков меньше, чем keep.
+# Архивы и состояние машины не трогает
+def prune(storage: Storage, *, keep: int = 0) -> Pruned:
+    """Deletes finished runs but the last ones by their start."""
+    raise NotImplementedError

@@ -1,0 +1,26 @@
+inputs:
+  parallel: {type: string, default: "0"}
+reads:
+  change:   required
+  branch:   required
+  issue:    optional
+  findings: required
+writes:
+  findings: null         # разобраны
+gates:
+  findings-resolved: {run: gates/findings_resolved.py, format: sarif}   # каждая находка вердикта исправлена или отклонена с причиной
+steps:
+  - id: fix
+    uses: agent
+    with: {role: developer, prompt: issue-dev.fix/fix, findings: "${{ .data.findings }}", parallel: "${{ .inputs.parallel }}"}
+    report: issue-dev.fix/fix
+    acceptance: [issue-dev.fix/findings-resolved, git/evidence-diff, agents/parallel, issue-dev/conflicts-traced, checks]
+  - id: commit
+    uses: git.commit
+    with: {branch: "${{ .data.branch }}", issue: "${{ .data.issue }}", message: "${{ .steps.fix.output.commit }}"}
+  - id: reply            # ответы в тредах замечаний
+    uses: git.reply-thread
+    with: {number: "${{ .data.change }}", answers: "${{ pick(.steps.fix.output.findings, \"thread\", \"body\") }}"}
+  - id: push
+    uses: git.push
+    with: {branch: "${{ .data.branch }}"}

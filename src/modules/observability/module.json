@@ -1,16 +1,13 @@
 {
   "id": "observability",
-  "description": "Alert source and telemetry queries",
   "required": false,
   "extensions": {"min": 0, "max": null},
   "types": "types.py",
   "capabilities": "SourceCapabilities",
   "settings": {},
   "actions": {
-    "alerts": {"in": "AlertsIn", "out": "AlertsOut", "by": "extension", "description": "Return firing alerts from the source"},
-    "query":  {"in": "QueryIn", "out": "QueryOut", "by": "extension", "description": "Run a read-only telemetry query"}
-  },
-  "servers": {
-    "telemetry": {"kind": "mcp", "run": "servers/telemetry.py", "description": "Read-only telemetry for the diagnose agent step"}
+    "alerts": {"in": "AlertsIn", "out": "AlertsOut", "by": "extension"},
+    "query":  {"in": "QueryIn", "out": "QueryOut", "by": "extension"},
+    "servers": {"in": "Empty", "out": "map", "by": "module"}
   }
 }
