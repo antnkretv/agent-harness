@@ -27,9 +27,9 @@
 
 ## Phase 4: US3 - нужный запуск и флаги (P1)
 
-- [ ] T013 ⭐ (M) Выбор запуска в `src/engine/run/select.py`, рабочая копия в `src/engine/run/copy.py` [FR-030]
-- [ ] T014 ⭐ (L) Новые значения и возврат к шагу в `src/engine/run/service.py`, `src/engine/run/returns.py` [FR-033]
-- [ ] T015 (S) Запуск из кода модуля в `src/engine/api/workflows.py` [FR-010]
+- [X] T013 ⭐ (M) Выбор запуска в `src/engine/run/select.py`, рабочая копия в `src/engine/run/copy.py` [FR-030]
+- [X] T014 ⭐ (L) Новые значения и возврат к шагу в `src/engine/run/service.py`, `src/engine/run/returns.py` [FR-033]
+- [X] T015 (S) Запуск из кода модуля в `src/engine/api/workflows.py` [FR-010]
 
 ## Phase 5: US4 - команды журнала (P2)
 
