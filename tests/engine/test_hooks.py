@@ -298,6 +298,34 @@ def test_human_moves_a_child_run_by_a_message_in_any_session(parent, child):
     assert called(parent, child) == [("run", "s1")]
 
 
+def test_human_command_in_a_session_without_a_run_takes_the_run_of_the_branch(parent):
+    first, second = parent.events()[-1]["run"], begun(parent.ah("workflow", "run", "t-child"))
+    cancel = {"event": "prompt.submit", "prompt": "ah workflow cancel", "human": True}
+    refused = hook(parent, cancel, "other")
+    assert refused["decision"] == "deny" and first in refused["reason"] and second in refused["reason"]
+    assert not parent.events("engine/run.cancelled")
+    assert parent.ah("workflow", "cancel", "--id", first).code == 0
+    hook(parent, cancel, "other")
+    assert [(event["run"], event["data"]["source"]) for event in parent.events("engine/run.cancelled")] == [
+        (first, "shell"), (second, "message")]
+
+
+def test_human_prunes_the_journal_by_a_message_in_a_session_without_a_run(flow):
+    flow.start()
+    assert flow.ah("workflow", "cancel").code == 0
+    hook(flow, {"event": "prompt.submit", "prompt": "ah workflow log prune", "human": True}, "other")
+    assert not flow.events()
+
+
+def test_session_that_leads_a_run_is_told_how_to_take_the_one_it_starts(parent):
+    result = parent.ah("workflow", "run", "t-child")
+    told = hook(parent, shell("ah workflow run t-child", result.out))
+    assert told["decision"] == "context" and "/ah-t-child" in told["context"]
+    hook(parent, {"event": "prompt.submit", "prompt": "/ah-t-child", "human": True})
+    assert leads(parent, "t-child") == begun(result)
+    assert parent.events("engine/session.bound")[-1]["run"] == begun(result)
+
+
 def test_message_with_the_skill_moves_its_session_to_the_run_it_starts(parent):
     hook(parent, {"event": "prompt.submit", "prompt": "/ah-t-child", "human": True}, "s1")
     child = leads(parent, "t-child", "s1")

@@ -572,10 +572,15 @@ class AgentSubagent(TypedDict):
 # --- hooks ---
 
 # Модуль, который ведет агентов, переводит их формат в эти типы.
-# Правила хуков действуют только внутри запуска: вне его команда хука завершается с кодом 0 и пустым выводом.
-# Исключение - вход в запуск: run-inputs разбирает сообщение со скиллом запуска, от человека или нет, до ah workflow run, session-bind
-# узнает сессию, которая вызвала ah workflow run, resume, skip или cancel: в output ее tool.after стоит строка Correlation ID этого
-# запуска. После run оно привязывает сессию или пишет ее начавшей, после остальных пишет, кто подал команду.
+# Правила хуков действуют только внутри запуска: вне его команда хука завершается с кодом 0 и пустым выводом. Исключений три.
+# run-inputs разбирает сообщение со скиллом запуска, от человека или нет, до ah workflow run.
+# human-command исполняет сообщение человека, которое начинается с ah workflow <команда человека>. Сессия к запуску не привязана -
+# запуск берется как в терминале: --id, иначе единственный незаконченный запуск текущей ветки, его нет или их несколько - deny с тем
+# же отказом, что у команды; log prune запуска не требует.
+# session-bind узнает сессию, которая вызвала ah workflow run, resume, skip или cancel: в output ее tool.after стоит строка
+# Correlation ID этого запуска. После run оно привязывает сессию, после остальных пишет, кто подал команду. Сессия ведет другой
+# незаконченный запуск - после run правило ее не привязывает и отвечает context одной фразой: взять этот запуск себе можно
+# сообщением со скиллом запуска, фраза его называет. Начал запуск этот вызов - сессия пишется начавшей.
 
 HookEvent = Literal[
     "session.start", "prompt.submit", "tool.before", "tool.after",
@@ -678,7 +683,7 @@ class RunView(TypedDict):
 class HookRule(Protocol):
     """Hook rule of an owner."""
 
-    def __call__(self, event: HookIn, run: RunView | None) -> HookOut | None: ...  # None - только у run-inputs и session-bind
+    def __call__(self, event: HookIn, run: RunView | None) -> HookOut | None: ...  # None - только у run-inputs, human-command и session-bind
 
 
 # --- actions ---
