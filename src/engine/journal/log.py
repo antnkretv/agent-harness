@@ -27,7 +27,7 @@ ENDED = ("engine/run.finished", "engine/run.failed", "engine/run.cancelled")
 Warn = Callable[[str], None]
 
 _GIVEN = "data:"
-_STAGE_EDGES = {"engine/stage.started", "engine/stage.finished", "engine/stage.failed", "engine/stage.restarted"}
+_STAGE_EDGES = {"engine/stage.started", "engine/stage.finished", "engine/stage.failed", "engine/stage.restarted", *ENDED}
 _LABELS = ("type", "workflow", "stage", "step", "branch", "issue")
 
 

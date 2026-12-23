@@ -8,7 +8,7 @@
 | № | Название | Состояние | Ведущая задача | Спека |
 | --- | --- | --- | --- | --- |
 | 20261222-073014 | Ядро 2.0 без движка | Реализация | [#279](https://github.com/antnkretv/agent-harness/issues/279) | [spec.md](20261222-073014-core-without-engine/spec.md) |
-| 20261223-171500 | Движок 2.0 | Спека | [#280](https://github.com/antnkretv/agent-harness/issues/280) | [spec.md](20261223-171500-engine-runner/spec.md) |
+| 20261223-171500 | Движок 2.0 | Реализация | [#280](https://github.com/antnkretv/agent-harness/issues/280) | [spec.md](20261223-171500-engine-runner/spec.md) |
 
 ## Архив
 

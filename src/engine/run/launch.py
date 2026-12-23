@@ -85,8 +85,11 @@ def check_code(config: Config, workflow: Owner, skip: Collection[str], stage: st
         for step in steps(owner.data, changes, name):
             if action := _without_code(config, step):
                 raise Refusal(UNAVAILABLE, msg("action_no_code", running().dir.name, action))
-            for entry in step.get("acceptance", []):
-                gate = gates.find(config, entry if isinstance(entry, str) else entry["gate"])
+            named = [entry if isinstance(entry, str) else entry["gate"] for entry in step.get("acceptance", [])]
+            if step.get("uses") == "gate" and "id" in step.get("with", {}):
+                named.append(step["with"]["id"])
+            for name in named:
+                gate = gates.find(config, name)
                 if gate and gate.is_python and gate.owner and not (gate.owner.dir / gate.spec["run"]).is_file():
                     raise Refusal(UNAVAILABLE, msg("gate_no_code", running().dir.name, gate.id))
 

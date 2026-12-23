@@ -28,6 +28,7 @@ class Live:
         self.warn = warn
         self.agent: str | None = None   # агент, который прислал событие
         self.rejected = False           # отчет этого вызова не принят
+        self.failed = False             # запуск остановила ошибка этого вызова, а не прежнего
         self.only = False               # остановиться после идущего шага: дальше ведет процесс, который запустил агента
         self._take(config)
 
@@ -47,6 +48,7 @@ class Live:
         with self.journal.writing() as group:
             written = self.journal.append(group, self.common(drafts, model), drafts)
         self.run.apply(item.whole for item in written)
+        self.failed = self.failed or any(draft.type == "engine/run.blocked" and draft.data["cause"] == "error" for draft in drafts)
         if calls.implementers(self.config, "event"):
             for event, _ in written:
                 calls.call_each(self.config, "event", {"event": event, "text": event["type"]})

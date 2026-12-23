@@ -86,6 +86,8 @@ def text(live: Live, step: StepRun, context: StepContext, findings: str | None) 
         more.insert(0, _part(config, "subagent", Role=context["role"], Attempt=context["attempt"]))
     if findings:
         more.insert(0, _part(config, "rework", Findings=findings))
+    elif step.head:
+        more.insert(0, _part(config, "again"))
     for part in _procedure(config, step):
         more.append(_part(config, "procedure", Procedure=step.input["procedure"]["name"], Text=part.text.strip()))
     reviewers = _reviewers(step)

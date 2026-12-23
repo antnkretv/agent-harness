@@ -10,6 +10,7 @@ from ..api.types import HookIn, HookOut, RunView
 from ..messages import msg
 from ..run import answer
 from ..run.here import live
+from ..run.human import is_command
 from ..run.service import Service, reply, waits_for_human
 
 
@@ -18,7 +19,7 @@ def rule(event: HookIn, run: RunView | None) -> HookOut | None:
     if event["event"] != "prompt.submit" or run is None or not event["human"] or run.get("procedure"):
         return None
     text = event["prompt"].strip()
-    if not text or text.startswith(("ah workflow ", "/", "$ah-")) or run["state"] != "waiting" or not waits_for_human(live().run):
+    if not text or is_command(text) or text.startswith(("/", "$ah-")) or run["state"] != "waiting" or not waits_for_human(live().run):
         return None
     service, printed = Service(current.valid(), answer.warn), StringIO()
     try:

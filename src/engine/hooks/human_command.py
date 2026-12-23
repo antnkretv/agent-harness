@@ -15,15 +15,13 @@ from ..api.types import HookIn, HookOut, RunView
 from ..journal.prune import told
 from ..messages import msg
 from ..run.answer import warn
-from ..run.human import number, obey
+from ..run.human import is_command, number, obey
 from ..run.service import Service
-
-_PREFIX = ("ah", "workflow")
 
 
 # Ждать блокировку хук не может: агент ограничивает его время.
 def rule(event: HookIn, run: RunView | None) -> HookOut | None:
-    if event["event"] != "prompt.submit" or not event["human"] or tuple(event["prompt"].split()[:2]) != _PREFIX:
+    if event["event"] != "prompt.submit" or not event["human"] or not is_command(event["prompt"]):
         return None
     printed = StringIO()
     try:

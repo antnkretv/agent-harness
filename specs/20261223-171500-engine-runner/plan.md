@@ -40,7 +40,7 @@
 | Блокировка | Файл `.ah/locks/<id>` основного клона, блокировка ОС | Каталог задачи появляется позже запуска |
 | Выбор запуска | Одна группа записи хранилища на поиск и `run.started` | Два процесса не начнут два запуска одной задачи |
 | Быстрый хук | Привязка сессии в состоянии машины читается до конфига | Цель 150 мс |
-| Полный вывод `core.api.process` | Ядро отдает его части выпуска, у которой есть `journal/outputs.py`, как владельцев из `definition/owners.py` | Ядро не называет движок |
+| Полный вывод `core.api.process` | Ядро отдает его части выпуска, у которой есть `run/outputs.py`, как владельцев из `definition/owners.py` | Ядро не называет движок |
 | Поля гейта этапа | Параметр `context` у `core.gates.gates.run`, как у `calls.invoke` | Второй запуск гейтов в движке не нужен |
 
 ## Структура
@@ -52,9 +52,9 @@ src/engine/
 ├── context/              контекст шага, текст задачи, реестр правил
 ├── definition/           + values.py (выражения), snapshot.py (файлы запуска)
 ├── hooks/                правила hooks.json
-├── journal/              + log.py (события), machine.py (сессии), outputs.py (длинный вывод)
+├── journal/              + log.py (события), machine.py (сессии)
 ├── prompts/              общая часть задачи шага
-└── run/                  state, select, flags, returns, lock, copy, walk, steps, accept, service
+└── run/                  state, select, flags, returns, lock, copy, walk, steps, accept, service, outputs (длинный вывод)
 src/core/api/process.py, src/core/gates/gates.py    две правки ядра
 src/modules/agents/commands/hook.py                 команда хука
 ```

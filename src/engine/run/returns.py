@@ -5,7 +5,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
-from ..definition.values import ExpressionError
+from ..definition.values import ExpressionError, now
 from ..journal.log import Draft
 from .accept import entries
 from .live import Live
@@ -23,26 +23,27 @@ def restarted(live: Live, before: Run, changes: Mapping[str, Change]) -> Draft |
     if visit is None or not changes:
         return None
     order = live.scope.order(visit.place)
-    old = _scope(live, before)
+    time = now()   # время меняет сам запуск, новое значение в нем не виновато
+
+    def scope(run: Run) -> Scope:
+        return Scope(live.config, live.workflow, run, lambda: time)
+
+    old, new = scope(before), scope(live.run)
     for step, (place, run) in sorted(_passed(visit, order).items(), key=lambda item: order.index(item[0])):
         here = _results(old, step, place, run)
-        if _same(here, _results(live.scope, step, place, run)):
+        if _same(here, _results(new, step, place, run)):
             continue
         alone = []
         for name, change in changes.items():
             state = copy.deepcopy(before)
             change(state)
-            if not _same(here, _results(_scope(live, state), step, place, run)):
+            if not _same(here, _results(scope(state), step, place, run)):
                 alone.append(name)
         open_ = visit.open
         return Draft("engine/stage.restarted", {
             "to": step, "changed": alone or list(changes), **({"attempt": open_.attempt} if open_ and open_.attempt else {})},
             visit.place, open_.step if open_ else None)
     return None
-
-
-def _scope(live: Live, run: Run) -> Scope:
-    return Scope(live.config, live.workflow, run)
 
 
 # Шаг, который шел несколько раз, берут в последний раз. Переход назад сбрасывает шаг, к которому вернулись, и все после него.

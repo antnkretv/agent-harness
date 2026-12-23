@@ -17,10 +17,11 @@ from ..definition import data
 from ..definition.inputs import input_values, short_type, typed
 from ..definition.places import section, stages, workflow_named
 from ..definition.snapshot import files
+from ..definition.values import ExpressionError
 from ..journal.log import Draft, Journal, Record, Warn, new_id, of_project
 from ..messages import msg
 from . import select
-from .accept import headless
+from .accept import blocked, headless
 from .ahead import check_steps
 from .answer import warn
 from .copy import branch_of, enter
@@ -89,7 +90,7 @@ class Service:
                 "attended": call.attended, "agent": call.agent})])
         taken = next((run for run in runs if run.branch == branch and run.moved), None)
         if taken and branch:
-            self._warn(msg("branch_taken", branch, taken.id))
+            self._warn(msg("branch_taken_worktree", branch, taken.id) if "worktree" in declared else msg("branch_taken", branch, taken.id))
         return id_, True
 
     def lead(self, run: str, act: Callable[[Live], object], *, move: bool = True, wait: float | None = None) -> Live:
@@ -231,8 +232,8 @@ def from_code(workflow: str, inputs: Mapping[str, object], *, inputs_source: Inp
         os.chdir(here)
 
 
-# Новое значение не меняет запуск, пока его не приняли все проверки.
-def renew(live: Live, by: By, call: Call = _SAME) -> None:
+# Новое значение не меняет запуск, пока его не приняли все проверки: события first пишутся после них.
+def renew(live: Live, by: By, call: Call = _SAME, first: Sequence[Draft] = ()) -> None:
     """Takes new values of a run and returns it to the step they change."""
     run = live.run
     changes, sources, skip = (_changed if run.stage is None else _changed_place)(live, call)
@@ -245,7 +246,7 @@ def renew(live: Live, by: By, call: Call = _SAME) -> None:
     given = {name: changes[spec["input"]] if changes[spec["input"]] != "" else None for name, spec in live.scope.data.items()
              if spec.get("input") in changes and (name in run.given or name not in run.versions)}
     before = copy.deepcopy(run)
-    live.emit(Draft("engine/run.resumed", {
+    live.emit(*first, Draft("engine/run.resumed", {
         "by": by, "kit": machine.kit()["version"], **({"inputs": inputs} if inputs else {}), **live.versioned(given)}))
 
     def change(name: str) -> Change:
@@ -278,8 +279,7 @@ def resume(live: Live, source: CommandSource) -> None:
     """Lets a blocked run go on."""
     if not live.run.blocked:
         raise Refusal(NOT_CLEAN, msg("run_not_blocked", live.run.id))
-    live.emit(Draft("engine/run.unblocked", {"command": "resume", "source": source}))
-    renew(live, "resume")
+    renew(live, "resume", first=[Draft("engine/run.unblocked", {"command": "resume", "source": source})])
 
 
 def cancel(live: Live, reason: str | None, source: CommandSource) -> None:
@@ -315,6 +315,9 @@ def _changed(live: Live, call: Call) -> tuple[dict[str, Any], dict[str, InputsSo
     launch = check(config, workflow, {**kept, **given}, skip=run.skip if call.skip is None else call.skip, done=done)
     changes = {name: value for name, value in launch.inputs.items() if value != run.inputs.get(name)}
     sources: dict[str, InputsSource] = {name: call.sources.get(name, "caller") if name in given else "config" for name in changes}
+    if changes:
+        check_steps(config, workflow, launch._replace(skip=[*launch.skip, *done]), stage=None, attended=run.attended,
+                    source=run.source, agent=run.agent)
     skip = launch.skip if call.skip is not None and launch.skip != run.skip else None
     return changes, sources | {"skip": call.sources.get("skip", "caller")}, skip
 
@@ -339,7 +342,12 @@ def _return(live: Live, before: Run, changes: Mapping[str, Change]) -> None:
         skip_place(live, place, "flag", place)
         return
     condition = scope.place(place).get("if")
-    if changes and not scope.holds(condition, scope.outside()):
+    try:
+        goes = not changes or scope.holds(condition, scope.outside())
+    except ExpressionError as error:
+        live.emit(blocked(run.id, "error", f"{place}: {error}", place))
+        return
+    if not goes:
         skip_place(live, place, "condition", str(condition))
         return
     found = restarted(live, before, changes)

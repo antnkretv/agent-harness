@@ -311,7 +311,7 @@ class Run:
             if last is None or last.step != step or last.status not in (None, "error"):
                 last = StepRun(step, 1)
                 self.visit.steps.append(last)
-            last.status, last.attempt, last.to = "skipped", None, record.marks.get("to")
+            last.status, last.attempt = "skipped", None
 
     def _step_branched(self, data: dict[str, Any], record: Record) -> None:
         step = record.event.get("step")
@@ -342,6 +342,8 @@ class Run:
         finding, state = record.marks["finding"], record.marks["state"]
         old, step = self.rejected, f"{record.event.get('stage')}.{record.event.get('step')}"
         same = old is not None and (old.step, old.finding, old.state) == (step, finding, state)
+        if old is None or old.state != state:   # новый дифф или отчет - прогресс
+            self.continues, self.denied = 0, (None, 0)
         self.rejected = Rejected(step, finding, state, data["message"], old.count + 1 if old and same else 1)
 
     def _requirement_deferred(self, data: dict[str, Any], record: Record) -> None:

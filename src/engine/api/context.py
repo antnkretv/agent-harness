@@ -17,6 +17,8 @@ def current() -> StepContext:
     visit, step = here.run.visit, here.run.step
     if visit is None or step is None:
         raise NoRun(msg("no_step", here.run.id))
+    if step.uses != "agent":
+        raise NoRun(msg("step_not_agent", f"{visit.place}.{step.step}"))
     return given(here, visit, step, step.attempt or "", step.mode)
 
 

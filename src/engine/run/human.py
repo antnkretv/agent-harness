@@ -24,6 +24,11 @@ _ACTIONS: dict[str, Callable[[Live, Mapping[str, Any], CommandSource], None]] = 
 }
 
 
+def is_command(text: str) -> bool:
+    """Tells whether a message is a command, not an answer."""
+    return text.split()[:2] == ["ah", "workflow"]
+
+
 def number(text: str, least: int) -> int:
     """Returns an argument as a number not below the least one."""
     if not (text.isascii() and text.isdigit() and int(text) >= least):

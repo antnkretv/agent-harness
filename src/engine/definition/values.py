@@ -101,7 +101,10 @@ class _Expression:
         kind, text = self._tokens[self._at]
         self._at += 1
         if kind == "string":
-            return json.loads(text, strict=False)
+            try:
+                return json.loads(text, strict=False)
+            except ValueError:
+                raise self._broken() from None
         if kind == "number":
             return int(text)
         if kind == "path":
@@ -133,7 +136,7 @@ class _Expression:
             raise ExpressionError(msg("expression_null", name, self._text))
         try:
             return self._functions[name](*given)
-        except TypeError as error:
+        except (AttributeError, TypeError) as error:
             raise ExpressionError(f"{self._text}: {error}") from None
 
     # Путь через null - тоже null.
@@ -215,7 +218,10 @@ def seconds(duration: str) -> float:
     """Returns the seconds of a duration like 45m."""
     if not re.fullmatch(r"[0-9]+[smhd]", duration):
         raise ExpressionError(msg("expression_duration", duration))
-    return timedelta(**{_UNITS[duration[-1]]: int(duration[:-1])}).total_seconds()
+    try:
+        return timedelta(**{_UNITS[duration[-1]]: int(duration[:-1])}).total_seconds()
+    except OverflowError:
+        raise ExpressionError(msg("expression_duration", duration)) from None
 
 
 def now() -> str:

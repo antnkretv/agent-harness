@@ -38,10 +38,11 @@ def judged(live: Live, wanted: Mapping[str, Mapping[str, Any]], base: str, conte
     checks = live.config.checks()
     found = []
     for name, params in wanted.items():
-        [result] = gates.run(live.config, [name], base=base, context={**context, **({"params": params} if params else {})})
+        given = {**context, **({"params": params} if params else {})}
+        [result] = gates.run(live.config, [name], base=base, context=given)
         entry = checks.get(name)
         if result["status"] == "failure" and isinstance(entry, dict) and entry.get("baseline"):
-            result = _compared(live.config, name, result["findings"], base)
+            result = _compared(live.config, name, result["findings"], base, given)
         found.append(result)
     return found
 
@@ -89,7 +90,8 @@ def agent_of(config: Config, name: str | None) -> Extension | None:
     return known[0] if len(known) == 1 else None
 
 
-def _compared(config: Config, gate: str, findings: Sequence[Finding], base: str) -> GateResult:
+# files - измененные файлы задачи, которые есть и в базе: сама база от себя ничем не отличается.
+def _compared(config: Config, gate: str, findings: Sequence[Finding], base: str, context: Mapping[str, Any]) -> GateResult:
     """Runs a gate on the base branch and marks the findings it has there too."""
     workdir, here = config.project.workdir, Path.cwd()
     point = git.branch_point(workdir, base)
@@ -101,7 +103,8 @@ def _compared(config: Config, gate: str, findings: Sequence[Finding], base: str)
         there.project = replace(config.project, workdir=tree)
         try:
             os.chdir(tree)   # гейт проекта берет рабочую копию из текущего каталога
-            [result] = gates.run(there, [gate], base=point)
+            files = [path for path in git.changed(workdir, point) if (tree / path).is_file()]
+            [result] = gates.run(there, [gate], files=files, base=point, context=context)
         finally:
             os.chdir(here)
             git.git(workdir, "worktree", "remove", "--force", str(tree))

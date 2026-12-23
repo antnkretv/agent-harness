@@ -11,7 +11,7 @@ from ..definition import data
 from ..definition.expressions import paths
 from ..definition.inputs import input_problem
 from ..definition.places import Way, section, stage_of, ways
-from ..definition.values import ExpressionError, Functions, Roots, holds, render
+from ..definition.values import ExpressionError, Functions, Roots, holds, now, render
 from ..messages import msg
 from .state import Run, StepRun, Visit
 
@@ -19,15 +19,14 @@ from .state import Run, StepRun, Visit
 class Scope:
     """Files of a run with the present config of the project."""
 
-    # change отдает номер PR ветки, если этот запуск его не открывал
-    def __init__(self, config: Config, workflow: Owner, run: Run, change: Callable[[], int | None] = lambda: None) -> None:
+    def __init__(self, config: Config, workflow: Owner, run: Run, now: Callable[[], str] = now) -> None:
         self.config = config
         self.workflow = workflow
         self.run = run
         self.changes = section(config.values.tree, workflow.id)
         self.places = ways(workflow.data["stages"], self.changes)
         self.data = data.declared(config, workflow)
-        self._change = change
+        self._now = now
 
     @property
     def base(self) -> str:
@@ -165,7 +164,7 @@ class Scope:
 
     def _common(self) -> dict[str, Callable[[], Any]]:
         """Returns the roots both files have."""
-        return {"settings": self._settings, "workflow": self._workflow, "run": lambda: _RunRoot(self.run, self._change)}
+        return {"settings": self._settings, "workflow": self._workflow, "run": self._run}
 
     # Секретов выражение не видит: значение ушло бы в команду или в журнал.
     def _settings(self) -> dict[str, Any]:
@@ -177,8 +176,12 @@ class Scope:
         defaults = {name: setting.get("default") for name, setting in self.workflow.settings.items()}
         return {"name": self.workflow.id, "settings": {**defaults, **self.changes.get("settings", {})}}
 
+    def _run(self) -> dict[str, Any]:
+        run = self.run
+        return {"id": run.id, "attended": run.attended, "deferred": run.deferred, "requirements": run.requirements, "change": run.change}
+
     def _functions(self) -> Functions:
-        return {"procedure": self._procedure}
+        return {"now": self._now, "procedure": self._procedure}
 
     def _procedure(self, name: str, procedure: str) -> bool:
         """Tells whether the run uses a procedure of an extension."""
@@ -187,19 +190,6 @@ class Scope:
             return False
         declared = owner.data["procedures"][procedure]
         return "requires" not in declared or (name, declared["requires"]) in self.run.procedures
-
-
-class _RunRoot(dict[str, Any]):
-    """Root .run, whose change is looked up only when an expression takes it."""
-
-    def __init__(self, run: Run, change: Callable[[], int | None]) -> None:
-        super().__init__(id=run.id, attended=run.attended, deferred=run.deferred, requirements=run.requirements)
-        self._run, self._look = run, change
-
-    def get(self, name: str, default: Any = None) -> Any:
-        if name == "change":
-            return self._run.change if self._run.change is not None else self._look()
-        return super().get(name, default)
 
 
 def declaring(config: Config, name: str, procedure: str) -> Extension | None:

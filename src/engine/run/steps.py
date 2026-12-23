@@ -51,8 +51,11 @@ def called(live: Live, name: str, given: Mapping[str, Any], place: str, step: st
 
 def invoked(live: Live, owner: Owner, action: str, data: Mapping[str, Any], place: str, step: str) -> Result:
     """Calls an action of its implementer and writes the events it returns."""
+    attempt = live.run.step.attempt if live.run.step else None
     result: Result = dict(calls.invoke(live.config, owner, action, data, context={
-        "source": live.run.source, "workflow": live.run.workflow, "stage": place, "step": step}))
+        "source": live.run.source, "run": live.run.id, "workflow": live.run.workflow, "stage": place, "step": step,
+        "inputs": live.scope.inputs(place), **({"attempt": attempt} if attempt else {}),
+        **({"agent": live.run.agent} if live.run.agent else {})}))
     drafts = []
     for event in result.get("events", []):
         found, wrong = draft(live.config, event["type"], event["data"], place, step)

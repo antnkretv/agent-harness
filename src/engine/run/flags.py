@@ -51,9 +51,9 @@ def merged(config: Config, workflow: str, flags: Mapping[str, object], stage: st
         return Call(flags, sources, stage=stage, skip=skip), False
     all_flags = {**message["flags"], **flags}
     sources |= {name: message["source"] for name, value in message["flags"].items() if str(all_flags[name]) == str(value)}
-    if stage is None and message["stage"] is not None:
+    if stage in (None, message["stage"]) and message["stage"] is not None:
         stage, sources["stage"] = message["stage"], message["source"]
-    if skip is None and message["skip"] is not None:
+    if skip in (None, message["skip"]) and message["skip"] is not None:
         skip, sources["skip"] = message["skip"], message["source"]
     return Call(all_flags, sources, stage=stage, skip=skip), True
 

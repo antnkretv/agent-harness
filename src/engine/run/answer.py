@@ -21,13 +21,12 @@ def name(run: str) -> None:
     print(f"{CORRELATION}{run}", flush=True)
 
 
-# failed - запуск остановила ошибка этого вызова, а не прежнего.
-def told(live: Live, was_blocked: bool = False) -> int:
+def told(live: Live) -> int:
     """Prints what a run waits for and returns the exit code."""
     run = live.run
     if run.blocked:
         print(msg("run_blocked", run.blocked["reason"], run.blocked["resume"]))
-        return UNAVAILABLE if run.blocked["cause"] == "error" and not was_blocked else NOT_CLEAN
+        return UNAVAILABLE if live.failed else NOT_CLEAN
     if run.ended == "failed":
         print(msg("run_failed", run.reason))
         return NOT_CLEAN

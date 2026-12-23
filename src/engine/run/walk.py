@@ -60,9 +60,14 @@ def refuse_lost(live: Live) -> None:
 def position(live: Live) -> tuple[str | None, str | None]:
     """Returns the place and the step a run stands on."""
     run = live.run
-    if run.visit is None:
-        return run.to or _next_place(live)[0], None
-    return run.visit.place, _at(live, run.visit)[0]
+    try:
+        if run.visit is None:
+            return run.to or _next_place(live)[0], None
+        return run.visit.place, _at(live, run.visit)[0]
+    except ExpressionError:   # перехода нет: запуск стоит там, откуда не ушел
+        if run.visit is None:
+            return run.left[0] if run.left else None, None
+        return run.visit.place, run.visit.last.step if run.visit.last else None
 
 
 # Пропуск закрывает то, что закрыло бы место.
@@ -91,11 +96,11 @@ def _step(live: Live) -> bool:
     """Goes to the next step of a place and does it."""
     visit, scope = live.run.visit, live.scope
     assert visit
-    if visit.open:
-        return _go_on(live, visit, visit.open)
-    if live.only:
-        return False
     try:
+        if visit.open:
+            return _go_on(live, visit, visit.open)
+        if live.only:
+            return False
         at, via = _at(live, visit)
         if via:
             assert visit.last
@@ -115,7 +120,12 @@ def _step(live: Live) -> bool:
 def _place(live: Live) -> bool:
     """Enters the next place."""
     run, scope = live.run, live.scope
-    place, via = (run.to, None) if run.to else _next_place(live)
+    try:
+        place, via = (run.to, None) if run.to else _next_place(live)
+    except ExpressionError as error:
+        assert run.left
+        live.emit(blocked(run.id, "error", f"{run.left[0]}: {error}", run.left[0]))
+        return False
     if place is None:   # место упало, и идти некуда
         assert run.left
         live.emit(Draft("engine/run.failed", {"reason": run.failure or run.left[0]}))
