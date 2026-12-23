@@ -75,7 +75,7 @@ python3 tests/prompt-probes/run.py --before origin/develop --after HEAD
 проекта: удален или переименован ключ, параметр или файл, новая обязательная проверка валит
 существующее дерево. Несовместимые изменения выходят пакетом в одном мажоре, остальное - минор или патч.
 
-Работа идет по gitflow от `develop`: задача - PR и squash merge в `develop`; выпуск - ветка `release/<версия>`, merge-коммит в `master` с текстом по скиллу [`release-commit`](../../.agents/skills/release-commit/SKILL.md) и возврат в `develop` merge-коммитом.
+Работа идет по gitflow от `develop`: задача - PR и squash merge в `develop`; выпуск - ветка `release/<версия>`, merge-коммит в `master` и возврат в `develop` merge-коммитом. Текст squash-коммита и коммита выпуска - по скиллу [`text-commit`](../../.agents/skills/text-commit/SKILL.md).
 
 1. Подними `version` в `develop`. Версию в `install.sh` и `install.ps1` подставляет `kit.py build`.
 2. Выпусти предвыпуск `v<версия>-rc.<N>`: ручной запуск `release.yml` на ветке.
