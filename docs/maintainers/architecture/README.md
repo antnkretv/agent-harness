@@ -4,18 +4,7 @@
 
 | Файл | Что там |
 | --- | --- |
-| [system.md](system.md) | Части комплекта, движок, приемка, доверие, план реализации |
-| [modules.md](modules.md) | Модули, расширения, workflow, структура каталогов |
+| [system.md](system.md) | Части комплекта, движок, workflow, приемка, доверие, план реализации |
+| [modules.md](modules.md) | Модули, расширения, структура каталогов |
 | [functions-1x.md](functions-1x.md) | Функции 1.1.0 и их место в 2.0 |
-| [project-methodology.md](project-methodology.md) | Правила проекта и реестр: исследование на полигоне |
-
-## Диаграммы
-
-| Файл | Что показывает |
-| --- | --- |
-| [layers-and-modules.drawio](diagrams/layers-and-modules.drawio) | Слои и модули |
-| [workflow-issue-dev.drawio](diagrams/workflow-issue-dev.drawio) | Этапы workflow `issue-dev` |
-| [ci-trust.drawio](diagrams/ci-trust.drawio) | CI проекта: `ah cicd check` и запуски агента |
-| [project-methodology.drawio](diagrams/project-methodology.drawio) | Правила проекта и реестр |
-
-Полигон обезличен: имена проекта, путей, правил, скиллов и ключей задач заменены условными, хеши - заглушками.
+| [layers-and-modules.drawio](diagrams/layers-and-modules.drawio) | Диаграмма слоев и модулей |

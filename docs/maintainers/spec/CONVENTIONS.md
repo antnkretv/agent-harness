@@ -17,7 +17,8 @@ src/kit.json                           версия выпуска, части, 
 src/core/                              commands.json, messages.env, cli/, commands/, doctor/
 src/engine/                            commands.json, events.json, hooks.json, messages.env, schemas/, prompts/, commands/, definition/, run/, doctor/
 src/engine/api/                        engine.api: types.py и функции по темам
-src/modules/<m>/                       module.json, types.py, commands/, templates/, extensions/<e>/extension.json, files/ и snippets/
+src/modules/<m>/                       module.json, types.py, extensions/; код - actions/, commands/, gates/, hooks/, doctor/, servers/; тексты - prompts/, templates/, rules/, skills/, у agents еще agents/
+src/modules/<m>/extensions/<e>/        extension.json, код <m>_<e>/, files/ - файлы, которые ставит расширение, snippets/ - куски для файлов проекта, тексты - как у модуля
 src/workflows/<w>/                     workflow.yaml, types.py, messages.py, общие gates/, prompts/ и templates/
 src/workflows/<w>/stages/<s>/          stage.yaml, contracts/<шаг>.md, templates/<имя>.md, свои gates/ и prompts/
 docs/maintainers/spec/project/github/  файлы, которые уходят в git проекта на GitHub в режиме project
@@ -127,6 +128,7 @@ docs/maintainers/spec/machine/         файл машины, локальный
 - Свое расширение с кодом получает тот же вход JSON через stdin и отдает выход JSON через stdout. Конверт - `ActionResult` из `core/api/types.py`.
 - Набор полей, который зависит от значения другого поля, - объединение `TypedDict` с тегом `Literal` (`status`, `kind`, `event`, `decision`, `on`, `op`), как `oneOf` и `if`/`then` в JSON Schema. Поля `NotRequired` - только для действительно необязательного.
 - Структура внутри типа - свой `TypedDict`, а не `dict[str, str]` с перечнем ключей в комментарии.
+- `core/api/` и `engine/api/` помечены `py.typed`. Файлов `.pyi` в `src/` нет: типы сторонней библиотеки дает пакет `types-*` из группы `dev` в `pyproject.toml`.
 - Общие типы объявлены один раз и импортируются, а не повторяются: `Finding`, `GateResult`, `ActionResult`, `Empty`, `Severity` - в `core/api/types.py`, `Event`, `StepReport`, `HookIn` - в `engine/api/types.py`, `CommitFields` - в `modules/git/types.py`, `Server` - в `modules/tools/types.py`. Модуль, который отдает чужую форму, объявляет ее `map`.
 
 ## Порядок в файле
