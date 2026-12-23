@@ -2,13 +2,14 @@
 # В CI идет отдельным запуском: строка triggers {on: label, label: run-review, workflow: issue-dev, stage: review}.
 description: Runs a review round of a change and delivers a verdict
 inputs:
-  change: {type: integer, default: 0, description: PR number}   # 0 - PR ветки задачи
-  issue:  {type: string, default: "", description: Tracker issue key}   # пусто - связь из PR
-  task:   {type: string, default: "", description: Task text for the requirements reviewer}   # пусто - этап читает задачу сам
   review: {type: string, default: local, enum: [ci, local], description: Round in CI by label or locally by subagents}
-outputs:
-  approvedHead: ${{ .steps.prepare.output.headSha }}
-  findings:     '${{ .steps.wait-ci.outcome == "success" ? .steps.wait-ci.output.findings : .steps.round.output.findings }}'   # у одобренного круга - советы
+reads:                   # в отдельном запуске их нет
+  change: optional       # нет - PR ветки задачи
+  issue:  optional       # нет - связь из PR
+  task:   optional       # нет - этап читает задачу сам
+writes:
+  approved-head: '${{ .steps.verdict.outcome == "success" ? .steps.prepare.output.headSha : null }}'
+  findings:      '${{ .steps.wait-ci.outcome == "success" ? .steps.wait-ci.output.findings : .steps.round.output.findings }}'
 gates:
   verdict-approved: {run: gates/verdict_approved.py, format: sarif, description: "Each reviewer's last verdict on the head is approve"}
 events:
@@ -16,11 +17,11 @@ events:
 steps:
   - id: prepare
     uses: git.get-change
-    with: {number: "${{ .inputs.change != 0 ? .inputs.change : null }}"}
+    with: {number: "${{ .data.change }}"}
   - id: issue            # отдельный запуск этапа: текст задачи никто не передал
-    if: ${{ .inputs.task == "" && .settings.tracker != null && (.inputs.issue != "" || .steps.prepare.output.issue != null) }}
+    if: ${{ .data.task == null && .settings.tracker != null && (.data.issue != null || .steps.prepare.output.issue != null) }}
     uses: tracker.get-issue
-    with: {key: "${{ .inputs.issue != \"\" ? .inputs.issue : .steps.prepare.output.issue }}"}
+    with: {key: "${{ .data.issue != null ? .data.issue : .steps.prepare.output.issue }}"}
   - id: clear-request    # повторная установка метки события не дает
     if: ${{ .inputs.review == "ci" && .run.attended }}
     uses: git.label
@@ -47,7 +48,7 @@ steps:
       prompt: issue-dev.review/round
       reviewers: [code, requirements, architecture, project-rules]
       budget: {code: 3, requirements: 2, architecture: 1}
-      task: '${{ .steps.issue != null ? .steps.issue.output.title + "\n\n" + .steps.issue.output.body : .inputs.task }}'
+      task: '${{ .steps.issue != null ? .steps.issue.output.title + "\n\n" + .steps.issue.output.body : .data.task }}'
     report: issue-dev.review/round
     acceptance: [agents/evidence-read]
   - id: publish          # отзыв на PR только из доверенного задания CI

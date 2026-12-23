@@ -1,38 +1,40 @@
 # План строит агент или методология. Процесс методологии этапу не виден: внутрь идут задача и замечания, наружу - отчет.
 description: Splits the task into requirements and builds a plan
 inputs:
-  task:     {type: string, description: Task text}
-  plan:     {type: string, default: agent, description: agent or a methodology name}
-  feedback: {type: string, default: "", description: Human findings on the previous plan}
-outputs:
-  plan: '${{ .inputs.plan == "agent" ? .steps.plan.output.plan : .steps.procedure.output.plan }}'
+  planner: {type: string, default: agent, description: agent or a methodology name}
+reads:
+  task:     required
+  feedback: optional     # замечания человека к прошлому плану
+writes:
+  plan:     '${{ .inputs.planner == "agent" ? .steps.plan.output.plan : .steps.procedure.output.plan }}'
+  feedback: null         # разобраны
 steps:
   - id: plan             # свое планирование агента с проверяющими постановки
-    if: ${{ .inputs.plan == "agent" }}
+    if: ${{ .inputs.planner == "agent" }}
     uses: agent
     with:
       role: developer
       prompt: issue-dev.plan/plan
       capability: plan
       reviewers: [requirements, architecture, performance, complexity]
-      task: "${{ .inputs.task }}"
-      feedback: "${{ .inputs.feedback }}"
+      task: "${{ .data.task }}"
+      feedback: "${{ .data.feedback }}"
     report: issue-dev.plan/plan
     acceptance:
       - issue-dev/requirements-traced
       - issue-dev/requirements-covered
-      - {gate: issue-dev/feedback-resolved, if: "${{ .inputs.feedback != \"\" }}"}
+      - {gate: issue-dev/feedback-resolved, if: "${{ .data.feedback != null }}"}
   - id: procedure        # процесс методологии целиком: свои циклы, вопросы и проверки
-    if: ${{ .inputs.plan != "agent" }}
+    if: ${{ .inputs.planner != "agent" }}
     uses: agent
     with:
       role: developer
       prompt: issue-dev.plan/procedure
-      procedure: {from: "${{ .inputs.plan }}", name: plan}
-      task: "${{ .inputs.task }}"
-      feedback: "${{ .inputs.feedback }}"
+      procedure: {from: "${{ .inputs.planner }}", name: plan}
+      task: "${{ .data.task }}"
+      feedback: "${{ .data.feedback }}"
     report: issue-dev.plan/procedure
     acceptance:
       - issue-dev/requirements-traced
       - issue-dev/requirements-covered
-      - {gate: issue-dev/feedback-resolved, if: "${{ .inputs.feedback != \"\" }}"}
+      - {gate: issue-dev/feedback-resolved, if: "${{ .data.feedback != null }}"}

@@ -9,8 +9,8 @@
   "run.cancelled":           {"version": 1, "data": "RunCancelled", "description": "Run cancelled with ah workflow cancel"},
 
   "stage.started":           {"version": 1, "data": "StageStarted", "description": "Stage entered"},
-  "stage.finished":          {"version": 1, "data": "StageFinished", "description": "Stage succeeded"},
-  "stage.failed":            {"version": 1, "data": "StageFailed", "description": "Stage ended with failure"},
+  "stage.finished":          {"version": 1, "data": "StageFinished", "description": "Stage succeeded; data holds what it wrote"},
+  "stage.failed":            {"version": 1, "data": "StageFailed", "description": "Stage ended with failure; data holds what it wrote"},
   "stage.skipped":           {"version": 1, "data": "StageSkipped", "description": "Stage skipped by its condition, a flag, the config or a command"},
 
   "step.started":            {"version": 1, "data": "StepStarted", "description": "Step entered"},

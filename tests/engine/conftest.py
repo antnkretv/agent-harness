@@ -113,7 +113,7 @@ FLOW: dict[str, Any] = {
 # A stage that waits for a human, returns findings and knows neither its place nor who fixes them.
 ASK: dict[str, Any] = {
     "inputs": {"subject": {"type": "string"}},
-    "outputs": {"text": "${{ .steps.reply.output.text }}"},
+    "writes": {"feedback": "${{ .steps.reply.output.text }}"},
     "steps": [
         {"id": "reply", "uses": "wait", "with": {"event": "engine/human.reply"}},
         {"id": "verdict", "switch": [{"if": "${{ .steps.reply.output.accepted }}", "next": "end"}, {"next": "fail"}]},
@@ -133,17 +133,25 @@ def flow(project: EngineProject) -> EngineProject:
     return project
 
 
+def said(name: str) -> str:
+    """Text of the data in an expression, none without a value."""
+    return f'${{{{ .data.{name} != null ? .data.{name} : "none" }}}}'
+
+
+def works(name: str) -> dict[str, Any]:
+    """Stage that takes the findings of a human, appends <name>-<findings or none> to seen.txt and leaves no findings."""
+    return {"reads": {"feedback": "optional"}, "writes": {"feedback": None},
+            "steps": echo(f"{name}-{said('feedback')}")}
+
+
 @pytest.fixture
 def accepting(flow: EngineProject) -> EngineProject:
     """Project with t-flow and t-accept, whose human findings return to the stage draft."""
-    flow.workflow("t-accept", {
-        "draft": {"inputs": {"feedback": {"type": "string", "default": "none"}}, "steps": echo("${{ .inputs.feedback }}")},
-        "ask": ASK,
-    }, [
-        {"id": "draft", "maxIterations": "${{ .inputs.replies }}", "with": {"feedback": "${{ .stages.draft-ask.output.text }}"}},
+    flow.workflow("t-accept", {"draft": works("draft"), "ask": ASK}, [
+        {"id": "draft", "maxIterations": "${{ .inputs.replies }}"},
         {"id": "draft-ask", "stage": "ask", "optional": True, "if": "${{ .run.attended }}",
          "maxIterations": "${{ .inputs.replies }}", "with": {"subject": "The draft"}, "onFailure": "draft"},
-    ], inputs={"replies": {"type": "string", "default": "max"}})
+    ], inputs={"replies": {"type": "string", "default": "max"}}, data={"feedback": {"type": "string"}})
     return flow
 
 

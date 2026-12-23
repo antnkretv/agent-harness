@@ -17,7 +17,7 @@
       "args": {
         "workflow":  {"positional": true, "description": "Workflow name"},
         "--issue":   {"description": "Issue key"},
-        "--stage":   {"description": "Run one stage and stop; inputs are the inputs of the stage"},
+        "--stage":   {"description": "Run one stage and stop; inputs are the inputs of the stage and the data it reads"},
         "--skip":    {"description": "Optional stages to skip, comma-separated"},
         "--<input>": {"repeat": true, "description": "Workflow input"}
       },

@@ -1,24 +1,25 @@
 description: Resolves review findings and pushes the fix
 inputs:
-  change:   {type: integer, description: PR number}
-  branch:   {type: string, description: Task branch}
-  issue:    {type: string, default: "", description: Tracker issue key}
-  findings: {type: list, description: Findings of the review round}
   parallel: {type: string, default: "0", description: Development subagents}
+reads:
+  change:   required
+  branch:   required
+  issue:    optional
+  findings: required
 gates:
   findings-resolved: {run: gates/findings_resolved.py, format: sarif, description: Every finding of the verdict is fixed or rejected with a reason}
 steps:
   - id: fix
     uses: agent
-    with: {role: developer, prompt: issue-dev.fix/fix, findings: "${{ .inputs.findings }}", parallel: "${{ .inputs.parallel }}"}
+    with: {role: developer, prompt: issue-dev.fix/fix, findings: "${{ .data.findings }}", parallel: "${{ .inputs.parallel }}"}
     report: issue-dev.fix/fix
     acceptance: [issue-dev.fix/findings-resolved, git/evidence-diff, agents/parallel, issue-dev/conflicts-traced, checks]
   - id: commit
     uses: git.commit
-    with: {branch: "${{ .inputs.branch }}", issue: "${{ .inputs.issue }}", message: "${{ .steps.fix.output.commit }}"}
+    with: {branch: "${{ .data.branch }}", issue: "${{ .data.issue }}", message: "${{ .steps.fix.output.commit }}"}
   - id: reply            # ответы в тредах замечаний
     uses: git.reply-thread
-    with: {number: "${{ .inputs.change }}", answers: "${{ pick(.steps.fix.output.findings, \"thread\", \"body\") }}"}
+    with: {number: "${{ .data.change }}", answers: "${{ pick(.steps.fix.output.findings, \"thread\", \"body\") }}"}
   - id: push
     uses: git.push
-    with: {branch: "${{ .inputs.branch }}"}
+    with: {branch: "${{ .data.branch }}"}

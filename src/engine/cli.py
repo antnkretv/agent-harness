@@ -6,16 +6,19 @@ from typing import Any
 from core.cli.output import print_copied, print_parts
 from core.cli.usage import Invocation
 from core.config import current
+from core.config.effective import Config
 from core.context.texts import Part
 from core.install.checks import required_modules
 from core.install.eject import copy_of
 from core.refusal import INVALID, UNAVAILABLE, Refusal
 from core.registry.declarations import Owner, running
+from core.registry.typecheck import problem
 
+from . import data
 from .checks import problems
 from .context import rules
-from .expressions import input_of, paths
-from .inputs import input_expects, input_needs, input_problem, typed
+from .expressions import input_of, is_expression, paths
+from .inputs import input_expects, input_needs, input_problem, input_values, short_type, typed
 from .messages import msg
 from .places import Way, section, stage_of, stages, ways, workflows
 
@@ -32,8 +35,8 @@ def _workflow(found: dict[str, Owner], invocation: Invocation) -> Owner:
     return known[name]
 
 
-def _one_place(found: _Places, name: str, changes: Mapping[str, Any]) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
-    """Returns the inputs a run of one place takes and the values the workflow gives them."""
+def _one_place(found: _Places, name: str) -> tuple[Mapping[str, Any], Owner]:
+    """Returns the place of --stage with its stage."""
     if not name:
         raise Refusal(INVALID, msg("name_empty", "--stage"))
     place, stage = next((item for item in found if item[0]["id"] == name), (None, None))
@@ -41,15 +44,41 @@ def _one_place(found: _Places, name: str, changes: Mapping[str, Any]) -> tuple[M
         raise Refusal(INVALID, msg("place_none", "--stage", name, ", ".join(item["id"] for item, _ in found)))
     if stage is None:
         raise Refusal(INVALID, f"--stage {name}: {msg('stage_unknown', stage_of(place))}")
-    return stage.data.get("inputs", {}), {**place.get("with", {}), **changes.get(name, {}).get("with", {})}
+    return place, stage
 
 
-def _missing(inputs: Mapping[str, Any], values: Mapping[str, Any], given: Mapping[str, Any]) -> Iterator[str]:
-    """Names required inputs of one place without a value: other places do not run, so what they give does not count."""
+def _place_problems(config: Config, workflow: Owner, place: Mapping[str, Any], stage: Owner,
+                    flags: Mapping[str, str]) -> Iterator[str]:
+    """Names what a run of one place lacks: other places do not run, so neither their data nor their outcome counts."""
+    # Данные прошлого запуска задачи добавит исполнитель: без него базы нет.
+    inputs, reads = stage.data.get("inputs", {}), stage.data.get("reads", {})
+    declared = {name: spec for name, spec in data.declared(config, workflow).items() if name in reads}
+    types = {name: short_type(spec) for name, spec in inputs.items()} | {name: spec["type"] for name, spec in declared.items()}
+    given = typed(types, flags)
+    changes = section(config.values.tree, workflow.id).get("stages", {}).get(place["id"], {})
+    passed = {**place.get("with", {}), **changes.get("with", {})}
+    # Нужный модуль называет вход workflow, поэтому флаг засчитан входу, который место передает без изменений или который дает данные.
+    same = {name: given[key] for key, value in passed.items() if key in given and (name := input_of(value))}
+    same |= {spec["input"]: given[name] for name, spec in declared.items() if name in given and "input" in spec}
+    run = input_values(config, workflow, same)
+    values: dict[str, Any] = {name: run.get(spec.get("input", "")) for name, spec in declared.items()}
     for name, spec in inputs.items():
-        alone = values.get(name) is not None and all(path.root != "stages" for path in paths(values[name]))
-        if name not in given and "default" not in spec and not alone:
+        value = passed.get(name)
+        if name not in given and "default" not in spec and (
+                value is None or any(path.root in ("stages", "data") for path in paths(value))):
             yield msg("input_missing", f"--{name}")
+        # Значение выражения посчитает запуск.
+        values[name] = spec.get("default") if value is None else run.get(input_of(value) or "") if is_expression(value) else value
+    values |= given
+    yield from (msg("data_not_given", name) for name, need in reads.items()
+                if need == "required" and values.get(name) in (None, ""))
+    yield from _flag_problems(inputs, {name: value for name, value in given.items() if name not in declared})
+    for name in (name for name in given if name in declared):
+        text = problem(given[name], data.hint(workflow, declared[name]), f"--{name}")
+        if text:
+            yield text
+    yield from input_expects(inputs, values)
+    yield from input_needs(config, workflow, same)
 
 
 def _flag_problems(inputs: Mapping[str, Any], given: Mapping[str, Any]) -> list[str]:
@@ -57,13 +86,18 @@ def _flag_problems(inputs: Mapping[str, Any], given: Mapping[str, Any]) -> list[
     return [text for text in found if text]
 
 
-def _skip_problems(found: _Places, names: str) -> Iterator[str]:
-    """Names places --skip may not turn off; a stage name means every place of the stage."""
-    for name in names.split(","):
+def _named(found: _Places, name: str) -> list[Mapping[str, Any]]:
+    """Returns places a name of --skip stands for: a stage name means every place of the stage."""
+    return [place for place, _ in found if name in (place["id"], stage_of(place))]
+
+
+def _skip_problems(found: _Places, names: Sequence[str]) -> Iterator[str]:
+    """Names places --skip may not turn off."""
+    for name in names:
         if not name:
             yield msg("name_empty", "--skip")
             continue
-        named = [place for place, _ in found if name in (place["id"], stage_of(place))]
+        named = _named(found, name)
         if not named:
             yield msg("place_none", "--skip", name, ", ".join(place["id"] for place, _ in found))
         yield from (msg("place_required", f"--skip {name}", place["id"]) for place in named if not place.get("optional"))
@@ -77,22 +111,20 @@ def workflow_run(invocation: Invocation) -> int:
     if issue := invocation.text("issue"):
         flags["issue"] = issue
     found = list(stages(config, workflow))
-    wrong = [*required_modules(config), *problems(config, workflow)]
+    place, skip = invocation.text("stage"), invocation.text("skip")
+    names = [] if skip is None else skip.split(",")
+    wrong = [*required_modules(config), *problems(config, workflow, [item["id"] for name in names for item in _named(found, name)])]
     for _, stage in found:
         if stage:
             stage.data
-    place, skip = invocation.text("stage"), invocation.text("skip")
     if place is None:
         inputs = workflow.data.get("inputs", {})
-        given = typed(inputs, flags)
-        wrong += [*_flag_problems(inputs, given), *input_expects(config, workflow, given), *input_needs(config, workflow, given)]
+        given = typed({name: short_type(spec) for name, spec in inputs.items()}, flags)
+        wrong += [*_flag_problems(inputs, given), *input_expects(inputs, input_values(config, workflow, given)),
+                  *input_needs(config, workflow, given)]
     else:
-        inputs, passed = _one_place(found, place, section(config.values.tree, workflow.id).get("stages", {}))
-        given = typed(inputs, flags)
-        # Нужный модуль называет вход workflow, поэтому флаг этапа засчитан входу, который место передает без изменений.
-        same = {name: given[key] for key, value in passed.items() if key in given and (name := input_of(value))}
-        wrong += [*_missing(inputs, passed, given), *_flag_problems(inputs, given), *input_needs(config, workflow, same)]
-    wrong += _skip_problems(found, skip) if skip is not None else []
+        wrong += _place_problems(config, workflow, *_one_place(found, place), flags)
+    wrong += _skip_problems(found, names)
     if wrong:
         raise Refusal(INVALID, wrong[0])
     return _no_engine(invocation)
@@ -112,7 +144,7 @@ workflow_requirement_defer = workflow_requirement_drop = workflow_log = _no_engi
 def _line(way: Way, marks: Sequence[str] = ()) -> str:
     """Returns a place or a step with its marks and the transitions other than to the next line."""
     marks = [*marks, *([msg("place_next", " | ".join(dict.fromkeys(way.next)))] if way.next else []),
-             *([msg("place_failure", way.on_failure)] if way.on_failure else [])]
+             *([msg("place_failure", " | ".join(dict.fromkeys(way.on_failure)))] if way.on_failure else [])]
     stage = stage_of(way.item)
     return " ".join(["-", way.item["id"], *([f"({stage})"] if stage != way.item["id"] else []),
                      *([f"[{', '.join(marks)}]"] if marks else [])])

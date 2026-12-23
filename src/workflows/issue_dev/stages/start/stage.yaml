@@ -1,22 +1,24 @@
 description: Reads the issue and creates the task branch
 inputs:
-  issue:    {type: string, default: "", description: Tracker issue key}
-  text:     {type: string, default: "", description: Task text without a key}
-  base:     {type: string, default: "", description: Base branch}
+  base:     {type: string, default: "", description: Base branch}   # пусто - настройка base
   worktree: {type: boolean, default: false, description: Separate worktree}
-outputs:
+reads:
+  issue: optional
+  task:  optional        # текст человека
+writes:
+  task:   '${{ .steps.issue != null ? .steps.issue.output.title + "\n\n" + .steps.issue.output.body : .data.task }}'
   branch: ${{ .steps.start.output.branch }}
-  task:   '${{ .steps.issue != null ? .steps.issue.output.title + "\n\n" + .steps.issue.output.body : .inputs.text }}'   # текст задачи
+  base:   ${{ .steps.start.output.base }}
 steps:
-  - id: issue            # без трекера или ключа шага нет: задача - вход text
-    if: ${{ .settings.tracker != null && .inputs.issue != "" }}
+  - id: issue            # без трекера или ключа задача - текст человека
+    if: ${{ .settings.tracker != null && .data.issue != null }}
     uses: tracker.get-issue
-    with: {key: "${{ .inputs.issue }}"}
+    with: {key: "${{ .data.issue }}"}
   - id: start            # находит ветку прошлого запуска
     uses: git.start
     with:
-      issue: "${{ .inputs.issue }}"
+      issue: "${{ .data.issue }}"
       issueType: "${{ .steps.issue.output.type }}"
-      summary: "${{ .steps.issue != null ? .steps.issue.output.title : .inputs.text }}"
+      summary: "${{ .steps.issue != null ? .steps.issue.output.title : .data.task }}"
       base: "${{ .inputs.base }}"
       worktree: "${{ .inputs.worktree }}"

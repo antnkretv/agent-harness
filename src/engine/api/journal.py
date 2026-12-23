@@ -16,7 +16,8 @@ def emit(type: str, data: Mapping[str, Any], *, step: str | None = None) -> Even
     raise NotImplementedError
 
 
-# без run - текущий запуск, вне запуска - NoRun
+# без run - текущий запуск, вне запуска - NoRun. Отдает события запуска и своего места: что сделали другие места, говорят данные
+# (engine.api.data), и только те, которые этап объявил
 def read(*, run: str | None = None, types: Iterable[str] | None = None, step: str | None = None) -> Iterator[Event]:
     """Returns run events in order."""
     raise NotImplementedError

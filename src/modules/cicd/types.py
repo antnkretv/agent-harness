@@ -15,7 +15,7 @@ TriggerOn = Literal["label", "mention", "schedule", "manual", "release", "event"
 
 class _TriggerBase(TypedDict):
     workflow: NotRequired[str]        # по умолчанию - ключ строки
-    stage: NotRequired[str]           # одно место этапа вместо всего workflow, тогда with - входы этапа
+    stage: NotRequired[str]           # одно место этапа вместо всего workflow, тогда with - входы этапа и данные, которые он читает
     skip: NotRequired[list[str]]      # места или этапы, которые запуск пропускает
     environment: NotRequired[str]     # окружение из environments
 
@@ -73,7 +73,8 @@ class CheckOut(TypedDict):
 # - mention: номер PR - вход change, задача - вход issue, комментарий - вход comment;
 # - manual: значения формы - одноименные входы;
 # - event: строка с типом события начинает задание действием dispatch, поля данных события - одноименные входы.
-# Доходят только входы, которые объявил workflow или этап строки; with строки сильнее одноименных.
+# Доходят только входы workflow строки, а у строки со stage - входы этапа и данные, которые он читает;
+# with строки сильнее одноименных.
 class CiIn(TypedDict):
     line: str                         # имя строки triggers
 

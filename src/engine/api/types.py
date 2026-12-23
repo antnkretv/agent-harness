@@ -106,7 +106,7 @@ class StepGateInput(GateInput):
     step: str                                     # шаг приемки
     report: StepReport                            # принятый отчет шага
     requirements: list[Requirement]               # требования запуска, к которым уже применен отчет
-    task: NotRequired[str]                        # текст задачи по полю task из workflow.yaml; нет - запуск его не дает
+    task: NotRequired[str]                        # текст задачи: данные с kind: task из workflow.yaml; нет - значения нет
     source: NotRequired[Literal["hooks", "tool.after", "transcript"]]  # откуда события работы шага: хуки requires или сверка fallback
 
 
@@ -120,6 +120,11 @@ class EventError(ApiError):
 # текущий запуск - незаконченный запуск задачи рабочей копии процесса; его нет
 class NoRun(ApiError):
     """No current run."""
+
+
+# этап не объявил имя в reads или writes, у имени в writes есть выражение или значение не того типа
+class DataError(ApiError):
+    """Data outside the declaration of the stage."""
 
 
 # --- context ---
@@ -152,6 +157,7 @@ class StepContext(TypedDict):
     role: str                             # роль
     mode: RoleMode                        # режим роли
     inputs: dict[str, Any]                # входы этапа
+    data: dict[str, Any]                  # данные из reads этапа по имени; значения нет - null
     base: str                             # базовая ветка
     branch: str                           # ветка задачи
     workdir: str                          # основной клон или tree/
@@ -162,7 +168,7 @@ class StepContext(TypedDict):
     rules: list[RuleRef]                  # правила проекта по маскам и роли
     knowledge: NotRequired[list[DocRef]]  # документы раздела knowledge реестра по ссылке
     overrides: list[OverrideRef]          # переопределения этого шага
-    task: NotRequired[str]                # текст задачи по полю task из workflow.yaml; нет - запуск его не дает
+    task: NotRequired[str]                # текст задачи: данные с kind: task из workflow.yaml; нет - значения нет
     requirements: list[Requirement]       # требования в области шага
     skill: NotRequired[str]               # скилл проекта из --skill
     language: NotRequired[str]            # язык, на котором агент пишет людям
@@ -179,15 +185,21 @@ class StepData(TypedDict):
 
 # в if шага wait .last.output - данные события-кандидата  # вывод
 class LastData(StepData):
-    step: str                             # id прошлого шага, в workflow.yaml - <место>.<шаг>
+    step: str                             # id прошлого шага
 
 
-# Место, которое не шло или пропущено, дает null во всех полях. step и reason - как в engine/stage.failed.
+# Место, которое не шло или пропущено, дает null. Что этап сделал, говорят данные.
 class StageData(TypedDict):
     outcome: Literal["success", "failure"] | None   # статус этапа
-    output: dict[str, Any] | None                   # outputs из stage.yaml, считаются и при failure
-    step: str | None                                # упавший шаг; этап не падал - null
-    reason: str | None                              # причина падения; этап не падал - null
+
+
+# движок пишет ее данным с kind: failure, когда место упало; шаг и причина - как в engine/stage.failed
+class StageFailure(TypedDict):
+    """Last failed place of a run."""
+
+    place: str                                      # место этапа
+    step: str                                       # упавший шаг
+    reason: str                                     # причина
 
 
 class WorkflowData(TypedDict):
@@ -207,24 +219,25 @@ class RunData(TypedDict):
 
 class _ExprContext(TypedDict):
     inputs: dict[str, Any]                # в workflow.yaml - входные параметры запуска, в stage.yaml - входы этапа
-    last: LastData                        # прошлый исполненный шаг, в stage.yaml - только своего этапа
+    data: dict[str, Any]                  # последние значения данных; в stage.yaml - только имена из reads этапа
     settings: dict[str, Any]              # действующий конфиг: разделы модулей и частей комплекта
     workflow: WorkflowData                # вывод: настройки workflow только здесь, а не в .settings.<workflow>
     run: RunData                          # вывод: признаки запуска
 
 
-# порядок и данные между этапами: шагов этапа workflow не видит
+# порядок этапов: их шагов workflow не видит, что они сделали, говорит .data
 class WorkflowExprContext(_ExprContext):
     """Root of a workflow.yaml expression."""
 
     stages: dict[str, StageData]          # места по id
 
 
-# соседей этап не видит: их данные приходят входами
+# соседей этап не видит: .data не говорит, кто записал значение
 class StageExprContext(_ExprContext):
     """Root of a stage.yaml expression."""
 
     steps: dict[str, StepData]            # последний результат каждого шага этого места за запуск
+    last: LastData                        # прошлый исполненный шаг этого места
 
 
 # --- journal ---
@@ -262,6 +275,9 @@ class RunStarted(TypedDict):
     issue: NotRequired[str]             # задача трекера
     inputs: dict[str, Any]              # входные параметры
     sources: dict[str, InputsSource]    # источник каждого параметра
+    # Значения, с которых начинает запуск: поле input данных. У запуска одного места - еще флаги, а без флагов данных -
+    # данные прошлого запуска этого workflow в той же базе.
+    data: NotRequired[dict[str, Any]]
 
 
 class SessionBound(TypedDict):
@@ -286,7 +302,7 @@ class RunUnblocked(TypedDict):
 class RunFinished(TypedDict):
     """Data of engine/run.finished."""
 
-    output: NotRequired[dict[str, Any]]  # outputs из workflow.yaml, у запуска одного этапа - из stage.yaml
+    output: NotRequired[dict[str, Any]]  # outputs из workflow.yaml, у запуска одного места их нет
 
 
 class RunFailed(TypedDict):
@@ -303,8 +319,10 @@ class StageStarted(TypedDict):
     iteration: int   # номер захода на место
 
 
+# Данные лежат в событии конца этапа, поэтому запись и завершение не расходятся: оборванный этап не записал ничего.
+# Каждое такое событие - новая версия значений, действует последняя в запуске; null - значения больше нет.
 class StageFinished(TypedDict):
-    output: NotRequired[dict[str, Any]]      # outputs этапа
+    data: NotRequired[dict[str, Any]]        # writes этапа по имени
 
 
 # Упавший шаг - последний со статусом failure за заход. Шаги, которые прошли после него, причину не меняют.
@@ -312,7 +330,7 @@ class StageFinished(TypedDict):
 class StageFailed(TypedDict):
     step: str                                # упавший шаг
     reason: str                              # причина failure
-    output: NotRequired[dict[str, Any]]      # outputs этапа
+    data: NotRequired[dict[str, Any]]        # writes этапа по имени
 
 
 class StageSkipped(TypedDict):

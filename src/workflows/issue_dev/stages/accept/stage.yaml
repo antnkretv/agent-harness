@@ -2,8 +2,8 @@
 description: Hands control to a human until the subject is accepted or returned with findings
 inputs:
   subject: {type: string, description: What the human accepts}
-outputs:
-  text: ${{ .steps.reply.output.text }}   # замечания человека; после согласия - null
+writes:
+  feedback: ${{ .steps.reply.output.text }}   # после согласия - null: замечания не придут снова
 gates:
   criteria-listed: {run: gates/criteria_listed.py, format: sarif, description: Every open requirement has a check for the human}
 steps:

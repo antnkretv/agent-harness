@@ -4,7 +4,7 @@ inputs:
   alert:       {type: string, description: Alert key}
   pause:       {type: string, default: 24h, description: Pause between diagnoses}
   limit:       {type: integer, default: 3, description: Diagnosis limit}
-outputs:
+writes:
   issue: ${{ .steps.issue.output.issue.key }}
   count: '${{ .steps.data.output.data.count != null ? .steps.data.output.data.count : 0 }}'
   # Разбора еще не было - в данных задачи нет ни счетчика, ни времени.

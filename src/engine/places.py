@@ -14,11 +14,25 @@ def section(config: Mapping[str, Any], workflow: str) -> Mapping[str, Any]:
 
 
 class Way(NamedTuple):
-    """Place or step with its transitions; without them it goes to the next one in the order and has no way for a failure."""
+    """Place or step with its transitions; without them it goes to the next one in the order and has no way for a failure.
+
+    skip is where a place goes when it does not run."""
 
     item: Mapping[str, Any]
     next: list[str]
-    on_failure: str | None
+    on_failure: list[str]
+    skip: list[str]
+
+
+def targets(item: Mapping[str, Any]) -> list[str]:
+    """Returns where a success of a place or a step goes; empty means the next one in the order."""
+    return [item["next"]] if "next" in item else [way["next"] for way in item.get("switch", [])]
+
+
+def failures(item: Mapping[str, Any]) -> list[str]:
+    """Returns where a failure of a place or a step goes; empty means nowhere."""
+    found = item.get("onFailure", [])
+    return [found] if isinstance(found, str) else [way["next"] for way in found]
 
 
 def ways(items: Sequence[Mapping[str, Any]], changes: Mapping[str, Any]) -> list[Way]:
@@ -29,19 +43,18 @@ def ways(items: Sequence[Mapping[str, Any]], changes: Mapping[str, Any]) -> list
     before, after = changes.get("before", {}), changes.get("after", {})
     first = {name: found[0]["id"] for name, found in before.items()}
 
-    def targets(item: Mapping[str, Any]) -> list[str]:
-        return [item["next"]] if "next" in item else [way["next"] for way in item.get("switch", [])]
-
-    def way(item: Mapping[str, Any], next_: list[str], inside: str | None = None) -> Way:
+    def way(item: Mapping[str, Any], next_: list[str], inside: str | None = None, skip: list[str] | None = None) -> Way:
         # Из своей вставки к X идут прямо, иначе вставка входила бы сама в себя.
-        enter = {name: name if name == inside else first.get(name, name) for name in (*next_, item.get("onFailure")) if name}
-        return Way(item, [enter[name] for name in next_], enter.get(item.get("onFailure", "")))
+        def enter(names: list[str]) -> list[str]:
+            return [name if name == inside else first.get(name, name) for name in names]
+
+        return Way(item, enter(next_), enter(failures(item)), enter(next_ if skip is None else skip))
 
     found = []
-    for item in items:
+    for item, following in zip(items, [*(item["id"] for item in items[1:]), "end"], strict=True):
         name, inserted = item["id"], after.get(item["id"], [])
         found += [way(extra, targets(extra), inside=name) for extra in before.get(name, [])]
-        found.append(way(item, [] if inserted else targets(item)))
+        found.append(way(item, [], skip=targets(item) or [following]) if inserted else way(item, targets(item)))
         found += [way(extra, targets(extra) or (targets(item) if extra is inserted[-1] else [])) for extra in inserted]
     return found
 

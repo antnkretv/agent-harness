@@ -30,6 +30,7 @@ class Issue(TypedDict):
     labels: list[str]
     assignees: list[str]
     comments: list[Comment]
+    editedByHuman: NotRequired[bool]  # последнюю правку заголовка или текста сделал человек, а не агент или комплект; нет - неизвестно
 
 
 class FindIn(TypedDict):

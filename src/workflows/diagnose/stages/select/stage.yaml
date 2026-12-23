@@ -2,7 +2,7 @@ description: Reads fired alerts and, without a key, starts a job per alert
 inputs:
   environment: {type: string, description: Environment}
   alert:       {type: string, default: "", description: Alert key}
-outputs:
+writes:
   alerts: ${{ .steps.alerts.output.alerts }}
 steps:
   - id: alerts

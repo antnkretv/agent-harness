@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:agent-harness:schema:stage",
   "title": "stage.yaml",
-  "description": "Stage of one workflow: inputs, outputs and steps the engine runs in order. It knows neither its place in the workflow nor other stages.",
+  "description": "Stage of one workflow: inputs, data it reads and writes and steps the engine runs in order. It knows neither its place in the workflow nor other stages.",
   "type": "object",
   "required": [
     "description",
@@ -15,7 +15,7 @@
     },
     "inputs": {
       "type": "object",
-      "description": "All the stage knows about the run; workflow.yaml passes them in with. An input without a default is required; null is no value.",
+      "description": "Parameters of the run and of the place; workflow.yaml passes them in with. An input without a default is required; null is no value.",
       "propertyNames": {
         "$ref": "#/$defs/id"
       },
@@ -23,14 +23,34 @@
         "$ref": "#/$defs/input"
       }
     },
-    "outputs": {
+    "reads": {
       "type": "object",
-      "description": "Result of the stage, computed when it ends with success or failure; workflow.yaml reads it as .stages.<id>.output.<name>.",
+      "description": "Data of the workflow the stage takes, read as .data.<name>; who wrote them it does not know. required: an earlier place always gives a value. optional: null when there is none.",
       "propertyNames": {
-        "pattern": "^[a-z][a-zA-Z0-9]*$"
+        "$ref": "#/$defs/id"
       },
       "additionalProperties": {
-        "$ref": "#/$defs/expr"
+        "enum": [
+          "required",
+          "optional"
+        ]
+      }
+    },
+    "writes": {
+      "type": "object",
+      "description": "Data of the workflow the stage gives. The values are computed when the stage ends with success or failure and are stored in one event with its end. null instead of an expression: the value comes from the code of a step through engine.api.data.write, and without one the name has no value any more.",
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/expr"
+          },
+          {
+            "type": "null"
+          }
+        ]
       }
     },
     "gates": {
@@ -104,6 +124,10 @@
         },
         "description": {
           "type": "string"
+        },
+        "expects": {
+          "$ref": "urn:agent-harness:schema:workflow#/$defs/expects",
+          "description": "Maps a value of a string input to patterns other inputs and data of the stage must match with it; a mismatch is refused before the first step of the stage."
         }
       }
     },

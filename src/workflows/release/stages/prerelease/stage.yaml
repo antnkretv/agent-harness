@@ -1,8 +1,8 @@
 description: Tags the head of the release branch as vX.Y.Z-rc.N
-outputs:
+writes:
   version: ${{ .steps.version.output.version }}
   tag:     ${{ .steps.version.output.tag }}
-  sha:     ${{ .steps.version.output.fromSha }}
+  ref:     ${{ .steps.version.output.fromSha }}
 steps:
   - id: version
     uses: git.next-version

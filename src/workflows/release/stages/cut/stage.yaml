@@ -1,9 +1,10 @@
 # Имена веток и заголовки дает git.render-ref по настройкам модуля git.
 description: Computes the version, cuts the branch and opens the release PR
 inputs:
-  kind:    {type: string, default: release, enum: [release, hotfix], description: Release or hotfix}
-  version: {type: string, default: "", description: Manual version}
-outputs:
+  kind: {type: string, default: release, enum: [release, hotfix], description: Release or hotfix}
+reads:
+  version: optional      # версия от человека, нет - подсчет
+writes:
   version: ${{ .steps.version.output.version }}
   tag:     ${{ .steps.version.output.tag }}
   branch:  ${{ .steps.branch.output.name }}
@@ -11,7 +12,7 @@ outputs:
 steps:
   - id: version          # занятый тег отклоняется
     uses: git.next-version
-    with: {kind: "${{ .inputs.kind }}", version: "${{ .inputs.version }}", versionFile: "${{ .workflow.settings.versionFile }}", versionField: "${{ .workflow.settings.versionField }}"}
+    with: {kind: "${{ .inputs.kind }}", version: "${{ .data.version }}", versionFile: "${{ .workflow.settings.versionFile }}", versionField: "${{ .workflow.settings.versionField }}"}
   - id: branch
     uses: git.render-ref
     with: {kind: "${{ .inputs.kind }}-branch", vars: {Version: "${{ .steps.version.output.version }}"}}

@@ -17,6 +17,15 @@ inputs:
   rc:          {type: boolean, default: false, description: Prerelease vX.Y.Z-rc.N at the head of the current release or hotfix branch}
   environment: {type: string, default: "", description: Environment to deploy to}   # пусто - без деплоя; откату нужно
 
+data:     # общие данные этапов в базе задачи: кто их пишет и читает, говорят writes и reads этапов
+  version: {type: string, input: version, description: "Version X.Y.Z or X.Y.Z-rc.N"}   # от человека, после cut и prerelease - действующая
+  tag:     {type: string, description: Tag of the version}   # у отката нет
+  branch:  {type: string, description: Release branch}
+  change:  {type: int, description: Release PR number}   # у предвыпуска нет
+  head:    {type: string, description: Head of the release branch with green checks}
+  ref:     {type: string, description: Commit of the version}
+  failure: {type: StageFailure, kind: failure, description: Place that failed}
+
 settings:
   main:         {type: string, default: main, description: gitflow main branch}
   versionFile:  {type: string, default: "", ask: true, description: Version file}   # пусто - версия только в тегах
@@ -30,51 +39,35 @@ events:
 stages:
   - id: cut              # версия, ветка выпуска и PR
     if: ${{ !.inputs.rc && .inputs.kind != "rollback" }}
-    with: {kind: "${{ .inputs.kind }}", version: "${{ .inputs.version }}"}
+    with: {kind: "${{ .inputs.kind }}"}
 
   - id: prerelease       # тег rc на голове ветки выпуска
     if: ${{ .inputs.rc && .inputs.kind != "rollback" }}
 
   - id: checks           # зеленые проверки PR выпуска, правка - отдельным запуском по событию
     if: ${{ .stages.cut.outcome == "success" }}
-    with:
-      change: "${{ .stages.cut.output.change }}"
-      branch: "${{ .stages.cut.output.branch }}"
-      version: "${{ .stages.cut.output.version }}"
     onFailure: failed
 
   - id: merge
     if: ${{ .stages.cut.outcome == "success" }}
-    with: {change: "${{ .stages.cut.output.change }}", head: "${{ .stages.checks.output.head }}"}
     onFailure: failed
 
-  - id: deploy
-    if: ${{ .inputs.environment != "" || .inputs.kind == "rollback" }}
+  - id: deploy           # версия есть всегда: ее дает cut, prerelease или человек при откате
+    if: ${{ .data.version != null && .inputs.environment != "" }}
     with:
       environment: "${{ .inputs.environment }}"
       mode: "${{ .inputs.kind == \"rollback\" ? \"rollback\" : .inputs.rc ? \"prerelease\" : \"release\" }}"
-      version: "${{ .inputs.kind == \"rollback\" ? .inputs.version : .inputs.rc ? .stages.prerelease.output.version : .stages.cut.output.version }}"
-      ref: "${{ .inputs.rc ? .stages.prerelease.output.sha : .stages.merge.output.sha }}"
     onFailure: failed
 
   - id: back-merge       # тег после деплоя и обратное слияние
     if: ${{ .stages.cut.outcome == "success" }}
-    with: {tag: "${{ .stages.cut.output.tag }}", sha: "${{ .stages.merge.output.sha }}"}
     onFailure: failed
 
-  - id: finished
-    if: ${{ .inputs.kind != "rollback" }}
-    with:
-      version: "${{ .inputs.rc ? .stages.prerelease.output.version : .stages.cut.output.version }}"
-      tag: "${{ .inputs.rc ? .stages.prerelease.output.tag : .stages.cut.output.tag }}"
-      prerelease: "${{ .inputs.rc }}"
-      change: "${{ .stages.cut.output.change }}"
+  - id: finished         # у отката тега нет, о нем сообщает deploy
+    if: ${{ .data.tag != null }}
+    with: {prerelease: "${{ .inputs.rc }}"}
     next: end
 
   - id: failed
     if: ${{ .inputs.kind != "rollback" }}
-    with:
-      version: "${{ .inputs.rc ? .stages.prerelease.output.version : .stages.cut.output.version }}"
-      step: "${{ .stages.checks.outcome == \"failure\" ? \"checks.\" + .stages.checks.step : .stages.merge.outcome == \"failure\" ? \"merge.\" + .stages.merge.step : .stages.deploy.outcome == \"failure\" ? \"deploy.\" + .stages.deploy.step : \"back-merge.\" + .stages.back-merge.step }}"
-      reason: "${{ .stages.checks.outcome == \"failure\" ? .stages.checks.reason : .stages.merge.outcome == \"failure\" ? .stages.merge.reason : .stages.deploy.outcome == \"failure\" ? .stages.deploy.reason : .stages.back-merge.reason }}"
     next: fail

@@ -8,9 +8,12 @@ inputs:   # дает событие упоминания
   issue:   {type: string, default: "", description: Issue key with the mention}
   comment: {type: string, description: Id of the comment with the mention}
 
+data:     # общие данные этапов в базе задачи
+  answer: {type: map, description: Answer slots}
+
 stages:
   - id: answer
     with: {change: "${{ .inputs.change }}", issue: "${{ .inputs.issue }}", comment: "${{ .inputs.comment }}"}
 
   - id: post
-    with: {change: "${{ .inputs.change }}", issue: "${{ .inputs.issue }}", answer: "${{ .stages.answer.output.answer }}"}
+    with: {change: "${{ .inputs.change }}", issue: "${{ .inputs.issue }}"}

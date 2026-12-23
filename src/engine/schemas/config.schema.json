@@ -114,6 +114,11 @@
           "description": "Values for the settings declared in the workflow.yaml settings section.",
           "additionalProperties": true
         },
+        "data": {
+          "$ref": "urn:agent-harness:schema:workflow#/$defs/data",
+          "x-layer": "project",
+          "description": "Data that custom stages of the project share, added to the data section of workflow.yaml."
+        },
         "stages": {
           "type": "object",
           "x-layer": "project",

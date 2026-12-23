@@ -1,6 +1,12 @@
-"""Contract of the issue-dev workflow: test kinds and their scenarios."""
+"""Contract of the issue-dev workflow: data of its stages, test kinds and their scenarios."""
 
 from typing import Literal, NotRequired, TypeAlias, TypedDict, final
+
+
+class ChangeText(TypedDict):
+    title: str                                      # заголовок PR по шаблону git commit-title
+    slots: dict[str, str]                           # слоты шаблона git/change-body
+
 
 # Запись настройки tests: ключ - имя вида для --tests, вариант задает поле run или agent.
 

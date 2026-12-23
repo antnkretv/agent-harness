@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:agent-harness:schema:workflow",
   "title": "workflow.yaml",
-  "description": "Workflow: version, inputs, settings and the order of its stages.",
+  "description": "Workflow: version, inputs, settings, the data its stages share and their order.",
   "type": "object",
   "required": [
     "name",
@@ -21,7 +21,7 @@
     "version": {
       "type": "integer",
       "minimum": 1,
-      "description": "Version of the public contract: inputs, outputs, ids of places, steps, gates and events. Grows when a config, a trigger or a copy made for the previous version may stop working."
+      "description": "Version of the public contract: inputs, outputs, names of data, ids of places, steps, gates and events. Grows when a config, a trigger or a copy made for the previous version may stop working."
     },
     "description": {
       "type": "string"
@@ -44,7 +44,7 @@
     },
     "outputs": {
       "type": "object",
-      "description": "Result of the run, the data of engine/run.finished.",
+      "description": "Result of the run, the data of engine/run.finished; a run of one place has none.",
       "propertyNames": {
         "pattern": "^[a-z][a-zA-Z0-9]*$"
       },
@@ -56,9 +56,9 @@
       "$ref": "urn:agent-harness:schema:module#/$defs/settings",
       "description": "Workflow settings with defaults; the project sets them in workflows.<name>.settings, expressions read .workflow.settings.<name>."
     },
-    "task": {
-      "$ref": "urn:agent-harness:schema:stage#/$defs/expr",
-      "description": "Where the task text of the run comes from, usually an output of a stage. The engine puts its value into the step context and the gate input and knows nothing of the source; null means the run has no task text."
+    "data": {
+      "$ref": "#/$defs/data",
+      "description": "Data the stages share by name. A stage takes what its reads name and gives what its writes name; nothing else passes between stages. The engine keeps the values in the task database, checks their types and does not know what they mean."
     },
     "gates": {
       "$ref": "urn:agent-harness:schema:module#/$defs/gates",
@@ -81,6 +81,45 @@
     }
   },
   "$defs": {
+    "data": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "urn:agent-harness:schema:stage#/$defs/id",
+        "not": {
+          "enum": [
+            "stage",
+            "skip"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Short notation as in events: string, int, bool, list, map, list[string], enum[a, b] or the name of a type from types.py of the workflow or from the API of a part."
+          },
+          "description": {
+            "type": "string"
+          },
+          "input": {
+            "$ref": "urn:agent-harness:schema:stage#/$defs/id",
+            "description": "Workflow input whose value the run starts with; an empty string is no value."
+          },
+          "kind": {
+            "enum": [
+              "task",
+              "failure"
+            ],
+            "description": "What the engine itself does with the value. task: the text of the task, given to the step context and to gates. failure: the last failed place with its step and reason, written by the engine as StageFailure. One name per kind."
+          }
+        }
+      }
+    },
     "input": {
       "oneOf": [
         {
@@ -137,18 +176,21 @@
               "description": "Maps an input value to the module it requires; a missing module fails ah workflow run before the first step."
             },
             "expects": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "object",
-                "additionalProperties": {
-                  "type": "string"
-                }
-              },
+              "$ref": "#/$defs/expects",
               "description": "Maps a value of a string input to patterns other inputs must match with it; a mismatch is refused before the first step."
             }
           }
         }
       ]
+    },
+    "expects": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      }
     },
     "place": {
       "type": "object",
@@ -175,7 +217,7 @@
         "optional": {
           "type": "boolean",
           "default": false,
-          "description": "The place may be turned off with --skip or enabled: false in the config; its outputs are not needed further."
+          "description": "The place may be turned off with --skip or enabled: false in the config; a run where another place requires the data only it writes is refused before the first step."
         },
         "if": {
           "$ref": "urn:agent-harness:schema:stage#/$defs/expr",
@@ -198,9 +240,39 @@
           "description": "How many times a run may enter the place; defaults to engine.limits.maxIterations."
         },
         "onFailure": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9-]*$",
-          "description": "Place to go to on failure; without it the run fails."
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "next"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "if": {
+                    "$ref": "urn:agent-harness:schema:stage#/$defs/expr",
+                    "description": "Condition on the data after the writes of the failed stage; without it the entry always matches."
+                  },
+                  "next": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  },
+                  "resetIterations": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "The visits to places are counted anew from this transition; for a return a human asked for."
+                  }
+                }
+              }
+            }
+          ],
+          "description": "Place to go to on failure, or conditional transitions: the first match wins. Without it or without a match the run fails."
         },
         "next": {
           "type": "string",

@@ -7,8 +7,9 @@ import time
 
 import pytest
 
-from engine.api import context, journal, workflows
-from tests.engine.conftest import GIVEN_GATE, agent, echo
+from engine.api import context, data, journal, workflows
+from engine.api.types import DataError
+from tests.engine.conftest import ASK, GIVEN_GATE, agent, echo, said, works
 
 FAIL = "python3 -c \"import sys; sys.exit(1)\""
 
@@ -312,7 +313,7 @@ def collecting(flow):
         "ask": [{"id": "reply", "uses": "wait", "with": {"event": "engine/human.reply"}},
                 {"id": "verdict", "switch": [{"if": "${{ .steps.reply.output.accepted }}", "next": "end"}, {"next": "fail"}]}],
     }, [{"id": "main"}, {"id": "ask", "onFailure": "main"}], inputs={"text": {"type": "string", "default": ""}},
-        task="${{ .inputs.text }}", commit=False)
+        data={"task": {"type": "string", "kind": "task", "input": "text"}}, commit=False)
     flow.contract("t-req.main/plan", "  requirements: {type: \"list[Requirement]\", description: List}")
     flow.commit("req")
 
@@ -379,6 +380,19 @@ def test_lock_wait_timeout_cannot_check_now(flow):
     assert steps(flow, "engine/step.started").count("a") == 1
 
 
+def killed(flow, workflow):
+    """Runs a workflow and kills it at the step that writes slow.pid."""
+    proc = subprocess.Popen(flow.machine.command("workflow", "run", workflow), cwd=flow.root, env=flow.machine.env())
+    try:
+        wait_for(flow.root / "slow.pid")
+    finally:
+        proc.kill()
+        proc.wait()
+        pid = flow.root / "slow.pid"
+        if pid.exists():
+            subprocess.run(["kill", "-9", pid.read_text(encoding="utf-8")], check=False, capture_output=True)
+
+
 def test_killed_step_is_repeated_by_next_call(flow):
     flow.write("slow.py", """\
         import os, time
@@ -389,15 +403,7 @@ def test_killed_step_is_repeated_by_next_call(flow):
             time.sleep(60)
         """)
     flow.shell_workflow("t-slow", "python3 slow.py")
-    proc = subprocess.Popen(flow.machine.command("workflow", "run", "t-slow"), cwd=flow.root, env=flow.machine.env())
-    try:
-        wait_for(flow.root / "slow.pid")
-    finally:
-        proc.kill()
-        proc.wait()
-        pid = flow.root / "slow.pid"
-        if pid.exists():
-            subprocess.run(["kill", "-9", pid.read_text(encoding="utf-8")], check=False, capture_output=True)
+    killed(flow, "t-slow")
     assert flow.ah("workflow", "next").code == 0
     assert steps(flow, "engine/step.started").count("a") == 2
     assert flow.events("engine/run.finished")
@@ -419,19 +425,105 @@ def test_stages_share_run_and_journal_and_name_their_place(flow):
     assert {event["workflow"] for event in flow.events("engine/stage.started")} == {"t-flow"}
 
 
+WORD = {"word": {"type": "string"}}
 TAKES = {"inputs": {"value": {"type": "string", "default": "default"}}, "steps": echo("${{ .inputs.value }}")}
-GIVES = {"outputs": {"word": "${{ .inputs.word }}"}, "inputs": {"word": {"type": "string", "default": "given"}},
+READS = {"reads": {"word": "optional"}, "steps": echo(said("word"))}
+GIVES = {"writes": {"word": "${{ .inputs.word }}"}, "inputs": {"word": {"type": "string", "default": "given"}},
          "steps": [{"id": "a", "uses": "shell", "with": {"run": "true"}}]}
 
 
-def test_output_of_a_stage_reaches_the_input_of_another(flow):
-    flow.workflow("t-data", {"gives": GIVES, "takes": TAKES}, [
-        {"id": "gives"}, {"id": "takes", "with": {"value": "${{ .stages.gives.output.word }}"}}],
-        outputs={"word": "${{ .stages.gives.output.word }}"})
+def test_data_a_stage_writes_reach_another(flow):
+    flow.workflow("t-data", {"gives": GIVES, "reads": READS}, data=WORD, outputs={"word": "${{ .data.word }}"})
     assert flow.ah("workflow", "run", "t-data").code == 0
     assert seen(flow) == ["given"]
-    assert flow.data("engine/stage.finished")[0] == {"output": {"word": "given"}}
+    assert flow.data("engine/stage.finished") == [{"data": {"word": "given"}}, {}]
     assert flow.data("engine/run.finished") == [{"output": {"word": "given"}}]
+
+
+def test_run_starts_with_the_data_of_its_inputs(flow):
+    flow.workflow("t-seed", {"reads": READS}, inputs={"text": {"type": "string", "default": ""}},
+                  data={"word": {"type": "string", "input": "text"}})
+    assert flow.ah("workflow", "run", "t-seed", "--text", "human").code == 0
+    assert flow.ah("workflow", "run", "t-seed").code == 0
+    assert seen(flow) == ["human", "none"]
+    assert [started.get("data", {}).get("word") for started in flow.data("engine/run.started")] == ["human", None]
+
+
+def test_last_write_is_read_and_the_earlier_ones_stay_in_the_journal(flow):
+    first, second = ({**GIVES, "writes": {"word": word}} for word in ("${{ .inputs.word }}", "${{ .run.id }}"))
+    flow.workflow("t-last", {"first": first, "second": second, "clears": {"writes": {"word": None}, "steps": echo("clears")},
+                             "reads": READS}, [
+        {"id": "first"}, {"id": "one", "stage": "reads"}, {"id": "second"}, {"id": "two", "stage": "reads"},
+        {"id": "clears"}, {"id": "three", "stage": "reads"}], data=WORD)
+    assert flow.ah("workflow", "run", "t-last").code == 0
+    run = flow.events()[0]["run"]
+    assert seen(flow) == ["given", run, "clears", "none"]
+    assert [done["data"]["word"] for done in flow.data("engine/stage.finished") if "data" in done] == ["given", run, None]
+
+
+def test_failed_stage_writes_too(flow):
+    breaks = {"writes": {"word": "${{ .run.id }}"}, "steps": [{"id": "a", "uses": "shell", "with": {"run": FAIL}}]}
+    flow.workflow("t-fails", {"breaks": breaks, "reads": READS}, [{"id": "breaks", "onFailure": "reads"}, {"id": "reads"}], data=WORD)
+    assert flow.ah("workflow", "run", "t-fails").code == 0
+    run = flow.events()[0]["run"]
+    assert seen(flow) == [run]
+    assert flow.data("engine/stage.failed")[0]["data"] == {"word": run}
+
+
+def test_stage_cut_off_writes_nothing_until_it_is_repeated(flow):
+    flow.write("slow.py", """\
+        import os, time
+        first = not os.path.exists("started")
+        open("started", "w").close()
+        if first:
+            open("slow.pid", "w").write(str(os.getpid()))
+            time.sleep(60)
+        """)
+    flow.workflow("t-cut", {
+        "gives": {"writes": {"word": "${{ .run.id }}", "count": "${{ .steps.slow.outcome }}"}, "steps": [
+            {"id": "a", "uses": "shell", "with": {"run": "true"}}, {"id": "slow", "uses": "shell", "with": {"run": "python3 slow.py"}}]},
+        "reads": READS}, data={**WORD, "count": {"type": "string"}})
+    killed(flow, "t-cut")
+    assert not flow.events("engine/stage.finished")
+    assert flow.ah("workflow", "next").code == 0
+    run = flow.events()[0]["run"]
+    assert flow.data("engine/stage.finished") == [{"data": {"word": run, "count": "success"}}, {}]
+    assert seen(flow) == [run]
+
+
+def test_required_data_without_a_value_block_the_run(flow):
+    flow.workflow("t-none", {"gives": {**GIVES, "writes": {"word": '${{ .run.id == "" ? "a" : null }}'}},
+                             "takes": {"reads": {"word": "required"}, "steps": echo("${{ .data.word }}")}}, data=WORD)
+    flow.ah("workflow", "run", "t-none")
+    [blocked] = flow.data("engine/run.blocked")
+    assert blocked["cause"] == "error"
+    assert not (flow.root / "seen.txt").exists()
+
+
+def test_value_of_another_type_is_not_stored(flow):
+    flow.workflow("t-type", {"gives": GIVES, "reads": {**READS, "steps": echo("reads")}}, data={"word": {"type": "int"}})
+    flow.ah("workflow", "run", "t-type")
+    assert [blocked["cause"] for blocked in flow.data("engine/run.blocked")] == ["error"]
+    assert not flow.events("engine/stage.finished")
+
+
+def test_step_code_reads_and_writes_only_what_its_stage_declares(flow, in_project):
+    flow.workflow("t-code", {
+        "gives": {**GIVES, "writes": {"word": "${{ .inputs.word }}", "secret": "${{ .run.id }}"}},
+        "main": {"reads": {"word": "required"}, "writes": {"note": None, "word": "${{ .data.word }}"},
+                 "steps": [agent("t-code.main/work")]},
+        "tells": {"reads": {"note": "optional"}, "steps": echo(said("note"))},
+    }, data={**WORD, "secret": {"type": "string"}, "note": {"type": "string"}})
+    attempt = flow.start("t-code")
+    assert context.current()["data"] == {"word": "given"} == {"word": data.read("word")}
+    for call in (lambda: data.read("secret"), lambda: data.read("note"), lambda: data.write("secret", "a"),
+                 lambda: data.write("word", "a"), lambda: data.write("note", 1)):
+        with pytest.raises(DataError):
+            call()
+    assert "gives" not in {event.get("stage") for event in journal.read()}
+    data.write("note", "from-code")
+    assert flow.report(attempt).code == 0
+    assert seen(flow) == ["from-code"]
 
 
 def test_one_stage_stands_in_two_places(flow):
@@ -442,20 +534,42 @@ def test_one_stage_stands_in_two_places(flow):
     assert stage_events(flow, "finished") == [("finished", "first"), ("finished", "second")]
 
 
-def test_skipped_place_gives_null_and_the_input_its_default(flow):
-    flow.workflow("t-null", {"gives": GIVES, "takes": TAKES}, [
-        {"id": "gives", "if": "${{ .run.id == \"\" }}"}, {"id": "takes", "with": {"value": "${{ .stages.gives.output.word }}"}}])
+def test_skipped_place_writes_nothing_and_an_input_without_a_value_takes_its_default(flow):
+    flow.workflow("t-null", {"gives": GIVES, "reads": READS, "takes": TAKES}, [
+        {"id": "gives", "if": "${{ .run.id == \"\" }}"}, {"id": "reads"}, {"id": "takes", "with": {"value": "${{ .data.word }}"}}], data=WORD)
     assert flow.ah("workflow", "run", "t-null").code == 0
-    assert seen(flow) == ["default"]
-    assert [data["by"] for data in flow.data("engine/stage.skipped")] == ["condition"]
+    assert seen(flow) == ["none", "default"]
+    assert [skipped["by"] for skipped in flow.data("engine/stage.skipped")] == ["condition"]
 
 
 def test_findings_of_a_human_reach_the_stage_that_did_the_work(accepting):
     assert accepting.ah("workflow", "run", "t-accept").code == 0
     accepting.ah("workflow", "accept", "--changes", "shorter")
-    assert seen(accepting) == ["none", "shorter"]
+    assert seen(accepting) == ["draft-none", "draft-shorter"]
     assert stage_events(accepting, "failed") == [("failed", "draft-ask")]
-    assert [data["iteration"] for data in accepting.data("engine/stage.started")] == [1, 1, 2, 2]
+    assert [started["iteration"] for started in accepting.data("engine/stage.started")] == [1, 1, 2, 2]
+
+
+@pytest.mark.parametrize("skip, replies, expected", [
+    ((), ["one", "two", None, "three", None],
+     ["plan-none", "plan-one", "plan-two", "code-none", "code-three"]),
+    (("--skip", "plan"), ["three", None], ["code-none", "code-three"]),
+], ids=["both", "no-plan"])
+def test_each_of_two_acceptances_returns_findings_to_its_own_stage(flow, skip, replies, expected):
+    plan = works("plan")
+    plan["writes"] = {"plan": "${{ .run.id }}", **plan["writes"]}
+    flow.workflow("t-two", {"plan": plan, "code": works("code"), "ask": ASK}, [
+        {"id": "plan", "optional": True, "maxIterations": "${{ .inputs.replies }}"},
+        {"id": "plan-ask", "stage": "ask", "if": "${{ .data.plan != null }}", "maxIterations": "${{ .inputs.replies }}",
+         "with": {"subject": "${{ .data.plan }}"}, "onFailure": "plan"},
+        {"id": "code", "maxIterations": "${{ .inputs.replies }}"},
+        {"id": "code-ask", "stage": "ask", "maxIterations": "${{ .inputs.replies }}", "with": {"subject": "The change"}, "onFailure": "code"},
+    ], inputs={"replies": {"type": "string", "default": "max"}}, data={"plan": {"type": "string"}, "feedback": {"type": "string"}})
+    assert flow.ah("workflow", "run", "t-two", *skip).code == 0
+    for text in replies:
+        flow.ah("workflow", "accept", *(("--changes", text) if text else ()))
+    assert seen(flow) == expected
+    assert flow.events("engine/run.finished")
 
 
 def test_replies_limit_counts_answers_of_a_human(accepting):
@@ -464,7 +578,7 @@ def test_replies_limit_counts_answers_of_a_human(accepting):
         assert not accepting.events("engine/run.blocked")
         accepting.ah("workflow", "accept", "--changes", text)
     assert accepting.data("engine/run.blocked")[-1]["cause"] == "maxIterations"
-    assert seen(accepting) == ["none", "one"]
+    assert seen(accepting) == ["draft-none", "draft-one"]
 
 
 @pytest.mark.parametrize("passes_at, ended", [(5, "engine/run.finished"), (6, "engine/run.blocked")])
@@ -546,41 +660,61 @@ def test_transitions_of_places_go_through_the_inserts_of_the_project(flow, field
     assert seen(flow) == expected
 
 
-def test_failed_place_gives_its_step_and_reason_after_their_handling(flow):
+def test_engine_writes_the_last_failed_place_after_its_handling(flow):
     flow.workflow("t-cause", {
         "breaks": [{"id": "deploy", "uses": "shell", "with": {"run": FAIL}, "onFailure": "tidy"}, write("tidy", next="fail")],
-        "tells": {"inputs": {"step": {"type": "string"}, "reason": {"type": "string"}}, "steps": echo("${{ .inputs.step }}")},
-    }, [{"id": "breaks", "onFailure": "tells"}, {"id": "tells", "with": {
-        "step": "${{ .stages.breaks.step }}", "reason": "${{ .stages.breaks.reason }}"}}])
+        "tells": {"reads": {"cause": "required"}, "steps": echo("${{ .data.cause.place }}.${{ .data.cause.step }}")},
+    }, [{"id": "breaks", "onFailure": "tells", "next": "end"}, {"id": "tells"}],
+        data={"cause": {"type": "StageFailure", "kind": "failure"}}, outputs={"reason": "${{ .data.cause.reason }}"})
     assert flow.ah("workflow", "run", "t-cause").code == 0
-    assert seen(flow) == ["tidy", "deploy"]
+    assert seen(flow) == ["tidy", "breaks.deploy"]
     [failed] = flow.data("engine/stage.failed")
     assert failed["step"] == "deploy" and failed["reason"]
+    assert flow.data("engine/run.finished") == [{"output": {"reason": failed["reason"]}}]
 
 
-def test_return_to_an_earlier_place_brings_its_new_output_to_the_others(flow):
+def test_return_to_an_earlier_place_brings_its_new_data_to_the_others(flow):
     flow.reply("git.fake", "get-change", {"status": "success", "data": {**CHANGE, "body": "old"}})
     flow.workflow("t-again", {
-        "reads": {"outputs": {"task": "${{ .steps.read.output.body }}"}, "steps": [
+        "gets": {"writes": {"word": "${{ .steps.read.output.body }}"}, "steps": [
             {"id": "read", "uses": "git.get-change", "with": {"number": 7}}]},
-        "works": TAKES,
-        "compares": {"inputs": {"task": {"type": "string"}}, "steps": [
+        "works": READS,
+        "compares": {"reads": {"word": "required"}, "steps": [
             {"id": "edit", "uses": "shell", "with": {"run": "sed -i s/old/new/ .fake/git.fake.get-change.json"}},
-            {"id": "same", "switch": [{"if": "${{ .inputs.task != \"new\" }}", "next": "fail"}]}]},
-    }, [{"id": "reads"}, {"id": "works", "with": {"value": "${{ .stages.reads.output.task }}"}},
-        {"id": "compares", "with": {"task": "${{ .stages.reads.output.task }}"}, "onFailure": "reads"}])
+            {"id": "same", "switch": [{"if": "${{ .data.word != \"new\" }}", "next": "fail"}, {"next": "end"}]}]},
+    }, [{"id": "gets"}, {"id": "works"}, {"id": "compares", "onFailure": "gets"}], data=WORD)
     assert flow.ah("workflow", "run", "t-again").code == 0
     assert seen(flow) == ["old", "new"]
 
 
+RESETS = {"if": '${{ .data.word == "human" }}', "next": "work", "resetIterations": True}
+
+
+# Этап check падает четыре раза, предел заходов - два.
+@pytest.mark.parametrize("word, ways, ended, rounds", [
+    ("human", [RESETS, {"next": "work"}], "engine/run.finished", 5),
+    ("kit", [RESETS, {"next": "work"}], "engine/run.blocked", 2),
+    ("other", [RESETS], "engine/run.failed", 1),
+])
+def test_failure_goes_the_first_way_whose_condition_holds(flow, word, ways, ended, rounds):
+    flow.config({"engine": {"limits": {"maxIterations": 2, "sameFinding": 10}}})
+    flow.workflow("t-ways", {"work": echo("work"), "check": {**GIVES, "steps": [
+        {"id": "count", "uses": "shell", "with": {"run": "test $(wc -l < seen.txt) -ge 5"}}]}},
+        [{"id": "work"}, {"id": "check", "with": {"word": word}, "onFailure": ways}], data=WORD)
+    flow.ah("workflow", "run", "t-ways")
+    assert flow.events(ended)
+    assert seen(flow) == ["work"] * rounds
+
+
 @pytest.mark.parametrize("condition, expected", [
-    ("${{ .stages.gives == null }}", ["b"]), ("${{ .stages.gives.output.count == null || .stages.gives.output.count < 3 }}", ["a", "b"]),
-    ("${{ .stages.gives.output.count != null }}", ["b"]), ("${{ .stages.gives.output.word == \"\" }}", ["b"]),
+    ("${{ .stages.gives.outcome == null }}", ["b"]), ("${{ .data.count == null || .data.count < 3 }}", ["a", "b"]),
+    ("${{ .data.count != null }}", ["b"]), ("${{ .data.word == \"\" }}", ["b"]),
 ])
 def test_null_equals_only_null_in_a_condition(flow, condition, expected):
-    gives = {"outputs": {"word": "${{ .steps.write.output.word }}", "count": "${{ .steps.write.output.count }}"}, "steps": echo("never")}
+    gives = {"writes": {"word": "${{ .steps.write.output.word }}", "count": "${{ .steps.write.output.count }}"}, "steps": echo("never")}
     flow.workflow("t-null", {"gives": gives, "a": echo("a"), "b": echo("b")}, [
-        {"id": "gives", "if": "${{ .run.id == \"\" }}"}, {"id": "a", "if": condition}, {"id": "b"}])
+        {"id": "gives", "if": "${{ .run.id == \"\" }}"}, {"id": "a", "if": condition}, {"id": "b"}],
+        data={**WORD, "count": {"type": "int"}})
     assert flow.ah("workflow", "run", "t-null").code == 0
     assert seen(flow) == expected
 
@@ -643,23 +777,57 @@ def test_unattended_run_skips_places_that_need_a_human(accepting, in_project):
     assert stage_events(accepting) == [("started", "draft"), ("finished", "draft"), ("skipped", "draft-ask")]
 
 
-NEEDS = {"inputs": {"word": {"type": "string"}, "tail": {"type": "string", "default": "end"}},
-         "outputs": {"word": "${{ .inputs.word }}"}, "steps": echo("${{ .inputs.word }} ${{ .inputs.tail }}")}
+NEEDS = {"inputs": {"tail": {"type": "string", "default": "end"}}, "reads": {"word": "required"}, "writes": {"told": "${{ .data.word }}"},
+         "steps": echo("${{ .data.word }}-${{ .inputs.tail }}")}
 
 
 def one_stage(flow):
-    """Workflow whose place needs takes a required input from another place."""
-    flow.workflow("t-one", {"gives": GIVES, "needs": NEEDS}, [
-        {"id": "gives"}, {"id": "needs", "with": {"word": "${{ .stages.gives.output.word }}"}}])
+    """Workflow whose place needs requires data of another place."""
+    flow.workflow("t-one", {"gives": GIVES, "needs": NEEDS}, data={**WORD, "told": {"type": "string"}}, outputs={"told": "${{ .data.told }}"})
 
 
-def test_run_of_one_stage_takes_its_inputs_and_ends_with_it(flow):
+def test_run_of_one_stage_takes_its_data_and_ends_with_it(flow):
     one_stage(flow)
     assert flow.ah("workflow", "run", "t-one", "--stage", "needs", "--word", "flag").code == 0
-    assert seen(flow) == ["flag", "end"]
+    assert seen(flow) == ["flag-end"]
     assert stage_events(flow) == [("started", "needs"), ("finished", "needs")]
-    assert flow.data("engine/run.started")[0]["stage"] == "needs"
-    assert flow.data("engine/run.finished") == [{"output": {"word": "flag"}}]
+    started = flow.data("engine/run.started")[0]
+    assert (started["stage"], started["data"]) == ("needs", {"word": "flag"})
+    assert flow.data("engine/run.finished") == [{}]
+
+
+def test_run_of_one_stage_sees_the_data_of_the_last_run_of_the_task(flow):
+    one_stage(flow)
+    assert flow.ah("workflow", "run", "t-one").code == 0
+    assert flow.ah("workflow", "run", "t-one", "--stage", "needs", "--tail", "again").code == 0
+    assert flow.ah("workflow", "run", "t-one", "--stage", "needs", "--word", "flag").code == 0
+    assert seen(flow) == ["given-end", "given-again", "flag-end"]
+
+
+def test_flag_of_one_stage_leaves_out_all_data_of_the_last_run(flow):
+    both = {"reads": {"word": "required", "note": "optional"}, "steps": echo(f"{said('word')}-{said('note')}")}
+    flow.workflow("t-mixed", {"gives": {**GIVES, "writes": {"word": "${{ .inputs.word }}", "note": "${{ .inputs.word }}"}}, "both": both},
+                  data={**WORD, "note": {"type": "string"}})
+    assert flow.ah("workflow", "run", "t-mixed").code == 0
+    assert flow.ah("workflow", "run", "t-mixed", "--stage", "both").code == 0
+    assert flow.ah("workflow", "run", "t-mixed", "--stage", "both", "--word", "flag").code == 0
+    assert seen(flow) == ["given-given", "given-given", "flag-none"]
+
+
+def test_run_of_one_stage_goes_without_optional_data(flow):
+    flow.workflow("t-empty", {"gives": GIVES, "reads": READS}, data=WORD)
+    assert flow.ah("workflow", "run", "t-empty", "--stage", "reads").code == 0
+    assert seen(flow) == ["none"]
+
+
+def test_stage_of_the_project_writes_the_data_instead_of_the_built_in_one(flow):
+    own = {**GIVES, "inputs": {"word": {"type": "string", "default": "own"}}}
+    flow.workflow("t-own", {"gives": GIVES, "own-gives": own, "needs": NEEDS},
+                  [{"id": "gives", "optional": True}, {"id": "needs"}], data={**WORD, "told": {"type": "string"}}, commit=False)
+    flow.config({"workflows": {"t-own": {"stages": {"gives": {"enabled": False}}, "before": {"needs": [{"id": "own-gives"}]}}}})
+    flow.commit("own")
+    assert flow.ah("workflow", "run", "t-own").code == 0
+    assert seen(flow) == ["own-end"]
 
 
 @pytest.mark.parametrize("args, named", [(("needs",), "--word"), (("no-such",), "no-such"), (("gives", "--tail", "x"), "--tail")])

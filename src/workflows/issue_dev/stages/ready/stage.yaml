@@ -1,11 +1,12 @@
 description: Runs all enabled gates on the full PR diff and marks the PR ready
 inputs:
-  change: {type: integer, description: PR number}
-  branch: {type: string, description: Task branch}
-  issue:  {type: string, default: "", description: Tracker issue key}
   checks: {type: string, default: local, enum: [local, ci, none], description: Where final gates run}
-  advice: {type: list, default: [], description: Findings the approved review round left as advice}
-outputs:
+reads:
+  change:   required
+  branch:   required
+  issue:    optional
+  findings: optional     # круг одобрил PR, поэтому это советы
+writes:
   head: ${{ .steps.push.output.head }}
 gates:
   findings-in-pr:  {run: gates/findings_in_pr.py, format: sarif, description: Off-task findings follow the findings setting and the PR text has no deferral phrases}
@@ -13,15 +14,15 @@ gates:
 steps:
   - id: ready            # итоговый шаг: checks - все включенные гейты
     uses: agent
-    with: {role: developer, prompt: issue-dev.ready/ready, checks: "${{ .inputs.checks }}", advice: "${{ .inputs.advice }}", diff: change}
+    with: {role: developer, prompt: issue-dev.ready/ready, checks: "${{ .inputs.checks }}", advice: "${{ .data.findings }}", diff: change}
     report: issue-dev.ready/ready
     acceptance: [checks, issue-dev.ready/findings-in-pr, issue-dev.ready/accepted-advice]
   - id: commit           # правки без нового круга ревью
     uses: git.commit
-    with: {branch: "${{ .inputs.branch }}", issue: "${{ .inputs.issue }}", message: "${{ .steps.ready.output.commit }}"}
+    with: {branch: "${{ .data.branch }}", issue: "${{ .data.issue }}", message: "${{ .steps.ready.output.commit }}"}
   - id: push
     uses: git.push
-    with: {branch: "${{ .inputs.branch }}"}
+    with: {branch: "${{ .data.branch }}"}
   - id: ci               # итог задания CI проекта на голове
     if: ${{ .settings.cicd != null }}
     uses: cicd.get-checks
@@ -29,5 +30,5 @@ steps:
     onFailure: ready
   - id: mark-ready
     uses: git.mark-ready
-    with: {number: "${{ .inputs.change }}"}
+    with: {number: "${{ .data.change }}"}
     onFailure: ready

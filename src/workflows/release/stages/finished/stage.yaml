@@ -1,10 +1,11 @@
 description: Reports a finished release or prerelease
 inputs:
-  version:    {type: string, description: Version}
-  tag:        {type: string, description: Tag}
   prerelease: {type: boolean, default: false, description: Prerelease}
-  change:     {type: integer, default: 0, description: "Release PR number, 0 for a prerelease"}
+reads:
+  version: required
+  tag:     required
+  change:  optional      # у предвыпуска PR нет, в событии 0
 steps:
   - id: emit
     uses: emit
-    with: {type: release/release.finished, data: {version: "${{ .inputs.version }}", tag: "${{ .inputs.tag }}", prerelease: "${{ .inputs.prerelease }}", change: "${{ .inputs.change }}"}}
+    with: {type: release/release.finished, data: {version: "${{ .data.version }}", tag: "${{ .data.tag }}", prerelease: "${{ .inputs.prerelease }}", change: "${{ .data.change != null ? .data.change : 0 }}"}}

@@ -1,5 +1,5 @@
 # Задача трекера или текст человека до PR, готового к мержу; с merge: agent - до мержа.
-# Файл знает этапы, их порядок и данные между ними. Что делает этап - в stages/<этап>/stage.yaml.
+# Файл знает этапы, их порядок и общие данные. Что делает этап - в stages/<этап>/stage.yaml.
 name: issue-dev
 version: 1
 description: Drives a tracker issue or a text task to a merge-ready PR
@@ -22,14 +22,29 @@ inputs:   # задает только человек сообщением или
   link:     {type: string, default: Closes, enum: [Closes, Refs], description: PR link to the issue}   # Refs - задача остается открытой
 
 outputs:
-  change: ${{ .stages.publish.output.change }}
+  change: ${{ .data.change }}
 
 settings:
   findings:    {type: "enum[same-pr, separate-pr, report, ignore]", default: same-pr, layer: project, description: Policy for findings outside the task}
   mergeMethod: {type: "enum[squash, merge]", default: squash, description: Task PR merge method}
   tests:       {type: map, default: {}, layer: project, description: "Test kinds by name; they run only with --tests"}
 
-task: ${{ .stages.start.output.task }}   # текст задачи для контекста шагов и гейтов требований
+data:     # общие данные этапов в базе задачи: кто их пишет и читает, говорят writes и reads этапов
+  task:          {type: string, kind: task, input: text, description: Task text}   # текст человека, при ключе - задача трекера
+  issue:         {type: string, input: issue, description: Tracker issue key}
+  branch:        {type: string, description: Task branch}
+  base:          {type: string, description: Base of the task branch and of the PR}
+  plan:          {type: string, description: Text of the plan or a path to it}
+  feedback:      {type: string, description: Findings of the human in the last acceptance}   # разобраны или человек согласен - значения нет
+  message:       {type: ChangeText, description: Title of the PR and slots of its body}
+  squash:        {type: map, description: Fields of the commit the accepted change folds into}
+  since:         {type: string, description: Head before the human findings were fixed}
+  change:        {type: int, description: PR number}
+  findings:      {type: "list[Finding]", description: "Findings of the last review round, advice when it approved"}
+  approved-head: {type: string, description: Head the last review round approved}
+  head:          {type: string, description: Head that is ready to merge}
+  link:          {type: string, input: link, description: PR link to the issue}   # Refs - задача остается открытой
+  task-edit:     {type: "enum[human, kit]", description: Who edited the issue during the run}
 
 gates:    # общие для нескольких этапов; гейт одного этапа лежит у этапа
   requirements-traced:   {run: gates/requirements_traced.py, format: sarif, description: "Every requirement the human has not dropped or deferred carries a verbatim quote from the task or from a human reply, and a repeated report keeps the numbers"}
@@ -44,38 +59,25 @@ hooks:
 
 stages:
   - id: start            # задача и ветка
-    with:
-      issue: "${{ .inputs.issue }}"
-      text: "${{ .inputs.text }}"
-      base: "${{ .inputs.base }}"
-      worktree: "${{ .inputs.worktree }}"
+    with: {base: "${{ .inputs.base }}", worktree: "${{ .inputs.worktree }}"}
 
   - id: plan             # требования и план; повторный заход - замечания человека к плану
     optional: true
     maxIterations: ${{ .inputs.replies }}
-    with:
-      task: "${{ .stages.start.output.task }}"
-      plan: "${{ .inputs.plan }}"
-      feedback: "${{ .stages.plan-accept.output.text }}"
+    with: {planner: "${{ .inputs.plan }}"}
 
   - id: plan-accept      # человек согласует план или возвращает его с замечаниями
     stage: accept
     optional: true
-    if: ${{ .run.attended && .stages.plan.outcome == "success" }}
+    if: ${{ .run.attended && .data.plan != null }}
     maxIterations: ${{ .inputs.replies }}
-    with: {subject: "${{ .stages.plan.output.plan }}"}
+    with: {subject: "${{ .data.plan }}"}
     onFailure: plan
 
   - id: implement        # код, упрощение и коммиты; повторный заход - замечания человека к изменению
     maxIterations: ${{ .inputs.replies }}
     with:
-      branch: "${{ .stages.start.output.branch }}"
-      base: "${{ .inputs.base }}"
-      issue: "${{ .inputs.issue }}"
-      task: "${{ .stages.start.output.task }}"
-      plan: "${{ .inputs.plan }}"
-      plan-text: "${{ .stages.plan.output.plan }}"
-      feedback: "${{ .stages.change-accept.output.text }}"
+      planner: "${{ .inputs.plan }}"
       parallel: "${{ .inputs.parallel }}"
       skill: "${{ .inputs.skill }}"
       push: "${{ .inputs.push }}"
@@ -85,67 +87,32 @@ stages:
     optional: true
     if: ${{ .run.attended }}
     maxIterations: ${{ .inputs.replies }}
-    with: {subject: "Change of the branch ${{ .stages.start.output.branch }}"}
+    with: {subject: "Change of the branch ${{ .data.branch }}"}
     onFailure: implement
 
   - id: publish          # один коммит разработки после приемки, черновой PR, связь с задачей
-    with:
-      branch: "${{ .stages.start.output.branch }}"
-      base: "${{ .inputs.base }}"
-      issue: "${{ .inputs.issue }}"
-      link: "${{ .inputs.link }}"
-      message: "${{ .stages.implement.output.message }}"
-      squash: "${{ .stages.implement.output.squash }}"
-      since: "${{ .stages.implement.output.since }}"
-      accepted: "${{ .stages.change-accept.outcome == \"success\" }}"
-      push: "${{ .inputs.push }}"
+    with: {accepted: "${{ .stages.change-accept.outcome == \"success\" }}", push: "${{ .inputs.push }}"}
 
   - id: review           # вердикт "изменить" - failure, срыв круга - blocked
     optional: true
     maxIterations: ${{ .inputs.rounds }}
-    with:
-      change: "${{ .stages.publish.output.change }}"
-      issue: "${{ .inputs.issue }}"
-      task: "${{ .stages.start.output.task }}"
-      review: "${{ .inputs.review }}"
+    with: {review: "${{ .inputs.review }}"}
     onFailure: fix
     next: verify
 
   - id: fix              # идет только по вердикту ревью
     maxIterations: ${{ .inputs.rounds }}
-    with:
-      change: "${{ .stages.publish.output.change }}"
-      branch: "${{ .stages.start.output.branch }}"
-      issue: "${{ .inputs.issue }}"
-      findings: "${{ .stages.review.output.findings }}"
-      parallel: "${{ .inputs.parallel }}"
+    with: {parallel: "${{ .inputs.parallel }}"}
     next: review
 
-  - id: verify           # итог требований и виды тестирования; задачу исправили во время запуска - снова с начала
-    with:
-      branch: "${{ .stages.start.output.branch }}"
-      base: "${{ .inputs.base }}"
-      issue: "${{ .inputs.issue }}"
-      link: "${{ .inputs.link }}"
-      task: "${{ .stages.start.output.task }}"
-      message: "${{ .stages.publish.output.message }}"
-      tests: "${{ .inputs.tests }}"
-    onFailure: start
+  - id: verify           # итог требований и виды тестирования
+    with: {tests: "${{ .inputs.tests }}"}
+    onFailure:           # задачу исправили во время запуска - снова с начала; другое падение кончает запуск
+      - {if: "${{ .data.task-edit == \"human\" }}", next: start, resetIterations: true}
+      - {if: "${{ .data.task-edit == \"kit\" }}", next: start}
 
   - id: ready            # все гейты checks по полному диффу, PR из черновика
-    with:
-      change: "${{ .stages.publish.output.change }}"
-      branch: "${{ .stages.start.output.branch }}"
-      issue: "${{ .inputs.issue }}"
-      checks: "${{ .inputs.checks }}"
-      advice: "${{ .stages.review.output.findings }}"
+    with: {checks: "${{ .inputs.checks }}"}
 
   - id: finish           # мерж, закрытие задачи, уборка
-    with:
-      change: "${{ .stages.publish.output.change }}"
-      branch: "${{ .stages.start.output.branch }}"
-      issue: "${{ .inputs.issue }}"
-      link: "${{ .stages.verify.output.link }}"
-      merge: "${{ .inputs.merge }}"
-      head: "${{ .stages.ready.output.head }}"
-      approved: "${{ .stages.review.outcome == \"success\" ? .stages.review.output.approvedHead : .stages.ready.output.head }}"
+    with: {merge: "${{ .inputs.merge }}"}

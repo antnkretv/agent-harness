@@ -6,6 +6,8 @@ import pytest
 def test_files_refer_to_what_exists(workflow):
     assert not workflow.findings
     assert not workflow.unread()
+    assert not workflow.unwritten()
+    assert not workflow.carried()
     assert not workflow.last()
 
 
@@ -34,9 +36,12 @@ def test_events_of_the_outcome(workflow):
 
 
 def test_failure_names_the_place_the_step_and_the_reason(workflow):
-    given = workflow.places["failed"]["with"]
-    for place in ("checks", "merge", "deploy", "back-merge"):
-        assert f".stages.{place}.step" in given["step"] and f".stages.{place}.reason" in given["reason"]
+    assert workflow.data["data"]["failure"]["kind"] == "failure"
+    assert workflow.stages["failed"]["reads"]["failure"] == "required"
+    [emit] = workflow.stages["failed"]["steps"]
+    given = emit["with"]["data"]
+    assert ".data.failure.place" in given["step"] and ".data.failure.step" in given["step"]
+    assert given["reason"] == "${{ .data.failure.reason }}"
 
 
 def test_command_of_the_deploy_gets_the_version_the_ref_and_the_mode(workflow):
@@ -61,6 +66,23 @@ def test_version_and_environment_are_checked_before_the_first_step(project, args
     assert named in result.err
 
 
+@pytest.mark.parametrize("args, code, named", [
+    (("--environment", "prod", "--mode", "rollback"), 2, "--version"),
+    (("--environment", "prod", "--mode", "rollback", "--version", ""), 2, "--version"),
+    (("--mode", "rollback", "--version", "1.2.3"), 2, "--environment"),
+    (("--environment", "prod", "--mode", "rollback", "--version", "1.2.3-rc.1"), 3, ""),
+    (("--environment", "prod", "--mode", "release", "--version", "1.2.3-rc.1"), 2, "--version"),
+    (("--environment", "prod", "--mode", "prerelease", "--version", "1.2.3"), 2, "--version"),
+    (("--environment", "prod", "--version", "1.2.3"), 3, ""),
+])
+def test_deploy_on_its_own_checks_the_version_before_the_first_step(project, args, code, named):
+    result = project.ah("workflow", "run", "release", "--stage", "deploy", *args)
+    assert result.refused(code), result.err
+    assert named in result.err
+
+
 def test_prerelease_reports_no_change_as_a_number(workflow):
-    assert workflow.stages["finished"]["inputs"]["change"] == {
-        "type": "integer", "default": 0, "description": "Release PR number, 0 for a prerelease"}
+    assert workflow.data["data"]["change"]["type"] == "int"
+    assert workflow.stages["finished"]["reads"]["change"] == "optional"
+    [emit] = workflow.stages["finished"]["steps"]
+    assert emit["with"]["data"]["change"] == "${{ .data.change != null ? .data.change : 0 }}"

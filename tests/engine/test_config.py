@@ -164,13 +164,146 @@ def test_default_outside_the_input_type_is_finding(project, spec):
 
 
 @pytest.mark.parametrize("fields, named", [
-    ({"task": "${{ .stages.main.output.text }}"}, ".stages.main.output.text"),
-    ({"task": "${{ .stages.no-such.output.text }}"}, ".stages.no-such.output.text"),
+    ({"outputs": {"text": "${{ .stages.main.output.text }}"}}, ".stages.main.output.text"),
+    ({"outputs": {"text": "${{ .stages.no-such.outcome }}"}}, ".stages.no-such.outcome"),
+    ({"outputs": {"text": "${{ .data.no-such }}"}}, ".data.no-such"),
     ({"inputs": {"kind": {"type": "string", "default": "a", "expects": {"b": {"no-such": ".+"}}}}}, "no-such"),
-], ids=["output", "stage", "expects"])
-def test_task_and_expected_inputs_refer_to_what_exists(project, fields, named):
+], ids=["output", "stage", "data", "expects"])
+def test_outputs_and_expected_inputs_refer_to_what_exists(project, fields, named):
     found = typed_flow(project, {}, **fields)
     assert found and named in found[0]
+
+
+def data_flow(project, stages, places=None, data=None, config=None, **fields):
+    """Doctor lines about t-data, whose data are a word and a number unless the test names others."""
+    project.workflow("t-data", stages, places, commit=False,
+                     data={"word": {"type": "string"}, "count": {"type": "int"}} if data is None else data, **fields)
+    project.config({"workflows": {"t-data": config or {}}})
+    project.commit("data")
+    return [line for line in project.ah("doctor").lines() if "t-data" in line]
+
+
+def gives(*names, **fields):
+    return {"writes": {name: "${{ .run.id }}" for name in names}, "steps": echo("gives"), **fields}
+
+
+def takes(need="required", *names):
+    names = names or ("word",)
+    return {"reads": dict.fromkeys(names, need), "steps": echo(" ".join(f"${{{{ .data.{name} }}}}" for name in names))}
+
+
+@pytest.mark.parametrize("stage, named", [
+    ({"reads": {"no-such": "optional"}, "steps": [EXTRA]}, "reads.no-such"),
+    ({"writes": {"no-such": None}, "steps": [EXTRA]}, "writes.no-such"),
+    ({"steps": echo("${{ .data.word }}")}, ".data.word"),
+    ({"writes": {"word": "${{ .data.count }}"}, "steps": [EXTRA]}, ".data.count"),
+    ({"reads": {"word": "optional"}, "steps": echo("${{ .data.word.length }}")}, ".data.word.length"),
+    ({"reads": {"word": "optional"}, "inputs": {"word": {"type": "string", "default": ""}}, "steps": [EXTRA]}, "inputs.word"),
+    ({"reads": {"word": "always"}, "steps": [EXTRA]}, "reads.word"),
+    ({"writes": {"word": "text"}, "steps": [EXTRA]}, "writes.word"),
+], ids=["read", "write", "undeclared", "undeclared-write", "field", "input", "need", "value"])
+def test_stage_uses_only_the_data_it_declares_and_the_workflow_has(project, stage, named):
+    found = data_flow(project, {"main": stage})
+    assert found and named in found[0]
+    assert project.ah("workflow", "run", "t-data").refused(2)
+
+
+@pytest.mark.parametrize("data, named", [
+    ({"word": {"type": "Text"}}, "Text"),
+    ({"word": {"type": "string", "input": "no-such"}}, "no-such"),
+    ({"word": {"type": "string", "input": "count"}}, "int"),
+    ({"word": {"type": "int", "kind": "task"}}, "string"),
+    ({"word": {"type": "string", "kind": "failure"}}, "StageFailure"),
+    ({"word": {"type": "string", "kind": "task"}, "text": {"type": "string", "kind": "task"}}, "task"),
+    ({"word": {}}, "type"),
+    ({"skip": {"type": "string"}}, "skip"),
+], ids=json.dumps)
+def test_data_with_a_wrong_declaration_are_finding(project, data, named):
+    found = data_flow(project, {"main": echo("a")}, data=data, inputs={"count": {"type": "integer", "default": 0}})
+    assert found and "data" in found[0] and named in found[0]
+
+
+def test_type_of_the_data_comes_from_the_code_of_the_workflow(project):
+    project.write(".ah/workflows/t-data/types.py", "from typing import TypedDict\n\n\nclass Text(TypedDict):\n    title: str\n")
+    stage = {"reads": {"text": "optional"}, "steps": echo("${{ .data.text.title }}")}
+    data = {"text": {"type": "Text"}, "failure": {"type": "StageFailure"}, "all": {"type": "list[Text]"}}
+    assert not data_flow(project, {"main": stage}, data=data)
+    stage["steps"] = echo("${{ .data.text.titel }}")
+    assert ".data.text.titel" in data_flow(project, {"main": stage}, data=data)[0]
+    project.write(".ah/workflows/t-data/types.py", "import no_such_module\n")
+    assert "no_such_module" in data_flow(project, {"main": stage}, data=data)[0]
+
+
+def test_project_adds_data_for_its_own_stages(project):
+    stages = {"work": gives("word"), "own": gives("link"), "show": takes("required", "link", "word")}
+    config = {"after": {"work": [{"id": "own"}, {"id": "show"}]}, "data": {"link": {"type": "string"}}}
+    assert not data_flow(project, stages, [{"id": "work"}], config=config)
+    config["data"]["word"] = {"type": "string"}
+    assert "workflows.t-data.data.word" in data_flow(project, stages, [{"id": "work"}], config=config)[0]
+
+
+NEVER = "${{ .run.id == \"\" }}"
+ALSO = "${{ .run.attended && .run.id == \"\" }}"
+
+
+# Источник обязательных данных: место, которое пишет их на каждом пути к читателю.
+@pytest.mark.parametrize("places, config, sound", [
+    ([{"id": "gives"}, {"id": "takes"}], {}, True),
+    ([{"id": "takes"}, {"id": "gives"}], {}, False),
+    ([{"id": "other"}, {"id": "takes"}], {}, False),
+    ([{"id": "gives", "if": NEVER}, {"id": "takes"}], {}, False),
+    ([{"id": "gives", "if": NEVER}, {"id": "takes", "if": NEVER}], {}, True),
+    ([{"id": "gives", "if": NEVER}, {"id": "takes", "if": ALSO}], {}, True),
+    ([{"id": "gives", "if": ALSO}, {"id": "takes", "if": NEVER}], {}, False),
+    ([{"id": "gives", "if": NEVER}, {"id": "takes", "if": "${{ .stages.gives.outcome == \"success\" }}"}], {}, True),
+    ([{"id": "gives", "if": NEVER}, {"id": "takes", "if": "${{ .data.word != null }}"}], {}, True),
+    ([{"id": "gives", "if": NEVER}, {"id": "takes", "if": "${{ .data.count != null }}"}], {}, True),
+    ([{"id": "gives", "if": NEVER}, {"id": "takes", "if": "${{ .data.word != null || .run.attended }}"}], {}, False),
+    ([{"id": "gives", "optional": True}, {"id": "takes"}], {}, True),
+    ([{"id": "gives", "optional": True}, {"id": "takes"}], {"stages": {"gives": {"enabled": False}}}, False),
+    ([{"id": "gives", "optional": True}, {"id": "takes"}],
+     {"stages": {"gives": {"enabled": False}}, "before": {"takes": [{"id": "own", "stage": "gives-too"}]}}, True),
+    ([{"id": "other", "next": "takes"}, {"id": "gives"}, {"id": "takes"}], {}, False),
+    ([{"id": "other", "onFailure": "takes"}, {"id": "gives"}, {"id": "takes"}], {}, False),
+    ([{"id": "other", "onFailure": [{"if": NEVER, "next": "takes"}]}, {"id": "gives"}, {"id": "takes"}], {}, False),
+    ([{"id": "gives"}, {"id": "takes"}, {"id": "other", "onFailure": "takes", "next": "end"}], {}, True),
+    ([{"id": "other", "onFailure": "takes"}, {"id": "takes"}], {"after": {"other": [{"id": "own", "stage": "gives"}]}}, False),
+    ([{"id": "other", "if": NEVER}, {"id": "takes"}], {"after": {"other": [{"id": "own", "stage": "gives"}]}}, False),
+    ([{"id": "other"}, {"id": "takes"}], {"after": {"other": [{"id": "own", "stage": "gives"}]}}, True),
+    ([{"id": "gives"}, {"id": "clears"}, {"id": "takes"}], {}, False),
+    ([{"id": "other", "next": "end"}, {"id": "takes"}], {}, True),
+], ids=str)
+def test_required_data_have_a_source_on_every_way_to_the_place(project, places, config, sound):
+    stages = {"gives": gives("word", "count"), "gives-too": gives("word"), "takes": takes(), "other": echo("other"),
+              "clears": {"writes": {"word": None}, "steps": echo("clears")}}
+    found = data_flow(project, stages, places, config=config)
+    assert not found if sound else found and "takes" in found[0] and "word" in found[0]
+    assert project.ah("workflow", "run", "t-data").refused(3 if sound else 2)
+    stages["takes"] = takes("optional")
+    assert not data_flow(project, stages, places, config=config)
+
+
+def test_flag_that_skips_the_only_source_is_refused(project):
+    places = [{"id": "gives", "optional": True}, {"id": "takes"}]
+    assert not data_flow(project, {"gives": gives("word"), "takes": takes()}, places)
+    result = project.ah("workflow", "run", "t-data", "--skip", "gives")
+    assert result.refused(2)
+    assert "takes" in result.err and "word" in result.err
+
+
+@pytest.mark.parametrize("spec, sound", [
+    ({"type": "string"}, True), ("string", True), ({"type": "string", "default": "a"}, True), ({"type": "string", "default": ""}, False)],
+    ids=json.dumps)
+def test_input_is_the_source_of_data_unless_it_may_be_empty(project, spec, sound):
+    found = data_flow(project, {"main": takes()}, data={"word": {"type": "string", "input": "word"}}, inputs={"word": spec})
+    assert bool(found) != sound
+
+
+def test_failure_is_written_for_the_place_that_handles_it(project):
+    data = {"cause": {"type": "StageFailure", "kind": "failure"}}
+    stages = {"work": echo("work"), "tells": {"reads": {"cause": "required"}, "steps": echo("${{ .data.cause.step }}")}}
+    assert not data_flow(project, stages, [{"id": "work", "onFailure": "tells", "next": "end"}, {"id": "tells"}], data=data)
+    assert data_flow(project, stages, [{"id": "work", "onFailure": "tells"}, {"id": "tells"}], data=data)
 
 
 def test_workflow_named_like_a_module_does_not_hide_its_gates(project):

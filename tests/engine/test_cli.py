@@ -38,11 +38,12 @@ def one_place(project):
     """Workflow whose place takes a number and words from another place, plain and inside a condition."""
     words = {"word": {"type": "string"}, "count": {"type": "integer"}, "tail": {"type": "string"}}
     project.workflow("t-one", {
-        "gives": {"outputs": {"word": "${{ .run.id }}"}, "steps": echo("gives")},
+        "gives": {"writes": {"given": "${{ .run.id }}"}, "steps": echo("gives")},
         "needs": {"inputs": words, "steps": echo("${{ .inputs.word }}")},
     }, [{"id": "gives", "optional": True}, {"id": "needs", "with": {
-        "word": "${{ .inputs.mode == \"fast\" ? .inputs.mode : .stages.gives.output.word }}", "count": 1, "tail": "${{ .inputs.mode }}"}}],
-        inputs={"mode": {"type": "string", "default": "fast", "enum": ["fast", "ci"], "needs": {"ci": "cicd"}}})
+        "word": "${{ .inputs.mode == \"fast\" ? .inputs.mode : .data.given }}", "count": 1, "tail": "${{ .inputs.mode }}"}}],
+        inputs={"mode": {"type": "string", "default": "fast", "enum": ["fast", "ci"], "needs": {"ci": "cicd"}}},
+        data={"given": {"type": "string"}})
 
 
 # Код 3 - проверки входов пройдены, отказывает уже исполнитель этапов.
@@ -64,6 +65,40 @@ def test_flag_of_one_place_counts_in_the_check_of_modules(project):
     result = project.ah("workflow", "run", "t-one", "--stage", "needs", "--word", "a", "--tail", "ci")
     assert result.refused(2)
     assert "cicd" in result.err
+
+
+TAKES = {"word": ("string", "required"), "count": ("int", "optional"), "items": ("list[string]", "optional"), "note": ("string", "optional")}
+
+
+@pytest.mark.parametrize("args, code, named", [
+    ((), 2, "--word"), (("--word", ""), 2, "--word"), (("--word", "a"), 3, ""), (("--word", "7", "--count", "7"), 3, ""),
+    (("--word", "a", "--count", "two"), 2, "--count"), (("--word", "a", "--items", '["b"]'), 3, ""),
+    (("--word", "a", "--items", "b"), 2, "--items"), (("--word", "a", "--items", "[1]"), 2, "--items"),
+    (("--word", "a", "--unread", "b"), 2, "--unread"), (("--word", "a", "--mode", "short"), 2, "--word"),
+    (("--word", "abcd", "--mode", "short"), 2, "--word"), (("--word", "ab", "--mode", "short"), 3, ""),
+])
+def test_run_of_one_place_takes_the_data_it_reads_as_flags(project, args, code, named):
+    project.workflow("t-reads", {
+        "gives": {"writes": {name: "${{ .run.id }}" for name in TAKES}, "steps": echo("gives")},
+        "needs": {"inputs": {"mode": {"type": "string", "default": "any", "expects": {"short": {"word": "^..$"}}}},
+                  "reads": {name: need for name, (_, need) in TAKES.items()}, "steps": echo("${{ .data.word }}")},
+    }, data={**{name: {"type": type_} for name, (type_, _) in TAKES.items()}, "unread": {"type": "string"}})
+    result = project.ah("workflow", "run", "t-reads", "--stage", "needs", *args)
+    assert result.refused(code)
+    assert named in result.err
+
+
+def test_run_of_one_place_starts_with_the_data_of_the_workflow_inputs(project):
+    project.workflow("t-seed", {"gives": {"writes": {"word": "${{ .run.id }}"}, "steps": echo("gives")},
+                                "needs": {"reads": {"word": "required"}, "steps": echo("${{ .data.word }}")}},
+                     inputs={"word": {"type": "string", "default": "", "needs": {"ci": "cicd"}}},
+                     data={"word": {"type": "string", "input": "word"}}, commit=False)
+    run = ("workflow", "run", "t-seed", "--stage", "needs")
+    assert "--word" in project.ah(*run).err
+    result = project.ah(*run, "--word", "ci")
+    assert result.refused(2) and "cicd" in result.err
+    project.config({"workflows": {"t-seed": {"inputs": {"word": "preset"}}}})
+    assert project.ah(*run).refused(3)
 
 
 @pytest.mark.parametrize("args, named", [

@@ -82,19 +82,20 @@ def _union_problem(value: Any, variants: tuple[Any, ...], path: str) -> str | No
     return _at(path, msg("no_form"))
 
 
-def named(name: str, module: str | None) -> Any:
-    """Returns a type by its name from the API of a part or from types.py of the module."""
+def named(name: str, module: str | types.ModuleType | None) -> Any:
+    """Returns a type by its name from the API of a part or from types.py of the module, given by its id or imported."""
     # Общие типы первыми: types.py модуля может импортировать часть, которой в выпуске нет.
-    places = [f"{part.id}.api.types" for part in running().parts.values() if (part.dir / "api" / "types.py").is_file()]
-    places += [f"modules.{module}.types"] if module is not None else []
+    places: list[str | types.ModuleType] = [
+        f"{part.id}.api.types" for part in running().parts.values() if (part.dir / "api" / "types.py").is_file()]
+    places += [f"modules.{module}.types" if isinstance(module, str) else module] if module is not None else []
     for place in places:
-        found = importlib.import_module(place)
+        found = importlib.import_module(place) if isinstance(place, str) else place
         if hasattr(found, name):
             return getattr(found, name)
     raise AttributeError(name)
 
 
-def short(spec: str, module: str | None = None) -> Any:
+def short(spec: str, module: str | types.ModuleType | None = None) -> Any:
     """Returns the type of a short notation such as list[string], enum[a, b] or a type name."""
     if spec in _NAMES:
         return _NAMES[spec]

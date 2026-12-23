@@ -1,9 +1,8 @@
 description: Reports a failed release
-inputs:
-  version: {type: string, default: "", description: Version}
-  step:    {type: string, default: "", description: Place and step that failed}
-  reason:  {type: string, default: "", description: Cause}
+reads:
+  version: required
+  failure: required
 steps:
   - id: emit
     uses: emit
-    with: {type: release/release.failed, data: {version: "${{ .inputs.version }}", step: "${{ .inputs.step }}", reason: "${{ .inputs.reason }}"}}
+    with: {type: release/release.failed, data: {version: "${{ .data.version }}", step: "${{ .data.failure.place + \".\" + .data.failure.step }}", reason: "${{ .data.failure.reason }}"}}

@@ -24,12 +24,13 @@ class StartIn(TypedDict):
     type: NotRequired[CommitType]     # тип работы, из него flow ветки по type-flows; сильнее issueType
     issueType: NotRequired[str]       # тип задачи трекера; тип коммита по настройке issueTypes, иначе chore  # вывод
     summary: str                      # заголовок задачи или текст задачи без трекера, из него slug
-    base: str                         # база ветки задачи
+    base: str                         # база ветки задачи; пусто - настройка base
     worktree: bool                    # отдельная рабочая копия tree/
 
 
 class StartOut(TypedDict):
     branch: str                       # имя ветки по шаблону branch-name
+    base: str                         # база ветки: вход base, без него настройка base
     taskDir: str                      # .ah/worktrees/<ветка>/
     tree: NotRequired[str]            # путь tree/ при worktree
 

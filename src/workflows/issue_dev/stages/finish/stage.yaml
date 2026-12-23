@@ -1,28 +1,29 @@
 description: Waits for the merge or merges, closes the issue and cleans up
 inputs:
-  change:   {type: integer, description: PR number}
-  branch:   {type: string, description: Task branch}
-  issue:    {type: string, default: "", description: Tracker issue key}
-  link:     {type: string, default: "", description: Effective PR link}
-  merge:    {type: string, default: human, enum: [human, agent], description: Who merges the PR}
-  head:     {type: string, description: Head of the PR}
-  approved: {type: string, default: "", description: Head the agent may merge}   # другая голова ждет человека
+  merge: {type: string, default: human, enum: [human, agent], description: Who merges the PR}
+reads:
+  change:        required
+  branch:        required
+  issue:         optional
+  link:          required
+  head:          required
+  approved-head: optional   # нет - ревью не было
 steps:
-  - id: merge
+  - id: merge            # голову, которую ревью не одобряло, мержит человек
     switch:
-      - {if: "${{ .inputs.merge == \"agent\" && .inputs.head == .inputs.approved }}", next: merge-agent}
+      - {if: "${{ .inputs.merge == \"agent\" && (.data.approved-head == null || .data.approved-head == .data.head) }}", next: merge-agent}
       - {next: merge-human}
   - id: merge-agent
     uses: git.merge
-    with: {number: "${{ .inputs.change }}", headSha: "${{ .inputs.head }}", method: "${{ .workflow.settings.mergeMethod }}"}
+    with: {number: "${{ .data.change }}", headSha: "${{ .data.head }}", method: "${{ .workflow.settings.mergeMethod }}"}
     next: after-merge
   - id: merge-human      # каждый ah workflow next спрашивает хостинг
     uses: wait
-    with: {action: git.get-change, input: {number: "${{ .inputs.change }}"}, if: "${{ .last.output.state == \"merged\" }}", deadline: 14d}
+    with: {action: git.get-change, input: {number: "${{ .data.change }}"}, if: "${{ .last.output.state == \"merged\" }}", deadline: 14d}
   - id: after-merge
-    if: ${{ .inputs.link == "Closes" }}
+    if: ${{ .data.link == "Closes" }}
     uses: tracker.set-status
-    with: {key: "${{ .inputs.issue }}", status: closed}
+    with: {key: "${{ .data.issue }}", status: closed}
   - id: cleanup
     uses: git.cleanup
-    with: {merged: ["${{ .inputs.branch }}"]}
+    with: {merged: ["${{ .data.branch }}"]}

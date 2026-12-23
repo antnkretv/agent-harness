@@ -10,18 +10,28 @@ from core.refusal import Refusal
 from core.registry.declarations import Owner
 from core.registry.typecheck import problem, short
 
-from .api.types import StageExprContext, WorkflowExprContext
+from . import data
+from .api.types import StageData, StageExprContext, StepData, WorkflowExprContext
 from .expressions import is_expression, paths
 from .inputs import default_problems, input_problem
 from .messages import msg
-from .places import section, stage_of, stages, steps
+from .places import failures, section, stage_of, stages, steps, targets
 
 _ENDS = {"end", "fail"}
+_Fields = Mapping[str, Collection[str] | None]
 
 
-def _roots(context: type, **known: Collection[str]) -> dict[str, Collection[str] | None]:
-    """Returns roots an expression may start with; None where the names under the root are not checked."""
-    return {**dict.fromkeys(typing.get_type_hints(context)), **known}
+def _unknown(values: Any, context: type, **known: _Fields) -> Iterator[str]:
+    """Names paths that start with no root of the context, or with a name or a field nothing gives.
+
+    known holds names under a root with the fields of each; None where the fields are not checked."""
+    roots = typing.get_type_hints(context)
+    for path in dict.fromkeys(paths(values)):
+        names = known.get(path.root)
+        found = path.root in roots and (names is None or path.name in names)
+        allowed = names.get(path.name) if names and found else None
+        if not found or allowed is not None and path.field and path.field not in allowed:
+            yield msg("path_unknown", path)
 
 
 def _repeated(items: Collection[Mapping[str, Any]], where: str) -> Iterator[str]:
@@ -30,8 +40,8 @@ def _repeated(items: Collection[Mapping[str, Any]], where: str) -> Iterator[str]
 
 
 def _targets(item: Mapping[str, Any], known: Collection[str], where: str) -> Iterator[str]:
-    found = [item.get("next"), item.get("onFailure"), *(way["next"] for way in item.get("switch", []))]
-    yield from (f"{where}: {msg('target_unknown', name)}" for name in found if name and name not in {*known, *_ENDS})
+    yield from (f"{where}: {msg('target_unknown', name)}" for name in (*targets(item), *failures(item))
+                if name not in {*known, *_ENDS})
 
 
 def _declared(config: Config, kind: str, name: str) -> bool:
@@ -75,24 +85,31 @@ def _step(config: Config, step: Mapping[str, Any], where: str) -> Iterator[str]:
             yield f"{where}: {msg('step_prompt_missing', name)}"
 
 
-def _stage(config: Config, workflow: Owner, stage: Owner, place: str) -> Iterator[str]:
+def _expects(inputs: Mapping[str, Any], known: Collection[str], where: str) -> Iterator[str]:
+    yield from (msg("input_unknown", f"{where}.{name}.expects.{value}.{other}") for name, spec in inputs.items()
+                if isinstance(spec, dict) for value, others in spec.get("expects", {}).items()
+                for other in others if other not in known)
+
+
+def _stage(config: Config, workflow: Owner, stage: Owner, place: str, shared: _Fields) -> Iterator[str]:
     """Checks steps of a stage in a place, the ones the config inserts included."""
     file = str(stage.dir / "stage.yaml")
     changes = section(config.values.tree, workflow.id)
     found = steps(stage.data, changes, place)
     given = [step.get("with", {}) for step in changes.get("stages", {}).get(place, {}).get("steps", {}).values()]
     names = {step["id"] for step in found}
-    known = _roots(StageExprContext, inputs=stage.data.get("inputs", {}), steps=names)
-    yield from default_problems(stage.data.get("inputs", {}), f"{file}: inputs")
+    inputs, reads = stage.data.get("inputs", {}), stage.data.get("reads", {})
+    yield from default_problems(inputs, f"{file}: inputs")
+    yield from _expects(inputs, {*inputs, *reads}, f"{file}: inputs")
+    yield from data.stage_problems(stage, shared)
     yield from _repeated(found, file)
     for step in found:
         where = f"{file}: {step['id']}"
         yield from _targets(step, names, where)
         yield from _step(config, step, where)
-    for path in dict.fromkeys(paths([found, given, stage.data.get("outputs", {})])):
-        allowed = known.get(path.root, ())
-        if allowed is not None and path.name not in allowed:
-            yield f"{file}: {msg('path_unknown', path._replace(field=''))}"
+    unknown = _unknown([found, given, stage.data.get("writes", {})], StageExprContext, inputs=dict.fromkeys(inputs),
+                       steps=dict.fromkeys(names, typing.get_type_hints(StepData)), data={name: shared.get(name) for name in reads})
+    yield from (f"{file}: {text}" for text in unknown)
 
 
 def _given(place: Mapping[str, Any], stage: Owner, changes: Mapping[str, Any], where: str) -> Iterator[str]:
@@ -110,47 +127,41 @@ def _given(place: Mapping[str, Any], stage: Owner, changes: Mapping[str, Any], w
             yield text
 
 
-def _places(config: Config, workflow: Owner) -> Iterator[str]:
+def _places(config: Config, workflow: Owner, skipped: Collection[str]) -> Iterator[str]:
     file = str(workflow.dir / "workflow.yaml")
     changes = section(config.values.tree, workflow.id).get("stages", {})
     found = list(stages(config, workflow))
-    outputs = {place["id"]: _outputs(stage) for place, stage in found}
+    names = {place["id"] for place, _ in found}
+    shared = data.known_fields(config, workflow)
+    sound = True
     standing = [stage_of(place) for place, _ in found]
     yield from _repeated([place for place, _ in found], file)
     for place, stage in found:
         where = f"{file}: {place['id']}"
-        yield from _targets(place, outputs, where)
+        yield from _targets(place, names, where)
         if stage is None:
             yield f"{where}: {msg('stage_unknown', stage_of(place))}"
+            sound = False
             continue
         if place["id"] in standing and standing.count(place["id"]) > 1:
             yield f"{where}: {msg('place_named_as_stage')}"
         try:
             yield from _given(place, stage, changes.get(place["id"], {}), where)
-            yield from _stage(config, workflow, stage, place["id"])
+            yield from _stage(config, workflow, stage, place["id"], shared)
         except Refusal:   # негодный stage.yaml называет сам этап
-            continue
+            sound = False
     inputs = workflow.data.get("inputs", {})
     yield from default_problems(inputs, f"{file}: inputs")
-    yield from (msg("input_unknown", f"{file}: inputs.{name}.expects.{value}.{other}") for name, spec in inputs.items()
-                if isinstance(spec, dict) for value, others in spec.get("expects", {}).items()
-                for other in others if other not in inputs)
+    yield from _expects(inputs, inputs, f"{file}: inputs")
+    yield from data.section_problems(config, workflow, file)
+    if sound:
+        off = {name for name, change in changes.items() if change.get("enabled") is False}
+        off = {place["id"] for place, _ in found if place.get("optional") and place["id"] in {*off, *skipped}}
+        yield from data.source_problems(config, workflow, found, off, file)
     given = [{key: change.get(key) for key in ("with", "maxIterations")} for change in changes.values()]
-    known = _roots(WorkflowExprContext, inputs=inputs, stages=outputs)
-    for path in dict.fromkeys(paths([*(place for place, _ in found), *given, workflow.data.get("outputs", {}),
-                                     workflow.data.get("task")])):
-        allowed = known.get(path.root, ())
-        fields = outputs.get(path.name) if path.root == "stages" and path.field else None
-        if allowed is not None and path.name not in allowed or fields is not None and path.field not in fields:
-            yield f"{file}: {msg('path_unknown', path)}"
-
-
-def _outputs(stage: Owner | None) -> Collection[str] | None:
-    """Returns outputs of a stage; None when its file cannot tell them."""
-    try:
-        return stage.data.get("outputs", {}) if stage else None
-    except Refusal:
-        return None
+    unknown = _unknown([[place for place, _ in found], given, workflow.data.get("outputs", {})], WorkflowExprContext,
+                       inputs=dict.fromkeys(inputs), stages=dict.fromkeys(names, typing.get_type_hints(StageData)), data=shared)
+    yield from (f"{file}: {text}" for text in unknown)
 
 
 def _place_section(config: Config, workflow: Owner, place: Mapping[str, Any], stage: Owner,
@@ -201,6 +212,6 @@ def _section(config: Config, workflow: Owner) -> Iterator[str]:
             yield text
 
 
-def problems(config: Config, workflow: Owner) -> list[str]:
-    """Returns what is wrong in the files of a workflow, its stages and its config section."""
-    return list(dict.fromkeys([*_places(config, workflow), *_section(config, workflow)]))
+def problems(config: Config, workflow: Owner, skipped: Collection[str] = ()) -> list[str]:
+    """Returns what is wrong in the files of a workflow, its stages and its config section; skipped are places a flag turns off."""
+    return list(dict.fromkeys([*_places(config, workflow, skipped), *_section(config, workflow)]))

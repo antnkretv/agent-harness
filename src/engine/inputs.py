@@ -1,5 +1,6 @@
 """Checks of the inputs of workflows and stages shared by doctor checks and commands."""
 
+import json
 import re
 from collections.abc import Iterator, Mapping
 from typing import Any, Literal
@@ -19,6 +20,17 @@ def _rule(spec: Any) -> Mapping[str, Any]:
     return spec if isinstance(spec, dict) else {"type": spec}
 
 
+def short_type(spec: Any) -> str:
+    """Returns the type of an input in the short notation."""
+    name: str = _rule(spec)["type"]
+    return _TYPES.get(name, name)
+
+
+def always(spec: Any) -> bool:
+    """Tells whether a workflow input has a value in every run: an empty string is none."""
+    return _rule(spec).get("default") != ""
+
+
 def input_problem(inputs: Mapping[str, Any], name: str, value: object, shown: str) -> str | None:
     """Checks a value of an input of a workflow or a stage; shown is what a person calls the input."""
     if name not in inputs:
@@ -26,7 +38,7 @@ def input_problem(inputs: Mapping[str, Any], name: str, value: object, shown: st
     rule = _rule(inputs[name])
     if "enum" in rule:
         return problem(value, Literal[tuple(rule["enum"])], shown)
-    text = problem(value, short(_TYPES.get(rule["type"], rule["type"])), shown)
+    text = problem(value, short(short_type(rule)), shown)
     if text is None and "pattern" in rule and not re.search(rule["pattern"], str(value)):
         text = msg("input_pattern", shown, rule["pattern"])
     return text
@@ -41,18 +53,26 @@ def default_problems(inputs: Mapping[str, Any], where: str) -> Iterator[str]:
             yield text
 
 
-def typed(inputs: Mapping[str, Any], given: Mapping[str, str]) -> dict[str, Any]:
-    """Turns texts of the command line into the types of the inputs; a text that does not fit stays for the check."""
-    def convert(name: str, text: str) -> Any:
-        type_ = _rule(inputs.get(name))["type"]
-        if type_ == "integer" and re.fullmatch(r"-?[0-9]+", text):
-            return int(text)
-        return {"true": True, "false": False}.get(text, text) if type_ == "boolean" else text
+def typed(types: Mapping[str, str], given: Mapping[str, str]) -> dict[str, Any]:
+    """Turns texts of the command line into values of the types in the short notation.
 
-    return {name: convert(name, text) for name, text in given.items()}
+    A value of a type with parts is JSON. A text that does not fit stays for the check."""
+    def convert(type_: str | None, text: str) -> Any:
+        if type_ is None or type_ == "string" or type_.startswith("enum["):
+            return text
+        if type_ == "int":
+            return int(text) if re.fullmatch(r"-?[0-9]+", text) else text
+        if type_ == "bool":
+            return {"true": True, "false": False}.get(text, text)
+        try:
+            return json.loads(text)
+        except ValueError:
+            return text
+
+    return {name: convert(types.get(name), text) for name, text in given.items()}
 
 
-def _values(config: Config, workflow: Owner, given: Mapping[str, Any]) -> dict[str, Any]:
+def input_values(config: Config, workflow: Owner, given: Mapping[str, Any]) -> dict[str, Any]:
     """Returns values of workflow inputs known before the run: given ones, then the config, then defaults."""
     configured = config.values.at(("workflows", workflow.id, "inputs")) or {}
     return {name: {**configured, **given}.get(name, _rule(spec).get("default"))
@@ -62,16 +82,16 @@ def _values(config: Config, workflow: Owner, given: Mapping[str, Any]) -> dict[s
 def input_needs(config: Config, workflow: Owner, given: Mapping[str, Any] | None = None) -> Iterator[str]:
     """Names workflow input values that need a module which is missing or off in the install mode."""
     inputs = workflow.data.get("inputs", {})
-    for name, value in _values(config, workflow, given or {}).items():
+    for name, value in input_values(config, workflow, given or {}).items():
         module = _rule(inputs[name]).get("needs", {}).get(value)
         if module and not config.active(module):
             yield msg("input_needs_module", name, value, workflow.id, module)
 
 
-def input_expects(config: Config, workflow: Owner, given: Mapping[str, Any]) -> Iterator[str]:
-    """Names inputs that do not fit the value of another input."""
-    inputs, values = workflow.data.get("inputs", {}), _values(config, workflow, given)
-    for name, value in values.items():
-        for other, pattern in _rule(inputs[name]).get("expects", {}).get(value, {}).items():
+def input_expects(inputs: Mapping[str, Any], values: Mapping[str, Any]) -> Iterator[str]:
+    """Names inputs and data that do not fit the value of an input."""
+    for name, spec in inputs.items():
+        expects = _rule(spec).get("expects")
+        for other, pattern in expects.get(values.get(name), {}).items() if expects else ():
             if not re.search(pattern, str(values.get(other) or "")):
-                yield msg("input_expected", f"--{other}", pattern, name, value)
+                yield msg("input_expected", f"--{other}", pattern, name, values[name])

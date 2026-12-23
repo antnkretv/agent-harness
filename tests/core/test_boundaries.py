@@ -54,14 +54,25 @@ STAGES = {f"{path.parents[2].name}.{path.parent.name}".replace("_", "-"): read(p
 
 def upper_names() -> set[str]:
     """Names of modules, extensions, workflows and <workflow>.<stage>, programs of agents, labels, names of gates,
-    places, stages and steps with a hyphen."""
+    places, stages, steps and data with a hyphen."""
     owners = [*MODULES.values(), *EXTENSIONS.values(), *WORKFLOWS.values(), *STAGES.values()]
     inner = {name for owner in owners for name in owner.get("gates", {})} | {name.partition(".")[2] for name in STAGES}
     inner |= {place["id"] for workflow in WORKFLOWS.values() for place in workflow["stages"]}
-    inner |= {step["id"] for stage in STAGES.values() for step in stage["steps"]}
+    inner |= {step["id"] for stage in STAGES.values() for step in stage["steps"]} | data_names()
     return {*MODULES, *EXTENSIONS, *WORKFLOWS, *STAGES, *(name for name in inner if "-" in name),
             *(label for owner in owners for label in owner.get("labels", [])),
             *filter(None, (owner.get("capabilities", {}).get("cli") for owner in EXTENSIONS.values()))}
+
+
+def data_names() -> set[str]:
+    """Names of the data the stages of the built-in workflows share."""
+    return {name for workflow in WORKFLOWS.values() for name in workflow.get("data", {})}
+
+
+def taken(text: str) -> set[str]:
+    """Finds data taken by name: many of the names are ordinary words, so a path or a call tells them."""
+    found = re.findall(r"""(?<![\w])\.data\.([a-z][a-z0-9-]*)|\bdata\.(?:read|write)\(["']([^"']+)""", text)
+    return {name for names in found for name in names if name in data_names()}
 
 
 def part_names() -> set[str]:
@@ -132,6 +143,20 @@ def test_core_names_no_part_module_extension_or_workflow():
 @pytest.mark.parametrize("part", PARTS)
 def test_part_names_no_module_extension_or_workflow(part):
     assert not leaks(part, upper_names(), ENGINE_WORDS, set())
+
+
+@pytest.mark.parametrize("directory", ["core", *PARTS])
+def test_lower_layers_take_no_data_of_a_workflow_by_name(directory):
+    found = {path.relative_to(SRC).as_posix(): names for path in files(directory) if (names := taken(path.read_text(encoding="utf-8")))}
+    assert not found
+
+
+@pytest.mark.parametrize("text, found", [
+    ("${{ .data.plan }}", {"plan"}), ('data.read("task-edit")', {"task-edit"}), ('data.write("feedback", None)', {"feedback"}),
+    ("${{ .data.<name> }} and .data.no-such", set()), ("the plan and the task of the run, section.data.get", set()),
+])
+def test_data_taken_by_name_are_told_from_words(text, found):
+    assert taken(text) == found
 
 
 def test_ordinary_words_are_still_used():
