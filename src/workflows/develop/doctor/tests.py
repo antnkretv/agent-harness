@@ -1,4 +1,4 @@
-"""Check of the tests setting: kinds, scenarios, names of environments and tools, programs."""
+"""Test kinds of the tests setting match their types and their scenarios and programs exist."""
 
 from collections.abc import Iterator
 from pathlib import PurePosixPath

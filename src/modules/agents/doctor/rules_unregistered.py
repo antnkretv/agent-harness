@@ -1,4 +1,4 @@
-"""Check that rules and skills the agents read are in the registry of the project."""
+"""Rules and skills in directories the selected agents read are in the registry."""
 
 from collections.abc import Iterator
 from pathlib import PurePosixPath

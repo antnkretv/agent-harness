@@ -11,8 +11,5 @@
   "actions": ["exec"],
   "capabilities": {
     "server": "ssh-${name}"
-  },
-  "doctor": {
-    "reachable": {"description": "Host answers over SSH with the forced command, sshd and sudo in place"}
   }
 }

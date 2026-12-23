@@ -50,9 +50,6 @@ gates:    # гейты приемки workflow: работают без запи
   scenarios-reported:    {run: gates/scenarios_reported.py, format: sarif, description: Every agent test scenario has a result and failed ones have evidence}   # вывод: id гейта агентного вида
   accepted-advice:       {run: gates/accepted_advice.py, format: sarif, description: Accepted review advice is resolved in the PR}   # вывод: id
 
-doctor:
-  tests: {description: Test kinds of the tests setting match their types and their scenarios and programs exist}
-
 hooks:    # внутри запуска develop; отказ только по структурным полям события - путь файла, субагент, текст команд не разбирают
   edit-outside-task: {event: tool.before, description: Deny edits outside the task worktree}
   edit-before-plan:  {event: tool.before, description: Deny edits before the plan report is accepted}   # кроме файлов процедуры методологии

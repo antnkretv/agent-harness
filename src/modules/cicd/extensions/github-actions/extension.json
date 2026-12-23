@@ -16,11 +16,5 @@
     "ci-shell": {"run": "cicd_github_actions/gates/ci_shell.py", "format": "sarif", "presets": ["recommended"], "description": "CI run blocks do not interpolate untrusted input"},
     "ci-names": {"run": "cicd_github_actions/gates/ci_names.py", "format": "sarif", "description": "CI job and step names"},
     "action-pins":    {"run": "cicd_github_actions/gates/action_pins.py", "format": "sarif", "presets": ["recommended"], "description": "Third-party actions are pinned by hash"}
-  },
-  "doctor": {
-    "ci-step":         {"description": "The ah cicd check step is in project CI or ah-check.yml exists"},
-    "run-drift":       {"description": "ah-run.yml matches triggers"},
-    "default-branch":  {"description": "Default branch is the base branch"},
-    "actions-workflows-token": {"description": "Write token has the Workflows permission when ah-run.yml is written via API"}
   }
 }

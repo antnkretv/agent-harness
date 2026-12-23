@@ -9,9 +9,5 @@
     "token":        {"type": "string", "secret": true, "env": "GITLAB_TOKEN", "description": "API token"},
     "commentToken": {"type": "string", "secret": true, "env": "AH_GIT_COMMENT_TOKEN", "description": "Token for reading MRs and posting reviews and comments without code write access"}
   },
-  "actions": ["get-change", "open-change", "mark-ready", "close-change", "merge", "set-base", "comment", "label", "submit-review", "get-review", "reply-thread", "resolve-thread", "create-branch", "create-tag", "write-file", "file-url", "init"],
-  "doctor": {
-    "token-role":        {"description": "Token source and Maintainer role"},
-    "branch-protection": {"description": "Reports whether base branch protection requires a project CI job and MR approval"}
-  }
+  "actions": ["get-change", "open-change", "mark-ready", "close-change", "merge", "set-base", "comment", "label", "submit-review", "get-review", "reply-thread", "resolve-thread", "create-branch", "create-tag", "write-file", "file-url", "init"]
 }

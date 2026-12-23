@@ -44,7 +44,6 @@ def probe(cached, parts, kit):
     write_files(cached, {
         "probe/commands.json": {"title": "Probe", "commands": {"probe hello": {
             "usage": "ah probe hello <name>", "description": "Say hello", "runner": "lock", "exit": [0]}}},
-        "probe/doctor.json": {"size": {"description": "Size"}},
         "probe/schemas/config.schema.json": {"properties": {"probe": {
             "type": "object", "x-layer": "any", "properties": {"size": {"type": "integer", "default": 3}}}}},
         "probe/cli.py": CLI, "probe/doctor/size.py": DOCTOR, "probe/owners.py": OWNERS,

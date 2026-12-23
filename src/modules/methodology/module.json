@@ -13,8 +13,5 @@
   },
   "gates": {
     "requirements-registry": {"run": "gates/requirements_registry.py", "format": "sarif", "description": "Requirements registry rows the step diff touches are named in the registry field of the step report"}
-  },
-  "doctor": {
-    "local-writes-git": {"description": "Methodology of a local-layer step does not write to git"}
   }
 }

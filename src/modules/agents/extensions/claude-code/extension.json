@@ -59,8 +59,5 @@
   ],
   "hooks": {
     "no-machine-file": {"event": "tool.before", "description": "Deny reading the machine file ~/.config/agent-harness/config.yaml"}
-  },
-  "doctor": {
-    "version": {"description": "Claude Code version is supported"}
   }
 }

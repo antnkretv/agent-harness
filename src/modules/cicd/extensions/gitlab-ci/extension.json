@@ -15,12 +15,5 @@
   "gates": {
     "ci-shell": {"run": "cicd_gitlab_ci/gates/ci_shell.py", "format": "sarif", "presets": ["recommended"], "description": "CI script blocks do not interpolate untrusted input"},
     "ci-names": {"run": "cicd_gitlab_ci/gates/ci_names.py", "format": "sarif", "description": "CI job names"}
-  },
-  "doctor": {
-    "ci-step":            {"description": "The ah cicd check job is in the project .gitlab-ci.yml"},
-    "include":            {"description": ".gitlab-ci.yml includes .gitlab/ci/ah-run.yml when triggers are set"},
-    "run-drift":          {"description": ".gitlab/ci/ah-run.yml matches triggers"},
-    "protected-branches": {"description": "Branches matching git release-branch and hotfix-branch are protected"},
-    "schedule":           {"description": "Schedule for schedule triggers exists"}
   }
 }

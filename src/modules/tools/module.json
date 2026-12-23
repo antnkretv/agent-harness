@@ -23,8 +23,5 @@
   },
   "events": {
     "mcp.called": {"version": 1, "data": "McpCalled"}
-  },
-  "doctor": {
-    "servers-registered": {"description": "MCP servers of ah tools are registered with the agent"}
   }
 }

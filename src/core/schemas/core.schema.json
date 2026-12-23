@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:agent-harness:schema:core",
   "title": "Declarations of a part",
-  "description": "Each $defs entry with a plural name is the schema of <part>/<name>.json, doctor of <part>/doctor.json.",
+  "description": "commands in $defs is the schema of <part>/commands.json.",
   "$defs": {
     "commands": {
       "type": "object",
@@ -63,7 +63,6 @@
         "repeat": {"type": "boolean", "default": false},
         "values": {"type": "array", "items": {"type": "string"}, "minItems": 1, "uniqueItems": true}
       }
-    },
-    "doctor": {"$ref": "urn:agent-harness:schema:module#/$defs/doctor"}
+    }
   }
 }

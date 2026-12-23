@@ -92,7 +92,6 @@ RELEASE: dict[str, Any] = {
     "unit/commands.json": {"title": "Unit", "commands": {"unit next": {
         "usage": "ah unit next", "description": "Print the limit", "runner": "lock", "exit": [0]}}},
     "unit/cli.py": UNIT_CLI,
-    "unit/doctor.json": {},
     "unit/schemas/config.schema.json": {"properties": {"unit": {
         "type": "object", "x-layer": "stricter", "additionalProperties": False, "properties": {"limits": {
             "type": "object", "additionalProperties": False, "properties": {

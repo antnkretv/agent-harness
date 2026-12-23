@@ -4,7 +4,7 @@ from core.cli.output import print_copied, print_parts
 from core.cli.usage import Invocation
 from core.config import current
 from core.context.texts import Part
-from core.install.checks import required_modules
+from core.doctor.required_modules import required_modules
 from core.install.eject import copy_of
 from core.refusal import INVALID, UNAVAILABLE, Refusal
 from core.registry.declarations import Owner, running

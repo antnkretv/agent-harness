@@ -136,9 +136,8 @@ class Release:
             raise damaged(self.dir, "kit.json", msg("file_missing", f"{name}/"))
 
         def read() -> Mapping[str, Any]:
-            found = {file: self.declaration(f"{name}/{file}.json", f"core#/$defs/{file}")
-                     for file in ("commands", "doctor") if (directory / f"{file}.json").exists()}
-            return {"commands": {}, **found.pop("commands", {}), **found}
+            declared = (directory / "commands.json").exists()
+            return self.declaration(f"{name}/commands.json", "core#/$defs/commands") if declared else {"commands": {}}
 
         return Owner(name, "part", directory, read)
 

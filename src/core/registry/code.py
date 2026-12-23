@@ -56,4 +56,4 @@ def function(owner: Owner, directory: str, name: str, attribute: str) -> Any:
 
 def failure(error: Exception) -> str:
     """Returns the cause of a failure in owner code, which may raise anything."""
-    return f"{type(error).__name__}: {error}"
+    return ": ".join(filter(None, (type(error).__name__, str(error))))

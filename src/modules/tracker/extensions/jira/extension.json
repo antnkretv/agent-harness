@@ -9,8 +9,5 @@
     "token":    {"type": "string", "secret": true, "env": "JIRA_TOKEN", "description": "Cloud API token or Data Center personal token"},
     "statuses": {"type": "map", "description": "Contract statuses to Jira project statuses"}
   },
-  "actions": ["get-issue", "find", "create", "update", "find-or-create", "comment", "set-status", "assign", "link-change", "get-data", "set-data", "init"],
-  "doctor": {
-    "token-scopes": {"description": "Token can read and write project issues"}
-  }
+  "actions": ["get-issue", "find", "create", "update", "find-or-create", "comment", "set-status", "assign", "link-change", "get-data", "set-data", "init"]
 }

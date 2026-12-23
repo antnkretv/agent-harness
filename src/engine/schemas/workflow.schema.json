@@ -58,10 +58,6 @@
       "$ref": "urn:agent-harness:schema:module#/$defs/gates",
       "description": "Workflow acceptance gates with id <workflow>/<name>; they work without a checks entry."
     },
-    "doctor": {
-      "$ref": "urn:agent-harness:schema:module#/$defs/doctor",
-      "description": "Checks of ah doctor, the files doctor/<name>.py of the workflow."
-    },
     "events": {
       "$ref": "urn:agent-harness:schema:module#/$defs/events"
     },

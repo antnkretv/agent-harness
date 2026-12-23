@@ -28,10 +28,5 @@
     "get-data":       {"in": "IssueRef", "out": "IssueData", "by": "extension", "description": "Read kit data stored in the issue"},
     "set-data":       {"in": "SetDataIn", "out": "Empty", "by": "extension", "description": "Write kit data to the issue"},
     "init":           {"in": "InitIn", "out": "InitOut", "by": "extension", "description": "Ask ah init questions for the tracker project and verify the token"}
-  },
-
-  "doctor": {
-    "title-vars": {"description": "The title template uses only Summary, Type, Priority and Area"},
-    "reachable":  {"description": "Tracker answers with the configured token"}
   }
 }

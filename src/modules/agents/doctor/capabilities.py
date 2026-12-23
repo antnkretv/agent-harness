@@ -1,4 +1,4 @@
-"""Check that the enabled agents send the hook events gates need."""
+"""Enabled agents send the hook events that gates need."""
 
 from collections.abc import Iterator
 

@@ -90,9 +90,5 @@
         "lines": {"type": "int", "default": 1500, "description": "Line limit"}
       }
     }
-  },
-
-  "doctor": {
-    "base-branch": {"description": "Base branch exists on the hosting"}
   }
 }

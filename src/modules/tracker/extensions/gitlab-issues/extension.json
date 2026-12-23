@@ -7,8 +7,5 @@
     "url":     {"type": "string", "default": "https://gitlab.com", "description": "GitLab URL"},
     "token":   {"type": "string", "secret": true, "env": "GITLAB_TOKEN", "description": "API token"}
   },
-  "actions": ["get-issue", "find", "create", "update", "find-or-create", "comment", "set-status", "assign", "link-change", "get-data", "set-data", "init"],
-  "doctor": {
-    "token-scopes": {"description": "Token can read and write issues and notes"}
-  }
+  "actions": ["get-issue", "find", "create", "update", "find-or-create", "comment", "set-status", "assign", "link-change", "get-data", "set-data", "init"]
 }

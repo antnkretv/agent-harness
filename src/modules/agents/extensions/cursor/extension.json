@@ -58,8 +58,5 @@
   ],
   "hooks": {
     "no-machine-file": {"event": "file.read", "description": "Deny reading the machine file ~/.config/agent-harness/config.yaml"}
-  },
-  "doctor": {
-    "version": {"description": "Cursor version is supported"}
   }
 }

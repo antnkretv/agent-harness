@@ -5,6 +5,7 @@ import json
 import pytest
 
 from core.lib import yaml
+from tests.core.conftest import write_files
 
 
 def test_init_without_terminal_and_answers_refuses(bare):
@@ -96,6 +97,14 @@ def test_doctor_prints_one_line_per_finding(project):
     assert result.code == 1
     assert {"core/gate-coverage", "core/gate-tools"} <= result.findings()
     assert all(sum(w.startswith("core/") for w in line.split()) <= 1 for line in result.lines())
+
+
+def test_file_in_the_doctor_directory_of_an_owner_is_its_check(project, cached):
+    directories = {"core": cached / "core", "hub": cached / "modules" / "hub", "hub.fake": project.fake("hub.fake")}
+    for directory in directories.values():
+        write_files(directory, {"doctor/new_check.py": "def check(*given):\n    raise ValueError('text')\n"})
+    lines = project.ah("doctor").lines()
+    assert {f"{owner}/new-check: the check cannot run: ValueError: text" for owner in directories} <= set(lines)
 
 
 def test_cached_release_sum_differing_from_lock_is_version_finding(project, kit):

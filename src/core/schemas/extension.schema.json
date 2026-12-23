@@ -53,9 +53,6 @@
     "gates": {
       "$ref": "urn:agent-harness:schema:module#/$defs/gates"
     },
-    "doctor": {
-      "$ref": "urn:agent-harness:schema:module#/$defs/doctor"
-    },
     "tools": {
       "type": "object",
       "description": "External programs with pinned versions, installed by ah install.",

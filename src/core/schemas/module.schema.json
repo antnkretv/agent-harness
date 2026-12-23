@@ -128,9 +128,6 @@
     },
     "gates": {
       "$ref": "#/$defs/gates"
-    },
-    "doctor": {
-      "$ref": "#/$defs/doctor"
     }
   },
   "$defs": {
@@ -348,25 +345,6 @@
       },
       "additionalProperties": {
         "$ref": "#/$defs/gate"
-      }
-    },
-    "doctor": {
-      "type": "object",
-      "description": "Owner doctor checks with id <owner>/<name>.",
-      "propertyNames": {
-        "$ref": "#/$defs/name"
-      },
-      "additionalProperties": {
-        "type": "object",
-        "required": [
-          "description"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "description": {
-            "type": "string"
-          }
-        }
       }
     },
     "requires": {

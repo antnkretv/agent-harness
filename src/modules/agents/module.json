@@ -74,12 +74,5 @@
   "commands": {
     "hook": {"usage": "hook <agent> <event>", "silent": true, "description": "Handle an agent hook; outside a run it prints nothing"},
     "add":  {"usage": "add <name>", "description": "Add an agent extension to the local config and lay out its files as ah sync does"}
-  },
-
-  "doctor": {
-    "capabilities":      {"description": "Enabled agents send the hook events that gates need"},
-    "machine":           {"description": "ah-* files and hook entries are installed and the agent version is supported"},
-    "rules-unregistered": {"description": "Rules and skills in directories the selected agents read are in the registry"},
-    "rules-unreachable": {"description": "Project rules and skills are in a directory the selected agents read"}
   }
 }

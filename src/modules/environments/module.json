@@ -20,9 +20,5 @@
     "exec":     {"in": "ExecIn", "out": "ExecOut", "by": "extension", "description": "Run an allowed read command on the host"},
     "serve":    {"in": "EnvRef", "out": "Empty", "by": "module", "description": "Serve the read-only environment MCP server"},
     "servers":  {"in": "Empty", "out": "map", "by": "module", "description": "Return the read-only MCP server of every environment under the name from capabilities.server"}
-  },
-
-  "doctor": {
-    "deploy-set": {"description": "Environments of deploy triggers set the deploy field"}
   }
 }
