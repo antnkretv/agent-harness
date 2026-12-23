@@ -59,7 +59,7 @@ def test_round_limit_covers_both_places_of_the_loop(workflow):
 
 # Мерж, который сорвали соседние PR, проводит новую голову через все три.
 def test_places_a_new_head_goes_through_have_one_limit(workflow):
-    assert [workflow.places[name]["maxIterations"] for name in ("verify", "ready", "finish")] == [10, 10, 10]
+    assert len({workflow.places[name]["maxIterations"] for name in ("verify", "ready", "finish")}) == 1
 
 
 @pytest.mark.parametrize("work, acceptance", [("plan", "plan-accept"), ("implement", "change-accept")])
@@ -142,6 +142,15 @@ def test_review_on_its_own_finds_the_issue_and_reads_it(workflow):
     assert ".data.task == null" in review["issue"]["if"] and ".steps.prepare.output.issue" in review["issue"]["with"]["key"]
     assert not [name for name, spec in workflow.stages["review"]["inputs"].items() if "default" not in spec]
     assert set(workflow.stages["review"]["reads"].values()) == {"optional"}
+
+
+# Срок CI вышел - переход назад: с --review local выбор тот же, и начатый круг не повторяется.
+def test_place_of_the_round_is_chosen_by_one_step(workflow):
+    review = steps(workflow, "review")
+    assert [name for name, step in review.items() if ".inputs.review" in json.dumps(step)] == ["where"]
+    assert [way["next"] for way in review["where"]["switch"]] == ["last-review", "clear-request", "round"]
+    assert ".steps.wait-ci == null" in review["where"]["switch"][1]["if"]
+    assert review["wait-ci"]["onFailure"] == "where"
 
 
 def test_review_looks_at_the_change_from_the_base_of_its_own(workflow):

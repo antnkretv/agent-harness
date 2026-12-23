@@ -21,23 +21,25 @@ steps:
     if: ${{ .data.task == null && .settings.tracker != null && (.data.issue != null || .steps.prepare.output.issue != null) }}
     uses: tracker.get-issue
     with: {key: "${{ .data.issue != null ? .data.issue : .steps.prepare.output.issue }}"}
+  - id: where            # срок CI вышел - круг в сессии, как и при local: новое значение его не прерывает
+    switch:
+      - {if: "${{ !.run.attended }}", next: last-review}
+      - {if: "${{ .inputs.review == \"ci\" && .steps.wait-ci == null }}", next: clear-request}
+      - {next: round}
   - id: clear-request    # повторная установка метки события не дает
-    if: ${{ .inputs.review == "ci" && .run.attended }}
     uses: git.label
     with: {number: "${{ .steps.prepare.output.number }}", add: [], remove: [run-review]}
   - id: request
-    if: ${{ .inputs.review == "ci" && .run.attended }}
     uses: git.label
     with: {number: "${{ .steps.prepare.output.number }}", add: [run-review], remove: []}
   - id: last-review      # граница круга - установка метки
-    if: ${{ .inputs.review == "ci" || !.run.attended }}
     uses: git.get-review
     with: {number: "${{ .steps.prepare.output.number }}", headSha: "${{ .steps.prepare.output.headSha }}", beforeLabel: run-review}
   - id: wait-ci          # вердикта нет к сроку - локальный круг
-    if: ${{ .inputs.review == "ci" && .run.attended }}
+    if: ${{ .run.attended }}
     uses: wait
     with: {action: git.get-review, input: {number: "${{ .steps.prepare.output.number }}", headSha: "${{ .steps.prepare.output.headSha }}", after: "${{ .steps.last-review.output.id }}"}, if: "${{ .last.output.verdict != \"\" }}", deadline: 45m}
-    onFailure: round
+    onFailure: where
     next: verdict
   - id: round            # каждого проверяющего ведет отдельный субагент
     uses: agent

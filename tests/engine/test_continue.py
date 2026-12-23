@@ -243,6 +243,32 @@ def test_step_before_the_changed_one_keeps_its_last_result(flow, mode):
     assert flow.events("engine/run.finished")
 
 
+# Проверка упала и вернула запуск к агенту: ее прошлый результат с новым значением не сравнивают.
+def test_second_try_of_a_step_goes_on_when_the_failed_check_is_switched_off(flow):
+    checked(flow)
+    assert flow.report(flow.start("t-check", "--mode", "ci")).code == 0
+    attempt = flow.attempt()
+    before = begun_steps(flow)
+    assert before == ["work", "check", "work"]
+    assert flow.start("t-check", "--mode", "none") == attempt
+    assert flow.report(attempt).code == 0
+    assert not flow.events("engine/stage.restarted")
+    assert begun_steps(flow) == [*before, "write"]
+    assert flow.events("engine/run.finished")
+
+
+# Выбор после неудачи тот же, что с новым значением. Прошлая неудача видна в .steps и после перехода назад.
+def test_step_that_has_taken_over_from_a_failed_one_goes_on(flow):
+    place = {"type": "string", "default": "ci"}
+    flow.workflow("t-where", {"main": {"inputs": {"place": place}, "steps": [
+        {"id": "where", "switch": [{"if": '${{ .inputs.place == "ci" && .steps.remote == null }}', "next": "remote"}, {"next": "work"}]},
+        {"id": "remote", "uses": "shell", "with": {"run": "false"}, "onFailure": "where", "next": "end"},
+        agent("t-where.main/work")]}}, [{"id": "main", "with": {"place": "${{ .inputs.place }}"}}], inputs={"place": place})
+    attempt = flow.start("t-where")
+    assert flow.start("t-where", "--place", "local") == attempt
+    assert not flow.events("engine/stage.restarted")
+
+
 def test_gate_the_report_has_not_passed_returns_the_run_to_its_step(flow):
     checked(flow)
     flow.done()
