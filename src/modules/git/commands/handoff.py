@@ -8,5 +8,5 @@ def run(command: cli.Command) -> int:
     if "branch" not in given:
         current = process.run(["git", "symbolic-ref", "--short", "HEAD"])
         if current["exitCode"] == 0:
-            given["branch"] = current["output"]["tail"].strip()
+            given["branch"] = current["output"].strip()
     return cli.finish(cli.invoke("handoff", given))

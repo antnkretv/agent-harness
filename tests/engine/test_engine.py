@@ -104,6 +104,7 @@ def test_agent_step_assigns_task_and_waits(flow):
     attempt = flow.start()
     assigned = flow.data("engine/agent.task.assigned")[-1]
     assert "Do the work." in assigned.pop("text")["tail"]
+    assert assigned.pop("head") == flow.git("rev-parse", "HEAD").strip()
     assert assigned == {"attempt": attempt, "role": "developer", "mode": "session", "prompt": "t-flow.make/work"}
     assert flow.data("engine/step.waiting")[-1]["attempt"] == attempt
 
