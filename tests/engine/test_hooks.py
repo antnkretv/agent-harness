@@ -4,6 +4,8 @@ import json
 
 import pytest
 
+from tests.engine.conftest import begun
+
 
 def hook(project, event, session="s1"):
     """Sends a common hook event through ah agents hook fake <event>; agents.fake passes the common form through."""
@@ -126,6 +128,25 @@ def test_human_command_message_is_executed(flow):
     bound(flow)
     hook(flow, {"event": "prompt.submit", "prompt": "ah workflow cancel --reason stop", "human": True})
     assert flow.data("engine/run.cancelled")[-1] == {"reason": "stop"}
+
+
+def test_accepting_message_names_its_source(accepting):
+    bound(accepting, "t-accept")
+    hook(accepting, {"event": "prompt.submit", "prompt": "ah workflow accept", "human": True})
+    assert accepting.data("engine/human.reply")[-1] == {"accepted": True, "source": "message"}
+    assert accepting.events("engine/run.finished")
+
+
+def test_command_of_a_session_goes_to_its_run(flow):
+    first = begun(flow.ah("workflow", "run", "t-flow"))
+    hook(flow, LS, "s1")
+    flow.workflow("t-hold", {"main": [{"id": "hold", "uses": "wait", "with": {"event": "engine/human.reply"}}]})
+    second = begun(flow.ah("workflow", "run", "t-hold"))
+    hook(flow, LS, "s2")
+    hook(flow, {"event": "prompt.submit", "prompt": "ah workflow cancel", "human": True}, "s1")
+    assert [event["run"] for event in flow.events("engine/run.cancelled")] == [first]
+    hook(flow, {"event": "prompt.submit", "prompt": "ah workflow cancel", "human": True}, "s2")
+    assert [event["run"] for event in flow.events("engine/run.cancelled")] == [first, second]
 
 
 def test_agent_command_message_is_not_executed_as_human(flow):

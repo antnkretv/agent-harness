@@ -85,7 +85,7 @@
     },
     "duration": {
       "type": "string",
-      "pattern": "^\\d+(s|m|h|d)$"
+      "pattern": "^[0-9]+(s|m|h|d)$"
     },
     "input": {
       "type": "object",
@@ -172,6 +172,23 @@
               {
                 "type": "string",
                 "pattern": "^(checks|[a-z][a-z0-9.-]*/[a-z][a-z0-9-]*)$"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "gate",
+                  "if"
+                ],
+                "additionalProperties": false,
+                "description": "Gates of checks with a condition.",
+                "properties": {
+                  "gate": {
+                    "const": "checks"
+                  },
+                  "if": {
+                    "$ref": "#/$defs/expr"
+                  }
+                }
               },
               {
                 "type": "object",

@@ -194,8 +194,7 @@
           ]
         },
         "timeout": {
-          "type": "string",
-          "pattern": "^\\d+(s|m|h|d)$"
+          "$ref": "urn:agent-harness:schema:stage#/$defs/duration"
         },
         "retry": {
           "type": "integer",

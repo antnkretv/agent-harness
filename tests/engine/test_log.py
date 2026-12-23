@@ -10,20 +10,15 @@ import pytest
 
 from core.storage import open_storage
 from tests.conftest import VERSION, write_extension
-from tests.engine.conftest import agent, echo, said
+from tests.engine.conftest import agent, begun, echo, said
 
-GUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 UNKNOWN = "3f2b8c1e-9d47-4a6b-8e21-5c7f0a9d1b34"
 LONG = "x" * 200_000
 
 
 def run(project, workflow: str, *args: str) -> str:
-    """Starts or continues a run; returns the id the answer starts with."""
-    result = project.ah("workflow", "run", workflow, *args)
-    assert result.code == 0, result.err
-    found = re.fullmatch(f"Correlation ID: ({GUID})", result.out.splitlines()[0])
-    assert found
-    return found[1]
+    """Starts or continues a run; returns its id."""
+    return begun(project.ah("workflow", "run", workflow, *args))
 
 
 def finished(project, count: int) -> list[str]:
@@ -134,8 +129,8 @@ def test_run_json_tells_what_ran_where_and_with_what(flow):
     assert (about["state"], about["started"] < about["finished"]) == ("succeeded", True)
 
 
-def test_secret_is_in_no_file_of_the_archive(flow, monkeypatch):
-    monkeypatch.setenv("AH_FAKE_TOKEN", "s3cret-value")
+def test_secret_is_in_no_file_of_the_archive(flow):
+    flow.machine.write_config({"secrets": {"AH_FAKE_TOKEN": "s3cret-value"}})
     flow.workflow("t-secret", {"main": echo("s3cret-value")})
     run(flow, "t-secret")
     assert not any("s3cret-value" in text for text in files(exported(flow)).values())
@@ -144,10 +139,11 @@ def test_secret_is_in_no_file_of_the_archive(flow, monkeypatch):
 def test_archive_has_the_task_the_rejected_report_and_every_version_of_the_data(flow):
     flow.workflow("t-plan", {
         "plan": {"writes": {"plan": "${{ .run.id }}"}, "steps": echo("plan")},
-        "again": {"writes": {"plan": "plan.md"}, "steps": echo("again")},
+        "again": {"writes": {"plan": '${{ "plan.md" }}'}, "steps": echo("again")},
         "work": {"reads": {"plan": "optional"}, "gates": {"done-file": {"run": "test -f done.txt", "format": "exit-code"}},
                  "steps": [agent("t-plan.work/work", "t-plan.work/done-file")]},
     }, data={"plan": {"type": "string", "file": True}}, commit=False)
+    flow.contract("t-plan.work/work", "  note: {type: string, description: Note}")
     flow.write("plan.md", "# The plan\n")
     flow.commit("plan")
     name = run(flow, "t-plan")
@@ -198,6 +194,21 @@ def test_runs_of_the_task_in_ci_are_shown_and_exported(flow, tmp_path):
     archive = exported(flow)
     assert archive.name == f"{own}.zip"
     assert {path.partition("/")[0] for path in files(archive)} == {own, remote}
+
+
+def test_runs_of_this_machine_are_shown_when_the_others_are_out_of_reach(flow):
+    write_extension(flow.fake("cicd.fake"), {
+        "id": "cicd.fake", "implements": "cicd", "description": "Fake CI", "run": "ext.py", "actions": ["logs"]})
+    flow.reply("cicd.fake", "logs", {"status": "error", "cause": "no token"})
+    flow.config({"cicd": {"path": str(flow.fake("cicd.fake"))}})
+    flow.commit("ci")
+    [own] = finished(flow, 1)
+    result = flow.ah("workflow", "log", "show")
+    assert (result.code, {json.loads(line)["run"] for line in result.lines()}) == (0, {own})
+    assert len(result.err.splitlines()) == 1 and "no token" in result.err
+    result = flow.ah("workflow", "log", "export")
+    assert (result.code, result.lines()) == (0, [f".ah/export/{own}.zip"])
+    assert len(result.err.splitlines()) == 1 and "no token" in result.err
 
 
 def test_prune_deletes_finished_runs_and_names_the_unfinished_one(flow):

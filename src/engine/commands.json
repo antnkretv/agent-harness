@@ -9,7 +9,7 @@
     "busy": "One stderr line: the task is busy, retry later",
     "log show": "Lines of events.jsonl of the archive byte for byte, runs one after another, nothing else",
     "log export": "One line with the path of the archive",
-    "log prune": "One line with the number of deleted and kept runs and the freed space, then unfinished runs, each with ah workflow cancel"
+    "log prune": "One line with the number of deleted and kept runs and the freed space, then unfinished runs, each with ah workflow cancel --id"
   },
 
   "commands": {
@@ -29,10 +29,13 @@
     },
 
     "workflow next": {
-      "usage": "ah workflow next",
+      "usage": "ah workflow next [--id <id>]",
       "description": "Execute steps up to pending and print the current agent task",
       "runner": "lock",
       "taskLock": true,
+      "args": {
+        "--id": {"description": "Run id"}
+      },
       "exit": [0, 1, 2, 3]
     },
 
@@ -49,65 +52,79 @@
     },
 
     "workflow resume": {
-      "usage": "ah workflow resume",
+      "usage": "ah workflow resume [--id <id>]",
       "description": "Resume a blocked run after its cause is fixed",
       "runner": "lock",
       "taskLock": true,
       "human": true,
+      "args": {
+        "--id": {"description": "Run id"}
+      },
       "exit": [0, 1, 2, 3]
     },
 
     "workflow skip": {
-      "usage": "ah workflow skip <step> --reason <text>",
-      "description": "Skip a step or a whole stage of a blocked run",
+      "usage": "ah workflow skip <stage>[.<step>] --reason <text> [--id <id>]",
+      "description": "Skip a stage or a step of a blocked run",
       "runner": "lock",
       "taskLock": true,
       "human": true,
       "args": {
-        "step":     {"positional": true, "description": "Step"},
-        "--reason": {"required": true, "description": "Reason"}
+        "stage":    {"positional": true, "description": "Stage, or its step after a dot"},
+        "--reason": {"required": true, "description": "Reason"},
+        "--id":     {"description": "Run id"}
       },
       "exit": [0, 1, 2, 3]
     },
 
     "workflow cancel": {
-      "usage": "ah workflow cancel [--reason <text>]",
+      "usage": "ah workflow cancel [--reason <text>] [--id <id>]",
       "description": "Cancel the run",
       "runner": "lock",
       "taskLock": true,
       "human": true,
+      "args": {
+        "--reason": {"description": "Reason"},
+        "--id":     {"description": "Run id"}
+      },
       "exit": [0, 2, 3]
     },
 
     "workflow accept": {
-      "usage": "ah workflow accept [--changes <text>]",
+      "usage": "ah workflow accept [--changes <text>] [--id <id>]",
       "description": "Answer a step waiting for a human: accept its subject or send findings",
       "runner": "lock",
       "taskLock": true,
       "human": true,
       "args": {
-        "--changes": {"description": "Findings instead of acceptance"}
+        "--changes": {"description": "Findings instead of acceptance"},
+        "--id":      {"description": "Run id"}
       },
       "exit": [0, 1, 2, 3]
     },
 
     "workflow requirement defer": {
-      "usage": "ah workflow requirement defer <number> [--reason <text>]",
+      "usage": "ah workflow requirement defer <number> [--reason <text>] [--id <id>]",
       "description": "Defer a requirement to the next PR",
       "runner": "lock",
       "taskLock": true,
       "human": true,
+      "args": {
+        "--reason": {"description": "Reason"},
+        "--id":     {"description": "Run id"}
+      },
       "exit": [0, 1, 2, 3]
     },
 
     "workflow requirement drop": {
-      "usage": "ah workflow requirement drop <number> --reason <text>",
+      "usage": "ah workflow requirement drop <number> --reason <text> [--id <id>]",
       "description": "Drop a requirement with a reason",
       "runner": "lock",
       "taskLock": true,
       "human": true,
       "args": {
-        "--reason": {"required": true, "description": "Reason"}
+        "--reason": {"required": true, "description": "Reason"},
+        "--id":     {"description": "Run id"}
       },
       "exit": [0, 1, 2, 3]
     },

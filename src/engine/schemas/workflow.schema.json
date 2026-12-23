@@ -113,9 +113,10 @@
           "kind": {
             "enum": [
               "task",
+              "branch",
               "failure"
             ],
-            "description": "What the engine itself does with the value. task: the text of the task, given to the step context and to gates. failure: the last failed place with its step and reason, written by the engine as StageFailure. One name per kind."
+            "description": "Meaning of the value for the engine; one name per kind."
           },
           "file": {
             "const": true,

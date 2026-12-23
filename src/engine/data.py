@@ -15,7 +15,7 @@ from .messages import msg
 from .places import section, ways
 
 # Что движок делает со значением сам и какой тип для этого нужен.
-_KINDS = {"task": "string", "failure": "StageFailure"}
+_KINDS = {"task": "string", "branch": "string", "failure": "StageFailure"}
 _Places = Sequence[tuple[Mapping[str, Any], Owner | None]]
 
 

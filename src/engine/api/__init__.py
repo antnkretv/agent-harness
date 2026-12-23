@@ -1,13 +1,13 @@
 """Public engine API for modules, extensions and workflows."""
 
-from . import context, journal, types, workflows
+from . import context, data, journal, types, workflows
 from .types import (
     Conflict, DetectIn, DetectOut, Event, EventIn, Evidence, LogsIn, LogsOut, Requirement, RequirementReport, RoleMode, RunState,
     StepReport, StepStatus,
 )
 
 __all__ = [
-    "context", "journal", "types", "workflows",
+    "context", "data", "journal", "types", "workflows",
     "Conflict", "DetectIn", "DetectOut", "Event", "EventIn", "Evidence", "LogsIn", "LogsOut", "Requirement", "RequirementReport",
     "RoleMode", "RunState", "StepReport", "StepStatus",
 ]

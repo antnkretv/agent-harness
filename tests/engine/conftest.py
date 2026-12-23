@@ -2,6 +2,7 @@
 
 import itertools
 import json
+import re
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -77,6 +78,17 @@ class EngineProject(Project):
     def done(self) -> None:
         """Makes the t-flow acceptance gate pass."""
         self.write("done.txt", "ok")
+
+
+GUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+
+
+def begun(result: Result) -> str:
+    """Id of the run ah workflow run starts or continues: its answer starts with it."""
+    assert result.code == 0, result.err
+    found = re.fullmatch(f"Correlation ID: ({GUID})", result.out.splitlines()[0])
+    assert found
+    return found[1]
 
 
 @pytest.fixture

@@ -117,7 +117,7 @@ class EventError(ApiError):
     """Event outside its declaration."""
 
 
-# текущий запуск - незаконченный запуск задачи рабочей копии процесса; его нет
+# текущий запуск - тот, чей шаг исполняется, вне шага - единственный незаконченный запуск ветки рабочей копии процесса; его нет
 class NoRun(ApiError):
     """No current run."""
 
@@ -159,8 +159,8 @@ class StepContext(TypedDict):
     inputs: dict[str, Any]                # входы этапа
     data: dict[str, Any]                  # данные из reads этапа по имени; значения нет - null
     base: str                             # базовая ветка
-    branch: str                           # ветка задачи
-    workdir: str                          # основной клон или tree/
+    branch: str                           # ветка запуска
+    workdir: str                          # рабочая копия запуска, в ней стоит его ветка: основной клон или tree/
     session: NotRequired[str]             # сессия агента, привязанная к запуску
     taskDir: str                          # .ah/worktrees/<ветка>/
     paths: list[str]                      # пути задачи: пока диффа нет - из отчета шага, потом - из диффа
@@ -179,7 +179,9 @@ class StepContext(TypedDict):
 # шаг, который за запуск не шел, - null целиком
 class StepData(TypedDict):
     outcome: StepStatus                   # статус шага
-    output: Any                           # выход действия, принятый отчет агента, у шага wait - данные события
+    # Выход действия, у шага wait - данные события. У шага агента - принятый отчет одним уровнем: поля формы из data рядом с общими
+    # полями commit, requirements, added и conflicts, поля data нет
+    output: Any
     cause: NotRequired[str]               # причина failure или error, для цепочек onFailure  # вывод
 
 
@@ -220,7 +222,9 @@ class RunData(TypedDict):
 class _ExprContext(TypedDict):
     inputs: dict[str, Any]                # в workflow.yaml - входные параметры запуска, в stage.yaml - входы этапа
     data: dict[str, Any]                  # последние значения данных; в stage.yaml - только имена из reads этапа
-    settings: dict[str, Any]              # действующий конфиг: разделы модулей и частей комплекта
+    # Действующий конфиг: разделы модулей и частей комплекта, у выключенного модуля - null. base посчитан: ключа нет - ветка
+    # по умолчанию origin
+    settings: dict[str, Any]
     workflow: WorkflowData                # вывод: настройки workflow только здесь, а не в .settings.<workflow>
     run: RunData                          # вывод: признаки запуска
 
@@ -255,8 +259,8 @@ class Event(TypedDict):
     workflow: NotRequired[str]   # workflow запуска
     stage: NotRequired[str]      # место этапа
     step: NotRequired[str]       # шаг
-    branch: NotRequired[str]     # ветка рабочей копии; по ней вызов находит незаконченный запуск задачи
-    issue: NotRequired[str]      # ключ задачи, когда он известен
+    branch: NotRequired[str]     # ветка запуска: где он начат, затем - данные с kind: branch; по ней запуск находит следующий вызов
+    issue: NotRequired[str]      # значение --issue; имя флага одно для всех workflow, пусто - поля нет
     agent: NotRequired[str]      # агент
     model: NotRequired[str]      # модель
 
@@ -419,7 +423,7 @@ class StepSkipped(TypedDict):
 
 class HumanAccepted(TypedDict):
     accepted: Literal[True]               # ah workflow accept без --changes
-    source: Literal["shell"]              # ah workflow accept из оболочки
+    source: Literal["message", "shell"]   # та же команда сообщением в сессии или из оболочки
 
 
 class HumanChanges(TypedDict):
@@ -455,15 +459,29 @@ GateFinished: TypeAlias = GateResult
 """Data of engine/gate.finished."""
 
 
-# Гейт с requires на агенте без этих событий движок сверяет после шага по fallback: события tool.after или действие
-# transcript. Сверить нечем - гейт пропускается, ah workflow run из-за этого не отказывает.
-class GateSkipped(TypedDict):
-    gate: str                                     # id гейта
+class _GateSkippedBase(TypedDict):
     stage: str                                    # место этапа
     step: str                                     # шаг приемки
+
+
+# Гейт с requires на агенте без этих событий движок сверяет после шага по fallback: события tool.after или действие
+# transcript. Сверить нечем - гейт пропускается, ah workflow run из-за этого не отказывает.
+class GateSkippedByAgent(_GateSkippedBase):
+    by: Literal["agent"]
+    gate: str                                     # id гейта
     agent: str                                    # агент шага
     missing: list[str]                            # события requires, которых у агента нет
     reason: str                                   # нечем сверить по fallback
+
+
+class GateSkippedByCondition(_GateSkippedBase):
+    by: Literal["condition"]
+    gate: str                                     # id гейта или checks: одно событие на все гейты раздела checks
+    reason: str                                   # условие if записи acceptance
+
+
+GateSkipped: TypeAlias = GateSkippedByAgent | GateSkippedByCondition
+"""Data of engine/gate.skipped."""
 
 
 class HookDenied(TypedDict):
@@ -645,7 +663,8 @@ class EventIn(TypedDict):
 
 
 # logs: журналы запусков вне машины. ah workflow log show и export зовут действие logs каждого подключенного модуля, который его
-# объявил; имен модулей движок не знает. Модуль отдает каталог состояния как есть, читает его хранилище.
+# объявил; имен модулей движок не знает. Модуль отдает каталог состояния как есть, читает его хранилище. Ответ failure или error
+# команду не роняет: запуски этой машины она выводит, а причину пишет предупреждением в stderr.
 
 class LogsIn(TypedDict):
     change: NotRequired[int]      # PR задачи

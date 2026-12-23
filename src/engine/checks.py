@@ -12,7 +12,7 @@ from core.registry.typecheck import problem, short
 
 from . import data
 from .api.types import StageData, StageExprContext, StepData, WorkflowExprContext
-from .expressions import is_expression, paths
+from .expressions import FUNCTIONS, calls, is_expression, paths
 from .inputs import default_problems, input_problem
 from .messages import msg
 from .places import failures, section, stage_of, stages, steps, targets
@@ -120,7 +120,8 @@ def _stage(config: Config, workflow: Owner, stage: Owner, place: str, shared: _F
     file = str(stage.dir / "stage.yaml")
     changes = section(config.values.tree, workflow.id)
     found = steps(stage.data, changes, place)
-    given = [step.get("with", {}) for step in changes.get("stages", {}).get(place, {}).get("steps", {}).values()]
+    settings = changes.get("stages", {}).get(place, {}).get("steps", {})
+    given = [step.get("with", {}) for step in settings.values()]
     names = {step["id"] for step in found}
     inputs, reads = stage.data.get("inputs", {}), stage.data.get("reads", {})
     yield from default_problems(inputs, f"{file}: inputs")
@@ -131,6 +132,8 @@ def _stage(config: Config, workflow: Owner, stage: Owner, place: str, shared: _F
         where = f"{file}: {step['id']}"
         yield from _targets(step, names, where)
         yield from _step(config, step, where)
+        if step.get("uses") == "wait" and {**step, **settings.get(step["id"], {})}.get("retry"):
+            yield f"{where}: {msg('wait_retry')}"
     unknown = _unknown([found, given, stage.data.get("writes", {})], StageExprContext, inputs=dict.fromkeys(inputs),
                        steps=dict.fromkeys(names, typing.get_type_hints(StepData)), data={name: shared.get(name) for name in reads})
     yield from (f"{file}: {text}" for text in unknown)
@@ -143,9 +146,10 @@ def _expects(inputs: Mapping[str, Any], known: Collection[str], where: str) -> I
 
 
 def _unknown(values: Any, context: type, **known: _Fields) -> Iterator[str]:
-    """Names paths that start with no root of the context, or with a name or a field nothing gives.
+    """Names functions there are none of and paths that start with no root of the context, or with a name or a field nothing gives.
 
     known holds names under a root with the fields of each; None where the fields are not checked."""
+    yield from (msg("function_unknown", name, ", ".join(FUNCTIONS)) for name in dict.fromkeys(calls(values)) if name not in FUNCTIONS)
     roots = typing.get_type_hints(context)
     for path in dict.fromkeys(paths(values)):
         names = known.get(path.root)

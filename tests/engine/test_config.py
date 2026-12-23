@@ -89,6 +89,9 @@ def test_section_that_fits_the_workflow_has_no_findings(project, data):
     ({"stages": {"must": {"with": {"word": "${{ .input.word }}"}}}}, ".input.word"),
     ({"stages": {"must": {"steps": {"no-such": {"retry": 1}}}}}, "no-such"),
     ({"stages": {"must": {"after": {"no-such": [EXTRA]}}}}, "no-such"),
+    ({"stages": {"must": {"with": {"word": "${{ length(.run.deferred) }}"}}}}, "length"),
+    ({"stages": {"may": {"after": {"write": [
+        {"id": "hold", "uses": "wait", "with": {"event": "engine/human.reply"}, "retry": 1}]}}}}, "retry"),
     ({"stages": {"must": {"after": {"write": [{**EXTRA, "id": "write"}]}}}}, "write"),
 ], ids=json.dumps)
 def test_section_outside_the_workflow_is_finding_and_run_refusal(project, data, named):
@@ -112,11 +115,21 @@ def test_section_outside_the_workflow_is_finding_and_run_refusal(project, data, 
     ([{**EXTRA, "with": {"run": "echo ${{ .input.word }}"}}], None, ".input.word"),
     ([{"id": "hold", "uses": "wait", "with": {"event": "engine/human.replyy"}}], None, "engine/human.replyy"),
     ([{"id": "hold", "uses": "wait", "with": {"event": "core/no-such"}}], None, "core/no-such"),
+    ([{**EXTRA, "if": '${{ .run.id != "none(1)" && length(.run.deferred) > 0 }}'}], None, "length"),
+    ([EXTRA], [{"id": "main", "if": "${{ length(.run.deferred) == 0 }}"}], "length"),
+    ([{"id": "hold", "uses": "wait", "with": {"event": "engine/human.reply"}, "retry": 1}], None, "retry"),
 ])
 def test_workflow_file_that_refers_to_nothing_is_finding(project, stage, places, named):
     project.workflow("t-wrong", {"main": stage}, places)
     found = [line for line in project.ah("doctor").lines() if "engine/config" in line]
     assert found and named in found[0]
+    assert project.ah("workflow", "run", "t-wrong").refused(2)
+
+
+def test_checks_as_an_object_need_a_condition(project):
+    project.workflow("t-wrong", {"main": [{**agent("t-wrong.main/work"), "acceptance": [{"gate": "checks"}]}]})
+    [found] = [line for line in project.ah("doctor").lines() if "acceptance" in line]
+    assert "t-wrong/stages/main/stage.yaml" in found
     assert project.ah("workflow", "run", "t-wrong").refused(2)
 
 
@@ -213,6 +226,7 @@ def test_stage_uses_only_the_data_it_declares_and_the_workflow_has(project, stag
     ({"word": {"type": "string", "input": "no-such"}}, "no-such"),
     ({"word": {"type": "string", "input": "count"}}, "int"),
     ({"word": {"type": "int", "kind": "task"}}, "string"),
+    ({"word": {"type": "int", "kind": "branch"}}, "string"),
     ({"word": {"type": "string", "kind": "failure"}}, "StageFailure"),
     ({"word": {"type": "map", "file": True}}, "string"),
     ({"word": {"type": "string", "kind": "task"}, "text": {"type": "string", "kind": "task"}}, "task"),

@@ -251,12 +251,21 @@ def test_resume_unblocks(flow):
 
 def test_skip_needs_blocked_run_and_records_reason(flow):
     flow.start()
-    assert flow.ah("workflow", "skip", "work", "--reason", "not blocked").code == 1
+    assert flow.ah("workflow", "skip", "make.work", "--reason", "not blocked").refused(1)
     flow.ah("workflow", "cancel", "--reason", "restart")
     block(flow)
-    assert flow.ah("workflow", "skip", "work", "--reason", "manual check").code == 0
+    assert flow.ah("workflow", "skip", "work", "--reason", "a step without its stage").refused(2)
+    assert flow.ah("workflow", "skip", "make.work", "--reason", "manual check").code == 0
     assert flow.data("engine/step.skipped")[-1] == {"reason": "manual check"}
     assert flow.data("engine/run.unblocked")[-1] == {"command": "skip"}
+
+
+def test_skip_of_a_stage_skips_all_that_is_left_of_it(flow):
+    block(flow)
+    assert flow.ah("workflow", "skip", "make", "--reason", "manual check").code == 0
+    [skipped] = flow.events("engine/stage.skipped")
+    assert (skipped["stage"], skipped["data"]) == ("make", {"by": "command", "reason": "manual check"})
+    assert flow.events("engine/run.finished")
 
 
 def test_cancel_ends_run(flow):
@@ -721,7 +730,7 @@ def test_failure_goes_the_first_way_whose_condition_holds(flow, word, ways, ende
 
 
 @pytest.mark.parametrize("condition, expected", [
-    ("${{ .stages.gives.outcome == null }}", ["b"]), ("${{ .data.count == null || .data.count < 3 }}", ["a", "b"]),
+    ("${{ .stages.gives.outcome == null }}", ["a", "b"]), ("${{ .data.count == null || .data.count < 3 }}", ["a", "b"]),
     ("${{ .data.count != null }}", ["b"]), ("${{ .data.word == \"\" }}", ["b"]),
 ])
 def test_null_equals_only_null_in_a_condition(flow, condition, expected):

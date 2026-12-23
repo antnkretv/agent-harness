@@ -2,7 +2,10 @@
 
 import json
 
+import pytest
+
 from core.api import gates
+from tests.engine.conftest import agent
 
 PATTERN = r"(?P<file>[^:]+):(?P<line>\d+): (?P<message>.+)"
 FAIL = "python3 -c \"import sys; sys.exit(1)\""
@@ -51,7 +54,19 @@ def test_gate_requiring_missing_hook_events_is_skipped(reads_gate):
     assert reads_gate.report(reads_gate.start("t-reads")).code == 0
     skipped = reads_gate.data("engine/gate.skipped")[-1]
     assert (skipped["gate"], skipped["step"], skipped["agent"]) == ("t-reads.main/reads", "work", "agents.fake")
-    assert skipped["missing"] == ["file.read"]
+    assert (skipped["by"], skipped["missing"]) == ("agent", ["file.read"])
+
+
+@pytest.mark.parametrize("mode, code", [("local", 1), ("none", 0)])
+def test_condition_of_the_checks_lets_a_report_go_without_them(flow, mode, code):
+    flow.config({"checks": {"project/never": {"run": FAIL, "format": "exit-code", "on": "main"}}})
+    condition = '${{ .inputs.mode == "local" }}'
+    work = agent("t-checks.main/work")
+    flow.workflow("t-checks", {"main": {"inputs": {"mode": {"type": "string"}}, "steps": [
+        {**work, "acceptance": [{"gate": "checks", "if": condition}]}]}}, [{"id": "main", "with": {"mode": mode}}])
+    assert flow.report(flow.start("t-checks")).code == code
+    skipped = [] if code else [{"by": "condition", "stage": "main", "step": "work", "gate": "checks", "reason": condition}]
+    assert flow.data("engine/gate.skipped") == skipped
 
 
 def test_run_by_step_takes_gates_assigned_to_it(flow, in_project):

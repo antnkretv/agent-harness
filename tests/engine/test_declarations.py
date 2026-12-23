@@ -1,11 +1,13 @@
 """Cross-checks of commands, events and hook rules of the engine that its schemas cannot express."""
 
 import json
+import re
 import typing
 
 import pytest
 
 from engine.api import types as api_types
+from engine.expressions import FUNCTIONS
 from tests.conftest import SRC, commands
 
 COMMANDS = commands("engine")
@@ -16,6 +18,11 @@ EVENTS, HOOKS = (json.loads((SRC / "engine" / name).read_text(encoding="utf-8"))
 @pytest.mark.parametrize("name", sorted(EVENTS))
 def test_event_data_type_exists(name):
     assert hasattr(api_types, EVENTS[name]["data"]), EVENTS[name]["data"]
+
+
+def test_functions_an_expression_may_call_are_in_the_reference():
+    text = (SRC.parent / "docs" / "engine" / "README.md").read_text(encoding="utf-8")
+    assert tuple(re.findall(r"^\| `(\w+)\(", text, re.MULTILINE)) == FUNCTIONS
 
 
 @pytest.mark.parametrize("name", sorted(HOOKS))
