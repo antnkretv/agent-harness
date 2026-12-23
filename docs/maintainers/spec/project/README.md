@@ -12,7 +12,10 @@
 | `.ah/workflows/<имя>/`, `.ah/prompts/<владелец>/`, `.ah/templates/<владелец>/` | вне git | git | git | `ah eject`, `ah workflow eject` или человек; дальше файлом владеет проект |
 | `.ah/extensions/<модуль>.<имя>/` | вне git | git | git | человек |
 | `.ah/config.local.yaml` | вне git | вне git | вне git | человек, `ah agents add <имя>` |
-| `.ah/worktrees/<ветка>/` (`run.db`, `context/`, `tree/`) | вне git | вне git | вне git | движок при `ah workflow run` |
+| `.ah/worktrees/<ветка>/` (`context/`, `tree/`) | вне git | вне git | вне git | движок при `ah workflow run` |
+| `.ah/state/` | вне git | вне git | вне git | движок: журнал всех запусков проекта; удаляет только человек командой `ah workflow log prune` |
+| `.ah/export/` | вне git | вне git | вне git | `ah workflow log export`: архивы запусков; удаляет их человек |
+| `.ah/state/.gitignore`, `.ah/export/.gitignore` | вне git | вне git | вне git | движок: прячет каталог целиком, и себя тоже |
 | строка `.ah/` в `.git/info/exclude` | да | нет | нет | `ah init` |
 | файлы `ah-*` в каталогах агента | вне git | вне git | вне git | `ah sync`, сам вписывает их в `.git/info/exclude` |
 | `.github/workflows/ah-check.yml` | - | git, если своего CI нет | - | действие `init` расширения `cicd.github-actions` при `ah init` |
