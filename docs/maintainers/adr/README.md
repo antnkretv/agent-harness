@@ -9,7 +9,7 @@
 | [0003](0003-workflow-format-and-runner.md) | Форматы файлов, workflow из этапов и шагов, исполнитель |
 | [0004](0004-acceptance-and-gates.md) | Приемка шага и гейты |
 | [0005](0005-iteration-limit-and-blocked.md) | Лимит итераций и `blocked` |
-| [0006](0006-human-in-the-loop.md) | Human-in-the-loop: приемка человеком и пропуск этапов |
+| [0006](0006-human-in-the-loop.md) | Human-in-the-loop: кто начинает запуск и с какими флагами, приемка человеком и пропуск этапов |
 | [0007](0007-silent-outside-run.md) | Комплект молчит без запуска |
 | [0008](0008-hook-events-and-agent-extension.md) | Общие события хуков и расширение агента |
 | [0009](0009-journal-and-events.md) | Журнал и состояние проекта |

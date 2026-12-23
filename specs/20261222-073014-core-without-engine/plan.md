@@ -25,7 +25,7 @@
 ## Constitution Check
 
 - [x] **MVP и подтвержденная польза:** только то, что проверяют тесты ядра и называют объявления.
-- [x] **Общие требования harness:** контракт меняется решением владельца только для разделения CLI, границы ядра и этапов workflow, новых ADR нет, правятся действующие, 0014 удален.
+- [x] **Общие требования harness:** контракт меняется решением владельца только для разделения CLI, границы ядра, этапов workflow и запуска не только человеком, новых ADR нет, правятся действующие, 0014 удален.
 - [x] **Принципы продукта:** ядро не называет продуктов, внешняя библиотека - за одной оберткой.
 
 ## Решения
@@ -257,6 +257,9 @@ src/workflows/issue_dev/  # имя workflow - issue-dev, в каталоге д�
 | Правка задачи во время запуска | `verify` перечитывает задачу, сравнивает с данными `task` и пишет в `task-edit`, кто правил. `onFailure` места - список переходов по этим данным: оба ведут в `start`, после правки человеком - со сбросом счета заходов. Другое падение кончает запуск | Новый текст проходит обычный порядок, третья правка человека не дает `blocked` |
 | Мерж агентом | `finish` читает `head` и `approved-head`, агент мержит, если они равны или ревью не было | Голову после ревью смотрит человек |
 | Пропуск | `--skip <имя>[,<имя>]`: место или этап во всех местах. Можно только `optional`: `plan`, оба `accept`, `review`. Умолчание проекта - `enabled: false` | Обязательные данные остальных мест нужны дальше |
+| Кто начинает запуск | Кто угодно и с любыми флагами: аргументом `ah workflow run` или сообщением со скиллом запуска. Пометок "только человек" у входов нет | Решение владельца. Запрет держал бы только промпт: хуки текст команд не разбирают ([ADR 0006](../../docs/maintainers/adr/0006-human-in-the-loop.md)) |
+| Источник флага | К `InputsSource` добавлено `session` - сообщение со скиллом не от человека. У `sources` есть ключи `stage` и `skip`, входа с таким именем у workflow не бывает: схема его отклоняет | Без `session` сообщение другой сессии стояло бы в журнале как слова человека, а его значение перекрывало бы аргумент |
+| Флаг задан по-разному | `message`, `shell`, `session`, `config` - действует первый из них | Агент не меняет условия человека. Сообщение другой сессии не сильнее аргумента: в аргументе могут быть более поздние слова человека |
 | Запуск без человека | `if: ${{ .run.attended }}` у мест `accept`, в журнале - `engine/stage.skipped` | Отдельного признака формату не нужно |
 | Один этап | `--stage <место>`: флаги - входы этапа и данные из его `reads`. Остальные входы берутся из `with` места и умолчаний, остальные данные - из прошлого запуска задачи в той же базе и входов workflow; назвал флаг хоть одни данные - прошлые не берутся, и `expects` их не считает. Обязательное без значения - отказ до первого шага. Переходов между местами нет, запуск кончается статусом этапа | Круг ревью и деплой в CI |
 | Методология | Шаг с `with.procedure` оборачивает чужой процесс: раздел ["Методология"](#методология) | Конвейер на уровень выше |
@@ -291,7 +294,7 @@ src/workflows/issue_dev/  # имя workflow - issue-dev, в каталоге д�
     "description": {"type": "string"},
     "inputs": {
       "type": "object",
-      "description": "Inputs set by a message or by the code that starts the run; defaults come from workflows.<name>.inputs in the config.",
+      "description": "Inputs set by whoever starts the run: with command flags, a message with the run skill or module code; defaults come from workflows.<name>.inputs in the config.",
       "propertyNames": {"$ref": "urn:agent-harness:schema:stage#/$defs/id", "not": {"enum": ["stage", "skip"]}},
       "additionalProperties": {"$ref": "#/$defs/input"}
     },
@@ -796,15 +799,15 @@ workflows:
 ### Пример `issue-dev/workflow.yaml`
 
 ```yaml
-# Задача трекера или текст человека до PR, готового к мержу; с merge: agent - до мержа.
+# Задача трекера или текст поручения до PR, готового к мержу; с merge: agent - до мержа.
 # Файл знает этапы, их порядок и общие данные. Что делает этап - в stages/<этап>/stage.yaml.
 name: issue-dev
 version: 1
 description: Drives a tracker issue or a text task to a merge-ready PR
 
-inputs:   # задает только человек сообщением или строка triggers; умолчание проекта - workflows.issue-dev.inputs
+inputs:   # передает тот, кто запускает: человек, агент или строка triggers; умолчание проекта - workflows.issue-dev.inputs
   issue:    {type: string, default: "", description: Tracker issue key}   # пусто - задача текстом из входа text
-  text:     {type: string, default: "", description: Task text from a human message without a key}
+  text:     {type: string, default: "", description: Task text of a run without an issue key}
   base:     {type: string, default: "", layer: project, description: Base for the task branch and PR}   # пусто - настройка base
   worktree: {type: boolean, default: false, description: Separate tree/ worktree in the task directory}
   plan:     {type: string, default: agent, description: Who builds the plan (agent or a methodology name)}
@@ -828,7 +831,7 @@ settings:
   tests:       {type: map, default: {}, layer: project, description: "Test kinds by name; they run only with --tests"}
 
 data:     # общие данные этапов в базе задачи: кто их пишет и читает, говорят writes и reads этапов
-  task:          {type: string, kind: task, input: text, description: Task text}   # текст человека, при ключе - задача трекера
+  task:          {type: string, kind: task, input: text, description: Task text}   # текст поручения, при ключе - задача трекера
   issue:         {type: string, input: issue, description: Tracker issue key}
   branch:        {type: string, description: Task branch}
   base:          {type: string, description: Base of the task branch and of the PR}
