@@ -1,4 +1,4 @@
-"""engine.api.journal, ah workflow log, event envelope schema and data of engine event types."""
+"""engine.api.journal, event envelope schema and data of engine event types."""
 
 import hashlib
 import json
@@ -17,7 +17,8 @@ from engine.api import types as api_types
 
 EVENTS = json.loads((Path(__file__).resolve().parents[2] / "src" / "engine" / "events.json").read_text(encoding="utf-8"))
 ENVELOPE = {"time", "run", "type", "version", "source", "data"}
-OPTIONAL = {"workflow", "stage", "step", "agent", "model"}
+OPTIONAL = {"workflow", "stage", "step", "branch", "issue", "agent", "model"}
+GUID = r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 
 
 def matches(value: Any, hint: Any) -> bool:
@@ -48,6 +49,7 @@ def matches(value: Any, hint: Any) -> bool:
 def check_envelope(event):
     assert ENVELOPE <= set(event) <= ENVELOPE | OPTIONAL
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", event["time"])
+    assert re.fullmatch(GUID, event["run"])
     assert re.fullmatch(r"[a-z0-9.-]+/[a-z0-9.-]+", event["type"])
     assert re.fullmatch(r"local|ci:.+", event["source"])
     assert isinstance(event["version"], int) and event["version"] >= 1
@@ -59,13 +61,14 @@ def finished_run(flow):
     assert flow.report(flow.attempt()).code == 0
 
 
-def test_log_jsonl_lines_follow_event_schema(flow):
+def test_records_follow_the_event_schema(flow):
     finished_run(flow)
     events = flow.events()
     assert events
     for event in events:
         check_envelope(event)
         assert event["source"] == "local"
+        assert event["branch"] == "main"
 
 
 def test_core_event_data_follows_declared_types(flow):
@@ -75,21 +78,6 @@ def test_core_event_data_follows_declared_types(flow):
             declared = EVENTS[event["type"].removeprefix("engine/")]
             assert event["version"] == declared["version"]
             assert matches(event["data"], getattr(api_types, declared["data"])), event
-
-
-def test_log_json_is_for_agent(flow):
-    finished_run(flow)
-    result = flow.ah("workflow", "log", "--json")
-    assert result.code == 0
-    json.loads(result.out)
-
-
-def test_log_and_summary_print_for_human(flow):
-    finished_run(flow)
-    assert flow.ah("workflow", "log").code == 0
-    summary = flow.ah("workflow", "log", "--summary")
-    assert summary.code == 0
-    assert summary.out.strip()
 
 
 def test_emit_and_read_in_current_run(flow, in_project):

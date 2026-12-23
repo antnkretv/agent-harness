@@ -2,7 +2,7 @@
 
 from typing import Any, Literal, NotRequired, Protocol, TypeAlias, TypedDict
 
-from core.api.types import ActionContext, ApiError, Finding, GateInput, GateResult
+from core.api.types import ActionContext, ApiError, Finding, GateInput, GateResult, Sourced, TextRef
 
 # --- statuses and modes ---
 
@@ -246,8 +246,8 @@ class StageExprContext(_ExprContext):
 class Event(TypedDict):
     """Journal event."""
 
-    time: str                    # ISO 8601 UTC
-    run: str                     # id запуска
+    time: str                    # ISO 8601 UTC с миллисекундами
+    run: str                     # id запуска: GUID из 36 знаков, один на все сессии запуска
     type: str                    # <владелец>/<имя>
     version: int                 # версия типа
     source: str                  # local или <место>:<задание>
@@ -255,11 +255,20 @@ class Event(TypedDict):
     workflow: NotRequired[str]   # workflow запуска
     stage: NotRequired[str]      # место этапа
     step: NotRequired[str]       # шаг
+    branch: NotRequired[str]     # ветка рабочей копии; по ней вызов находит незаконченный запуск задачи
+    issue: NotRequired[str]      # ключ задачи, когда он известен
     agent: NotRequired[str]      # агент
     model: NotRequired[str]      # модель
 
 
-# Данные событий движка, типы - engine/events.json.
+# Длинный текст в строке, которую печатает ah workflow log show и кладет в архив ah workflow log export.
+class ExportedText(TextRef):
+    """Long text of an exported event."""
+
+    file: str  # путь в каталоге запуска внутри архива
+
+
+# Данные событий движка, типы - engine/events.json. Длинную строку в любых данных движок до записи заменяет на TextRef.
 
 # сообщение человека, код, который начал запуск, умолчание конфига, аргумент ah workflow run из оболочки;
 # агент по контракту передает только --issue, хуки текст команд не разбирают
@@ -267,17 +276,29 @@ InputsSource = Literal["message", "caller", "config", "shell"]  # вывод: з
 """Source of an input parameter."""
 
 
+class System(TypedDict):
+    """Machine of a run."""
+
+    os: str       # система с версией и архитектурой
+    python: str   # версия Python
+
+
+# По этому событию запуск восстанавливают без его машины. Агент и модель - общие поля события.
 class RunStarted(TypedDict):
+    kit: str                            # версия комплекта
+    system: System                      # где идет запуск
     workflow: str                       # workflow
     version: int                        # version из workflow.yaml
     stage: NotRequired[str]             # место из --stage, запуск исполняет только его
     skip: NotRequired[list[str]]        # пропущенные места: флаг --skip и конфиг
-    issue: NotRequired[str]             # задача трекера
     inputs: dict[str, Any]              # входные параметры
     sources: dict[str, InputsSource]    # источник каждого параметра
     # Значения, с которых начинает запуск: поле input данных. У запуска одного места - еще флаги, а без флагов данных -
-    # данные прошлого запуска этого workflow в той же базе.
+    # данные прошлого запуска этого workflow в том же хранилище.
     data: NotRequired[dict[str, Any]]
+    files: NotRequired[dict[str, TextRef]]  # содержимое файлов, на которые указывают data, как у StageFinished
+    config: dict[str, Sourced]              # действующий конфиг: ключ через точку; секретов нет
+    snapshot: dict[str, TextRef]            # файлы workflow и его этапов, по которым идет запуск, по пути от каталога workflow
 
 
 class SessionBound(TypedDict):
@@ -286,6 +307,7 @@ class SessionBound(TypedDict):
 
 class RunResumed(TypedDict):
     by: Literal["run", "next", "report", "resume"]  # вызов, который продолжил запуск
+    kit: str                                        # версия комплекта: ее могли обновить посреди запуска
 
 
 class RunBlocked(TypedDict):
@@ -316,13 +338,16 @@ class RunCancelled(TypedDict):
 # Имена workflow и места - поля workflow и stage самого события.
 
 class StageStarted(TypedDict):
-    iteration: int   # номер захода на место
+    iteration: int                           # номер захода на место
+    reads: NotRequired[dict[str, int]]       # версии данных, которые этап читает; у имени без значения версии нет
 
 
 # Данные лежат в событии конца этапа, поэтому запись и завершение не расходятся: оборванный этап не записал ничего.
 # Каждое такое событие - новая версия значений, действует последняя в запуске; null - значения больше нет.
 class StageFinished(TypedDict):
     data: NotRequired[dict[str, Any]]        # writes этапа по имени
+    versions: NotRequired[dict[str, int]]    # версии записанных данных: 1 - первое значение за запуск
+    files: NotRequired[dict[str, TextRef]]   # данные с file: true в workflow.yaml - путь к файлу: его содержимое, файл позже изменится
 
 
 # Упавший шаг - последний со статусом failure за заход. Шаги, которые прошли после него, причину не меняют.
@@ -331,6 +356,8 @@ class StageFailed(TypedDict):
     step: str                                # упавший шаг
     reason: str                              # причина failure
     data: NotRequired[dict[str, Any]]        # writes этапа по имени
+    versions: NotRequired[dict[str, int]]    # как у StageFinished
+    files: NotRequired[dict[str, TextRef]]   # как у StageFinished
 
 
 class StageSkipped(TypedDict):
@@ -339,13 +366,21 @@ class StageSkipped(TypedDict):
 
 
 class StepStarted(TypedDict):
-    uses: str        # действие
-    iteration: int   # номер захода на шаг
+    uses: str                          # действие
+    iteration: int                     # номер захода на шаг
+    input: NotRequired[dict[str, Any]] # with шага с посчитанными выражениями
+
+
+# Что дает действие вне запуска: задачу, PR, коммит, мерж, отзыв. Вид объявляет модуль полем artifact действия в module.json,
+# по нему выгрузка собирает артефакты запуска и имен модулей не знает.
+ArtifactKind = Literal["task", "change", "commit", "merge", "review"]
+"""Kind of an artifact."""
 
 
 # статус success задает сам тип события
 class StepFinished(TypedDict):
-    output: NotRequired[dict[str, Any]]      # выход действия
+    output: NotRequired[dict[str, Any]]      # выход действия или принятый отчет агента
+    artifact: NotRequired[ArtifactKind]      # вид артефакта в output; у шага wait - действия, которое он спрашивает
 
 
 class StepFailedFailure(TypedDict):
@@ -445,6 +480,7 @@ class AgentTaskAssigned(TypedDict):
     role: str        # роль
     mode: RoleMode   # режим роли
     prompt: str      # контракт шага <владелец>/<имя>
+    text: TextRef    # задание целиком, как его получил агент
 
 
 class AgentReportAccepted(TypedDict):
@@ -454,6 +490,7 @@ class AgentReportAccepted(TypedDict):
 class AgentReportRejected(TypedDict):
     gate: str                 # гейт приемки
     message: str              # что не так
+    report: TextRef           # отклоненный отчет целиком
     attempt: NotRequired[str] # попытка
 
 

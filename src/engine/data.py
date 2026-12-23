@@ -67,6 +67,8 @@ def section_problems(config: Config, workflow: Owner, file: str) -> Iterator[str
                 yield msg("input_unknown", f"{where}.input: {given}")
             elif short_type(inputs[given]) != spec["type"]:
                 yield msg("data_type_other", where, short_type(inputs[given]))
+        if spec.get("file") and spec["type"] != "string":
+            yield msg("data_type_other", where, "string")
         if kind := spec.get("kind"):
             if spec["type"] != _KINDS[kind]:
                 yield msg("data_type_other", where, _KINDS[kind])

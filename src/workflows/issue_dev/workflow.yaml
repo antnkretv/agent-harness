@@ -34,7 +34,7 @@ data:     # общие данные этапов в хранилище прое�
   issue:         {type: string, input: issue, description: Tracker issue key}
   branch:        {type: string, description: Task branch}
   base:          {type: string, description: Base of the task branch and of the PR}
-  plan:          {type: string, description: Text of the plan or a path to it}
+  plan:          {type: string, file: true, description: Text of the plan or a path to it}
   feedback:      {type: string, description: Findings of the human in the last acceptance}   # разобраны или человек согласен - значения нет
   message:       {type: ChangeText, description: Title of the PR and slots of its body}
   squash:        {type: map, description: Fields of the commit the accepted change folds into}

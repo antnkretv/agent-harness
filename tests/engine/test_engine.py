@@ -92,8 +92,9 @@ def test_next_prints_only_the_agent_task_with_attempt(flow):
 
 def test_agent_step_assigns_task_and_waits(flow):
     attempt = flow.start()
-    assert flow.data("engine/agent.task.assigned")[-1] == {
-        "attempt": attempt, "role": "developer", "mode": "session", "prompt": "t-flow.make/work"}
+    assigned = flow.data("engine/agent.task.assigned")[-1]
+    assert "Do the work." in assigned.pop("text")["tail"]
+    assert assigned == {"attempt": attempt, "role": "developer", "mode": "session", "prompt": "t-flow.make/work"}
     assert flow.data("engine/step.waiting")[-1]["attempt"] == attempt
 
 
@@ -235,7 +236,7 @@ def test_resume_unblocks(flow):
     block(flow)
     assert flow.ah("workflow", "resume").code == 0
     assert flow.data("engine/run.unblocked")[-1] == {"command": "resume"}
-    assert flow.data("engine/run.resumed")[-1] == {"by": "resume"}
+    assert flow.data("engine/run.resumed")[-1]["by"] == "resume"
 
 
 def test_skip_needs_blocked_run_and_records_reason(flow):
@@ -261,7 +262,7 @@ def test_run_resumes_unfinished_run_of_task(flow):
     assert flow.ah("workflow", "run", "t-flow").code == 0
     assert len(flow.events("engine/run.started")) == started
     assert flow.attempt() == attempt
-    assert flow.data("engine/run.resumed")[-1] == {"by": "run"}
+    assert flow.data("engine/run.resumed")[-1]["by"] == "run"
 
 
 def seen(project):
@@ -436,7 +437,7 @@ def test_data_a_stage_writes_reach_another(flow):
     flow.workflow("t-data", {"gives": GIVES, "reads": READS}, data=WORD, outputs={"word": "${{ .data.word }}"})
     assert flow.ah("workflow", "run", "t-data").code == 0
     assert seen(flow) == ["given"]
-    assert flow.data("engine/stage.finished") == [{"data": {"word": "given"}}, {}]
+    assert flow.data("engine/stage.finished") == [{"data": {"word": "given"}, "versions": {"word": 1}}, {}]
     assert flow.data("engine/run.finished") == [{"output": {"word": "given"}}]
 
 
@@ -459,6 +460,9 @@ def test_last_write_is_read_and_the_earlier_ones_stay_in_the_journal(flow):
     run = flow.events()[0]["run"]
     assert seen(flow) == ["given", run, "clears", "none"]
     assert [done["data"]["word"] for done in flow.data("engine/stage.finished") if "data" in done] == ["given", run, None]
+    assert [done["versions"]["word"] for done in flow.data("engine/stage.finished") if "data" in done] == [1, 2, 3]
+    assert [started.get("reads") for started in flow.data("engine/stage.started") if "reads" in started] == [
+        {"word": 1}, {"word": 2}, {"word": 3}]
 
 
 def test_failed_stage_writes_too(flow):
@@ -487,7 +491,7 @@ def test_stage_cut_off_writes_nothing_until_it_is_repeated(flow):
     assert not flow.events("engine/stage.finished")
     assert flow.ah("workflow", "next").code == 0
     run = flow.events()[0]["run"]
-    assert flow.data("engine/stage.finished") == [{"data": {"word": run, "count": "success"}}, {}]
+    assert flow.data("engine/stage.finished") == [{"data": {"word": run, "count": "success"}, "versions": {"word": 1, "count": 1}}, {}]
     assert seen(flow) == [run]
 
 

@@ -231,6 +231,7 @@ class Change(TypedDict):
     base: str
     head: str                         # ветка
     headSha: str
+    mergeSha: NotRequired[str]        # коммит мержа у state merged, кто бы ни влил
     files: list[str]
     body: str
     comments: list[Comment]

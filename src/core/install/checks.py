@@ -3,20 +3,26 @@
 from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
-from ..api.types import Finding
+from ..api.types import Finding, FindingProperties, Severity
 from ..config.effective import Config
 from ..gates import gates
 from ..messages import msg
 from ..registry.declarations import Owner
 
 
-def finding(rule: str, text: str, *, fix: str | None = None, path: str | None = None) -> Finding:
+def finding(rule: str, text: str, *, fix: str | None = None, path: str | None = None,
+            severity: Severity | None = None) -> Finding:
     """Builds a finding of a doctor check."""
     result: Finding = {"ruleId": rule, "message": {"text": text}}
     if path:
         result["locations"] = [{"physicalLocation": {"artifactLocation": {"uri": path}}}]
+    properties: FindingProperties = {}
     if fix:
-        result["properties"] = {"fix": fix}
+        properties["fix"] = fix
+    if severity:
+        properties["severity"] = severity
+    if properties:
+        result["properties"] = properties
     return result
 
 

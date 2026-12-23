@@ -116,6 +116,10 @@
               "failure"
             ],
             "description": "What the engine itself does with the value. task: the text of the task, given to the step context and to gates. failure: the last failed place with its step and reason, written by the engine as StageFailure. One name per kind."
+          },
+          "file": {
+            "const": true,
+            "description": "The text may be a path to a file. The journal then keeps the content of the file with every version of the value, because the file changes later."
           }
         }
       }

@@ -209,7 +209,6 @@
         "out",
         "by"
       ],
-      "additionalProperties": false,
       "properties": {
         "in": {
           "type": "string"

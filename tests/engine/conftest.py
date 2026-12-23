@@ -46,8 +46,8 @@ class EngineProject(Project):
         self.workflow(name, {"main": [{"id": "a", "uses": "shell", "with": {"run": run}, **step}]})
 
     def events(self, *types: str) -> list[dict[str, Any]]:
-        """Journal events of the task from ah workflow log --format jsonl, filtered by type."""
-        result = self.ah("workflow", "log", "--format", "jsonl")
+        """Journal events of the task from ah workflow log show, all runs in their order, filtered by type."""
+        result = self.ah("workflow", "log", "show", "--take", "1000")
         assert result.code == 0, result.err
         events = [json.loads(line) for line in result.lines()]
         return [e for e in events if not types or e["type"] in types]

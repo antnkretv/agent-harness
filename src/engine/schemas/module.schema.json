@@ -40,6 +40,15 @@
         "subagent.stop"
       ]
     },
+    "action": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "enum": ["task", "change", "commit", "merge", "review"],
+          "description": "What the output of the action is for the journal of a run; ah workflow log export lists it in run.json."
+        }
+      }
+    },
     "gate": {
       "additionalProperties": false,
       "properties": {

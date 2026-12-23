@@ -23,6 +23,7 @@ class _Option:
 class _Syntax:
     positionals: list[tuple[str, bool]] = field(default_factory=list)  # имя, обязателен
     options: dict[str, _Option] = field(default_factory=dict)
+    choices: list[list[str]] = field(default_factory=list)             # [--a | --b]: не больше одного из них
     wildcard: bool = False  # --<name> <value>: имя ключа задает объявление владельца
 
 
@@ -41,6 +42,15 @@ class Invocation:
     def flag(self, name: str) -> bool:
         """Tells whether an option without a value is given."""
         return bool(self.values.get(name))
+
+    def number(self, name: str, least: int) -> int | None:
+        """Returns the argument as an integer not below the least one; None when it is not given."""
+        value = self.text(name)
+        if value is None:
+            return None
+        if not (value.isascii() and value.isdigit() and int(value) >= least):
+            raise Refusal(INVALID, msg("option_not_number", name, least))
+        return int(value)
 
 
 def parse(declaration: Mapping[str, Any], args: Sequence[str]) -> Invocation:
@@ -89,6 +99,10 @@ def parse(declaration: Mapping[str, Any], args: Sequence[str]) -> Invocation:
             raise refuse(msg("option_twice", name))
         else:
             result.values[name] = value
+    for names in syntax.choices:
+        given = [f"--{name}" for name in names if name in result.values]
+        if len(given) > 1:
+            raise refuse(msg("options_exclude", *given[:2]))
     missing = [f"<{name}>" for name, required in positionals if required]
     missing += [f"--{name}" for name, option in syntax.options.items() if option.required and name not in result.values]
     if missing:
@@ -103,7 +117,10 @@ def _syntax(declaration: Mapping[str, Any]) -> _Syntax:
     command = re.split(r" (?:<|\[|--)", usage)[0]
     for token in _TOKEN.findall(usage.removeprefix(command)):
         optional, repeat = token.startswith("["), token.endswith("...")
-        for form in token.removesuffix("...").strip("[]").split(" | "):
+        forms = token.removesuffix("...").strip("[]").split(" | ")
+        if len(forms) > 1:
+            syntax.choices.append([form.partition(" ")[0].removeprefix("--") for form in forms])
+        for form in forms:
             name, _, value = form.partition(" ")
             if name.startswith("--<"):
                 syntax.wildcard = True

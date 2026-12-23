@@ -14,7 +14,7 @@ def test_unknown_option_is_invalid_invocation(project, command):
 
 
 # Commands of workflow runs have no names without the prefix.
-@pytest.mark.parametrize("command", ["next", "workflow", "workflow no-such-command"])
+@pytest.mark.parametrize("command", ["next", "workflow", "workflow no-such-command", "workflow log"])
 def test_unknown_command_is_invalid_invocation(project, command):
     assert project.ah(*command.split()).refused(2)
 

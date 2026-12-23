@@ -2,6 +2,8 @@
 
 import pytest
 
+from core.cli.console.usage import parse
+from core.refusal import Refusal
 from tests.conftest import commands
 from tests.core.conftest import write_files
 
@@ -72,3 +74,23 @@ def test_silent_command_hides_refusals_and_others_do_not(project, break_it):
     result = project.ah("bots", "ping")
     assert (result.code, result.out, result.err) == (0, "", "")
     assert project.ah("bots", "add").code != 0
+
+
+USAGE = {"usage": "ah show [--id <id> | --take <number>] [--all]"}
+
+
+@pytest.mark.parametrize("args", ["--id 1 --take 2", "--take=2 --all --id=1"])
+def test_alternatives_of_the_usage_exclude_each_other(args):
+    with pytest.raises(Refusal, match="--id and --take"):
+        parse(USAGE, args.split())
+
+
+@pytest.mark.parametrize("value", ["-1", "0", "1.5", "two", "", "\u0662"])
+def test_number_below_the_least_or_not_a_number_is_refused(value):
+    with pytest.raises(Refusal, match="--take"):
+        parse(USAGE, [f"--take={value}"]).number("take", 1)
+
+
+def test_number_is_an_integer_or_none():
+    assert parse(USAGE, ["--take", "12", "--all"]).number("take", 1) == 12
+    assert parse(USAGE, []).number("take", 1) is None

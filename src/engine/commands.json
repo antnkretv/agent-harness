@@ -2,10 +2,14 @@
   "title": "Workflow runs",
 
   "output": {
+    "run": "First line of ah workflow run is always Correlation ID: <run id>, untranslated; the agent repeats it to the human before anything else",
     "task": "Step task only: contract, context files, requirements, report form, attempt",
     "waiting": "One line with what the step waits for and the last error of its action",
     "blocked": "One line with the reason and the resume command",
-    "busy": "One stderr line: the task is busy, retry later"
+    "busy": "One stderr line: the task is busy, retry later",
+    "log show": "Lines of events.jsonl of the archive byte for byte, runs one after another, nothing else",
+    "log export": "One line with the path of the archive",
+    "log prune": "One line with the number of deleted and kept runs and the freed space, then unfinished runs, each with ah workflow cancel"
   },
 
   "commands": {
@@ -108,14 +112,35 @@
       "exit": [0, 1, 2, 3]
     },
 
-    "workflow log": {
-      "usage": "ah workflow log [--json | --format jsonl] [--summary]",
-      "description": "Show the task journal and the ones fetched from other machines",
+    "workflow log show": {
+      "usage": "ah workflow log show [--id <id> | --take <number>]",
+      "description": "Print raw journal records of the last run or of the named ones, with the runs of the same task on other machines",
       "runner": "lock",
       "args": {
-        "--json":    {"description": "Output for the agent"},
-        "--format":  {"values": ["jsonl"], "description": "Export events line by line"},
-        "--summary": {"description": "Analyze the run from journals only"}
+        "--id":   {"description": "Run id"},
+        "--take": {"description": "How many last runs"}
+      },
+      "exit": [0, 2, 3]
+    },
+
+    "workflow log export": {
+      "usage": "ah workflow log export [--id <id> | --take <number>]",
+      "description": "Pack the last run or the named ones into an archive in .ah/export/; it holds task texts, commands and pieces of the code",
+      "runner": "lock",
+      "args": {
+        "--id":   {"description": "Run id"},
+        "--take": {"description": "How many last runs"}
+      },
+      "exit": [0, 2, 3]
+    },
+
+    "workflow log prune": {
+      "usage": "ah workflow log prune [--skip <number>]",
+      "description": "Delete finished runs of the project with everything they keep; exported archives stay",
+      "runner": "lock",
+      "human": true,
+      "args": {
+        "--skip": {"description": "How many last finished runs to keep"}
       },
       "exit": [0, 2, 3]
     },

@@ -36,7 +36,7 @@ def test_first_tool_after_binds_the_session_once(flow):
 def test_skill_in_a_new_session_moves_the_run_to_it(flow):
     bound(flow)
     bound(flow, session="s2")
-    assert flow.data("engine/run.resumed")[-1] == {"by": "run"}
+    assert flow.data("engine/run.resumed")[-1]["by"] == "run"
     assert flow.data("engine/session.bound") == [{"session": "s1"}, {"session": "s2"}]
     assert hook(flow, {"event": "stop"}) is None
     assert hook(flow, {"event": "stop"}, "s2")["decision"] == "continue"

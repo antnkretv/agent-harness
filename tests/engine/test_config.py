@@ -214,6 +214,7 @@ def test_stage_uses_only_the_data_it_declares_and_the_workflow_has(project, stag
     ({"word": {"type": "string", "input": "count"}}, "int"),
     ({"word": {"type": "int", "kind": "task"}}, "string"),
     ({"word": {"type": "string", "kind": "failure"}}, "StageFailure"),
+    ({"word": {"type": "map", "file": True}}, "string"),
     ({"word": {"type": "string", "kind": "task"}, "text": {"type": "string", "kind": "task"}}, "task"),
     ({"word": {}}, "type"),
     ({"skip": {"type": "string"}}, "skip"),
