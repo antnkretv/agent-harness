@@ -22,7 +22,7 @@ def sync(input):
     found = [{"ruleId": "hub/sync", "message": {"text": json.dumps(input)}}]
     return {"status": "success", "data": {"records": records, "findings": found}}
 """
-CHOICE = "from .database.storage import DatabaseStorage as open_storage"
+CHOICE = "from .database.storage import FORMAT, DatabaseStorage as open_storage"
 
 
 @pytest.fixture(params=["database", "file"])
@@ -35,7 +35,7 @@ def syncing(request, project, cached):
         chosen = cached / "core" / "storage"
         lines = (chosen / "__init__.py").read_text(encoding="utf-8").splitlines()
         assert lines.count(CHOICE) == 1
-        lines[lines.index(CHOICE)] = "from .file import FileStorage as open_storage"
+        lines[lines.index(CHOICE)] = "from .file import FORMAT, FileStorage as open_storage"
         write_files(chosen, {"__init__.py": "\n".join(lines)})
         shutil.copyfile(file_storage.__file__, chosen / "file.py")
         shutil.rmtree(chosen / "database")
@@ -68,12 +68,17 @@ def test_projects_that_sync_at_once_keep_their_records(syncing, tmp_path):
         assert record["path"].endswith(f"laid-{root.name}")
 
 
-def test_sync_warns_once_about_the_state_of_another_format(syncing, cached):
+def test_releases_of_two_formats_keep_their_records_apart(syncing, cached):
     syncing.ah("sync")
+    first = given(syncing.ah("sync"))
     [file] = [path for path in (cached / "core" / "storage").rglob("*.py") if "\nFORMAT = " in path.read_text(encoding="utf-8")]
-    file.write_text(file.read_text(encoding="utf-8").replace("\nFORMAT = ", "\nFORMAT = 1"), encoding="utf-8")
+    text = file.read_text(encoding="utf-8")
+    file.write_text(text.replace("\nFORMAT = ", "\nFORMAT = 1"), encoding="utf-8")
     result = syncing.ah("sync")
     assert given(result) == {"remove": False, "previous": []}
     [line] = result.err.splitlines()
-    assert line.startswith("ah: ") and "has another schema and starts empty" in line
+    assert line.startswith("ah: ") and "starts empty" in line
     assert syncing.ah("sync").err == ""
+    file.write_text(text, encoding="utf-8")
+    result = syncing.ah("sync")
+    assert (given(result), result.err) == (first, "")

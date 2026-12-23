@@ -129,5 +129,6 @@ def _syntax(declaration: Mapping[str, Any]) -> _Syntax:
                 syntax.options[name[2:]] = _Option(bool(value), not optional, repeat,
                                                    args.get(name, {}).get("values") or literal)
             else:
-                syntax.positionals.append((re.sub(r"[<>]", "", name), not optional))
+                # <stage>[.<step>] - один аргумент, имя ему дает первая часть.
+                syntax.positionals.append((re.split("[<>]", name)[1], not optional))
     return syntax

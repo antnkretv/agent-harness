@@ -17,6 +17,12 @@ class Empty(TypedDict):
     """Empty action input or output."""
 
 
+# Строка идет в текст как есть, null - пустой строкой, число и bool - как в JSON, список - пунктами "- ", объект - парами
+# "ключ: значение" через "; ", вложенное глубже - JSON. Имени в шаблоне нет - значение не печатается.
+Slots: TypeAlias = dict[str, Any]
+"""Values of template slots."""
+
+
 # полный текст пишет в журнал тот, кто его ведет
 class TextRef(TypedDict):
     """Reference to a long text."""

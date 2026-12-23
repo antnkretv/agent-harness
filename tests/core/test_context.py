@@ -33,6 +33,13 @@ def test_render_substitutes_values(in_project):
     assert context.render("t-owner/hello", {"Name": "Ann"}).strip() == "Hello, Ann!"
 
 
+def test_render_shows_a_list_by_items_and_the_rest_as_json(in_project):
+    in_project.write(".ah/templates/t-owner/report.md", "${text}\n${none}\n${found}\n${fix} ${count}\n")
+    found = [{"query": "up == 0", "result": "one\ntwo"}, {"kind": "read", "lines": [1, 2]}, "plain"]
+    assert context.render("t-owner/report", {"text": "Down", "none": None, "found": found, "fix": True, "count": 3, "extra": []}) == (
+        "Down\n\n- query: up == 0; result: one\n  two\n- kind: read; lines: [1, 2]\n- plain\ntrue 3\n")
+
+
 def test_render_kit_template(in_project):
     assert context.render("hub/note", NOTE).splitlines()[0] == "T"
 

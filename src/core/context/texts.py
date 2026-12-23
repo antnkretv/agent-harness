@@ -1,9 +1,10 @@
 """Prompts and templates in effect: the project text replaces the kit one or is appended to it."""
 
+import json
 import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from ..config.effective import Config
 from ..refusal import INVALID, Refusal
@@ -57,9 +58,9 @@ def joined(parts: Sequence[Part]) -> str:
     return "\n".join(part.text.rstrip("\n") + "\n" for part in parts)
 
 
-def substitute(text: str, values: Mapping[str, str]) -> str:
+def substitute(text: str, values: Mapping[str, Any]) -> str:
     """Replaces ${Name} with values; an unknown name stays as is."""
-    return re.sub(r"\$\{(\w+)\}", lambda found: values.get(found[1], found[0]), text)
+    return re.sub(r"\$\{(\w+)\}", lambda found: _shown(values[found[1]]) if found[1] in values else found[0], text)
 
 
 def _chain(owners: Mapping[str, Owner], name: str) -> list[str]:
@@ -83,3 +84,23 @@ def _read(file: Path) -> str:
         return file.read_text(encoding="utf-8")
     except (OSError, ValueError) as error:
         raise Refusal(INVALID, f"{file}: {error}") from None
+
+
+def _shown(value: Any) -> str:
+    """Returns the text of a slot: a list has a line for each item."""
+    if isinstance(value, list):
+        # Продолжение многострочного пункта остается внутри него.
+        return "\n".join("- " + _line(item).replace("\n", "\n  ") for item in value)
+    return _line(value)
+
+
+def _line(value: Any) -> str:
+    if isinstance(value, dict):
+        return "; ".join(f"{key}: {_plain(item)}" for key, item in value.items())
+    return _plain(value)
+
+
+def _plain(value: Any) -> str:
+    if value is None:
+        return ""
+    return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)

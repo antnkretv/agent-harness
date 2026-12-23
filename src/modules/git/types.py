@@ -1,7 +1,7 @@
 """Action types and git hosting extension interface of the git module."""
 from typing import Literal, NotRequired, Protocol, TypeAlias, TypedDict
 
-from core.api.types import ActionResult, Empty, Finding, InitIn, InitOut
+from core.api.types import ActionResult, Empty, Finding, InitIn, InitOut, Slots
 
 Flow = str                            # значение из настройки branch-flows
 CommitType = str                      # значение из настройки commit-types
@@ -258,7 +258,7 @@ class OpenChangeIn(TypedDict):
     branch: str
     base: str
     title: str                        # заголовок по шаблону commit-title
-    slots: dict[str, str]             # значения слотов шаблона change-body; готовый текст агент не передает
+    slots: Slots                      # значения слотов шаблона change-body; готовый текст агент не передает
     draft: bool
     issue: NotRequired[str]
     link: NotRequired[IssueLink]      # Refs - при требовании, которое отложил человек
@@ -273,7 +273,7 @@ class OpenChangeOut(TypedDict):
 
 class CloseChangeIn(TypedDict):
     number: int
-    slots: dict[str, str]             # слоты шаблона close-change
+    slots: Slots                      # слоты шаблона close-change
 
 
 class MergeIn(TypedDict):
@@ -295,7 +295,7 @@ class SetBaseIn(TypedDict):
 class CommentIn(TypedDict):
     number: int
     marker: NotRequired[str]          # обновить комментарий с этим маркером вместо нового
-    slots: dict[str, str]
+    slots: Slots
     template: str                     # id шаблона <владелец>/<имя>
 
 

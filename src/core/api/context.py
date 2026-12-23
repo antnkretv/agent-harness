@@ -1,6 +1,7 @@
 """Changes of the working copy and project texts."""
 
 from collections.abc import Iterable, Mapping
+from typing import Any
 
 from .types import ApiError, ConfigError, TemplateMissing
 from ..messages import msg
@@ -32,7 +33,8 @@ def files(masks: Iterable[str]) -> list[str]:
 
 
 # name - <владелец>/<имя>; порядок поиска: проект, расширения, модуль, владелец части, часть; нет - TemplateMissing
-def render(name: str, values: Mapping[str, str]) -> str:
+# Значение не строка - вид задает core.api.types.Slots
+def render(name: str, values: Mapping[str, Any]) -> str:
     """Renders a template with ${Name} substitution."""
     from ..config import current
     from ..context import texts

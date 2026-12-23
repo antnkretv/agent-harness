@@ -6,7 +6,7 @@ from pathlib import Path
 from ..api.types import SyncRecord
 from ..config import machine
 from ..messages import msg
-from ..storage import Storage, open_storage
+from ..storage import FORMAT, Storage, open_storage
 
 
 class SyncRecords:
@@ -14,8 +14,10 @@ class SyncRecords:
 
     def __init__(self, project: Path, warn: Callable[[str], None]) -> None:
         self._space = f"sync:{project}"
-        self._storage: Storage = open_storage(
-            machine.state(), lambda place, copy: warn(msg("state_put_aside", place, copy)))
+        place = directory()
+        if not place.exists() and any(place.parent.glob("v*")):
+            warn(msg("state_starts_empty", place))
+        self._storage: Storage = open_storage(place, lambda data, copy: warn(msg("state_put_aside", data, copy)))
 
     def read(self) -> dict[str, list[SyncRecord]]:
         """Returns records of every owner that has them."""
@@ -29,3 +31,9 @@ class SyncRecords:
                 group.put(self._space, owner, records)
             else:
                 group.remove(self._space, owner)
+
+
+# Проекты на разных выпусках делят одну машину: общий каталог они откладывали бы в копию друг у друга
+def directory() -> Path:
+    """Returns the directory of the machine state in the format of this release."""
+    return machine.state() / f"v{FORMAT}"

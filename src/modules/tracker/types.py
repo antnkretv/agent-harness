@@ -1,7 +1,7 @@
 """Action types and tracker extension interface of the tracker module."""
 from typing import Any, Literal, NotRequired, Protocol, TypedDict
 
-from core.api.types import ActionResult, Empty, InitIn, InitOut
+from core.api.types import ActionResult, Empty, InitIn, InitOut, Slots
 
 Status = Literal["open", "in-progress", "closed", "reopened"]
 
@@ -78,7 +78,7 @@ class CommentIn(TypedDict):
     key: str
     marker: NotRequired[str]          # обновить комментарий с этим маркером
     template: str                     # id шаблона <владелец>/<имя>
-    slots: dict[str, str]
+    slots: Slots
 
 
 class CommentOut(TypedDict):
