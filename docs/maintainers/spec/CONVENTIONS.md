@@ -14,8 +14,8 @@
 src/core/schemas/                      JSON Schema форматов файлов
 src/core/api/                          core.api: types.py и функции по темам
 src/kit.json                           версия выпуска, части, Python, системы, схемы
-src/core/                              commands.json, doctor.json, messages.env
-src/engine/                            commands.json, events.json, hooks.json, doctor.json, messages.env, schemas/, prompts/
+src/core/                              commands.json, messages.env, doctor/
+src/engine/                            commands.json, events.json, hooks.json, messages.env, schemas/, prompts/, doctor/
 src/engine/api/                        engine.api: types.py и функции по темам
 src/modules/<m>/                       module.json, types.py, cli.py, templates/, extensions/<e>/extension.json и files/
 src/workflows/<w>/                     workflow.yaml, types.py, contracts/<шаг>.md и templates/<имя>.md
@@ -56,10 +56,22 @@ docs/maintainers/spec/machine/         файл машины, локальный
 
 Поля - [extension.schema.json](../../../src/core/schemas/extension.schema.json), пример - [git.github](../../../src/modules/git/extensions/github/extension.json).
 
-- `actions` перечисляет действия контракта модуля, которые расширение реализует. `settings`, `gates`, `hooks`, `doctor` и `events` - как в `module.json`.
+- `actions` перечисляет действия контракта модуля, которые расширение реализует. `settings`, `gates`, `hooks` и `events` - как в `module.json`.
 - `tools` - внешние программы с закрепленной версией, `files` - файлы, которые расширение пишет в проект или пользователю, `presets` - пресеты `ah init` с гейтами расширения.
 - Гейт с `run: settings.<имя>` берет команду из настройки, каталог запуска - из поля `cwd`: `"cwd": "settings.dir"`.
 - `capabilities` - что расширение дает другим, ключи задает тип, который называет поле `capabilities` в `module.json`. `procedures` - процедуры шагов у методологии.
+
+## Проверка doctor
+
+Проверка - файл `doctor/<имя>.py` в каталоге кода владельца: `src/core/`, `src/engine/`, `modules/<m>/`, подпакет `<m>_<e>/` встроенного расширения, каталог своего расширения или workflow. Объявлять ее нигде не нужно, ядро находит файлы само.
+
+- Id - `<владелец>/<имя>`, подчеркивание в имени файла заменяется дефисом: `src/core/doctor/gate_tools.py` - `core/gate-tools`.
+- Docstring файла - описание: что верно, когда находок нет.
+- Функция `check` возвращает список или итератор `Finding`. Проверка ядра и движка получает действующий конфиг: `check(config)`. У остальных `check()` без аргументов, конфиг они читают через `core.api.config`.
+- Исключение и ответ другой формы дают одну находку с id проверки, остальные проверки идут дальше.
+- При испорченном конфиге идут только проверки ядра и движка, в файле которых стоит `NEEDS_VALID_CONFIG = False`.
+- Общий код нескольких проверок лежит вне `doctor/`. Файл с подчеркиванием в начале имени проверкой не считается.
+- Проверка без кода - заготовка: docstring и `raise NotImplementedError` в `check`.
 
 ## Типы
 

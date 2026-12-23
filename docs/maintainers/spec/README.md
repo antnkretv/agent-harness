@@ -14,13 +14,15 @@
 | `src/core/schemas/` | JSON Schema: `config`, `kit`, `core`, `module`, `extension`, `lock` |
 | `src/core/api/` | Типы `core.api`, которые модули импортируют: находка, гейт, конфиг, дифф, процесс, конверт действия, межмодульный вызов `call`, функции команд CLI |
 | `src/core/commands.json` | Команды CLI комплекта, коды выхода, форма вывода |
-| `src/core/doctor.json` | Проверки doctor ядра |
-| `src/engine/` | Объявления движка: команды `ah workflow`, события журнала, правила хуков, проверки doctor |
+| `src/core/doctor/` | Проверки doctor ядра, файл на проверку |
+| `src/engine/` | Объявления движка: команды `ah workflow`, события журнала, правила хуков |
+| `src/engine/doctor/` | Проверки doctor движка |
 | `src/engine/schemas/` | JSON Schema движка: `workflow`, `step-report`, `event`, `registry` и дополнения схем ядра |
 | `src/engine/api/` | Типы `engine.api`: запуск, журнал, событие, хук, контекст и отчет шага, `workflows.start` |
-| `src/modules/<модуль>/module.json` | Контракт модуля: настройки с умолчаниями, действия, команды, события, гейты, хуки, doctor |
+| `src/modules/<модуль>/module.json` | Контракт модуля: настройки с умолчаниями, действия, команды, события, гейты, хуки |
 | `src/modules/<модуль>/types.py` | Вход и выход действий, `Protocol` расширения |
 | `src/modules/<модуль>/cli.py` | Код команд CLI модуля, есть у модуля с командами |
+| `src/modules/<модуль>/doctor/`, `<модуль>_<расширение>/doctor/` | Проверки doctor модуля и расширения. До этапа 5 часть из них - заготовки, которые бросают `NotImplementedError` |
 | `src/modules/<модуль>/extensions/<имя>/extension.json` | Контракт расширения: detect (у трекера нет), настройки, реализованные действия, гейты, инструменты, возможности |
 | `src/modules/cicd/extensions/*/files/` | Шаблоны файлов CI, которые расширение пишет в проект |
 | `src/modules/git/templates/` | Тексты коммита, тела PR, закрытия PR |
@@ -64,5 +66,5 @@ Workflow: develop, accept, plan, review, reply, release, deploy, diagnose.
   - `init` у superpowers;
   - у источников observability `alerts` или `query` по виду сигнала.
 - Каждый шаг `agent` ссылается полем `report` на существующий `contracts/<шаг>.md`, у шага есть `acceptance`. Шапка контракта разбирается и содержит только `id` и `report`.
-- Каждая ссылка на гейт, проверку doctor и событие ведет к объявлению.
+- Каждая ссылка на гейт и событие ведет к объявлению, на проверку doctor - к файлу.
 - Файлы CI в `project/` совпадают с шаблонами `cicd` с точностью до подстановок.

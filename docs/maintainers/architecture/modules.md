@@ -86,7 +86,7 @@
 
 ### Что вносит модуль или расширение
 
-Все, что вносит модуль или расширение, лежит в одном файле описания `module.json` или `extension.json`: действия контракта и общие действия, гейты и их пресеты, команды CLI, правила хуков, типы событий, проверки doctor, вызовы чужих действий `requires`, вопрос `ah init` о выборе расширения, файлы вне `.ah/`, внешние программы с закрепленной версией, схема настроек. Поля - схемы [module.schema.json](../../../src/core/schemas/module.schema.json) и [extension.schema.json](../../../src/core/schemas/extension.schema.json), примеры - [git.github](../../../src/modules/git/extensions/github/extension.json) и [docs.vale](../../../src/modules/docs/extensions/vale/extension.json). Гейт расширения без пресета, как `docs.vale/prose`, включает только запись `checks`.
+Все, что вносит модуль или расширение, лежит в одном файле описания `module.json` или `extension.json`: действия контракта и общие действия, гейты и их пресеты, команды CLI, правила хуков, типы событий, вызовы чужих действий `requires`, вопрос `ah init` о выборе расширения, файлы вне `.ah/`, внешние программы с закрепленной версией, схема настроек. Проверки doctor в описание не входят: ядро находит их в каталоге `doctor/`. Поля - схемы [module.schema.json](../../../src/core/schemas/module.schema.json) и [extension.schema.json](../../../src/core/schemas/extension.schema.json), примеры - [git.github](../../../src/modules/git/extensions/github/extension.json) и [docs.vale](../../../src/modules/docs/extensions/vale/extension.json). Гейт расширения без пресета, как `docs.vale/prose`, включает только запись `checks`.
 
 ## Состав модулей
 
@@ -261,12 +261,12 @@ agent-harness/                     ветка v2
       journal/                     база машины и маскирование секретов
       context/                     дифф от базы, маски путей, поиск текстов
       install/                     init, install, sync, upgrade, doctor, eject
+      doctor/                      проверки doctor ядра, файл на проверку
       cli/                         разбор команд, справка, команды комплекта, вызов cli.py частей и модулей
       api/                         все, что модулям разрешено импортировать: types.py, функции по темам, py.typed
       lib/                         обертки внешних библиотек, одна обертка на библиотеку
       schemas/                     JSON Schema: config, kit, core, module, extension, lock
       commands.json                команды CLI ядра, коды выхода, форма вывода
-      doctor.json                  проверки doctor ядра
       messages.env  messages.py    реестр сообщений ядра и чтение реестров
     engine/                        движок: часть из списка parts, импортирует только ядро
       owners.py                    отдает ядру workflow с гейтами, метками, проверками и настройками
@@ -278,13 +278,15 @@ agent-harness/                     ветка v2
       api/                         все, что модулям и коду workflow разрешено импортировать: types.py, функции по темам
       schemas/                     workflow, step-report, event, registry и дополнения config, core, module, extension
       prompts/                     общая часть контракта шага: вход в workflow, отчет, вопрос человеку, доработка
-      commands.json  events.json  hooks.json  doctor.json  messages.env   объявления движка
+      doctor/                      проверки doctor движка
+      commands.json  events.json  hooks.json  messages.env   объявления движка
     workflows/
       <workflow>/
         workflow.yaml
         contracts/                 контракты шагов .md: шапка YAML с id и полями отчета, тело - задание агенту
         prompts/                   встроенные промпты проверяющих
         gates/                     гейты приемки workflow, у develop - develop/requirements-traced и другие
+        doctor/                    проверки doctor workflow, если есть
         templates/                 тексты, которые workflow публикует: вердикт ревью, итоговый отчет
     modules/
       <module>/

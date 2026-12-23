@@ -42,6 +42,7 @@
 | Ключи раздела с несколькими расширениями | `<модуль>.<расширение>.<настройка>`, у модуля с одним расширением - `<модуль>.<настройка>` | Так ключи названы в примере файла машины |
 | Правка файла YAML | Замена участка текста по узлам разбора, комментарии остаются | Личный файл человек правит и сам |
 | Код встроенного действия | `modules/<m>/steps/<действие>.py` и подпакет `<m>_<e>/__init__.py`, функция с именем действия через подчеркивание. Проверка doctor - `doctor/<имя>.py`, функция `check` | Контракт называет каталоги, но не функции |
+| Список проверок doctor | Его нет: ядро берет файлы каталога `doctor/` владельца. Работает ли проверка ядра или движка при испорченном конфиге, говорит `NEEDS_VALID_CONFIG` в ее файле | Решение владельца: смена числа проверок не трогает код ядра. Описания из `doctor.json` никто не печатал, а имена повторял код |
 | Имена команд | Префикс `workflow` стоит в самих именах `commands.json`, имя модуля ядро добавляет к `usage` из `module.json` | Объявление модуля не повторяет его имя, а чужой префикс в нем не напишешь |
 | Код команды модуля | Функция `cli.py` с именем команды, пробел и дефис - подчеркивание. Поле `action` убрано | То же правило, что у действий и проверок doctor, реестра функций нет |
 | Аргументы команды модуля | Функция получает `Command` с аргументами как есть, разбор по `usage` - `cli.parse` по ее вызову | Решение владельца: новая форма аргумента не требует правки ядра |
@@ -68,7 +69,7 @@
 | `git.base` | Настройка ядра `base` | База нужна диффу гейтов, а не только модулю `git` |
 | Вопросы `ah init` о модулях | Поле `ask` в `module.json` | Ядро не перечисляет модули |
 | Серверы, журналы, доставка событий | Общие действия `servers`, `logs`, `event`. Тип ответа лежит у того, кто зовет: `logs` и `event` - в `src/engine/api/types.py`, `servers` - в `src/modules/tools/types.py`, остальные модули отдают `map` | Имя модуля не нужно ни движку, ни `tools`, а форма сервера не нужна никому, кроме `tools` |
-| `tests.kinds` | Настройка `tests` workflow `develop`, проверка - раздел `doctor` в `workflow.yaml` | Флаг `--tests` и роль `tester` есть только у него |
+| `tests.kinds` | Настройка `tests` workflow `develop`, проверка - файл `doctor/tests.py` этого workflow | Флаг `--tests` и роль `tester` есть только у него |
 | Адрес выпусков | Поле `releases` в `kit.json` | Код ядра не называет GitHub |
 
 ### Форма объявлений
@@ -91,7 +92,7 @@
 def owners(registry: Registry, config: Mapping[str, Any]) -> Iterator[Owner]:
     # labels - метки для on, always - гейты без записи в checks, config - настройки с умолчанием, слоем и вопросом
     yield Owner("develop", "workflow", directory, lambda: {
-        "gates": {}, "doctor": {}, "labels": ["implement", "verify"], "always": ["develop/requirements-traced"],
+        "gates": {}, "labels": ["implement", "verify"], "always": ["develop/requirements-traced"],
         "config": {"workflows.develop.inputs.rounds": {"type": "string", "default": "5", "layer": "project"}}})
 ```
 
@@ -141,13 +142,11 @@ notify:
   engine/run.blocked: [change-comment]
 ```
 
-Вход и проверка в `src/workflows/develop/workflow.yaml`:
+Вход в `src/workflows/develop/workflow.yaml`:
 
 ```yaml
 inputs:
   rounds: {type: string, default: "5", layer: project}
-doctor:
-  tests: {description: Test kinds match the schema and their commands are available}
 ```
 
 Шаг ожидания того, что знает только git-хостинг, - `action` вместо `event`. Опрос ведет движок, поэтому действие `git` остается обычным чтением, а срок и условие описывает шаг:
@@ -193,10 +192,11 @@ src/
     ├── context/       # git, маски, тексты проекта
     ├── gates/         # форматы вывода гейтов и их запуск
     ├── install/       # выпуск, init, sync, upgrade, eject, doctor
+    ├── doctor/        # проверки ядра, файл на проверку
     ├── journal/       # база машины, маскирование
     └── lib/           # json_schema.py, yaml.py
 src/engine/
-├── commands.json  events.json  hooks.json  doctor.json  messages.env
+├── commands.json  events.json  hooks.json  messages.env
 ├── owners.py          # workflow как владельцы для ядра
 ├── cli.py             # команды ah workflow
 ├── api/               # engine.api: types.py, journal, context, workflows, hooks
