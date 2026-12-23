@@ -142,6 +142,10 @@ def test_final_gates_run_in_the_session_only_when_asked_for(workflow):
     assert steps(workflow, "ready")["ready"]["acceptance"][0] == {"gate": "checks", "if": '${{ .inputs.checks == "local" }}'}
 
 
+def test_run_without_final_gates_does_not_wait_for_the_job_of_the_project(workflow):
+    assert steps(workflow, "ready")["ci"]["if"] == '${{ .settings.cicd != null && .inputs.checks != "none" }}'
+
+
 def test_run_without_a_task_is_refused_before_the_first_step(project):
     result = project.ah("workflow", "run", "issue-dev")
     assert result.refused(2)
