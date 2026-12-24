@@ -12,9 +12,9 @@
 
 **Independent Test**: сценарии из [quickstart.md](quickstart.md).
 
-- [ ] T001 [US1] ⭐ (S) Записывать время каждого шага от конца предыдущего в общем методе для `expect` и `check` в `tools/kit_support/smoke.py` [FR-005]
-- [ ] T002 [US1] ⭐ (S) Дать основному сценарию папку `main` в `tools/kit_support/smoke.py`, чтобы строка называла сценарий [FR-003]
-- [ ] T003 [US1] ⭐ (S) Печатать после итога до пяти самых долгих шагов в `tools/kit_support/smoke.py`, заголовок - в `tools/messages.env` [FR-001] [FR-002] [FR-004]
+- [X] T001 [US1] ⭐ (S) Записывать время каждого шага от конца предыдущего в общем методе для `expect` и `check` в `tools/kit_support/smoke.py` [FR-005]
+- [X] T002 [US1] ⭐ (S) Дать основному сценарию папку `main` в `tools/kit_support/smoke.py`, чтобы строка называла сценарий [FR-003]
+- [X] T003 [US1] ⭐ (S) Печатать после итога до пяти самых долгих шагов в `tools/kit_support/smoke.py`, заголовок - в `tools/messages.env` [FR-001] [FR-002] [FR-004]
 
 ## Dependencies & Execution Order
 

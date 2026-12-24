@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 from installer.archive import archive
@@ -61,6 +62,8 @@ ENV = {**{key: value for key, value in os.environ.items() if key != "HARNESS_AGE
           and not key.startswith("HARNESS_TASK_") and not key.endswith("_TOKEN")
           and key not in ("GITHUB_REPOSITORY", "GITHUB_API_URL", "GITHUB_SERVER_URL", "GITHUB_GRAPHQL_URL")},
        **IDENTITY, "PYTHONIOENCODING": "utf-8"}
+
+SLOWEST = 5
 
 
 def pairs(answers) -> dict[str, str]:
@@ -232,14 +235,18 @@ def step(name: str, *args) -> str:
 
 
 class Smoke:
-    """Установка в пустой репозиторий без файлов источника и сценарии против нее: печатаются только отказы."""
+    """Установка в пустой репозиторий без файлов источника и сценарии против нее: печатаются отказы и самые долгие шаги.
+    Сценарии идут подряд, поэтому конец предыдущего шага у них общий."""
+
+    step_end = 0.0
 
     def __init__(self, kit_folder: Path, adapters: list[str], work: Path):
         self.kit, self.adapters, self.work = kit_folder, adapters, work
         self.installed = kit_folder
         self.repo = work / "project"
         self.problems: list[str] = []
-        self.steps = self.failed = 0
+        self.times: list[tuple[float, str]] = []
+        self.failed = 0
         self.archives: dict[Path, Path] = {}
         self.owner_answers: dict[str, str] = {}
 
@@ -300,20 +307,23 @@ class Smoke:
         """Отказ засчитывается, только если вывод называет ожидаемую причину: иначе отказал бы не тот гейт."""
         done = run(command, cwd or self.repo, env)
         passed = (done.returncode == code if code >= 0 else done.returncode != 0) and reason in done.stdout + done.stderr
-        self.steps += 1
+        self.record(title, passed, done.returncode)
         if not passed:
-            self.failed += 1
-            print("  FAIL  " + title, flush=True)
-            self.problems.append(msg("kit_smoke_failed", title, done.returncode))
             print(done.stdout + done.stderr, flush=True)
         return passed
 
     def check(self, title: str, condition: bool) -> None:
-        self.steps += 1
-        if not condition:
+        self.record(title, condition, "-")
+
+    def record(self, title: str, passed: bool, code: int | str) -> None:
+        """Время шага идет от конца предыдущего, вместе с подготовкой."""
+        now = time.monotonic()
+        self.times.append((now - Smoke.step_end, f"{self.work.name}: {title}"))
+        Smoke.step_end = now
+        if not passed:
             self.failed += 1
             print("  FAIL  " + title, flush=True)
-            self.problems.append(msg("kit_smoke_failed", title, "-"))
+            self.problems.append(msg("kit_smoke_failed", title, code))
 
     def settled(self, shape: str) -> None:
         """Повторный apply установленного дерева не меняет ни файлов, ни их прав и индекса."""
@@ -1631,9 +1641,11 @@ class Smoke:
 
 
 def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str]:
+    Smoke.step_end = time.monotonic()
     with tempfile.TemporaryDirectory() as folder:
-        ENV.update(isolated(Path(folder) / "home"))
-        scenario = Smoke(kit_folder, adapters, Path(folder))
+        root = Path(folder)
+        ENV.update(isolated(root / "home"))
+        scenario = Smoke(kit_folder, adapters, root / "main")
         if scenario.install():
             scenario.reinstalled()
             scenario.kit_copy()
@@ -1645,7 +1657,6 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
             for adapter in adapters:
                 getattr(scenario, adapter)()
             scenario.update()
-        root = Path(folder)
         bare = Smoke(kit_folder, [], root / "bare")
         bare.bare()
         ciless = [Smoke(kit_folder, [], root / f"ciless-{forge}") for forge in CILESS]
@@ -1686,5 +1697,7 @@ def smoke(kit_folder: Path, adapters: list[str], full: bool = False) -> list[str
             sides.append(Smoke(kit_folder, [stack], root / stack))
             sides[-1].stacked(stack, absent)
         runs = (scenario, bare, *ciless, report, fresh, reseed, piped, developed, relocated, ruled, foreign, relinked, script, signed, tokenless, matrix, hosted, issues, *sides)
-        print(msg("kit_smoke_done", sum(each.steps for each in runs), sum(each.failed for each in runs)), flush=True)
+        times = sorted((taken for each in runs for taken in each.times), reverse=True)
+        print(msg("kit_smoke_done", len(times), sum(each.failed for each in runs)))
+        print(msg("kit_smoke_slowest"), *(f"{seconds:8.1f}  {title}" for seconds, title in times[:SLOWEST]), sep="\n", flush=True)
         return [problem for each in runs for problem in each.problems]
