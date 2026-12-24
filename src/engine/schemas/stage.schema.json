@@ -477,7 +477,8 @@
         "diff": {
           "enum": [
             "step",
-            "change"
+            "change",
+            null
           ],
           "default": "step",
           "description": "Diff the acceptance judges"

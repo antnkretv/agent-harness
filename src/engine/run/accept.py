@@ -91,11 +91,13 @@ def reject(live: Live, gate: str, message: str, report: Mapping[str, Any], befor
     live.rejected = True
     # До записи в строку: в ней перевод строки и кавычка секрета выглядят иначе, и маска его не узнает.
     body = json.dumps(mask_json(report, live.config.secret_values()), ensure_ascii=False, sort_keys=True)
+    # Отклоненный отчет лежит по хешу, а предложения из него нужны и человеку, и следующей команде.
+    proposed = [{key: item[key] for key in ("id", "propose") if key in item} for item in report.get("requirements") or [] if "text" not in item]
     state = _hash(git.git(live.workdir, "rev-parse", "HEAD"), git.git(live.workdir, "diff", "HEAD"), *_untracked(live),
                   json.dumps({**report, "attempt": ""}, ensure_ascii=False, sort_keys=True))
     live.emit(*before, Draft("engine/agent.report.rejected", {
         "gate": gate, "message": message, "report": live.keep(body), "attempt": step.attempt}, visit.place, step.step,
-        marks={"finding": _hash(gate, steady(message)), "state": state}))
+        marks={"finding": _hash(gate, steady(message)), "state": state, "requirements": mask_json(proposed, live.config.secret_values())}))
     old = live.run.rejected
     if old and old.count >= live.scope.engine_limit("sameFinding"):
         live.emit(blocked(live.run.id, "sameFinding", msg("same_finding", old.count, message), visit.place, step.step))

@@ -41,10 +41,16 @@ ENGINE_NAMES = {
     **dict.fromkeys(("mode", "skill", "servers"), "a parameter of an agent step or of a run of an agent"),
     **dict.fromkeys(("findings", "message", "format", "context", "accepted", "text", "kind", "version", "title", "checks", "commands"),
                     "a key of a declaration, of an event or of a result"),
-    **dict.fromkeys(("agent", "model", "config", "head", "project", "replies"), "a field of the journal or of its archive"),
-    "take": "an option of ah workflow log",
-    "worktree": "a command of git",
+    **dict.fromkeys(("agent", "model", "config", "head", "project"), "a field of the journal or of its archive"),
     "*": "a mask of paths",
+}
+# Names the engine needs only in one place, with their files.
+ENGINE_STRINGS = {
+    ("engine/commands/log/export.py", "take"),   # option
+    ("engine/commands/log/show.py", "take"),     # option
+    ("engine/journal/export.py", "replies"),     # field of run.json
+    ("engine/run/copy.py", "worktree"),          # command of git
+    ("engine/run/gates.py", "worktree"),         # command of git
 }
 # A string that is exactly a name would look up a module, so each one is listed with its file.
 CORE_STRINGS = {
@@ -179,7 +185,34 @@ def test_part_names_no_module_extension_or_workflow(part):
 @pytest.mark.parametrize("part", PARTS)
 def test_part_uses_no_name_an_upper_layer_gives_inside_itself(part):
     found = {(path.relative_to(SRC).as_posix(), text) for path in files(part) for text in strings(path) if text in inner_names()}
-    assert not sorted((name, text) for name, text in found if text not in ENGINE_NAMES)
+    assert not sorted((name, text) for name, text in found if text not in ENGINE_NAMES and (name, text) not in ENGINE_STRINGS)
+    assert not {name: names for path in files(part) if path.suffix == ".py" and (name := path.relative_to(SRC).as_posix())
+                and (names := inputs_by_name(path.read_text(encoding="utf-8")) & inner_names())}
+
+
+# Общее слово имя входа не выдает, а обращение к входам по нему - выдает.
+def inputs_by_name(text: str) -> set[str]:
+    """Returns the inputs of a workflow that code takes by name."""
+    found = set()
+    for node in ast.walk(ast.parse(text)):
+        if isinstance(node, ast.Subscript):
+            owner, key = node.value, node.slice
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "get" and node.args:
+            owner, key = node.func.value, node.args[0]
+        elif isinstance(node, ast.Compare) and isinstance(node.ops[0], (ast.In, ast.NotIn)):
+            owner, key = node.comparators[0], node.left
+        else:
+            continue
+        if ast.unparse(owner).rpartition(".")[2] in ("inputs", "declared") and isinstance(key, ast.Constant):
+            found.add(key.value)
+    return found
+
+
+@pytest.mark.parametrize("text, found", [
+    ('run.inputs["base"]', {"base"}), ('inputs.get("text")', {"text"}), ('"worktree" in declared', {"worktree"}), ("run.inputs[name]", set()),
+])
+def test_an_input_taken_by_name_is_found(text, found):
+    assert inputs_by_name(text) == found
 
 
 def test_names_of_the_agent_contract_and_of_task_inputs_belong_to_upper_layers():
@@ -318,22 +351,25 @@ def test_services_do_not_import_the_command_line():
     wrong = [f"{name}: {imported}" for path in SRC.glob("*/**/*.py") if (name := path.relative_to(SRC).as_posix()) not in CLI_DOOR
              and not COMMAND_LINE & set(path.relative_to(SRC).parts[:-1])
              for imported in imports(path) if COMMAND_LINE & set(imported.split("."))
-             and not (name == COMMAND_IN_A_MESSAGE and imported.startswith("core.api.cli."))]
+             and not (name == COMMAND_IN_A_MESSAGE and imported in ("core.api.cli.Command", "core.api.cli.parse"))]
     assert not wrong
 
 
 # Предупреждение в stderr - не ответ команды.
 def printed(text: str) -> list[int]:
     """Returns the lines that print to stdout."""
-    return [node.lineno for node in ast.walk(ast.parse(text)) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-            and node.func.id == "print" and not any(ast.unparse(word) == "file=sys.stderr" for word in node.keywords)]
+    tree = ast.parse(text)
+    calls = [node.func for node in ast.walk(tree) if isinstance(node, ast.Call)
+             and any(ast.unparse(word) == "file=sys.stderr" for word in node.keywords)]
+    return sorted(node.lineno for node in ast.walk(tree) if isinstance(node, (ast.Name, ast.Attribute))
+            and ast.unparse(node) in ("print", "sys.stdout") and node not in calls)
 
 
 def test_services_print_no_answers():
     wrong = [f"{name}:{line}" for path in SRC.glob("*/**/*.py") if (name := path.relative_to(SRC).as_posix()) not in CLI_DOOR
              and not COMMAND_LINE & set(path.relative_to(SRC).parts[:-1]) for line in printed(path.read_text(encoding="utf-8"))]
     assert not wrong
-    assert printed("print(1)\nprint(2, file=sys.stderr)\n") == [1]
+    assert printed("print(1)\nprint(2, file=sys.stderr)\nsys.stdout.write('3')\nsay = print\n") == [1, 3, 4]
 
 
 def test_nothing_imports_a_file_of_a_command():

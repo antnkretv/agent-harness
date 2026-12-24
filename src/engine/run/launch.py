@@ -94,7 +94,7 @@ def check_code(config: Config, workflow: Owner, skip: Collection[str], stage: st
         for step in steps(owner.data, changes, name):
             if action := _without_code(config, step):
                 raise Refusal(UNAVAILABLE, msg("action_no_code", running().dir.name, action))
-            given = {**step.get("with", {}), **own.get(step["id"], {}).get("with", {})}
+            given = {**step.get("with", {}), **{name: value for name, value in own.get(step["id"], {}).get("with", {}).items() if value is not None}}
             named = [entry if isinstance(entry, str) else entry["gate"] for entry in step.get("acceptance", [])]
             whole = step.get("uses") == "gate" and "id" not in given
             if "checks" in named or whole:

@@ -90,7 +90,7 @@ class Service:
             ready = error
         with self.journal.together(), self.journal.writing() as group:
             runs = select.runs(group)
-            run = select.to_continue(runs, workflow, call.stage, named, branch)
+            run = select.to_continue(runs, workflow, call.stage, named, branch, lambda value: mask_json(value, secrets))
             if run:
                 return run.id, False
             if isinstance(ready, Refusal):
@@ -100,7 +100,7 @@ class Service:
             if launch["files"]:
                 started["files"] = {name: self.journal.kept(group, id_, text) for name, text in launch["files"].items()}
             shared = {"run": id_, "source": call.source, "workflow": name, "branch": branch, "agent": call.agent,
-                      "task": mask_json(select.key_of(workflow, started["inputs"], started.get("data", {}) if call.stage else {}), secrets)}
+                      "task": mask_json(select.key_of(workflow, started["inputs"], started["sources"], started.get("data", {}) if call.stage else {}), secrets)}
             written = self.journal.append(group, shared, [Draft("engine/run.started", started, marks={
                 "attended": call.attended, "agent": call.agent, "flagged": launch["flagged"], "past": launch["past"],
                 "hidden": [path for path, text in texts.items() if mask(text, secrets) != text]})])
@@ -147,7 +147,7 @@ class Service:
             runs = select.runs(group) if group else []
             finished = bool(name and group and group.records(name)) and name not in [run.id for run in runs]
         if finished:
-            raise Refusal(NOT_CLEAN, msg("run_ended", name))
+            raise Refusal(INVALID, msg("run_ended", name))
         return select.by_id(runs, name, branch_of(self.config.project.workdir), self._workflow).id
 
     def of_attempt(self, attempt: str) -> str:
@@ -170,13 +170,15 @@ class Service:
             raise Refusal(INVALID, msg("run_unknown", run))
         state = Run(run, records)
         if state.ended:
-            raise Refusal(NOT_CLEAN, msg("run_ended", run))
+            raise Refusal(INVALID, msg("run_ended", run))
         return state
 
     def _open(self, run: str) -> Live:
         """Opens a run in the working copy of its branch."""
         state = self._unfinished(run)
-        told = enter(self.config.project, state.branch, state.id, settled=self._settled(state))
+        settled = self._settled(state)
+        told = enter(self.config.project, state.branch if settled else state.standing or state.branch, state.id,
+                     stays=not settled and self._cut(state))
         if told:
             self._warn(told)
         config = current.valid()
@@ -194,6 +196,15 @@ class Service:
             return True
         stage = next((stage for place, stage in stages(self.config, workflow) if place["id"] == run.stage), None)
         return run.stage is not None and (stage is None or name not in stage.data.get("writes", {}))
+
+    # Процесс умер посреди шага, и на какой ветке он оставил клон, журнал не знает. Ветка другого запуска - точно не его.
+    def _cut(self, run: Run) -> bool:
+        """Tells whether the branch of the working copy may be the work of an interrupted step."""
+        step, here = run.step, branch_of(self.config.project.workdir)
+        if step is None or step.status is not None or step.attempt or step.waiting is not None:
+            return False
+        with self.journal.reading() as group:
+            return not any(here in (other.branch, other.standing) for other in (select.runs(group) if group else []) if other.id != run.id)
 
     def _started(self, workflow: Owner, call: Call, branch: str) -> dict[str, Any]:
         """Checks a new run and returns the data of its first event with its texts."""
@@ -225,7 +236,8 @@ class Service:
     def _last(self, workflow: Owner, place: str, flags: Mapping[str, object], branch: str) -> Mapping[str, Any]:
         """Returns the data of the last run of the task a call names, or of the branch."""
         inputs, flagged = place_flags(self.config, workflow, place, flags)
-        task = mask_json(select.task_of(workflow, inputs), self.config.secret_values())
+        secrets = self.config.secret_values()
+        task = mask_json(select.task_of(workflow, inputs), secrets)
         if flagged:
             return {}
         with self.journal.reading() as group:
@@ -233,7 +245,7 @@ class Service:
                 return {}
             for name in reversed(select.started(group, workflow, None if task else branch)):
                 run = Run(name, records_in(group, name))
-                same = select.of_task(run, workflow, task) if task else run.branch == branch
+                same = select.of_task(run, workflow, task, lambda value: mask_json(value, secrets)) if task else run.branch == branch
                 if run.data and same:
                     return run.data
         return {}
@@ -378,7 +390,7 @@ def _changed(live: Live, call: Call) -> _New:
     kept = {name: value for name, value in run.inputs.items() if name not in present}
     done = [name for name, outcome in run.outcomes.items() if outcome == "success"]
     launch = check(config, workflow, {**kept, **given}, skip=run.skip if call.skip is None else call.skip, done=done)
-    changes = {name: value for name, value in launch.inputs.items() if live.hidden(value) != run.inputs.get(name)}
+    changes = {name: value for name, value in launch.inputs.items() if live.hidden(value) != live.hidden(run.inputs.get(name))}
     sources: dict[str, InputsSource] = {name: call.sources.get(name, "caller") if name in given else "config" for name in changes}
     if changes:
         check_steps(config, workflow, launch._replace(skip=[*launch.skip, *done]), stage=None, attended=run.attended,
@@ -401,9 +413,9 @@ def _changed_place(live: Live, call: Call) -> _New:
     launch = check(live.config, live.workflow, {**flags, **call.flags}, stage=place, last={name: run.data.get(name) for name in past})
     task = set(select.task_of(live.workflow, run.inputs))
     changes = {name: value for name, value in launch.inputs.items()
-               if live.hidden(value) != run.inputs.get(name) and (name in launch.given or name not in task)}
+               if live.hidden(value) != live.hidden(run.inputs.get(name)) and (name in launch.given or name not in task)}
     values = {name: launch.data.get(name) for name in reads
-              if (name in call.flags or name in set(run.past) - set(past)) and live.hidden(launch.data.get(name)) != run.data.get(name)}
+              if (name in call.flags or name in set(run.past) - set(past)) and live.hidden(launch.data.get(name)) != live.hidden(run.data.get(name))}
     if changes or values:
         check_steps(live.config, live.workflow, launch, stage=place, attended=run.attended, source=run.source, agent=run.agent)
     return _New(changes, {name: call.sources.get(name, "caller") if name in launch.given else "config" for name in changes},

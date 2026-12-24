@@ -39,9 +39,9 @@ def copy_of(project: Project, branch: str) -> Path | None:
     return None
 
 
-# Новую копию называет строка для человека. Без ветки запуск идет там, откуда его зовут. settled=False - запуск свою ветку еще не
-# записал: ветку, с которой он начат, мог сменить в клоне его же оборванный шаг, поэтому копию для нее не заводят.
-def enter(project: Project, branch: str, run: str, *, settled: bool = True) -> str | None:
+# Новую копию называет строка для человека. Без ветки запуск идет там, откуда его зовут. stays - ветку сменил в клоне оборванный шаг
+# самого запуска, и копию для прежней не заводят.
+def enter(project: Project, branch: str, run: str, *, stays: bool = False) -> str | None:
     """Makes the working copy of the branch of a run the current directory and tells when it had to be made."""
     if not branch or branch_of(project.workdir) == branch:
         os.chdir(project.workdir)
@@ -49,7 +49,7 @@ def enter(project: Project, branch: str, run: str, *, settled: bool = True) -> s
     if found := copy_of(project, branch):
         os.chdir(found)
         return None
-    if not settled:
+    if stays:
         os.chdir(project.workdir)
         return None
     tree = task_directory(project, branch) / "tree"

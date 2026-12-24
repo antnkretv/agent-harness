@@ -40,6 +40,8 @@ def report_problem(config: Config, report: Any, form: Contract) -> str | None:
     wrong = config.registry.release.schemas.check(report, "step-report")
     if wrong:
         return describe(wrong)
+    if "paths" in form.common and "paths" not in report:   # без него шаги до первого диффа остались бы без правил проекта
+        return msg("paths_missing")
     return next(_mismatches(report.get("data", {}), form.fields), None)
 
 

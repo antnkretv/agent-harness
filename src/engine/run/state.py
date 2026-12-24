@@ -153,6 +153,7 @@ class Run:
         self._denying: list[Any] = []
         self.branch = ""
         self.task: dict[str, Any] = {}             # входы, которые называют задачу
+        self.standing = ""                         # ветка, на которой рабочую копию оставил последний шаг
         self.paths: list[str] = []                 # пути, которые назвал отчет, пока диффа нет
         self.moved = False                         # ветку создал сам запуск
         self.change: int | None = None             # открытый PR
@@ -298,6 +299,7 @@ class Run:
             self.step.waiting = data
 
     def _step_finished(self, data: dict[str, Any], record: Record) -> None:
+        self.standing = record.marks.get("standing", self.standing)
         step = self.step
         if step is None:
             return
@@ -317,6 +319,7 @@ class Run:
             self.change = None
 
     def _step_failed(self, data: dict[str, Any], record: Record) -> None:
+        self.standing = record.marks.get("standing", self.standing)
         step = self.step
         if step:
             step.status, step.attempt = data["status"], None
@@ -356,6 +359,7 @@ class Run:
         if self.step and self.visit:
             self.step.attempt = self.step.waiting = None
             self.visit.counted[self.step.step] += 1
+        self._proposed(record.marks)
         finding, state = record.marks["finding"], record.marks["state"]
         old, step = self.rejected, f"{record.event.get('stage')}.{record.event.get('step')}"
         same = old is not None and (old.step, old.finding, old.state) == (step, finding, state)
