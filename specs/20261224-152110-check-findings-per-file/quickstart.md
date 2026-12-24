@@ -9,3 +9,7 @@
    `payload/extra.py: 2`, среди остальных `payload/.gitattributes` и "без файла", затем строка общего числа и время.
    Сумма чисел равна общему числу.
 3. **Синтаксическая ошибка.** Создай `tools/broken.py` с незакрытой скобкой. Код 1, в сводке `tools/broken.py`.
+4. **Один файл под разными именами.** Допиши в конец `payload/.harness/scripts/check/check-docs.py` строки `# note` и
+   `X = "claude"`, в конец `payload/.harness/scripts/check/check-adr-refs.py` - `# note`. Запусти
+   `python3 tools/kit.py check --no-smoke`: первая строка сводки `payload/.harness/scripts/check/check-docs.py: 2`, вторая -
+   `payload/.harness/scripts/check/check-adr-refs.py: 1`.

@@ -6,10 +6,11 @@ import sys
 import tempfile
 import time
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 
 from installer.archive import archive
-from installer.resources import KIT_MANIFEST, STACKS_WITH_ADAPTER, Refusal, sha256
+from installer.resources import CATALOG, KIT_MANIFEST, METHODOLOGY, STACKS_WITH_ADAPTER, Refusal, sha256
 
 from .comment_checks import comment_problems
 from .composition import composition
@@ -25,25 +26,31 @@ from .vendor import vendor
 from .wrapper_checks import wrapper_problems
 
 
-def files_summary(problems: list[str]) -> list[str]:
-    """Файл находки - путь в начале ее текста. Ключи каталога тоже пишутся с точкой и косой чертой, а объявленного
-    файла может не быть на диске, поэтому одного поиска среди файлов репозитория мало."""
+SHORT_NAMES = {PurePosixPath(path).name: path for path in
+               (KIT_MANIFEST, CATALOG, "installer/messages.env", f"payload/{METHODOLOGY}")}
+
+
+def files_summary(problems: list[str], shipped: Iterable[str]) -> list[str]:
+    """Проверки называют один файл по-разному: от корня репозитория, путем внутри payload (ключ shipped) или коротким
+    именем. Ключи каталога тоже пишутся с точкой и косой чертой, а объявленного файла может не быть на диске, поэтому
+    одного поиска среди файлов репозитория мало."""
+    full = SHORT_NAMES | {path: f"payload/{path}" for path in shipped}
     files = set(source_files())
     suffixes = {PurePosixPath(path).suffix for path in files} - {""}
 
     def file_of(problem: str) -> str:
         start = re.match(r"[^\s:]*", problem).group()
-        known = (start.startswith("payload/") or PurePosixPath(start).suffix in suffixes
-                 or not files.isdisjoint((start, f"payload/{start}")))
-        return start if known else msg("kit_findings_no_file")
+        path = full.get(start, start)
+        known = path.startswith("payload/") or path in files or PurePosixPath(path).suffix in suffixes
+        return path if known else msg("kit_findings_no_file")
 
     counts = Counter(sorted(map(file_of, problems)))
     return [msg("kit_findings_file", *item) for item in counts.most_common()]
 
 
-def failed(problems: list[str]) -> int:
+def failed(problems: list[str], shipped: Iterable[str] = ()) -> int:
     print("\n".join(problems))
-    print("\n".join(files_summary(problems)))
+    print("\n".join(files_summary(problems, shipped)))
     print(msg("kit_check_failed", len(problems)))
     return 1
 
@@ -84,7 +91,7 @@ def verify(args: argparse.Namespace) -> int:
         if not problems and not args.no_smoke:
             problems += smoke(extracted, list(STACKS_WITH_ADAPTER) if args.adapters else [], args.matrix)
     if problems:
-        return failed(problems)
+        return failed(problems, kit["files"])
     digest = digests.pop()
     print(msg("kit_check_clean_no_smoke", kit["version"], digest) if args.no_smoke
           else msg("kit_check_clean", kit["version"], digest))
