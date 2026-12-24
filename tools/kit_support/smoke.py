@@ -328,7 +328,7 @@ class Smoke:
             return self.snapshot(), run(["git", "status", "--porcelain"], self.repo).stdout
 
         tree = state()
-        self.expect("apply_again", self.apply(self.installed))
+        self.expect(step("apply_again", shape), self.apply(self.installed))
         self.check(step("idempotent", shape), state() == tree)
 
     def commit(self, message: str) -> None:
