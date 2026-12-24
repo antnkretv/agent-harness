@@ -85,7 +85,9 @@ def verify(args: argparse.Namespace) -> int:
             problems += smoke(extracted, list(STACKS_WITH_ADAPTER) if args.adapters else [], args.matrix)
     if problems:
         return failed(problems)
-    print(msg("kit_check_clean", kit["version"], digests.pop()))
+    digest = digests.pop()
+    print(msg("kit_check_clean_no_smoke", kit["version"], digest) if args.no_smoke
+          else msg("kit_check_clean", kit["version"], digest))
     return 0
 
 
