@@ -62,7 +62,7 @@ def shipped_manifest(kit: dict, folder: Path) -> dict:
 
 
 def refuse_foreign(folder: Path) -> None:
-    """Сборка заменяет только прошлую сборку и пустой каталог."""
+    """Прошлой сборкой считается любой каталог с манифестом комплекта: содержимое манифеста не сверяется."""
     if not (folder / KIT_MANIFEST).is_file() and (not folder.is_dir() or any(folder.iterdir())):
         raise Refusal(msg("kit_build_foreign", folder))
 
