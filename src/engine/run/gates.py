@@ -9,7 +9,7 @@ import tempfile
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from core.api.types import Finding, GateResult
 from core.config.effective import Config
@@ -19,6 +19,7 @@ from core.gates import gates
 from core.lib.mask import mask_json
 from core.registry.declarations import Extension
 
+from ..api.types import AgentCapabilities
 from ..messages import msg
 from .live import Live
 
@@ -44,10 +45,12 @@ def judged(live: Live, wanted: Mapping[str, Mapping[str, Any]], since: str, base
     for name, params in wanted.items():
         given = {**context, **({"params": params} if params else {})}
         # Дальше текст находок переписывают, а переписанное значение маска не узнает.
-        [result] = mask_json(gates.run(live.config, [name], base=since, context=given), live.config.secret_values())
+        [result] = mask_json(gates.run(live.config, [name], base=since, context=given, keep=live.keep), live.config.secret_values())
+        if "output" in result and not result["output"]["tail"]:   # команда ничего не напечатала
+            del result["output"]
         entry = checks.get(name)
         if result["status"] == "failure" and isinstance(entry, dict) and entry.get("baseline"):
-            result = _compared(live, name, result["findings"], since, base, given)
+            result = {**result, "findings": _compared(live, name, result["findings"], since, base, given)}
         found.append(result)
     return found
 
@@ -78,7 +81,7 @@ def unseen(live: Live, gate: str) -> tuple[list[str], str | None]:
     agent = agent_of(live.config, live.run.agent)
     if not needed or agent is None or found is None:
         return [], "hooks" if needed else None
-    sent = agent.data["capabilities"]["hooks"]["events"]
+    sent = abilities(agent)["hooks"]["events"]
     missing = [event for event in needed if event not in sent]
     if not missing:
         return [], "hooks"
@@ -95,11 +98,15 @@ def agent_of(config: Config, name: str | None) -> Extension | None:
     return known[0] if len(known) == 1 else None
 
 
+def abilities(agent: Extension) -> AgentCapabilities:
+    """Returns what the extension of an agent offers the engine."""
+    return cast(AgentCapabilities, agent.data["capabilities"])
+
+
 # Слово, с которого у агента начинается вызов скилла.
 def skill_prefix(agent: Extension | None) -> str:
     """Returns what stands before the name of a skill in a message."""
-    found: str = agent.data["capabilities"].get("skillPrefix", "/") if agent else "/"
-    return found
+    return abilities(agent).get("skillPrefix", "/") if agent else "/"
 
 
 # Время в выводе разное при каждом прогоне.
@@ -110,7 +117,7 @@ def steady(text: str) -> str:
 
 # Гейт-команда идет на базе раз за запуск: коммит базы тот же, и ответ был бы тем же. Гейт на Python видит отчет и файлы, поэтому
 # идет снова, когда они другие. Не прошел гейт там вовсе, например его или его инструмент добавила сама задача, - старых находок нет.
-def _compared(live: Live, gate: str, findings: Sequence[Finding], since: str, base: str, context: Mapping[str, Any]) -> GateResult:
+def _compared(live: Live, gate: str, findings: Sequence[Finding], since: str, base: str, context: Mapping[str, Any]) -> list[Finding]:
     """Marks the findings of a gate that the base branch has too."""
     workdir = live.config.project.workdir
     point = git.branch_point(workdir, base)
@@ -136,7 +143,7 @@ def _compared(live: Live, gate: str, findings: Sequence[Finding], since: str, ba
         if known:
             old.remove(same)
         marked.append({**finding, "baselineState": "unchanged" if known else "new"})
-    return {"gate": gate, "status": "failure", "findings": marked}
+    return marked
 
 
 # changed - измененные файлы задачи; гейту идут те, что есть и в базе: сама база от себя ничем не отличается.

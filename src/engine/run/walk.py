@@ -15,6 +15,7 @@ from ..definition.values import ExpressionError
 from ..journal.log import Draft
 from ..messages import msg
 from .accept import assign, blocked
+from .copy import branch_of
 from .live import Live
 from .state import Return, StepRun, Visit
 from .steps import perform
@@ -244,6 +245,7 @@ def _retried(live: Live, visit: Visit, item: Mapping[str, Any], step: StepRun, r
 def _close(live: Live, visit: Visit, step: StepRun, result: Mapping[str, Any]) -> bool:
     """Writes the result of a step."""
     place, name, status = visit.place, step.step, result["status"]
+    marks = {"standing": branch_of(live.workdir)}
     if status == "pending":
         cause = result.get("cause")
         if step.waiting is None or (cause and step.waiting.get("cause") != cause):
@@ -253,12 +255,12 @@ def _close(live: Live, visit: Visit, step: StepRun, result: Mapping[str, Any]) -
     if status == "success":
         output = result.get("data")
         artifact = {"artifact": result["artifact"]} if "artifact" in result and output else {}
-        live.emit(Draft("engine/step.finished", {**({"output": output} if output is not None else {}), **artifact}, place, name))
+        live.emit(Draft("engine/step.finished", {**({"output": output} if output is not None else {}), **artifact}, place, name, marks))
         return True
     if status == "failure":
-        live.emit(Draft("engine/step.failed", {"status": "failure", "findings": result["findings"]}, place, name))
+        live.emit(Draft("engine/step.failed", {"status": "failure", "findings": result["findings"]}, place, name, marks))
         return True
-    live.emit(Draft("engine/step.failed", {"status": "error", "cause": result["cause"]}, place, name),
+    live.emit(Draft("engine/step.failed", {"status": "error", "cause": result["cause"]}, place, name, marks),
               blocked(live.run.id, "error", f"{place}.{name}: {result['cause']}", place, name))
     return False
 

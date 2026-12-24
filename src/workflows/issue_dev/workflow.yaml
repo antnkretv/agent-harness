@@ -8,7 +8,7 @@ inputs:   # передает тот, кто запускает: человек, 
   issue:    {type: string, default: "", task: true, expects: {"": {text: ".+"}}, description: Key of the tracker issue}   # пусто - задача текстом из входа text
   text:     {type: string, default: "", description: Task text}
   base:     {type: string, default: "", layer: project, description: Base branch of the task}   # пусто - настройка base
-  worktree: {type: boolean, default: false, description: Separate working copy}
+  worktree: {type: boolean, default: false, apart: true, description: Separate working copy}
   plan:     {type: string, default: agent, description: Author of the plan}
   parallel: {type: string, default: "0", pattern: "^([0-9]+|max)$", layer: project, description: Limit of development subagents}
   skill:    {type: string, default: "", layer: project, description: Project skill from the registry}

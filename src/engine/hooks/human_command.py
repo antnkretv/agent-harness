@@ -1,21 +1,18 @@
 """Executes a command of a run that a human sends as a message."""
 
-import re
 import shlex
-from collections.abc import Mapping, Sequence
-from contextlib import redirect_stdout
-from io import StringIO
-from typing import Any
 
+from core.api.cli import Command, parse
 from core.config import current
 from core.lib.refusal import INVALID, Refusal
 from core.registry.declarations import running
 
 from ..api.types import HookIn, HookOut, RunView
-from ..journal.prune import told
+from ..journal.machine import CORRELATION
+from ..journal.prune import cleaned
 from ..messages import msg
 from ..run.answer import warn
-from ..run.human import is_command, number, obey
+from ..run.human import Order, is_command, number, obey
 from ..run.service import Service
 
 
@@ -23,18 +20,15 @@ from ..run.service import Service
 def rule(event: HookIn, run: RunView | None) -> HookOut | None:
     if event["event"] != "prompt.submit" or not event["human"] or not is_command(event["prompt"]):
         return None
-    printed = StringIO()
     try:
-        with redirect_stdout(printed):
-            if not _executed(event["prompt"], run["run"] if run else None):
-                return None
+        lines = _executed(event["prompt"], run["run"] if run else None)
     except Refusal as refusal:
         return {"decision": "deny", "reason": str(refusal)}
-    return {"decision": "context", "context": msg("command_done", printed.getvalue().strip())}
+    return {"decision": "context", "context": msg("command_done", "\n".join(lines).strip())} if lines is not None else None
 
 
-def _executed(text: str, run: str | None) -> bool:
-    """Executes a message if it is a command of a human."""
+def _executed(text: str, run: str | None) -> list[str] | None:
+    """Executes a message if it is a command of a human and returns the lines the command would print."""
     said = text.split()
     commands = running().parts["engine"].data["commands"]
     for name, declaration in commands.items():
@@ -42,38 +36,16 @@ def _executed(text: str, run: str | None) -> bool:
         if declaration.get("human") and said[1:size + 1] == name.split():
             break
     else:
-        return False
+        return None
     try:
         words = shlex.split(text)
     except ValueError as error:
         raise Refusal(INVALID, f"{text}: {error}") from None
-    given = _arguments(declaration["usage"], words[size + 1:])
+    given = parse(Command(declaration["usage"], tuple(words[size + 1:])))
     if name == "workflow log prune":
-        told(current.project(), number(given.get("skip", "0"), 0), warn)
-    else:
-        obey(Service(current.valid(), warn), name.removeprefix("workflow "), given, "message", run=run, wait=0)
-    return True
-
-
-# Разбор командной строки ядра службам закрыт, а у команд человека аргументы простые.
-def _arguments(usage: str, words: Sequence[str]) -> Mapping[str, Any]:
-    """Returns the arguments of a command by their names in its usage string."""
-    options = {name: usage[start - 1] != "[" for name, start in (
-        (found[1], found.start()) for found in re.finditer(r"--([a-z]+) <", usage))}
-    named = re.search(r"(?<!\S)<([a-z]+)>", re.sub(r"--[a-z]+ <[a-z]+>", "", usage))
-    given: dict[str, Any] = {}
-    left = list(words)
-    while left:
-        word = left.pop(0)
-        name, equal, value = word.removeprefix("--").partition("=")
-        if not word.startswith("--") and named and named[1] not in given:
-            given[named[1]] = word
-        elif word.startswith("--") and name in options and name not in given and (equal or left):
-            given[name] = value if equal else left.pop(0)
-        else:
-            raise Refusal(INVALID, msg("usage_wrong", word, usage))
-    missing = next((name for name in (*([named[1]] if named else []), *(name for name, needed in options.items() if needed))
-                    if name not in given), None)
-    if missing:
-        raise Refusal(INVALID, msg("usage_wrong", missing, usage))
-    return given
+        return cleaned(current.project(), number(given.get("skip", "0"), 0), warn)
+    lines: list[str] = []
+    order = Order(name.removeprefix("workflow "), "message", given.get("id") or run, given.get("stage", ""),
+                  number(given["number"], 1) if "number" in given else 0, given.get("reason", given.get("changes")))
+    told = obey(Service(current.valid(), warn), order, lambda target: lines.append(f"{CORRELATION}{target}"), wait=0)
+    return [*lines, *([told.text] if told.text is not None else [])]

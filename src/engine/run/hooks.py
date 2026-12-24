@@ -13,11 +13,11 @@ from core.registry import calls, code
 from core.registry.calls import acting_as
 from core.registry.declarations import Extension, Owner, running
 
-from ..api.types import HookIn, HookOut, RunView
+from ..api.types import HookCall, HookIn, HookOut, HookReply, RenderHookIn, RunView
 from ..journal import machine
 from ..journal.log import Draft, Warn, of_project
 from ..messages import msg
-from .gates import agent_of
+from .gates import abilities, agent_of
 from .live import Live
 from .state import Run
 from .walk import current
@@ -30,13 +30,14 @@ def answer(agent: str, event: str, payload: Mapping[str, Any], warn: Warn) -> tu
     """Returns the answer to a hook in the format of its agent."""
     present = config.valid()
     extension = agent_of(present, agent)
-    if extension is None or event not in {name for names in extension.data["capabilities"]["hooks"]["events"].values() for name in names}:
+    if extension is None or event not in {name for names in abilities(extension)["hooks"]["events"].values() for name in names}:
         return None
-    call = {"agent": agent, "event": event, "payload": payload}
+    call: HookCall = {"agent": agent, "event": event, "payload": dict(payload)}
     decision = decide(present, _done(present, extension, "parse-hook", call), warn)
     if decision is None:
         return None
-    reply = _done(present, extension, "render-hook", {"call": call, "decision": decision})
+    given: RenderHookIn = {"call": call, "decision": decision}
+    reply: HookReply = _done(present, extension, "render-hook", given)
     return reply["stdout"], reply["exitCode"]
 
 

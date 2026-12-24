@@ -4,9 +4,11 @@ from core.cli.output import warn
 from core.cli.usage import Invocation
 from core.config import current
 
-from ..run.human import obey
+from ..cli.answer import name, show
+from ..run.human import Order, obey
 from ..run.service import Service
 
 
 def run(invocation: Invocation) -> int:
-    return obey(Service(current.valid(), warn), "resume", invocation.values, "shell")
+    order = Order("resume", "shell", run=invocation.text("id"))
+    return show(obey(Service(current.valid(), warn), order, name))

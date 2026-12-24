@@ -90,6 +90,11 @@ class Live:
         for written, shared in held:
             self._deliver(written, shared)
 
+    # Со значением из журнала сравнивают то, что он бы записал.
+    def hidden(self, value: Any) -> Any:
+        """Returns a value the way the journal keeps it."""
+        return mask_json(value, self.config.secret_values())
+
     def reread(self) -> None:
         """Takes the events other processes have written."""
         self.run = self.scope.run = Run(self.run.id, self.journal.whole(self.run.id))
@@ -144,7 +149,7 @@ def restored(config: Config, journal: Journal, run: Run) -> Owner:
 def common(run: Run, group: Writer, branch: str | None = None, agent: str | None = None, model: str | None = None) -> dict[str, Any]:
     """Returns the common fields of events of a run."""
     return {"run": run.id, "source": run.source, "workflow": run.workflow, "branch": branch or branch_in(group, run.id),
-            "issue": str(run.inputs.get("issue") or ""), "agent": agent or run.agent, "model": model}
+            "task": run.task, "agent": agent or run.agent, "model": model}
 
 
 # Файлы workflow этим событиям не нужны: их могло уже не быть ни в проекте, ни в этой рабочей копии.

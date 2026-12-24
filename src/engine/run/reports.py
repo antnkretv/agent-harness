@@ -9,7 +9,7 @@ from ..context.form import contract, report_problem
 from ..journal.log import json_value
 from ..messages import msg
 from .accept import receive
-from .gates import agent_of
+from .gates import abilities, agent_of
 from .live import Live
 from .service import Service, renew
 
@@ -27,7 +27,7 @@ def received(service: Service, attempt: str, text: str) -> Live:
             raise Refusal(NOT_CLEAN, msg("attempt_stale", attempt))
         report = _read(live, attempt, text)
         agent = agent_of(live.config, live.run.agent)
-        if step.mode == "subagent" and agent and _SUBAGENT in agent.data["capabilities"]["hooks"]["events"] \
+        if step.mode == "subagent" and agent and _SUBAGENT in abilities(agent)["hooks"]["events"] \
                 and attempt not in live.run.delegated:
             raise Refusal(NOT_CLEAN, msg("subagent_none", attempt))
         # CLI агента сдает отчет изнутри чужого вызова: дальше запуск ведет тот вызов.

@@ -46,7 +46,7 @@ class Scope:
 
     def kind_name(self, kind: str) -> str | None:
         """Returns the name of the data of a kind."""
-        return next((name for name, spec in self.data.items() if spec.get("kind") == kind), None)
+        return data.of_kind(self.data, kind)
 
     def place(self, name: str) -> Mapping[str, Any]:
         """Returns a place."""

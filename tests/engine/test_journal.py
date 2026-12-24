@@ -17,7 +17,7 @@ from engine.api import types as api_types
 
 EVENTS = json.loads((Path(__file__).resolve().parents[2] / "src" / "engine" / "events.json").read_text(encoding="utf-8"))
 ENVELOPE = {"time", "run", "type", "version", "source", "data"}
-OPTIONAL = {"workflow", "stage", "step", "branch", "issue", "agent", "model"}
+OPTIONAL = {"workflow", "stage", "step", "branch", "task", "agent", "model"}
 GUID = r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 
 

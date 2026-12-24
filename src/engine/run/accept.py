@@ -10,7 +10,7 @@ from core.context import git
 from core.lib.mask import mask_json
 from core.registry import calls
 
-from ..api.types import Requirement, RoleMode
+from ..api.types import Requirement, RoleMode, RoleServersIn, RunIn
 from ..context import step as context
 from ..journal.log import Draft, new_id
 from ..messages import msg
@@ -51,14 +51,11 @@ def headless(live: Live) -> dict[str, Any]:
     if agent is None:
         return {"status": "error", "cause": msg("agent_unknown")}
     role = step.input["role"]
-    servers = [name for result in calls.call_each(live.config, "role-servers", {"role": role}).values()
+    asked: RoleServersIn = {"role": role}
+    servers = [name for result in calls.call_each(live.config, "role-servers", asked).values()
                if result["status"] == "success" for name in result["data"]]
-    settings = live.config.settings(agent.id)
     timeout = live.scope.step(visit.place, step.step).get("timeout")
-    data = {"role": role, "prompt": live.journal.text(step.text), "attempt": step.attempt, "servers": servers,
-            "permissions": settings.get("permissions", {}).get(role, {}).get("allow", [])}
-    if model := settings.get("model"):
-        data["model"] = model
+    data: RunIn = {"role": role, "prompt": live.journal.text(step.text) or "", "attempt": step.attempt or "", "servers": servers}
     return invoked(live, agent, "run", data, visit.place, step.step, timeout)
 
 
@@ -94,11 +91,13 @@ def reject(live: Live, gate: str, message: str, report: Mapping[str, Any], befor
     live.rejected = True
     # До записи в строку: в ней перевод строки и кавычка секрета выглядят иначе, и маска его не узнает.
     body = json.dumps(mask_json(report, live.config.secret_values()), ensure_ascii=False, sort_keys=True)
+    # Отклоненный отчет лежит по хешу, а предложения из него нужны и человеку, и следующей команде.
+    proposed = [{key: item[key] for key in ("id", "propose") if key in item} for item in report.get("requirements") or [] if "text" not in item]
     state = _hash(git.git(live.workdir, "rev-parse", "HEAD"), git.git(live.workdir, "diff", "HEAD"), *_untracked(live),
                   json.dumps({**report, "attempt": ""}, ensure_ascii=False, sort_keys=True))
     live.emit(*before, Draft("engine/agent.report.rejected", {
         "gate": gate, "message": message, "report": live.keep(body), "attempt": step.attempt}, visit.place, step.step,
-        marks={"finding": _hash(gate, steady(message)), "state": state}))
+        marks={"finding": _hash(gate, steady(message)), "state": state, "requirements": mask_json(proposed, live.config.secret_values())}))
     old = live.run.rejected
     if old and old.count >= live.scope.engine_limit("sameFinding"):
         live.emit(blocked(live.run.id, "sameFinding", msg("same_finding", old.count, message), visit.place, step.step))

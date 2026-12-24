@@ -167,7 +167,7 @@ def _foreign(place: RemoteState, warn: Warn) -> list[tuple[Event, str]]:
     def add(body: Any, group: Reader) -> None:
         event = Record(*body).event
         if _RUN.fullmatch(str(event.get("run"))):
-            found.append((event, "" if event.get("issue") else branch_in(group, event["run"])))
+            found.append((event, "" if event.get("task") else branch_in(group, event["run"])))
         else:
             warn(msg("remote_run_wrong", place["source"], ascii(event.get("run"))))
 
@@ -198,8 +198,8 @@ def _branch(state: Path, run: str) -> str:
 def _same_task(one: Event, branch: str, other: Event, there: str) -> bool:
     if one.get("workflow") != other.get("workflow"):
         return False
-    if one.get("issue") or other.get("issue"):
-        return one.get("issue") == other.get("issue")
+    if one.get("task") or other.get("task"):
+        return one.get("task") == other.get("task")
     return branch == there
 
 

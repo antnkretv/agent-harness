@@ -62,7 +62,7 @@ docs/maintainers/spec/machine/         файл машины, локальный
 Поля - [module.schema.json](../../../src/core/schemas/module.schema.json), пример - [git/module.json](../../../src/modules/git/module.json). Событие и гейт в журнале и в `checks` получают имя `<владелец>/<имя>`.
 
 - `by: extension` - действие реализует расширение. `by: module` - общий код модуля.
-- `artifact` у действия - чем его выход служит журналу запуска: `task`, `change`, `commit`, `review`, `merge`. `ah workflow log export` перечисляет такие выходы в `run.json`, имени модуля движок не знает.
+- `artifact` у действия - чем его выход служит журналу запуска: `task`, `change`, `commit`, `review`, `merge`. `ah workflow log export` перечисляет такие выходы в `run.json`, имени модуля движок не знает. `fields` рядом с `artifact: commit` - тип поля `commit` в отчете шага: его ключи движок показывает агенту.
 - `requires: [<модуль>.<действие>]` - действия других модулей, которые код модуля или расширения зовет через `core.api.call`. Импортов между модулями нет, подключение модуля сверяет проверка doctor `core/requires`.
 - `commands` - команды `ah <модуль> <команда>`. Ключ - имя команды, `usage` начинается с него же, без `ah` и имени модуля: `"mcp add": {"usage": "mcp add <name>", ...}`. Код - [файл команды](#файл-команды) `commands/mcp/add.py` с функцией `run(command)`, `command` - `Command` из `core.api.cli` с аргументами как их набрали. Разбор по `usage` - `cli.parse(command)`. Модуль без команд `commands/` не заводит.
 - Общее действие модуль объявляет, если оно ему нужно, вызывающий имени модуля не знает. Список - раздел "Общие действия" [system.md](../architecture/system.md). `detect` - условие в `extension.json`, у методологии - действие, его движок зовет перед запуском.
@@ -158,7 +158,7 @@ Workflow состоит из этапов, этап - из шагов ([ADR 0003
 Контракт шага агента - `stages/<этап>/contracts/<шаг>.md`, на него ссылается поле `report` шага: `issue-dev.fix/fix`. Разделы тела: "Цель", "Входы", "Вопросы человеку", "Как закончить".
 
 - В шапке только `id` и `report`. Тело - текст задания агенту; раздел "Вопросы человеку" - только если шагу есть что спросить.
-- `common` в `report` называет общие поля `step-report.schema.json`: `requirements`, `added`, `conflicts`, `commit`. Содержимое `commit` движок не разбирает: форму `CommitFields` (type, scope, breaking, summary, body) сверяет `git.commit`. Поле сдает шаг, который правит файлы: агент не коммитит и git на запись не трогает, коммит делает следующий шаг `git.commit`.
+- `common` в `report` называет общие поля `step-report.schema.json`: `requirements`, `added`, `conflicts`, `paths`, `commit`. `paths` - маски файлов, которые затронет задача: без них отчет не принимается. Содержимое `commit` движок не разбирает: форму `CommitFields` (type, scope, breaking, summary, body) сверяет `git.commit`. Поле сдает шаг, который правит файлы: агент не коммитит и git на запись не трогает, коммит делает следующий шаг `git.commit`.
 - Контракт шага, который оборачивает методологию, задает вход, отчет и запрет git на запись. Ее имен, шагов и файлов в нем нет.
 - Приемка (`acceptance`) - только у шага в `stage.yaml`.
 
