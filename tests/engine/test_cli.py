@@ -46,17 +46,22 @@ def one_place(project):
         data={"given": {"type": "string"}})
 
 
-# Код 3 - проверки входов пройдены, отказывает уже исполнитель этапов.
+# Код 0 - проверки входов пройдены, запуск дошел до конца.
+def answers(result, code):
+    """The run went to its end, or was refused with the code."""
+    return result.code == 0 if code == 0 else result.refused(code)
+
+
 @pytest.mark.parametrize("args, code, named", [
     ((), 2, "--word"),
-    (("--word", "a"), 3, ""),
-    (("--word", "a", "--count", "2"), 3, ""),
+    (("--word", "a"), 0, ""),
+    (("--word", "a", "--count", "2"), 0, ""),
     (("--word", "a", "--count", "two"), 2, "--count"),
 ])
 def test_run_of_one_place_needs_what_other_places_give(project, args, code, named):
     one_place(project)
     result = project.ah("workflow", "run", "t-one", "--stage", "needs", *args)
-    assert result.refused(code)
+    assert answers(result, code)
     assert named in result.err
 
 
@@ -71,11 +76,11 @@ TAKES = {"word": ("string", "required"), "count": ("int", "optional"), "items": 
 
 
 @pytest.mark.parametrize("args, code, named", [
-    ((), 2, "--word"), (("--word", ""), 2, "--word"), (("--word", "a"), 3, ""), (("--word", "7", "--count", "7"), 3, ""),
-    (("--word", "a", "--count", "two"), 2, "--count"), (("--word", "a", "--items", '["b"]'), 3, ""),
+    ((), 2, "--word"), (("--word", ""), 2, "--word"), (("--word", "a"), 0, ""), (("--word", "7", "--count", "7"), 0, ""),
+    (("--word", "a", "--count", "two"), 2, "--count"), (("--word", "a", "--items", '["b"]'), 0, ""),
     (("--word", "a", "--items", "b"), 2, "--items"), (("--word", "a", "--items", "[1]"), 2, "--items"),
     (("--word", "a", "--unread", "b"), 2, "--unread"), (("--word", "a", "--mode", "short"), 2, "--word"),
-    (("--word", "abcd", "--mode", "short"), 2, "--word"), (("--word", "ab", "--mode", "short"), 3, ""),
+    (("--word", "abcd", "--mode", "short"), 2, "--word"), (("--word", "ab", "--mode", "short"), 0, ""),
 ])
 def test_run_of_one_place_takes_the_data_it_reads_as_flags(project, args, code, named):
     project.workflow("t-reads", {
@@ -84,7 +89,7 @@ def test_run_of_one_place_takes_the_data_it_reads_as_flags(project, args, code, 
                   "reads": {name: need for name, (_, need) in TAKES.items()}, "steps": echo("${{ .data.word }}")},
     }, data={**{name: {"type": type_} for name, (type_, _) in TAKES.items()}, "unread": {"type": "string"}})
     result = project.ah("workflow", "run", "t-reads", "--stage", "needs", *args)
-    assert result.refused(code)
+    assert answers(result, code)
     assert named in result.err
 
 
@@ -98,7 +103,7 @@ def test_run_of_one_place_starts_with_the_data_of_the_workflow_inputs(project):
     result = project.ah(*run, "--word", "ci")
     assert result.refused(2) and "cicd" in result.err
     project.config({"workflows": {"t-seed": {"inputs": {"word": "preset"}}}})
-    assert project.ah(*run).refused(3)
+    assert project.ah(*run).code == 0
 
 
 @pytest.mark.parametrize("args, named", [
@@ -119,20 +124,20 @@ def test_place_whose_stage_has_no_files_is_named(project):
 
 
 @pytest.mark.parametrize("args, code", [
-    (("--count", "7", "--fast", "true"), 3), (("--count", "7a"), 2), (("--count", ""), 2), (("--fast", "yes"), 2)])
+    (("--count", "7", "--fast", "true"), 0), (("--count", "7a"), 2), (("--count", ""), 2), (("--fast", "yes"), 2)])
 def test_flag_becomes_a_value_of_the_input_type(project, args, code):
     project.workflow("t-typed", {"main": echo("a")}, inputs={
         "count": {"type": "integer", "default": 0}, "fast": {"type": "boolean", "default": False}})
-    assert project.ah("workflow", "run", "t-typed", *args).refused(code)
+    assert answers(project.ah("workflow", "run", "t-typed", *args), code)
 
 
 @pytest.mark.parametrize("args, code, named", [
-    ((), 3, ""), (("--kind", "back"), 2, "--version"), (("--kind", "back", "--version", "1-rc"), 3, ""),
+    ((), 0, ""), (("--kind", "back"), 2, "--version"), (("--kind", "back", "--version", "1-rc"), 0, ""),
     (("--version", "1-rc"), 2, "--version"),
 ])
 def test_input_expects_values_of_other_inputs_before_the_first_step(project, args, code, named):
     project.workflow("t-expects", {"main": echo("a")}, inputs={"version": {"type": "string", "default": ""}, "kind": {
         "type": "string", "default": "new", "enum": ["new", "back"], "expects": {"new": {"version": "^[0-9]*$"}, "back": {"version": ".+"}}}})
     result = project.ah("workflow", "run", "t-expects", *args)
-    assert result.refused(code)
+    assert answers(result, code)
     assert named in result.err

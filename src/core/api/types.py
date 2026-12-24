@@ -162,7 +162,7 @@ class TemplateMissing(ApiError):
 
 class ProcessResult(TypedDict):
     exitCode: int     # код выхода; 126 и 127 - инструмент не запустился
-    output: TextRef   # stdout и stderr: хвост и хеш полного текста
+    output: str       # stdout и stderr целиком
     timedOut: bool    # группа завершена по таймауту
 
 

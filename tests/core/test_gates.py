@@ -5,6 +5,9 @@ import json
 import pytest
 
 from core.api import gates
+from core.config import current
+from core.gates import gates as runner
+from core.registry.declarations import Owner
 
 SARIF = {
     "version": "2.1.0",
@@ -111,6 +114,22 @@ def test_run_by_label_takes_only_gates_that_have_it(in_project):
     in_project.write("a.py", "x = 1\n")
     assert [r["gate"] for r in gates.run(on="late")] == ["project/one", "project/two"]
     assert len(gates.run()) == 4
+
+
+def test_caller_adds_fields_and_params_to_the_input_of_a_python_gate(in_project, monkeypatch):
+    in_project.write("probe/seen.py", """\
+        def gate(given):
+            given.pop("base")
+            return {"gate": given["gate"], "status": "error", "cause": repr(sorted(given.items()))}
+        """)
+    params = {"depth": {"type": "int", "default": 1}, "skill": {"type": "bool", "default": False}}
+    owner = Owner("probe", "probe", in_project.root / "probe", {})
+    gate = runner.Gate("probe/seen", {"run": "seen.py", "params": params}, owner, {"depth": 2})
+    monkeypatch.setattr(runner, "find", lambda config, name: gate)
+    context = {"report": {"done": True}, "params": {"skill": True}, "files": ["other.py"]}
+    [result] = runner.run(current.valid(), ["probe/seen"], files=["a.py"], context=context)
+    assert result["cause"] == repr([("files", ["a.py"]), ("gate", "probe/seen"), ("params", {"depth": 2, "skill": True}),
+                                    ("report", {"done": True})])
 
 
 def test_changes_are_counted_from_the_base_that_is_named(in_project):
