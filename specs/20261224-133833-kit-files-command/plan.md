@@ -28,7 +28,7 @@
 
 **Project Type**: CLI
 
-**Затронутые модули / слои**: `tools/kit_support/`, `tools/messages.env`
+**Затронутые модули / слои**: `tools/kit_support/`, `tools/messages.env`, `docs/maintainers/harness.md`
 
 **Constraints**: код без комментариев, тексты - в `tools/messages.env`, файлы репозитория команда не меняет
 
@@ -63,10 +63,12 @@ specs/20261224-133833-kit-files-command/
 
 ```text
 tools/
-├── messages.env             # описание команды и строка итога
+├── messages.env             # описание команды, строка модуля и строка итога
 └── kit_support/
     ├── packaging.py         # shipped_files: таблица файлов архива; ее же берет stage
     └── cli.py               # подкоманда files
+
+docs/maintainers/harness.md  # как команда считает файл нескольких модулей
 ```
 
 **Structure Decision**: таблица файлов живет в `packaging.py` рядом со сборкой, подсчет и вывод - в `cli.py` рядом с `check`.
