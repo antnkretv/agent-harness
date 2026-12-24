@@ -1,5 +1,6 @@
 """Child processes in their own process group."""
 
+import math
 import os
 import shlex
 import shutil
@@ -8,9 +9,10 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TypeVar
 
 # От чьего имени свое расширение с кодом зовет ah call.
 CALLER_ENV = "AH_EXTENSION"
@@ -20,6 +22,22 @@ GRACE_ENV = "AH_GRACE"
 
 TAIL = 2000
 """Characters of a long output that are kept inline."""
+
+
+_Result = TypeVar("_Result")
+_ends: list[float] = []   # сроки по time.monotonic: внешний раньше вложенного
+
+
+class Late(BaseException):
+    """End of the time of some code, which that code cannot take for its own failure."""
+
+
+class _Over(BaseException):
+    """End of the time of one of the limits on its way to the code that has set it."""
+
+    def __init__(self, level: int) -> None:
+        super().__init__(level)
+        self.level = level
 
 
 # errors отделен от output, только если у команды есть ввод.
@@ -33,10 +51,27 @@ class Completed:
     errors: str = ""
 
 
+# Для одного потока. Обрывает только команды execute: код между ними и команды git ядра идут до конца. Уборка после оборванной
+# команды пройдет, а если срок истек между командами, следующая не начнется, чем бы она ни была.
+def within(limit: float, work: Callable[[], _Result]) -> _Result:
+    """Does work and raises Late when a command of it runs after its seconds are over."""
+    level = len(_ends)
+    _ends.append(time.monotonic() + limit)
+    try:
+        return work()
+    except _Over as over:
+        if over.level != level:
+            raise
+        raise Late from None
+    finally:
+        del _ends[level:]
+
+
 # Программа не запустилась - код 126 или 127.
 def execute(command: str | Sequence[str], *, cwd: str | None = None, env: Mapping[str, str] | None = None,
             timeout: float | None = None, stdin: bytes | None = None) -> Completed:
     """Runs a command, a string through the shell."""
+    _check()
     # Вложенный ah держит свою команду в другой группе и завершает ее сам, поэтому ждет меньше внешнего.
     nested = {**(os.environ if env is None else env), GRACE_ENV: str(_grace() / 2)}
     # Файл, а не канал: фоновый потомок держит канал открытым, и чтение не закончится вместе с командой.
@@ -52,11 +87,13 @@ def execute(command: str | Sequence[str], *, cwd: str | None = None, env: Mappin
         except OSError as error:
             return Completed(126, str(error))
         timed_out = False
+        left = min(math.inf if timeout is None else timeout, min(_ends, default=math.inf) - time.monotonic())
         try:
-            process.wait(timeout)
+            process.wait(None if left == math.inf else max(left, 0))
         except subprocess.TimeoutExpired:
             timed_out = True
             _kill(process)
+            _check()
         except BaseException:
             _kill(process)
             raise
@@ -82,6 +119,16 @@ def missing(command: str, directory: Path, tools: Path) -> str | None:
     found = subprocess.run(["sh", "-c", 'command -v "$1"', "sh", program], cwd=directory if directory.is_dir() else None,
                            capture_output=True, check=False)
     return None if found.returncode == 0 else program
+
+
+# Срок срабатывает один раз вместе со всеми вложенными: второй оборвал бы уборку, которую код начал после первого.
+def _check() -> None:
+    """Stops the code of the outermost limit that is over."""
+    now = time.monotonic()
+    level = next((number for number, end in enumerate(_ends) if end <= now), None)
+    if level is not None:
+        _ends[level:] = [math.inf] * (len(_ends) - level)
+        raise _Over(level)
 
 
 def _grace() -> float:
