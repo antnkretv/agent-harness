@@ -14,7 +14,7 @@ from installer.resources import CATALOG, KIT_MANIFEST, METHODOLOGY, STACKS_WITH_
 
 from .comment_checks import comment_problems
 from .composition import composition
-from .install_scripts import script_problems
+from .install_scripts import POWERSHELL, script_problems
 from .context import KIT, manifest, msg
 from installer.resources import unpack
 
@@ -27,7 +27,7 @@ from .wrapper_checks import wrapper_problems
 
 
 SHORT_NAMES = {PurePosixPath(path).name: path for path in
-               (KIT_MANIFEST, CATALOG, "installer/messages.env", f"payload/{METHODOLOGY}")}
+               (KIT_MANIFEST, CATALOG, "installer/messages.env", f"installer/{POWERSHELL}", f"payload/{METHODOLOGY}")}
 
 
 def files_summary(problems: list[str], shipped: Iterable[str]) -> list[str]:
