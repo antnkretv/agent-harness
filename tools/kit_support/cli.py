@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 import tempfile
 import time
-from pathlib import Path
+from collections import Counter
+from pathlib import Path, PurePosixPath
 
 from installer.archive import archive
 from installer.resources import KIT_MANIFEST, STACKS_WITH_ADAPTER, Refusal, sha256
@@ -18,13 +20,28 @@ from installer.resources import unpack
 from .packaging import build, stage
 from .prompt_checks import override_problems
 from .smoke import smoke
-from .source import leak_rules, leaks, syntax_problems
+from .source import leak_rules, leaks, source_files, syntax_problems
 from .vendor import vendor
 from .wrapper_checks import wrapper_problems
 
 
+def files_summary(problems: list[str]) -> list[str]:
+    """Файл находки - путь в начале ее текста. Объявленного файла может не быть на диске, а ключи каталога тоже
+    пишутся с точкой и косой чертой, поэтому путь узнается по расширению файлов репозитория."""
+    suffixes = {PurePosixPath(path).suffix for path in source_files()} - {""}
+
+    def file_of(problem: str) -> str:
+        start = re.match(r"[^\s:]*", problem).group()
+        known = PurePosixPath(start).suffix in suffixes or any((root / start).is_file() for root in (KIT, KIT / "payload"))
+        return start if known else msg("kit_findings_no_file")
+
+    counts = Counter(map(file_of, problems))
+    return [msg("kit_findings_file", *item) for item in sorted(counts.items(), key=lambda item: (-item[1], item[0]))]
+
+
 def failed(problems: list[str]) -> int:
     print("\n".join(problems))
+    print("\n".join(files_summary(problems)))
     print(msg("kit_check_failed", len(problems)))
     return 1
 
