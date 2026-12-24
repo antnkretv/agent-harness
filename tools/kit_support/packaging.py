@@ -84,6 +84,10 @@ def stage(kit: dict, out: Path) -> Path:
     return folder
 
 
+def size_text(size: int) -> str:
+    return f"{round(size / 1024)} КиБ"
+
+
 def build(args: argparse.Namespace) -> int:
     kit = manifest()
     problems = composition(kit)
@@ -98,11 +102,11 @@ def build(args: argparse.Namespace) -> int:
         # Архив под решения собирается тем же pack, что и у владельца: из каталога полного комплекта.
         with tempfile.TemporaryDirectory() as folder:
             packed = pack_kit(stage(kit, Path(folder)), Path(args.config).resolve(), out)
-        print(msg("kit_packed", packed, sha256(packed.read_bytes())))
+        print(msg("kit_packed", packed, size_text(packed.stat().st_size), sha256(packed.read_bytes())))
         return 0
     folder = stage(kit, out)
     packed = archive(folder)
-    print(msg("kit_built", folder, packed, sha256(packed.read_bytes())))
+    print(msg("kit_built", folder, packed, size_text(packed.stat().st_size), sha256(packed.read_bytes())))
     for script in write_scripts(kit, out):
         print(msg("kit_built_script", script))
     return 0
