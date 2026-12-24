@@ -16,7 +16,7 @@ from ..run.human import Order, is_command, number, obey
 from ..run.service import Service
 
 
-# Ждать блокировку хук не может: агент ограничивает его время.
+# Ждать блокировку и шаги хук не может: агент ограничивает его время.
 def rule(event: HookIn, run: RunView | None) -> HookOut | None:
     if event["event"] != "prompt.submit" or not event["human"] or not is_command(event["prompt"]):
         return None
@@ -47,5 +47,5 @@ def _executed(text: str, run: str | None) -> list[str] | None:
     lines: list[str] = []
     order = Order(name.removeprefix("workflow "), "message", given.get("id") or run, given.get("stage", ""),
                   number(given["number"], 1) if "number" in given else 0, given.get("reason", given.get("changes")))
-    told = obey(Service(current.valid(), warn), order, lambda target: lines.append(f"{CORRELATION}{target}"), wait=0)
+    told = obey(Service(current.valid(), warn), order, lambda target: lines.append(f"{CORRELATION}{target}"), wait=0, brief=True)
     return [*lines, *([told.text] if told.text is not None else [])]

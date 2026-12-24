@@ -115,6 +115,8 @@ def _step(live: Live) -> bool:
     assert visit
     try:
         if visit.open:
+            if live.brief and _long(live, scope.step(visit.place, visit.open.step)):
+                return False
             return _go_on(live, visit, visit.open)
         if live.only:
             return False
@@ -126,7 +128,10 @@ def _step(live: Live) -> bool:
         while (following := _passed_by(live, visit, at)) is not None:
             at = following
         if at not in (_END, _FAIL):
-            return _enter(live, visit, scope.step(visit.place, at))
+            item = scope.step(visit.place, at)
+            if live.brief and _long(live, item):
+                return False
+            return _enter(live, visit, item)
     except ExpressionError as error:
         live.emit(blocked(live.run.id, "error", f"{visit.place}: {error}", visit.place))
         return False
@@ -264,6 +269,15 @@ def _close(live: Live, visit: Visit, step: StepRun, result: Mapping[str, Any]) -
     live.emit(Draft("engine/step.failed", {"status": "error", "cause": result["cause"]}, place, name, marks),
               blocked(live.run.id, "error", f"{place}.{name}: {result['cause']}", place, name))
     return False
+
+
+# Шаг агента в сессии - только выдача задания, а без человека его исполняет CLI агента.
+def _long(live: Live, item: Mapping[str, Any]) -> bool:
+    """Tells whether a step may take long."""
+    uses = item.get("uses")
+    if uses == "agent":
+        return not live.run.attended
+    return uses not in (None, "emit") and not (uses == "wait" and "event" in item["with"])
 
 
 # fresh - шаг начал этот процесс; иначе он ждет или его оборвали.

@@ -22,7 +22,7 @@ def rule(event: HookIn, run: RunView | None) -> HookOut | None:
         return None
     service = Service(current.valid(), answer.warn)
     try:
-        told = answer.of(service.lead(run["run"], lambda live: reply(live, text, "message"), wait=0))
+        told = answer.of(service.lead(run["run"], lambda live: reply(live, text, "message"), wait=0, brief=True))
     except Refusal as refusal:
         return {"decision": "deny", "reason": str(refusal)}
     return {"decision": "context", "context": msg("reply_taken", (told.text or "").strip())}

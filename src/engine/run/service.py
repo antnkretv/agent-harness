@@ -111,11 +111,13 @@ class Service:
             self._warn(msg("branch_taken_apart", branch, taken.id, apart) if apart else msg("branch_taken", branch, taken.id))
         return id_, True
 
-    def lead(self, run: str, act: Callable[[Live], object], *, wait: float | None = None) -> Live:
+    # brief - вызвавший ждать шагов не может: запуск встает перед первым из них.
+    def lead(self, run: str, act: Callable[[Live], object], *, wait: float | None = None, brief: bool = False) -> Live:
         """Does something with a run and goes on with it while it may."""
         result: Result | None = None
         while True:
             with self._held(run, wait), leading(live := self._open(run)):
+                live.brief = brief
                 if result is not None:
                     settle(live, result)
                 else:
