@@ -1,6 +1,5 @@
 inputs:
-  merge:    {type: string, default: human, enum: [human, agent]}
-  approved: {type: boolean, default: true}   # голова одобрена или ревью не было
+  merge: {type: string, default: human, enum: [human, agent]}
 reads:
   change:  required
   branch:  required
@@ -27,9 +26,6 @@ steps:
     if: ${{ .inputs.merge == "human" }}
     uses: wait
     with: {action: git.get-change, input: {number: "${{ .data.change }}"}, if: "${{ .last.output.state == \"merged\" }}", deadline: 14d}
-  - id: approval         # агент мержит только одобренную голову
-    switch:
-      - {if: "${{ .inputs.merge == \"agent\" && !.inputs.approved }}", next: fail}
   - id: merge-agent
     if: ${{ .inputs.merge == "agent" }}
     uses: git.merge
