@@ -14,7 +14,7 @@ case "${1:-}" in
   --help)
     # shellcheck source=../payload/.harness/utils/provisioning/lib/shell-common.sh
     . "$provisioning/lib/shell-common.sh"
-    print_header_help "${BASH_SOURCE[0]}"
+    print_header_help "$0"
     exit 0
     ;;
 esac
@@ -28,7 +28,6 @@ dirs=()
 add() {
   case " ${dirs[*]} " in *" $1 "*) ;; *) dirs+=("$1") ;; esac
 }
-# Путь к файлу инструмента - последняя строка вывода его скрипта установки.
 binary() {
   local found
   found="$(bash "$scripts/ensure-$1.sh" | tail -n 1)"
