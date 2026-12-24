@@ -96,17 +96,16 @@ def test_stop_for_other_session_is_allowed(flow):
     assert not flow.events("engine/hook.continued")
 
 
-def test_stop_continue_limit_blocks_then_releases(flow):
+# Ход мог закончиться вопросом человеку: сессию отпускают, а отчет после ответа принимают.
+def test_stop_continue_limit_releases_session_and_run_waits(flow):
     flow.config({"engine": {"limits": {"stopContinues": 2}}})
     flow.commit("limit")
-    bound(flow)
-    hook(flow, {"event": "stop"})
-    hook(flow, {"event": "stop"})
-    hook(flow, {"event": "stop"})
-    assert flow.data("engine/run.blocked")[-1]["cause"] == "stopContinues"
-    released = hook(flow, {"event": "stop"})
-    assert released is not None
-    assert released["decision"] != "continue"
+    attempt = bound(flow)
+    told = [hook(flow, {"event": "stop"}) for _ in range(4)]
+    assert [answer and answer["decision"] for answer in told] == ["continue", "continue", "allow", "allow"]
+    assert not flow.events("engine/run.blocked")
+    flow.report(attempt)
+    assert flow.events("engine/agent.report.accepted", "engine/agent.report.rejected")
 
 
 def test_session_resume_gives_step_task(flow):
