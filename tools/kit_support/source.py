@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import ast
 import functools
 import re
 import subprocess
@@ -37,7 +36,7 @@ def syntax_problems() -> list[str]:
     problems = []
     for path in source_files("*.py"):
         try:
-            ast.parse((KIT / path).read_bytes(), path)
+            compile((KIT / path).read_bytes(), path, "exec", dont_inherit=True)
         except SyntaxError as error:
             problems.append(msg("kit_syntax", path, error.lineno or 1, error.msg))
     return problems

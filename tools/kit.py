@@ -11,7 +11,7 @@ try:
 except SyntaxError as error:
     if not error.filename:
         raise
-    sys.exit(f"{error.filename}:{error.lineno}: {error.msg}")
+    sys.exit(f"{error.filename}:{error.lineno}: синтаксическая ошибка Python: {error.msg}")
 
 if __name__ == "__main__":
     sys.exit(main())
