@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from core.gates.formats import parse
-from core.lib.mask import mask
+from core.lib.mask import mask, mask_json
 from core.lib.process import execute
 from core.registry import calls
 from core.registry.declarations import Owner
@@ -59,7 +59,8 @@ def invoked(live: Live, owner: Owner, action: str, data: Mapping[str, Any], plac
                **({"agent": live.run.agent} if live.run.agent else {})}
     try:
         with limited(timeout):
-            result: Result = dict(calls.invoke(live.config, owner, action, data, context=context))
+            # Дальше из ответа собирают причину и находку: переписанное значение маска уже не узнает.
+            result: Result = mask_json(calls.invoke(live.config, owner, action, data, context=context), live.config.secret_values())
     except Late:
         return _error(msg("step_timeout", timeout))
     drafts = []

@@ -20,6 +20,6 @@ def rule(event: HookIn, run: RunView | None) -> HookOut | None:
 def _reason(here: Live) -> str | None:
     """Returns why the run has to stop."""
     denied, count = here.run.denied
-    if denied is None or here.run.blocked or count < here.scope.engine_limit("sameDenial"):
+    if not denied or here.run.blocked or count < here.scope.engine_limit("sameDenial"):
         return None
-    return msg("same_denial", count, denied["reason"])
+    return msg("same_denial", count, denied[0]["reason"])

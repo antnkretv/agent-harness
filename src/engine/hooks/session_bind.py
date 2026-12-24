@@ -10,7 +10,7 @@ from ..journal.log import Draft, of_project
 from ..messages import msg
 from ..run.answer import warn
 from ..run.gates import agent_of, skill_prefix
-from ..run.live import Live
+from ..run.live import note
 from ..run.state import Run
 
 _ID = re.compile(rf"^{re.escape(machine.CORRELATION)}([0-9a-f-]{{36}})\s*$", re.MULTILINE)
@@ -20,34 +20,37 @@ _ID = re.compile(rf"^{re.escape(machine.CORRELATION)}([0-9a-f-]{{36}})\s*$", re.
 def rule(event: HookIn, run: RunView | None) -> HookOut | None:
     if event["event"] != "tool.after":
         return None
-    texts = []
+    texts, leads = [], run["run"] if run else None
     for name in dict.fromkeys(_ID.findall(event.get("output", ""))):
         call = machine.called(name)
-        found = _taken(event, name, call, run) if call else None
-        if found and found["decision"] == "context":
-            texts.append(found["context"])
+        if call is None:
+            continue
+        leads, text = _taken(event, name, call, leads)
+        if text:
+            texts.append(text)
     return {"decision": "context", "context": "\n\n".join(texts)} if texts else None
 
 
-def _taken(event: HookIn, name: str, call: machine.Waiting, run: RunView | None) -> HookOut | None:
-    """Tells the journal which session has made a call."""
+def _taken(event: HookIn, name: str, call: machine.Waiting, leads: str | None) -> tuple[str | None, str | None]:
+    """Tells the journal which session has made a call, returns the run the session leads now and a text for the agent."""
     config = current.valid()
     journal = of_project(config, warn)
     records = journal.whole(name)
     if not records:
-        return None
-    live, session = Live(config, journal, Run(name, records), warn), event["session"]
-    agent = agent_of(config, event["agent"])
-    live.agent = agent.id if agent else None
-    workflow, prefix = live.run.workflow, skill_prefix(agent)
+        return leads, None
+    run, session, agent = Run(name, records), event["session"], agent_of(config, event["agent"])
+
+    def tell(type_: str, **data: str) -> None:
+        note(config, journal, run, warn, Draft(type_, {**data, "session": session}), agent.id if agent else None)
+
     if call["command"] != "run":
-        live.emit(Draft("engine/session.called", {"command": call["command"], "session": session}))
-        return None
-    if run and run["run"] != name and machine.asked(session) != workflow:
+        tell("engine/session.called", command=call["command"])
+        return leads, None
+    if leads not in (None, name) and machine.asked(session) != run.workflow:
         if call["began"]:
-            live.emit(Draft("engine/session.called", {"command": "run", "session": session}))
-        return {"decision": "context", "context": msg("session_elsewhere", name, run["run"], f"{prefix}ah-{workflow}")}
-    if live.run.sessions[-1:] != [session]:
-        live.emit(Draft("engine/session.bound", {"session": session}))
+            tell("engine/session.called", command="run")
+        return leads, msg("session_elsewhere", name, leads, f"{skill_prefix(agent)}ah-{run.workflow}")
+    if run.sessions[-1:] != [session]:
+        tell("engine/session.bound")
     machine.bind(session, name)
-    return None
+    return None if run.ended else name, None

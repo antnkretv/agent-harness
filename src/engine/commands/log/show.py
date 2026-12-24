@@ -6,11 +6,12 @@ from core.cli.output import warn
 from core.cli.usage import Invocation
 from core.config import current
 
-from ...journal.records import lines
+from ...journal.records import lines, made
 from ...journal.remote import everywhere
 
 
 def run(invocation: Invocation) -> int:
-    for recorded in everywhere(current.valid(), invocation.text("id"), invocation.number("take", 1) or 1, warn):
-        sys.stdout.writelines(f"{line}\n" for line in lines(recorded))
+    runs = everywhere(current.valid(), invocation.text("id"), invocation.number("take", 1) or 1, warn)
+    for _, printed in made(runs, lambda recorded: list(lines(recorded)), warn):
+        sys.stdout.writelines(f"{line}\n" for line in printed)
     return 0

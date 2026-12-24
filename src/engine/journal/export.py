@@ -13,8 +13,8 @@ from core.config.project import Project
 
 from ..api.types import ArtifactKind, CommandSource, Event, HumanReply, InputsSource, RunState, System
 from ..run.state import Run
-from .log import ENDED, STARTED, Record, own_directory
-from .records import Recorded, data_file, read
+from .log import ENDED, STARTED, Record, Warn, own_directory
+from .records import Recorded, data_file, made, read
 from .state import exports
 
 FORMAT = 1
@@ -101,7 +101,7 @@ class ExportedRun(TypedDict):
 # В архиве каталог <id>/ на запуск: run.json, events.jsonl, data/, requirements/, outputs/, workflow/ - снимок файлов, по которым он шел.
 # Имя архива - <id>.zip, для нескольких выбранных запусков - <число>-runs-<дата и время>.zip; запуски с других машин имя не меняют.
 # Архив сначала пишется рядом и заменяет прежний целиком: обрыв не оставляет половины. Хранилище читает одной группой
-def pack(project: Project, runs: Sequence[Recorded]) -> Path:
+def pack(project: Project, runs: Sequence[Recorded], warn: Warn = lambda text: None) -> Path:
     """Writes the archive with runs into the export directory and returns its path."""
     own = [recorded.run for recorded in runs if recorded.source == "local"]
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
@@ -111,8 +111,8 @@ def pack(project: Project, runs: Sequence[Recorded]) -> Path:
     draft = archive.with_name(f"{archive.name}.{os.getpid()}.tmp")
     try:
         with ZipFile(draft, "w", ZIP_DEFLATED) as packed:
-            for recorded in runs:
-                for name, text in _files(recorded).items():
+            for recorded, files in made(runs, _files, warn):
+                for name, text in files.items():
                     packed.writestr(f"{recorded.run}/{name}", text)
         draft.replace(archive)
     finally:
@@ -162,9 +162,8 @@ def _about(recorded: Recorded, records: Sequence[Record], files: dict[str, str])
         about["finished"] = last["time"]
         if "output" in last["data"]:
             about["output"] = last["data"]["output"]
-    reason = run.blocked["reason"] if run.blocked else run.reason
-    if reason:
-        about["reason"] = reason
+    if run.reason:
+        about["reason"] = run.reason
     if run.starter:
         about["starter"] = run.starter
     if run.branch:

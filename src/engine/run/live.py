@@ -20,8 +20,11 @@ from ..journal.log import Draft, Journal, Warn, Writer, Written, branch_in
 from ..messages import msg
 from .copy import enter
 from .launch import has_code
+from .limit import Late, limited
 from .scope import Scope
 from .state import Run, summary
+
+_DELIVERY = "10s"
 
 
 class Live:
@@ -112,7 +115,19 @@ def common(run: Run, group: Writer, branch: str | None = None, agent: str | None
             "issue": str(run.inputs.get("issue") or ""), "agent": agent or run.agent, "model": model}
 
 
-# Ответ подписчика подписчикам не идет: два подписчика отвечали бы друг другу без конца.
+# Файлы workflow этим событиям не нужны: их могло уже не быть ни в проекте, ни в этой рабочей копии.
+def note(config: Config, journal: Journal, run: Run, warn: Warn, found: Draft, agent: str | None = None) -> None:
+    """Writes an event of a run nobody leads here."""
+    def shared(group: Writer) -> dict[str, Any]:
+        return common(run, group, agent=agent)
+
+    with journal.writing() as group:
+        written = journal.append(group, shared(group), [found])
+    delivered(config, journal, written, shared, warn)
+
+
+# Ответ подписчика подписчикам не идет: два подписчика отвечали бы друг другу без конца. Доставка идет под блокировкой запуска,
+# поэтому подписчика, который не ответил в срок, об остальных событиях группы уже не спрашивают.
 def delivered(config: Config, journal: Journal, written: Sequence[Written], shared: Callable[[Writer], dict[str, Any]],
               warn: Warn) -> list[Written]:
     """Gives events to the modules that subscribe to them and writes the events they answer with."""
@@ -120,8 +135,14 @@ def delivered(config: Config, journal: Journal, written: Sequence[Written], shar
     owners = [owner for owner in calls.implementers(config, "event").values() if has_code(owner, "event")]
     answers = []
     for event, _ in written:
-        for owner in owners:
-            told = calls.invoke(config, owner, "event", {"event": event, "text": event["type"]})
+        for owner in list(owners):
+            try:
+                with limited(_DELIVERY):
+                    told = calls.invoke(config, owner, "event", {"event": event, "text": event["type"]})
+            except Late:
+                warn(f"{owner.id}: {event['type']}: {msg('step_timeout', _DELIVERY)}")
+                owners.remove(owner)
+                continue
             result: dict[str, Any] = mask_json(told, config.secret_values())
             if result["status"] != "success":
                 cause = result.get("cause") or summary(result.get("findings", [])) or result["status"]

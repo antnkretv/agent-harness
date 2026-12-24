@@ -1,5 +1,6 @@
 """State of the machine: which session leads which run, calls that wait for their session and flags of messages."""
 
+import re
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
@@ -11,6 +12,9 @@ from ..api.types import InputsSource
 CORRELATION = "Correlation ID: "
 
 Command = Literal["run", "resume", "skip", "cancel"]
+
+# Сообщение со скиллом внутри JSON: слово перед ah- у каждого агента свое.
+_SKILL = re.compile(r'"(?:\s|\\[nrt])*[^\w\s"]*ah-[a-z0-9]')
 
 _SESSIONS, _CALLS, _FLAGS, _SKILLS = "sessions", "calls", "flags", "skills"
 
@@ -34,7 +38,7 @@ class Message(TypedDict):
 # Хук зовут на каждое действие агента, поэтому чужой вызов отсеивается до чтения конфига.
 def concerns(text: str) -> bool:
     """Tells whether the input of a hook can be about a run."""
-    if CORRELATION in text or "ah workflow " in text or "ah-" in text:   # слово перед ah- у каждого агента свое
+    if CORRELATION in text or "ah workflow " in text or _SKILL.search(text):
         return True
     if not _directory().is_dir():
         return False

@@ -28,6 +28,7 @@ class Launch(NamedTuple):
     given: set[str]          # входы, которые назвал вызов
     data: dict[str, Any]     # с чего начинают данные
     skip: list[str]          # места из skip в порядке запуска
+    flagged: list[str]       # данные, которые назвал вызов запуска одного места
 
 
 class _Place(NamedTuple):
@@ -55,6 +56,7 @@ def check(config: Config, workflow: Owner, inputs: Mapping[str, object], *, stag
     for _, item in found:
         if item:
             item.data
+    flagged: list[str] = []
     if stage is None:
         declared = workflow.data.get("inputs", {})
         given = typed({name: short_type(spec) for name, spec in declared.items()}, inputs)
@@ -68,11 +70,12 @@ def check(config: Config, workflow: Owner, inputs: Mapping[str, object], *, stag
     else:
         place = _place_values(config, workflow, *_one_place(found, stage), inputs, last or {})
         values, named, first = place.inputs, place.given, place.data
+        flagged = [name for name in place.flags if name in place.stage.data.get("reads", {})]
         wrong += _place_problems(config, workflow, place)
     wrong += _skip_problems(found, skip)
     if wrong:
         raise Refusal(INVALID, wrong[0])
-    return Launch(values, named, first, [item["id"] for item, _ in found if item["id"] in skipped])
+    return Launch(values, named, first, [item["id"] for item, _ in found if item["id"] in skipped], flagged)
 
 
 # Кода гейта в выпуске еще может не быть, а узнать это после работы агента поздно.
@@ -157,11 +160,13 @@ def _place_values(config: Config, workflow: Owner, place: Mapping[str, Any], sta
     unset = []
     for name, spec in inputs.items():
         value = passed.get(name)
+        source = input_of(value)
         if name not in given and "default" not in spec and (
-                value is None or any(path.root in ("stages", "data") for path in paths(value))):
+                value is None or (source and run.get(source) is None) or
+                any(path.root in ("stages", "data") for path in paths(value))):
             unset.append(name)
         # Значение выражения посчитает запуск.
-        values[name] = spec.get("default") if value is None else run.get(input_of(value) or "") if is_expression(value) else value
+        values[name] = spec.get("default") if value is None else run.get(source or "") if is_expression(value) else value
     own = {name: value for name, value in given.items() if name not in declared}
     return _Place({**run, **own}, set(own) | set(same), first, stage, unset, given, same, values | own)
 

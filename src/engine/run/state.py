@@ -129,6 +129,7 @@ class Run:
         self.config: dict[str, Any] = {}
         self.data: dict[str, Any] = {}
         self.versions: dict[str, int] = {}
+        self.flagged: list[str] = []               # данные, которые назвал флаг запуска одного места
         self.given: set[str] = set()               # данные, которые дал вход, а этапы еще не писали
         self.requirements: list[Requirement] = []
         self.outcomes: dict[str, Outcome | None] = {}
@@ -146,7 +147,8 @@ class Run:
         self.starter: str | None = None
         self.delegated: set[str] = set()           # попытки, которые начал субагент
         self.continues = 0
-        self.denied: tuple[Any, int] = (None, 0)
+        self.denied: tuple[list[Any], int] = ([], 0)   # отказы последнего вызова агента и сколько раз подряд они те же
+        self._denying: list[Any] = []
         self.branch = ""
         self.issue = ""
         self.paths: list[str] = []                 # пути, которые назвал отчет, пока диффа нет
@@ -189,7 +191,7 @@ class Run:
             if prefix != "engine":
                 continue
             if name in _PROGRESS:
-                self.continues, self.denied = 0, (None, 0)
+                self.continues, self.denied = 0, ([], 0)
             handler = getattr(self, "_" + name.replace(".", "_"), None)
             if handler:
                 handler(event["data"], record)
@@ -203,7 +205,7 @@ class Run:
     def _run_started(self, data: dict[str, Any], record: Record) -> None:
         self.workflow, self.source = data["workflow"], record.event["source"]
         self.attended, self.agent = record.marks.get("attended", True), record.marks.get("agent")
-        self.hidden = record.marks.get("hidden", [])
+        self.hidden, self.flagged = record.marks.get("hidden", []), record.marks.get("flagged", [])
         self.stage, self.snapshot, self.config = data.get("stage"), data["snapshot"], data["config"]
         self.inputs, self.sources = dict(data["inputs"]), dict(data["sources"])
         off = f"workflows.{self.workflow}.stages.{{}}.enabled"
@@ -218,6 +220,7 @@ class Run:
                 self.skip = change["value"]
             else:
                 self.inputs[name] = change["value"]
+        self.flagged = record.marks.get("flagged", self.flagged)
         given = self.given
         self._written(data)
         self.given = given | set(data.get("data", {}))
@@ -351,7 +354,7 @@ class Run:
         old, step = self.rejected, f"{record.event.get('stage')}.{record.event.get('step')}"
         same = old is not None and (old.step, old.finding, old.state) == (step, finding, state)
         if old is None or old.state != state:   # новый дифф или отчет - прогресс
-            self.continues, self.denied = 0, (None, 0)
+            self.continues, self.denied = 0, ([], 0)
         self.rejected = Rejected(step, finding, state, data["message"], old.count + 1 if old and same else 1)
 
     def _requirement_deferred(self, data: dict[str, Any], record: Record) -> None:
@@ -378,7 +381,11 @@ class Run:
     def _hook_denied(self, data: dict[str, Any], record: Record) -> None:
         if data["event"] == "prompt.submit":
             return
-        self.denied = (data, self.denied[1] + 1 if self.denied[0] == data else 1)
+        self._denying.append(data)
+        if record.marks.get("more"):   # тот же вызов отклонило не одно правило
+            return
+        now, self._denying = self._denying, []
+        self.denied = (now, self.denied[1] + 1 if self.denied[0] == now else 1)
 
     # --- общее ---
 

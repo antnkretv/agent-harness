@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 
 from core.config.effective import Config
+from core.lib.mask import mask
 from core.registry import calls
 
 from ..api.types import RemoteState
@@ -35,7 +36,7 @@ def _of_tasks(config: Config, runs: Sequence[Recorded], warn: Warn) -> list[Remo
         for item in asked:
             result = calls.invoke(config, owner, "logs", item)
             if result["status"] != "success":
-                warn(str(result.get("cause", f"{owner.id}: {result['status']}")))
+                warn(mask(str(result.get("cause", f"{owner.id}: {result['status']}")), config.secret_values()))
                 break
             found += result["data"]["states"]
     return found

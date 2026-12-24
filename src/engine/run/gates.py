@@ -43,7 +43,8 @@ def judged(live: Live, wanted: Mapping[str, Mapping[str, Any]], since: str, base
     found = []
     for name, params in wanted.items():
         given = {**context, **({"params": params} if params else {})}
-        [result] = gates.run(live.config, [name], base=since, context=given)
+        # Дальше текст находок переписывают, а переписанное значение маска не узнает.
+        [result] = mask_json(gates.run(live.config, [name], base=since, context=given), live.config.secret_values())
         entry = checks.get(name)
         if result["status"] == "failure" and isinstance(entry, dict) and entry.get("baseline"):
             result = _compared(live, name, result["findings"], since, base, given)
@@ -107,11 +108,11 @@ def steady(text: str) -> str:
     return re.sub(r"\d+\.\d+", "0", text)
 
 
-# Гейт на базе идет раз за запуск: коммит базы тот же, и ответ был бы тем же. Не прошел он там вовсе, например гейт или его
-# инструмент добавила сама задача, - старых находок нет.
+# Гейт-команда идет на базе раз за запуск: коммит базы тот же, и ответ был бы тем же. Гейт на Python видит отчет и файлы, поэтому
+# идет снова, когда они другие. Не прошел гейт там вовсе, например его или его инструмент добавила сама задача, - старых находок нет.
 def _compared(live: Live, gate: str, findings: Sequence[Finding], since: str, base: str, context: Mapping[str, Any]) -> GateResult:
     """Marks the findings of a gate that the base branch has too."""
-    workdir, secrets = live.config.project.workdir, live.config.secret_values()
+    workdir = live.config.project.workdir
     point = git.branch_point(workdir, base)
     files = git.changed(workdir, git.branch_point(workdir, since))
     found = gates.find(live.config, gate)
@@ -128,10 +129,10 @@ def _compared(live: Live, gate: str, findings: Sequence[Finding], since: str, ba
             result = []
         else:
             live.journal.keep_base(live.run.id, key, result)
-        old = mask_json(result, secrets)   # в журнале они под маской
+        old = result
     marked: list[Finding] = []
     for finding in findings:
-        known = (same := mask_json(_key(finding, workdir), secrets)) in old
+        known = (same := _key(finding, workdir)) in old
         if known:
             old.remove(same)
         marked.append({**finding, "baselineState": "unchanged" if known else "new"})
@@ -151,12 +152,12 @@ def _on_base(config: Config, gate: str, point: str, changed: Sequence[str], cont
         try:
             os.chdir(tree)   # гейт проекта берет рабочую копию из текущего каталога
             files = [path for path in changed if (tree / path).is_file()]
-            [result] = gates.run(there, [gate], files=files, base=point, context=context)
+            [result] = mask_json(gates.run(there, [gate], files=files, base=point, context=context), config.secret_values())
         finally:
             os.chdir(here)
             git.git(workdir, "worktree", "remove", "--force", str(tree))
     if result["status"] == "error":
-        return result["cause"]
+        return str(result["cause"])
     return [_key(finding, tree) for finding in result["findings"]] if result["status"] == "failure" else []
 
 

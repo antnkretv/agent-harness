@@ -48,3 +48,4 @@
 - [X] T022 (S) Проба `issue-dev` на заглушках и замер хука [SC-002]
 - [X] T023 (S) Срок ожидания CI в `src/workflows/issue_dev/stages/ready/stage.yaml`, тип в `src/modules/cicd/types.py`, `ah call` в `src/core/commands/call.py` [FR-006]
 - [X] T024 (M) Находки первого круга ревью: правила хуков workflow и этапа, `timeout` в `src/engine/run/limit.py`, `baseline`, секреты, чужой журнал [FR-021]
+- [X] T025 (M) Находки второго круга ревью: флаги запуска одного места, запуск без файлов workflow в хуках, срок подписчика, маска до обработки текста [FR-034]

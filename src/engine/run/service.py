@@ -20,7 +20,7 @@ from ..definition.inputs import input_values, short_type, typed
 from ..definition.places import section, stages, workflow_named
 from ..definition.snapshot import files
 from ..definition.values import ExpressionError
-from ..journal.log import Draft, Journal, Record, Warn, Writer, new_id, of_project, records_in
+from ..journal.log import Draft, Journal, Record, Warn, new_id, of_project, records_in
 from ..messages import msg
 from . import select
 from .accept import blocked, headless
@@ -28,7 +28,7 @@ from .ahead import check_steps
 from .answer import warn
 from .copy import branch_of, enter
 from .launch import check, check_code, check_release, place_inputs
-from .live import Live, common, contents, delivered
+from .live import Live, contents, delivered, note
 from .lock import forget, held
 from .returns import Change, restarted
 from .scope import Scope
@@ -91,7 +91,7 @@ class Service:
             shared = {"run": id_, "source": call.source, "workflow": name, "branch": branch, "agent": call.agent,
                       "issue": str(started["inputs"].get("issue") or "")}
             written = self.journal.append(group, shared, [Draft("engine/run.started", started, marks={
-                "attended": call.attended, "agent": call.agent,
+                "attended": call.attended, "agent": call.agent, "flagged": launch["flagged"],
                 "hidden": [path for path, text in texts.items() if mask(text, self.config.secret_values()) != text]})])
         delivered(self.config, self.journal, written, lambda group: shared, self._warn)
         taken = next((run for run in runs if run.branch == branch and run.moved), None)
@@ -125,15 +125,8 @@ class Service:
     def cancel(self, name: str, reason: str | None, source: CommandSource, wait: float | None) -> None:
         """Ends a run without a result."""
         with self._held(name, wait):
-            run = self._unfinished(name)
-
-            def shared(group: Writer) -> dict[str, Any]:
-                return common(run, group)
-
-            with self.journal.writing() as group:
-                written = self.journal.append(group, shared(group), [
-                    Draft("engine/run.cancelled", {**({"reason": reason} if reason else {}), "source": source})])
-            delivered(self.config, self.journal, written, shared, self._warn)
+            note(self.config, self.journal, self._unfinished(name), self._warn,
+                 Draft("engine/run.cancelled", {**({"reason": reason} if reason else {}), "source": source}))
             forget(self.config.project, name)
 
     def find(self, name: str | None) -> str:
@@ -202,7 +195,7 @@ class Service:
             **({"stage": call.stage} if call.stage else {}), **({"skip": skip} if skip else {}),
             **({"data": launch.data} if launch.data else {})}
         owners = (owner for place, owner in places if call.stage in (None, place["id"]))
-        return {"data": started, "texts": {path: file.read_text(encoding="utf-8") for path, file in files(workflow, owners).items()},
+        return {"data": started, "flagged": launch.flagged, "texts": {path: file.read_text(encoding="utf-8") for path, file in files(workflow, owners).items()},
                 "files": contents(data.declared(config, workflow), launch.data, config.project.workdir)}
 
     # Не назвали задачу - ее говорит ветка.
@@ -247,6 +240,7 @@ class _New(NamedTuple):
     sources: dict[str, InputsSource]
     skip: list[str] | None = None
     data: Mapping[str, Any] = {}
+    flagged: list[str] = []
 
 
 # Рабочую копию меняет сам запуск, вызвавшему коду она возвращается. Пустой skip - вызов его не назвал.
@@ -285,7 +279,8 @@ def renew(live: Live, by: By, call: Call = _SAME, first: Sequence[Draft] = ()) -
     given |= new.data
     before = copy.deepcopy(run)
     live.emit(*first, Draft("engine/run.resumed", {
-        "by": by, "kit": machine.kit()["version"], **({"inputs": inputs} if inputs else {}), **live.versioned(given)}))
+        "by": by, "kit": machine.kit()["version"], **({"inputs": inputs} if inputs else {}), **live.versioned(given)},
+        marks={"flagged": new.flagged}))
 
     def change(name: str) -> Change:
         def put(state: Run) -> None:
@@ -360,7 +355,8 @@ def _changed(live: Live, call: Call) -> _New:
     return _New(changes, sources | {"skip": call.sources.get("skip", "caller")}, skip)
 
 
-# Прежние флаги остаются: проверки до первого шага смотрят на все значения сразу.
+# Прежние флаги остаются: проверки до первого шага смотрят на все значения сразу. Вызов назвал хоть одни данные - флагами становятся
+# и остальные, иначе проверка взяла бы их только из входов workflow.
 def _changed_place(live: Live, call: Call) -> _New:
     """Returns what is new for a run of one place."""
     run, place = live.run, live.run.stage
@@ -368,14 +364,14 @@ def _changed_place(live: Live, call: Call) -> _New:
     reads = [name for name in live.scope.part(place, "reads") if name in live.scope.data]
     flags: dict[str, object] = {name: run.inputs[name] for name in live.scope.part(place, "inputs")
                                 if name in run.inputs and run.sources.get(name, "config") != "config"}
-    if any(name in call.flags for name in reads):
-        flags |= {name: run.data[name] for name in reads if run.data.get(name) is not None}
+    kept = reads if any(name in call.flags for name in reads) else run.flagged
+    flags |= {name: run.data[name] for name in kept if run.data.get(name) is not None}
     launch = check(live.config, live.workflow, {**flags, **call.flags}, stage=place, last=run.data)
     task = set(select.task_of(live.workflow, run.inputs))
     changes = {name: value for name, value in launch.inputs.items()
                if value != run.inputs.get(name) and (name in launch.given or name not in task)}
     return _New(changes, {name: call.sources.get(name, "caller") if name in launch.given else "config" for name in changes},
-                data={name: launch.data.get(name) for name in reads if name in call.flags and launch.data.get(name) != run.data.get(name)})
+                data={name: launch.data.get(name) for name in reads if name in call.flags and launch.data.get(name) != run.data.get(name)}, flagged=launch.flagged)
 
 
 # Условие места стало ложным или его назвал --skip - место пропускается целиком.

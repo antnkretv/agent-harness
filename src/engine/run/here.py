@@ -13,7 +13,7 @@ from ..journal.log import of_project
 from ..messages import msg
 from .copy import branch_of
 from .live import Live
-from .lock import held
+from .lock import forget, held
 from .select import runs
 from .walk import current
 
@@ -48,6 +48,9 @@ def alone() -> Iterator[Live | None]:
         try:
             taken.enter_context(held(here.config.project, here.run.id, 0))
             here.reread()
+            if here.run.ended:   # его закончили, пока хук читал: файл блокировки уже не нужен
+                forget(here.config.project, here.run.id)
+                here = None
         except Refusal:
             here = None
         yield here

@@ -2,12 +2,13 @@
 
 import json
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, TypeVar
 
 from core.config.project import Project
 from core.lib.refusal import INVALID, Refusal
+from core.registry import code
 
 from ..api.types import Event, RemoteState
 from ..messages import msg
@@ -16,6 +17,7 @@ from .state import directory, opened
 
 _RESERVED = re.compile(r"(?i)(con|prn|aux|nul|com\d|lpt\d)(\.|$)")
 _LONGEST = 80
+_Made = TypeVar("_Made")
 _RUN = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 
@@ -93,21 +95,35 @@ def chosen(project: Project, remote: Sequence[RemoteState], *, run: str | None =
     else:
         names = own[-take:]
     seen = {event["run"] for event in own}
-    others = [(place, event) for place in remote for event in _foreign(place, warn)]
+    others = [(place, *item) for place in remote for item in _foreign(place, warn)]
     found = []
     for event in names:
         found.append(Recorded(event["run"], "local", state))
         branch = _branch(state, event["run"]) if others else ""
-        for place, other in others:
-            if other["run"] not in seen and _same_task(event, branch, other, Path(place["path"])):
+        for place, other, there in others:
+            if other["run"] not in seen and _same_task(event, branch, other, there):
                 seen.add(other["run"])
                 found.append(Recorded(other["run"], place["source"], Path(place["path"])))
     return found
 
 
+# Чужой журнал - данные: битый или неполный команду не останавливает.
+def made(runs: Iterable[Recorded], make: Callable[[Recorded], _Made], warn: Warn) -> Iterator[tuple[Recorded, _Made]]:
+    """Gives runs with what is made of them and leaves out the ones of other machines that cannot be read."""
+    for recorded in runs:
+        try:
+            found = make(recorded)
+        except Exception as error:
+            if recorded.source == "local":
+                raise
+            warn(msg("remote_run_broken", recorded.source, recorded.run, code.failure(error)))
+            continue
+        yield recorded, found
+
+
 def data_file(name: str, version: int, suffix: str) -> str:
     """Returns the path of a version of a value."""
-    return f"data/{_safe(name)}.{version}.{suffix}"
+    return f"data/{_safe(name)}.{_safe(str(version))}.{suffix}"
 
 
 # Регистр букв различают не все ОС.
@@ -140,18 +156,21 @@ def _started(state: Path, warn: Warn) -> list[Event]:
         return [Record(*body).event for body in group.records(labels={"type": [STARTED]})]
 
 
-# Чужой журнал - данные: битый команду не останавливает, а id становится каталогом архива.
-def _foreign(place: RemoteState, warn: Warn) -> list[Event]:
-    """Returns the first events of the runs of another machine."""
+# Id чужого запуска становится каталогом архива.
+def _foreign(place: RemoteState, warn: Warn) -> list[tuple[Event, str]]:
+    """Returns the first events of the runs of another machine with their branches."""
+    state, found = Path(place["path"]), []
     try:
-        found = _started(Path(place["path"]), warn)
+        for event in _started(state, warn):
+            if _RUN.fullmatch(str(event.get("run"))):
+                found.append((event, "" if event.get("issue") else _branch(state, event["run"])))
+            else:
+                warn(msg("remote_run_wrong", place["source"], ascii(event.get("run"))))
     except Refusal as refusal:
         warn(f"{place['source']}: {refusal}")
-        return []
-    for event in found:
-        if not _RUN.fullmatch(event["run"]):
-            warn(msg("remote_run_wrong", place["source"], ascii(event["run"])))
-    return [event for event in found if _RUN.fullmatch(event["run"])]
+    except Exception as error:
+        warn(f"{place['source']}: {code.failure(error)}")
+    return found
 
 
 # Ветку создает и сам запуск, поэтому его ветка - у последнего события.
@@ -162,12 +181,12 @@ def _branch(state: Path, run: str) -> str:
 
 
 # Ключ задачи точнее ветки: в основной ветке идут запуски разных задач.
-def _same_task(one: Event, branch: str, other: Event, state: Path) -> bool:
+def _same_task(one: Event, branch: str, other: Event, there: str) -> bool:
     if one.get("workflow") != other.get("workflow"):
         return False
     if one.get("issue") or other.get("issue"):
         return one.get("issue") == other.get("issue")
-    return branch == _branch(state, other["run"])
+    return branch == there
 
 
 def _safe(name: str) -> str:

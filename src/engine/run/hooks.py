@@ -7,6 +7,7 @@ from typing import Any
 from core.api.types import ApiError
 from core.config import current as config
 from core.config.effective import Config
+from core.lib.mask import mask
 from core.lib.refusal import Refusal
 from core.registry import calls, code
 from core.registry.calls import acting_as
@@ -42,12 +43,17 @@ def answer(agent: str, event: str, payload: Mapping[str, Any], warn: Warn) -> tu
 # Правила модулей и расширений идут первыми: отказ уже в журнале, когда движок считает одинаковые.
 def decide(present: Config, event: HookIn, warn: Warn) -> HookOut | None:
     """Returns the decision of all rules about an event of an agent."""
-    live = _led(present, event, warn)
+    run, live = _led(present, event, warn)
+    view = _view(run) if run else None
     found: list[HookOut] = []
+    denied: list[Draft] = []
     token = current.set(live)
     try:
         engine, own = running().parts["engine"], running().declaration("engine/hooks.json", "module#/$defs/hooks")
         for owner in (*_owners(present), *_parts(live), engine):
+            if owner is engine and live and denied:
+                # Одной группой: одинаковый отказ узнают по всем правилам, которые отклонили вызов.
+                live.emit(*(draft._replace(marks={"more": True}) for draft in denied[:-1]), denied[-1])
             # Сообщение, которое отклонило правило проекта, командой и ответом человека не становится.
             if owner is engine and event["event"] == "prompt.submit" and any(item["decision"] == "deny" for item in found):
                 break
@@ -55,13 +61,17 @@ def decide(present: Config, event: HookIn, warn: Warn) -> HookOut | None:
             for name, rule in declared.items():
                 if rule["event"] != event["event"] or (live is None and not (owner is engine and name in _WITHOUT_RUN)):
                     continue
-                decision = _asked(owner, name, event, live, warn)
+                decision = _asked(present, owner, name, event, view, warn)
                 if decision is None:
                     continue
                 found.append(decision)
                 if decision["decision"] == "deny" and live:
-                    live.emit(Draft("engine/hook.denied", {
-                        "event": event["event"], "rule": f"{owner.id}/{name}", "reason": decision["reason"]}, *live.run.at))
+                    draft = Draft("engine/hook.denied", {
+                        "event": event["event"], "rule": f"{owner.id}/{name}", "reason": decision["reason"]}, *live.run.at)
+                    if owner is engine:
+                        live.emit(draft)
+                    else:
+                        denied.append(draft)
     finally:
         current.reset(token)
     return _joined(found)
@@ -75,30 +85,43 @@ def _done(present: Config, extension: Extension, action: str, given: Mapping[str
     return result["data"]
 
 
-# Сессия ведет запуск, пока его не взяла другая.
-def _led(present: Config, event: HookIn, warn: Warn) -> Live | None:
-    """Returns the unfinished run the session of an event leads."""
+# Сессия ведет запуск, пока его не взяла другая. Без файлов workflow второго значения нет, но запуск у сессии прежний: команда
+# человека не должна уйти чужому.
+def _led(present: Config, event: HookIn, warn: Warn) -> tuple[Run | None, Live | None]:
+    """Returns the unfinished run the session of an event leads and the same run with its files."""
     name = machine.leads(event["session"])
     if name is None:
-        return None
+        return None, None
     journal = of_project(present, warn)
     records = journal.whole(name)
     if not records:
-        return None
+        return None, None
     run = Run(name, records)
     if run.ended:
         machine.release(event["session"])
-        return None
+        return None, None
     if run.sessions[-1:] != [event["session"]]:
-        return None
+        return None, None
     try:
         live = Live(present, journal, run, warn)
     except Refusal as refusal:   # workflow запуска в проекте больше нет: работать агенту это не мешает
         warn(str(refusal))
-        return None
+        return run, None
     agent = agent_of(present, event["agent"])
     live.agent = agent.id if agent else None
-    return live
+    return run, live
+
+
+def _view(run: Run) -> RunView:
+    """Returns what a rule knows about the run."""
+    place, step = run.at
+    view: RunView = {"run": run.id, "state": run.status, "stage": place or "", "step": step or "", "inputs": run.inputs}
+    found = run.step
+    if found and found.attempt:
+        view["attempt"] = found.attempt
+    if found and found.input.get("procedure"):
+        view["procedure"] = True
+    return view
 
 
 def _owners(present: Config) -> list[Owner]:
@@ -115,18 +138,18 @@ def _parts(live: Live | None) -> list[Owner]:
 
 
 # Кода правила в выпуске еще может не быть. Ошибка чужого правила работу агента не останавливает.
-def _asked(owner: Owner, name: str, event: HookIn, live: Live | None, warn: Warn) -> HookOut | None:
+def _asked(present: Config, owner: Owner, name: str, event: HookIn, run: RunView | None, warn: Warn) -> HookOut | None:
     """Asks a rule."""
     if not (Path(owner.code) / "hooks" / f"{name.replace('-', '_')}.py").is_file():
         return None
     try:
         with acting_as(owner.id):
-            found: HookOut | None = code.function(owner, "hooks", name, "rule")(event, _view(live) if live else None)
+            found: HookOut | None = code.function(owner, "hooks", name, "rule")(event, run)
         return found
     except Exception as error:
         if owner.kind == "part":
             raise
-        warn(msg("rule_failed", f"{owner.id}/{name}", code.failure(error)))
+        warn(mask(msg("rule_failed", f"{owner.id}/{name}", code.failure(error)), present.secret_values()))
         return None
 
 
@@ -138,15 +161,3 @@ def _joined(found: list[HookOut]) -> HookOut | None:
             return strong
     texts = [decision["context"] for decision in found if decision["decision"] == "context"]
     return {"decision": "context", "context": "\n\n".join(texts)} if texts else next(iter(found), None)
-
-
-def _view(live: Live) -> RunView:
-    """Returns what a rule knows about the run."""
-    place, step = live.run.at
-    view: RunView = {"run": live.run.id, "state": live.run.status, "stage": place or "", "step": step or "", "inputs": live.run.inputs}
-    found = live.run.step
-    if found and found.attempt:
-        view["attempt"] = found.attempt
-    if found and found.input.get("procedure"):
-        view["procedure"] = True
-    return view
