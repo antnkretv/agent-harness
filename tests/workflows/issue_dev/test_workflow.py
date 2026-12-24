@@ -162,6 +162,7 @@ def test_new_head_after_the_approval_needs_no_other_round(workflow):
     assert not {"next", "onFailure"} & ready.keys() and "next" not in finish
     assert "review" not in {way["next"] for way in finish["onFailure"]}
     assert (workflow.writers("verdicts"), workflow.readers("verdicts")) == ({"review"}, {"review": "optional"})
+    assert workflow.stages["start"]["writes"]["verdicts"] is None
     assert steps(workflow, "review")["round"]["with"]["verdicts"] == "${{ .data.verdicts }}"
     assert workflow.writers("head") == {"ready"}
     assert steps(workflow, "finish")["merge-agent"]["with"]["headSha"] == "${{ .data.head }}"
