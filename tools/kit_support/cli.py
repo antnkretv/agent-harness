@@ -11,7 +11,7 @@ from installer.resources import KIT_MANIFEST, STACKS_WITH_ADAPTER, Refusal, sha2
 from .comment_checks import comment_problems
 from .composition import composition
 from .install_scripts import script_problems
-from .context import KIT, manifest, msg
+from .context import KIT, catalog, manifest, msg
 from installer.resources import unpack
 
 from .packaging import build, stage
@@ -57,6 +57,15 @@ def check(args: argparse.Namespace) -> int:
     return 0
 
 
+def modules(_: argparse.Namespace) -> int:
+    data = catalog()
+    for name in data["order"]:
+        print(name)
+        for extension in data["modules"][name].get("extensions", {}):
+            print(f"  {extension}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=msg("kit_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
@@ -73,6 +82,7 @@ def main() -> int:
     vendored = commands.add_parser("vendor", help=msg("kit_cli_vendor"))
     vendored.add_argument("--update", action="store_true", help=msg("kit_cli_vendor_update"))
     vendored.set_defaults(handler=vendor)
+    commands.add_parser("modules", help=msg("kit_cli_modules")).set_defaults(handler=modules)
     args = parser.parse_args()
     if args.command == "check" and args.matrix and args.no_smoke:
         checked.error(msg("kit_cli_matrix_no_smoke"))

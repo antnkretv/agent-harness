@@ -14,8 +14,8 @@
 
 **Independent Test**: шаги [quickstart.md](quickstart.md).
 
-- [ ] T001 [US1] ⭐ (S) Добавить описание команды `MSG_kit_cli_modules` в `tools/messages.env` [FR-004]
-- [ ] T002 [US1] ⭐ (S) Добавить в `tools/kit_support/cli.py` функцию вывода и подкоманду `modules`: идентификаторы модулей в порядке `order`, под каждым с отступом идентификаторы расширений; каталог дает `load_catalog` (после T001) [FR-001] [FR-002] [FR-003] [FR-005]
+- [X] T001 [US1] ⭐ (S) Добавить описание команды `MSG_kit_cli_modules` в `tools/messages.env` [FR-004]
+- [X] T002 [US1] ⭐ (S) Добавить в `tools/kit_support/cli.py` функцию вывода и подкоманду `modules`: идентификаторы модулей в порядке `order`, под каждым с отступом идентификаторы расширений; каталог дает `load_catalog` (после T001) [FR-001] [FR-002] [FR-003] [FR-005]
 
 **Checkpoint**: вывод команды совпадает с каталогом.
 
