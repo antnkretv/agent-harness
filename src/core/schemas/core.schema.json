@@ -54,9 +54,6 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "positional": {"type": "boolean", "default": false},
-        "required": {"type": "boolean", "default": false},
-        "repeat": {"type": "boolean", "default": false},
         "values": {"type": "array", "items": {"type": "string"}, "minItems": 1, "uniqueItems": true}
       }
     }
