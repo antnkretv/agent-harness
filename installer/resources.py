@@ -265,7 +265,7 @@ def load_json(path: Path, missing: str) -> dict:
     except ValueError as error:
         raise Refusal(msg("json_broken", path, error)) from None
     if not isinstance(data, dict):
-        raise Refusal(msg("json_broken", path, "object"))
+        raise Refusal(msg("json_not_object", path))
     return data
 
 
