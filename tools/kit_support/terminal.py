@@ -60,7 +60,7 @@ def dialog(command: list[str], cwd, env: dict[str, str], keys: dict | None = Non
     while True:
         stop = ""
         if len(frames) > QUESTIONS_MAX:
-            stop = f"вопросов больше {QUESTIONS_MAX}: диалог не заканчивается"
+            stop = f"задано вопросов: {len(frames)}, предел {QUESTIONS_MAX}"
         elif not select.select([fd], [], [], quiet)[0]:
             stop = f"{quiet} с без вывода, задано вопросов: {len(frames)}"
         if stop:
