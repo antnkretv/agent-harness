@@ -26,6 +26,7 @@ binary() {
   local found
   found="$(bash "$scripts/ensure-$1.sh" | tail -n 1)"
   add "$(dirname "$found")"
+  "$found" --version >&2
 }
 
 binary vale
