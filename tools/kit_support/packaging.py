@@ -85,7 +85,7 @@ def stage(kit: dict, out: Path) -> Path:
 
 
 def size_text(size: int) -> str:
-    return f"{round(size / 1024)} КиБ"
+    return msg("kit_size", round(size / 1024))
 
 
 def build(args: argparse.Namespace) -> int:
