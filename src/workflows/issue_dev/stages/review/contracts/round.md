@@ -3,7 +3,7 @@
 id: issue-dev.review/round
 report:
   verdict:  {type: "enum[approve, changes, blocked]", description: Итог круга}
-  verdicts: {type: "map[string, enum[approve, changes, blocked]]", description: Вердикт каждого проверяющего}
+  verdicts: {type: "map[string, enum[approve, changes, blocked]]", description: Последний вердикт каждого проверяющего}
   body:     {type: string, description: Текст отзыва}
   findings: {type: "list[Finding]", description: Построчные находки}
 ---
@@ -11,6 +11,8 @@ report:
 ## Цель
 
 Проверить голову PR каждым проверяющим и вынести вердикт по схеме.
+
+Апрув проверяющего стоит до мержа: кто одобрил в `verdicts` входа, того в круг не запускай и перенеси его `approve` в отчет. Одобрили все - итог `approve` без запуска проверяющих.
 
 Итог - `changes`, если хоть один проверяющий просит правок. Текст отзыва идет в шаблон `issue-dev.review/verdict`, проверяющего находки называет ее поле `rule`.
 
@@ -20,6 +22,7 @@ report:
 - `task` - текст задачи, его сверяет проверяющий requirements; пусто - у PR нет задачи
 - `requirements` - требования запуска; у отдельного запуска этапа их нет, проверяющий сверяет `task`
 - `rules` - правила проекта по путям диффа; их сверяет проверяющий project-rules
+- `verdicts` - последний вердикт каждого проверяющего из прошлых кругов; пусто - круг первый
 - `reviewers` - промпты проверяющих, каждого ведет отдельный субагент роли reviewer, только чтение
 
 ## Как закончить

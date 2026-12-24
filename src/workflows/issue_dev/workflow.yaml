@@ -42,6 +42,7 @@ data:     # общие данные этапов в хранилище прое�
   since:         {type: string}   # она же, если человек изменение правил
   change:        {type: int}
   findings:      {type: "list[Finding]"}   # последний круг ревью; он одобрил - это советы, fix разобрал - значения нет
+  verdicts:      {type: "map[string, string]"}   # последний вердикт каждого проверяющего, апрув стоит до мержа
   head:          {type: string}   # голова, готовая к мержу
   conflicts:     {type: "list[string]"}   # файлы с конфликтом базы и ветки, слияние не закончено
   link:          {type: string, input: link}   # Refs - задача остается открытой
