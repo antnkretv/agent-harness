@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -13,6 +14,7 @@ from .source import git
 
 SOURCES = KIT / "tools" / "vendor.json"
 SKILLS = ".agents/skills"
+STAMP = re.compile(rb'"(?:installed|updated)_at": "[^"]*"')
 
 
 def read_sources(pinned: bool) -> dict:
@@ -61,11 +63,14 @@ def owned(path: str, keep: list[str]) -> bool:
 
 def ship(source: dict, target: str, origin: Path) -> None:
     """Файлы комплекта из keep внутри поставочного дерева остаются как есть: поставка их не пишет и не снимает.
-    Запись kit.json файлу поставки дает правило его каталога, исполняемость - режим файла."""
+    Запись kit.json файлу поставки дает правило его каталога, исполняемость - режим файла.
+    specify ставит в свои манифесты время запуска: файл, который отличается только им, остается прежним."""
     keep = source.get("keep", [])
     folder = KIT / "payload" / target
+    before = {}
     for path in sorted(folder.rglob("*")) if folder.exists() else []:
         if path.is_file() and not owned(path.relative_to(KIT / "payload").as_posix(), keep):
+            before[path] = path.read_bytes()
             path.unlink()
     for path in sorted(item for item in origin.rglob("*") if item.is_file()):
         relative = path.relative_to(origin)
@@ -74,12 +79,24 @@ def ship(source: dict, target: str, origin: Path) -> None:
             continue
         copy = folder / relative
         copy.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path, copy)
+        fresh, old = path.read_bytes(), before.get(copy, b"")
+        copy.write_bytes(old if STAMP.sub(b"", old) == STAMP.sub(b"", fresh) else fresh)
         if os.access(path, os.X_OK):
             copy.chmod(0o755)
     for path in sorted(folder.rglob("*"), reverse=True):
         if path.is_dir() and not any(path.iterdir()):
             path.rmdir()
+
+
+def changed(sources: dict) -> int:
+    """Счет от HEAD, а не от состояния до запуска: повтор команды не прячет поставку, которую еще не закоммитили.
+    tools/vendor.json входит в счет: --update может изменить только закрепленный коммит."""
+    paths = [SOURCES.relative_to(KIT).as_posix()]
+    for source in sources["sources"]:
+        paths += [f"payload/{SKILLS}/{name}" for name in source["skills"]]
+        paths += [f"payload/{tree}" for tree in source.get("trees", [])]
+        paths += [f":(exclude)payload/{path}" for path in source.get("keep", [])]
+    return len(git("status", "--porcelain", "--untracked-files=all", "--no-renames", "--", *paths).splitlines())
 
 
 def vendor(args: argparse.Namespace) -> int:
@@ -108,4 +125,5 @@ def vendor(args: argparse.Namespace) -> int:
             print(msg("kit_vendor_shipped", source["repository"], source["commit"][:12], len(places)))
     if args.update:
         SOURCES.write_text(json.dumps(sources, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(msg("kit_vendor_changed", changed(sources)))
     return 0
