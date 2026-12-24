@@ -57,7 +57,7 @@ def test_round_limit_covers_both_places_of_the_loop(workflow):
     assert workflow.stages["fix"]["writes"] == {"findings": None}   # разобранное не доходит до ready, если ревью дальше пропустят
 
 
-def test_places_a_new_head_goes_through_have_one_limit(workflow):
+def test_verify_ready_and_finish_have_one_limit(workflow):
     assert len({workflow.places[name]["maxIterations"] for name in ("verify", "ready", "finish")}) == 1
 
 
