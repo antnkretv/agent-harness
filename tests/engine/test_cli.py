@@ -9,8 +9,8 @@ from tests.engine.conftest import echo
 
 COMMANDS = commands("engine")
 # Arguments of usage outside brackets.
-REQUIRED = {command: re.findall(r"--[a-z-]+ <[^>]+>|<[^>]+>", re.sub(r"\[[^]]*\]", "", data["usage"]))
-            for command, data in sorted(COMMANDS.items())}
+REQUIRED = {command: re.findall(r"(?:--[a-z-]+ )?<[^>]+>", re.sub(r"\[[^]]*\]", "", data["usage"]))
+            for command, data in COMMANDS.items()}
 
 
 @pytest.mark.parametrize("command", sorted(COMMANDS))
