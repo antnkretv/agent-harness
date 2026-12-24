@@ -7,7 +7,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from installer.archive import archive, fresh_folder, pack_kit
+from installer.archive import archive, fresh_folder, own_version, pack_kit
 from installer.catalog import SOURCE_KEYS
 from installer.documents import json_text
 from installer.resources import DOCS_TOKEN, DOCS_URL_TOKEN, KIT_MANIFEST, Refusal, docs_url, kit_paths, sha256, tracked_meta
@@ -85,10 +85,9 @@ def stage(kit: dict, out: Path) -> Path:
 
 
 def report_other_versions(kit: dict, out: Path) -> None:
-    own = re.compile(re.escape(f"{kit['name']}-{kit['version']}") + r"(-[0-9a-f]{8})?\.tar\.gz")
-    others = sorted(path.name for path in out.glob(f"{kit['name']}-[0-9]*.tar.gz") if not own.fullmatch(path.name))
+    others = sorted(path.name for path in out.glob(f"{kit['name']}-[0-9]*.tar.gz") if not own_version(kit, path.name))
     if others:
-        print(msg("kit_other_versions", out, ", ".join(others)))
+        print(f"В каталоге {out} лежат архивы других версий: {', '.join(others)}")
 
 
 def build(args: argparse.Namespace) -> int:
