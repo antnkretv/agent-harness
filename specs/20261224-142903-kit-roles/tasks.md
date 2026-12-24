@@ -12,7 +12,7 @@
 
 **Independent Test**: [quickstart.md](quickstart.md).
 
-- [ ] T001 [US1] ⭐ (S) Добавить подкоманду `roles` с обработчиком в `tools/kit_support/cli.py` и строку справки в `tools/messages.env` [FR-001] [FR-002] [FR-003]
+- [X] T001 [US1] ⭐ (S) Добавить подкоманду `roles` с обработчиком в `tools/kit_support/cli.py` и строку справки в `tools/messages.env` [FR-001] [FR-002] [FR-003]
 
 ## Dependencies & Execution Order
 
