@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import functools
 import re
 import subprocess
@@ -20,11 +21,26 @@ def git(*args: str, cwd: Path = KIT) -> str:
     return done.stdout
 
 
+def source_files(*patterns: str) -> tuple[str, ...]:
+    """Файлы репозитория по правилам .gitignore: кеш интерпретатора и выход сборки в состав не входят."""
+    listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *patterns).split("\0")
+    return tuple(sorted(path for path in listed if path and (KIT / path).is_file()))
+
+
 @functools.cache
 def tree_files() -> tuple[str, ...]:
-    """Файлы деревьев комплекта по правилам .gitignore: кеш интерпретатора и выход сборки в состав не входят."""
-    listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *TREES).split("\0")
-    return tuple(sorted(path for path in listed if path and (KIT / path).is_file()))
+    return source_files(*TREES)
+
+
+def syntax_problems() -> list[str]:
+    """Идет до остальных проверок: они разбирают и импортируют эти же файлы и на битом падают с трассировкой."""
+    problems = []
+    for path in source_files("*.py"):
+        try:
+            ast.parse((KIT / path).read_bytes(), path)
+        except SyntaxError as error:
+            problems.append(msg("kit_syntax", path, error.lineno or 1, error.msg))
+    return problems
 
 
 def leak_rules(kit: dict) -> list[tuple[re.Pattern[str], tuple[str, ...]]]:

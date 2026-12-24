@@ -16,12 +16,21 @@ from installer.resources import unpack
 from .packaging import build, stage
 from .prompt_checks import override_problems
 from .smoke import smoke
-from .source import leak_rules, leaks
+from .source import leak_rules, leaks, syntax_problems
 from .vendor import vendor
 from .wrapper_checks import wrapper_problems
 
 
+def failed(problems: list[str]) -> int:
+    print("\n".join(problems))
+    print(msg("kit_check_failed", len(problems)))
+    return 1
+
+
 def check(args: argparse.Namespace) -> int:
+    broken = syntax_problems()
+    if broken:
+        return failed(broken)
     kit = manifest()
     problems = composition(kit) + comment_problems(kit) + wrapper_problems() + script_problems(kit) + override_problems()
     with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
@@ -42,9 +51,7 @@ def check(args: argparse.Namespace) -> int:
         if not problems and not args.no_smoke:
             problems += smoke(extracted, list(STACKS_WITH_ADAPTER) if args.adapters else [], args.matrix)
     if problems:
-        print("\n".join(problems))
-        print(msg("kit_check_failed", len(problems)))
-        return 1
+        return failed(problems)
     print(msg("kit_check_clean", kit["version"], digests.pop()))
     return 0
 
