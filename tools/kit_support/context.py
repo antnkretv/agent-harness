@@ -21,7 +21,10 @@ def manifest() -> dict:
     kit = load_kit(KIT)
     extra = os.environ.get("AGENT_HARNESS_LEAKS")
     if extra:
-        kit["leaks"] = kit["leaks"] + json.loads(Path(extra).read_text(encoding="utf-8"))
+        try:
+            kit["leaks"] = kit["leaks"] + json.loads(Path(extra).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            raise SystemExit(msg("kit_leaks_unreadable", extra, error)) from None
     return kit
 
 
