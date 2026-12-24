@@ -60,19 +60,22 @@ def ship(source: dict, target: str, origin: Path) -> None:
 
 
 def vendor(args: argparse.Namespace) -> int:
-    """--update сначала закрепляет коммит HEAD первоисточника; без него поставка повторяет закрепленный коммит."""
+    """--update сначала закрепляет коммит HEAD первоисточника; без него поставка повторяет закрепленный коммит.
+    Запись начинается, когда получены все первоисточники: отказ одного не оставляет поставку обновленной частично."""
     sources = json.loads(SOURCES.read_text(encoding="utf-8"))
-    for source in sources["sources"]:
-        if args.update:
-            source["commit"] = git("ls-remote", source["repository"], "HEAD").split()[0]
-        with tempfile.TemporaryDirectory() as temp:
-            folder = Path(temp)
+    with tempfile.TemporaryDirectory() as temp:
+        folders = [Path(temp, str(number)) for number in range(len(sources["sources"]))]
+        for source, folder in zip(sources["sources"], folders):
+            if args.update:
+                source["commit"] = git("ls-remote", source["repository"], "HEAD").split()[0]
+            folder.mkdir()
             fetch(source, folder)
+        for source, folder in zip(sources["sources"], folders):
             places = [(f"{SKILLS}/{name}", path) for name, path in source["skills"].items()]
             places += [(tree, tree) for tree in source.get("trees", [])]
             for target, path in places:
                 ship(source, target, folder / path)
-        print(msg("kit_vendor_shipped", source["repository"], source["commit"][:12], len(places)))
+            print(msg("kit_vendor_shipped", source["repository"], source["commit"][:12], len(places)))
     if args.update:
         SOURCES.write_text(json.dumps(sources, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     return 0
