@@ -63,7 +63,7 @@ def check(args: argparse.Namespace) -> int:
 def files(args: argparse.Namespace) -> int:
     shipped = shipped_files(manifest())
     counts = Counter(module for meta in shipped.values() for module in file_modules(meta))
-    for module in sorted(catalog_paths(catalog())):
+    for module in sorted(catalog_paths(catalog()) | counts.keys()):
         print(msg("kit_files_module", module, counts[module]))
     print(msg("kit_files_total", len(shipped)))
     return 0
