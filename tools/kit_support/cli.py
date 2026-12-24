@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
 import tempfile
 import time
@@ -36,6 +37,9 @@ def duration(seconds: float) -> str:
 
 def check(args: argparse.Namespace) -> int:
     started = time.monotonic()
+    missing = [] if args.no_smoke else [tool for tool in ("vale", "gitleaks") if not shutil.which(tool)]
+    if missing:
+        print(msg("kit_smoke_tools_missing", ", ".join(missing)), flush=True)
     code = verify(args)
     print(f"Проверка заняла {duration(time.monotonic() - started)}.")
     return code
