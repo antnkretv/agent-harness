@@ -307,15 +307,12 @@ class Smoke:
         """Отказ засчитывается, только если вывод называет ожидаемую причину: иначе отказал бы не тот гейт."""
         done = run(command, cwd or self.repo, env)
         passed = (done.returncode == code if code >= 0 else done.returncode != 0) and reason in done.stdout + done.stderr
-        self.record(title, passed, done.returncode)
+        self.check(title, passed, done.returncode)
         if not passed:
             print(done.stdout + done.stderr, flush=True)
         return passed
 
-    def check(self, title: str, condition: bool) -> None:
-        self.record(title, condition, "-")
-
-    def record(self, title: str, passed: bool, code: int | str) -> None:
+    def check(self, title: str, passed: bool, code: int | str = "-") -> None:
         """Время шага идет от конца предыдущего, вместе с подготовкой."""
         now = time.monotonic()
         self.times.append((now - Smoke.step_end, f"{self.work.name}: {title}"))
