@@ -6,16 +6,12 @@
     "apiKey": {"type": "string", "secret": true, "env": "CURSOR_API_KEY", "description": "Agent key for headless runs"},
     "model":  {"type": "string", "description": "Model of headless runs"}
   },
-  "actions": ["parse-hook", "render-hook", "run", "transcript", "permissions", "capture-plan"],
+  "actions": ["parse-hook", "render-hook", "run", "transcript", "permissions"],
   "tools": {
     "cursor-agent": {"version": "<pin>"}
   },
   "versions": "<checked in stage 0>",
   "capabilities": {
-    "plan": {
-      "session":  {"enter": "session Plan mode", "capture": "session plan file"},
-      "headless": {"args": ["--mode", "plan"], "capture": "<checked in stage 0>"}
-    },
     "parallel": true,
     "hooks": {
       "userFile": "~/.cursor/hooks.json",
