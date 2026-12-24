@@ -19,10 +19,6 @@
       "description": "Start or continue a run",
       "runner": "lock",
       "taskLock": true,
-      "args": {
-        "workflow":  {"positional": true},
-        "--<input>": {"repeat": true}
-      },
       "exit": [0, 1, 2, 3]
     },
 
@@ -39,9 +35,6 @@
       "description": "Hand in the report of an agent",
       "runner": "lock",
       "taskLock": true,
-      "args": {
-        "attempt": {"positional": true}
-      },
       "exit": [0, 1, 2, 3]
     },
 
@@ -62,10 +55,6 @@
       "taskLock": true,
       "human": true,
       "starter": true,
-      "args": {
-        "stage":    {"positional": true},
-        "--reason": {"required": true}
-      },
       "exit": [0, 1, 2, 3]
     },
 
@@ -103,9 +92,6 @@
       "runner": "lock",
       "taskLock": true,
       "human": true,
-      "args": {
-        "--reason": {"required": true}
-      },
       "exit": [0, 1, 2, 3]
     },
 
@@ -135,9 +121,6 @@
       "usage": "ah workflow show <workflow>",
       "description": "Print the effective workflow",
       "runner": "lock",
-      "args": {
-        "workflow": {"positional": true}
-      },
       "exit": [0, 2, 3]
     },
 
@@ -152,9 +135,6 @@
       "usage": "ah workflow eject <workflow>",
       "description": "Copy a kit workflow into the project",
       "runner": "lock",
-      "args": {
-        "workflow": {"positional": true}
-      },
       "exit": [0, 2, 3]
     }
   }

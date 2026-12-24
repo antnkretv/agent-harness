@@ -10,7 +10,7 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from ..api.gates import NOT_STARTED
-from ..api.types import Finding, FindingProperties, GateFormat, GateResult, Location, Region
+from ..api.types import Finding, GateFormat, GateResult, Location, Region
 from ..lib.process import TAIL
 from ..messages import msg
 from ..registry.typecheck import problem
@@ -75,11 +75,9 @@ def _sarif(gate: str, output: str) -> Iterator[Finding]:
         if locations:
             finding["locations"] = locations
         properties = result.get("properties", {})
-        # Раздел свободный: чужой инструмент держит под этими именами свое.
-        known: Any = {key: properties[key] for key in ("severity", "fix")
-                      if key in properties and not problem({key: properties[key]}, FindingProperties)}
-        if known:
-            finding["properties"] = known
+        # Раздел свободный: чужой инструмент держит под этим именем свое.
+        if isinstance(properties.get("fix"), str):
+            finding["properties"] = {"fix": properties["fix"]}
         yield finding
 
 

@@ -175,6 +175,7 @@ ah                                     лаунчер в PATH, его стави
 ~/.cache/agent-harness/
   kit/<версия>/                        выпуск комплекта: дерево src/
     kit.json  ah.py  .sha256             .sha256 - сумма архива выпуска, сверенная с lock.json при установке
+    .files.sha256                        сумма файлов выпуска, по ней ah install узнает поврежденный
     core/  engine/  workflows/  modules/
   ext/<module>.<extension>@<версия>/   стороннее расширение с кодом, после 2.0.0
   tools/<программа>/<версия>/          внешняя программа, закрепленная расширением: vale, gitleaks

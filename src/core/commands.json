@@ -33,9 +33,6 @@
       "usage": "ah init [--answer <question>=<answer>]...",
       "description": "Set up the project",
       "runner": "latest",
-      "args": {
-        "--answer": {"repeat": true}
-      },
       "questions": {
         "mode":     {"text": "Install mode", "options": ["local", "project"], "default": "local"},
         "language": {"text": "Language the agent uses with people", "default": "en"},
@@ -84,9 +81,9 @@
       "description": "Print an effective text or the config",
       "runner": "lock",
       "args": {
-        "kind": {"positional": true, "values": ["prompt", "template", "config"]}
+        "kind": {"values": ["prompt", "template", "config"]}
       },
-      "exit": [0, 2]
+      "exit": [0, 2, 3]
     },
 
     "eject": {
@@ -94,16 +91,16 @@
       "description": "Copy a kit text into the project",
       "runner": "lock",
       "args": {
-        "kind": {"positional": true, "values": ["prompt", "template"]}
+        "kind": {"values": ["prompt", "template"]}
       },
-      "exit": [0, 2]
+      "exit": [0, 2, 3]
     },
 
     "config set": {
       "usage": "ah config set <key> [<value>] [--machine]",
       "description": "Write a setting",
       "runner": "lock",
-      "exit": [0, 2]
+      "exit": [0, 2, 3]
     }
   }
 }
