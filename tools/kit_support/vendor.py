@@ -15,11 +15,11 @@ SOURCES = KIT / "tools" / "vendor.json"
 SKILLS = ".agents/skills"
 
 
-def read_sources() -> dict:
+def read_sources(pinned: bool) -> dict:
     try:
         data = json.loads(SOURCES.read_text(encoding="utf-8"))
         for source in data["sources"]:
-            source["repository"], source["skills"]
+            source["repository"], source["skills"], pinned and source["commit"]
     except (OSError, ValueError, LookupError, TypeError) as error:
         raise SystemExit(msg("kit_vendor_broken", f"{type(error).__name__}: {error}")) from None
     return data
@@ -85,7 +85,7 @@ def ship(source: dict, target: str, origin: Path) -> None:
 def vendor(args: argparse.Namespace) -> int:
     """--update сначала закрепляет коммит HEAD первоисточника; без него поставка повторяет закрепленный коммит.
     Запись начинается, когда получены все первоисточники: отказ одного не оставляет поставку обновленной частично."""
-    sources = read_sources()
+    sources = read_sources(not args.update)
     for source in sources["sources"]:
         require_tools(source)
     with tempfile.TemporaryDirectory() as temp:
