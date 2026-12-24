@@ -62,10 +62,13 @@ def shipped_manifest(kit: dict, folder: Path) -> dict:
     return shipped
 
 
+def stage_folder(kit: dict, out: Path) -> Path:
+    return out / f"{kit['name']}-{kit['version']}"
+
+
 def stage(kit: dict, out: Path) -> Path:
     """Каталог полного комплекта."""
-    name = f"{kit['name']}-{kit['version']}"
-    folder = out / name
+    folder = stage_folder(kit, out)
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
@@ -94,6 +97,11 @@ def build(args: argparse.Namespace) -> int:
         print("\n".join(problems))
         return 1
     out = Path(args.out).resolve()
+    target = out if args.config else stage_folder(kit, out)
+    blocking = next((path for path in (target, *target.parents) if path.exists() and not path.is_dir()), None)
+    if blocking:
+        print(msg("kit_out_blocked", out, blocking), file=sys.stderr)
+        return 1
     if args.config:
         # Архив под решения собирается тем же pack, что и у владельца: из каталога полного комплекта.
         with tempfile.TemporaryDirectory() as folder:
