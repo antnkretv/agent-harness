@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import functools
+import os
 import re
 import subprocess
 from pathlib import Path
 
 from installer.catalog import owner
 from installer.resources import CATALOG
+from installer.verify import QUIET
 
 from .catalog_checks import catalog_paths
 from .context import KIT, REFERENCE, TREES, catalog, msg
@@ -14,7 +16,8 @@ from .context import KIT, REFERENCE, TREES, catalog, msg
 
 def git(*args: str, cwd: Path = KIT) -> str:
     """Git по умолчанию от каталога комплекта: пути состава не зависят от того, где лежит checkout."""
-    done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    done = subprocess.run(["git", *args], cwd=cwd, env={**os.environ, **QUIET}, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
     if done.returncode:
         raise SystemExit(msg("kit_git_failed", " ".join(args), done.stderr.strip()))
     return done.stdout
