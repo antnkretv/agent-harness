@@ -26,7 +26,7 @@
 
 **Independent Test**: сценарий "Нет `HEAD`" из `quickstart.md`
 
-- [ ] T003 [US2] [FR-002] отказать на пустом ответе `git ls-remote` в `tools/kit_support/vendor.py`, сообщение `kit_vendor_head_missing` в `tools/messages.env`
+- [X] T003 [US2] [FR-002] отказать на пустом ответе `git ls-remote` в `tools/kit_support/vendor.py`, сообщение `kit_vendor_head_missing` в `tools/messages.env`
 
 ## Dependencies & Execution Order
 

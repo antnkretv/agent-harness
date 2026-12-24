@@ -21,6 +21,13 @@ def require_tools(source: dict) -> None:
             raise SystemExit(msg("kit_vendor_tool_missing", source["repository"], tool))
 
 
+def head(repository: str) -> str:
+    listed = git("ls-remote", repository, "HEAD").split()
+    if not listed:
+        raise SystemExit(msg("kit_vendor_head_missing", repository))
+    return listed[0]
+
+
 def fetch(source: dict, folder: Path) -> None:
     """Источник с render - CLI первоисточника: поставку пишет его команда в пустом репозитории, а не checkout."""
     git("init", "-q", cwd=folder)
@@ -75,7 +82,7 @@ def vendor(args: argparse.Namespace) -> int:
         folders = [Path(temp, str(number)) for number in range(len(sources["sources"]))]
         for source, folder in zip(sources["sources"], folders):
             if args.update:
-                source["commit"] = git("ls-remote", source["repository"], "HEAD").split()[0]
+                source["commit"] = head(source["repository"])
             folder.mkdir()
             fetch(source, folder)
         for source, folder in zip(sources["sources"], folders):
