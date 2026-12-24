@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import binascii
 import glob
 import json
 import os
@@ -8,7 +9,7 @@ import time
 from contextlib import suppress
 from datetime import datetime
 
-from agent_hook import Agent, paired, reply_text, tool_entries, uses
+from agent_hook import Agent, assistant_texts, paired, reply_text, tool_entries, uses
 from executables import executable
 from manifest import project_root
 
@@ -24,6 +25,14 @@ def started(stamp) -> float:
         return datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).timestamp()
     except ValueError:
         return 0.0
+
+
+def narration(block: dict) -> str:
+    try:
+        spoken = b"narration" in binascii.a2b_base64(str(block.get("signature") or ""))
+    except ValueError:
+        return ""
+    return str(block.get("thinking") or "").strip() if spoken else ""
 
 
 class ClaudeCode(Agent):
@@ -129,6 +138,11 @@ class ClaudeCode(Agent):
                             moments.append(os.path.getmtime(log))
                     alive.append(max(moments))
         return any(time.time() - moment < QUIET for moment in alive)
+
+    def said(self, items: list) -> list[str]:
+        return assistant_texts(items) + [text for item in items if isinstance(item, dict) and item.get("type") == "assistant"
+                                         and not item.get("isSidechain")
+                                         for block in uses(item, "thinking") if (text := narration(block))]
 
     def spent(self, item: dict, facts: dict, early: bool) -> list[tuple[str, dict]]:
         from session_cost import stream_spent
