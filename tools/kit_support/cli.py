@@ -17,7 +17,7 @@ from installer.resources import unpack
 from .packaging import build, stage
 from .prompt_checks import override_problems
 from .smoke import smoke
-from .source import leak_rules, leaks, syntax_problems
+from .source import leak_rules, leaks, source_files, syntax_problems
 from .vendor import vendor
 from .wrapper_checks import wrapper_problems
 
@@ -57,6 +57,11 @@ def check(args: argparse.Namespace) -> int:
     return 0
 
 
+def size(args: argparse.Namespace) -> int:
+    print(sum((KIT / path).stat().st_size for path in source_files("payload")) // 1024)
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=msg("kit_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
@@ -70,6 +75,8 @@ def main() -> int:
     smoked.add_argument("--no-smoke", action="store_true", help=msg("kit_cli_no_smoke"))
     checked.add_argument("--matrix", action="store_true", help=msg("kit_cli_matrix"))
     checked.set_defaults(handler=check)
+    sized = commands.add_parser("size", help=msg("kit_cli_size"))
+    sized.set_defaults(handler=size)
     vendored = commands.add_parser("vendor", help=msg("kit_cli_vendor"))
     vendored.add_argument("--update", action="store_true", help=msg("kit_cli_vendor_update"))
     vendored.set_defaults(handler=vendor)
