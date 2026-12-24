@@ -3,7 +3,7 @@
 # Без них kit.py check --adapters падает на шагах prose, secret-scan и сборки фикстуры .NET.
 #   eval "$(bash tools/smoke-tools.sh)"   # поставить и подключить в текущей оболочке: в stdout идут строки export
 #   bash tools/smoke-tools.sh --github    # поставить в CI: каталоги - в GITHUB_PATH и GITHUB_ENV следующих шагов
-#   bash tools/smoke-tools.sh --help      # показать эту справку, ничего не устанавливая
+#   bash tools/smoke-tools.sh -h|--help   # показать эту справку, ничего не устанавливая
 set -euo pipefail
 
 kit="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -19,7 +19,7 @@ case "${1:-}" in
     ;;
 esac
 if [ $# -gt 0 ]; then
-  printf 'smoke-tools: аргумент "%s" не принят; допустимо: --github, --help или запуск без аргументов\n' "$1" >&2
+  printf 'smoke-tools: аргумент "%s" не принят; допустимо: один --github, -h или --help либо запуск без аргументов\n' "$1" >&2
   exit 2
 fi
 
