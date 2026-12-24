@@ -4,6 +4,7 @@ import argparse
 import posixpath
 import re
 import shutil
+import tarfile
 import tempfile
 from pathlib import Path
 
@@ -84,6 +85,11 @@ def stage(kit: dict, out: Path) -> Path:
     return folder
 
 
+def archived_files(packed: Path) -> int:
+    with tarfile.open(packed) as tar:
+        return sum(member.isfile() for member in tar)
+
+
 def build(args: argparse.Namespace) -> int:
     kit = manifest()
     problems = composition(kit)
@@ -99,10 +105,12 @@ def build(args: argparse.Namespace) -> int:
         with tempfile.TemporaryDirectory() as folder:
             packed = pack_kit(stage(kit, Path(folder)), Path(args.config).resolve(), out)
         print(msg("kit_packed", packed, sha256(packed.read_bytes())))
+        print(msg("kit_archived_files", archived_files(packed)))
         return 0
     folder = stage(kit, out)
     packed = archive(folder)
     print(msg("kit_built", folder, packed, sha256(packed.read_bytes())))
+    print(msg("kit_archived_files", archived_files(packed)))
     for script in write_scripts(kit, out):
         print(msg("kit_built_script", script))
     return 0
