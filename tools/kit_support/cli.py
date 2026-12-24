@@ -53,7 +53,7 @@ def check(args: argparse.Namespace) -> int:
             problems += smoke(extracted, list(STACKS_WITH_ADAPTER) if args.adapters else [], args.matrix)
     if problems:
         return failed(problems)
-    print(msg("kit_check_clean", kit["version"], digests.pop()))
+    print(msg("kit_check_clean_no_smoke" if args.no_smoke else "kit_check_clean", kit["version"], digests.pop()))
     return 0
 
 
