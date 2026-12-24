@@ -106,9 +106,9 @@ class Journal:
 
     def append(self, group: Writer, common: Mapping[str, Any], drafts: Sequence[Draft]) -> list[Written]:
         """Writes events of a run with the common fields."""
-        if any(draft.type in _STAGE_EDGES for draft in drafts):
-            for name in group.values(space := f"{_GIVEN}{common['run']}"):
-                group.remove(space, name)
+        for draft in drafts:
+            if draft.type in _STAGE_EDGES:
+                _forget_given(group, common["run"], draft.marks.get("again"))
         if any(draft.type in ENDED for draft in drafts):
             for name in group.values(space := f"{_BASE}{common['run']}"):
                 group.remove(space, name)
@@ -144,12 +144,15 @@ class Journal:
     def given(self, run: str) -> dict[str, Any]:
         """Returns the values the code of a stage has given to the data."""
         with self.reading() as group:
-            return group.values(f"{_GIVEN}{run}") if group else {}
+            return {name: found[-1][1] for name, found in group.values(f"{_GIVEN}{run}").items()} if group else {}
 
-    def give(self, run: str, name: str, value: Any) -> None:
-        """Keeps a value for the data of a stage until its end."""
+    # Значения прежних шагов остаются под новым: запуск может вернуться к шагу между ними.
+    def give(self, run: str, step: str | None, name: str, value: Any) -> None:
+        """Keeps a value a step gives to the data of a stage until the end of the stage."""
+        space = f"{_GIVEN}{run}"
         with self.writing() as group:
-            group.put(f"{_GIVEN}{run}", name, mask_json(json_value(value), self._secrets))
+            before = [item for item in group.values(space).get(name, []) if item[0] != step]
+            group.put(space, name, [*before, [step, mask_json(json_value(value), self._secrets)]])
 
     # Находки гейта на базе: коммит базы один, поэтому второй прогон дал бы то же.
     def on_base(self, run: str, key: str) -> list[list[str]] | None:
@@ -247,6 +250,17 @@ def own_directory(directory: Path) -> None:
 def json_value(value: Any) -> Any:
     """Returns a value the way JSON gives it back."""
     return json.loads(_sound(json.dumps(value, ensure_ascii=False)))
+
+
+# Шаги до точки возврата снова не идут, поэтому их значения остаются.
+def _forget_given(group: Writer, run: str, again: Collection[str] | None) -> None:
+    """Forgets the values the steps that go again have given to the data, or all of them."""
+    for name, found in group.values(space := f"{_GIVEN}{run}").items():
+        kept = [item for item in found if again is not None and item[0] is not None and item[0] not in again]
+        if kept:
+            group.put(space, name, kept)
+        else:
+            group.remove(space, name)
 
 
 def _records(group: Reader | None, run: str) -> list[Record]:

@@ -70,7 +70,8 @@ class Service:
         workflow = workflow_named(self.config.owners, name)
         branch = branch_of(self.config.project.workdir)
         declared = workflow.data.get("inputs", {})
-        given = typed({key: short_type(spec) for key, spec in declared.items()}, call.flags)
+        given = typed({key: short_type(spec) for key, spec in declared.items()}, call.flags) if call.stage is None else \
+            place_flags(self.config, workflow, call.stage, call.flags)[0]
         # Проверки идут до группы записи, а отказ нужен, только если продолжать нечего.
         ready: dict[str, Any] | Refusal
         try:
@@ -211,7 +212,7 @@ class Service:
                 return {}
             for name in reversed(select.started(group, workflow, None if task else branch)):
                 run = Run(name, records_in(group, name))
-                same = all(run.inputs.get(key) == value for key, value in task.items()) if task else run.branch == branch
+                same = select.of_task(run, workflow, task) if task else run.branch == branch
                 if run.data and same:
                     return run.data
         return {}
@@ -365,7 +366,8 @@ def _changed(live: Live, call: Call) -> _New:
     return _New(changes, sources | {"skip": call.sources.get("skip", "caller")}, skip)
 
 
-# Прежние флаги остаются, пустые тоже: проверки до первого шага смотрят на все значения сразу.
+# Прежние флаги остаются, пустые тоже: проверки до первого шага смотрят на все значения сразу. Вызов назвал данные - данные прошлого
+# запуска уходят, как и у нового: иначе новая версия смешалась бы со старым коммитом.
 def _changed_place(live: Live, call: Call) -> _New:
     """Returns what is new for a run of one place."""
     run, place = live.run, live.run.stage
@@ -374,12 +376,13 @@ def _changed_place(live: Live, call: Call) -> _New:
     flags: dict[str, object] = {name: run.inputs[name] for name in live.scope.part(place, "inputs")
                                 if name in run.inputs and run.sources.get(name, "config") != "config"}
     flags |= {name: "" if run.data.get(name) is None else run.data[name] for name in run.flagged}
-    launch = check(live.config, live.workflow, {**flags, **call.flags}, stage=place,
-                   last={name: run.data.get(name) for name in run.past})
+    past = [] if any(name in call.flags for name in reads) else run.past
+    launch = check(live.config, live.workflow, {**flags, **call.flags}, stage=place, last={name: run.data.get(name) for name in past})
     task = set(select.task_of(live.workflow, run.inputs))
     changes = {name: value for name, value in launch.inputs.items()
                if value != run.inputs.get(name) and (name in launch.given or name not in task)}
-    values = {name: launch.data.get(name) for name in reads if name in call.flags and launch.data.get(name) != run.data.get(name)}
+    values = {name: launch.data.get(name) for name in reads
+              if (name in call.flags or name in set(run.past) - set(past)) and launch.data.get(name) != run.data.get(name)}
     if changes or values:
         check_steps(live.config, live.workflow, launch, stage=place, attended=run.attended, source=run.source, agent=run.agent)
     return _New(changes, {name: call.sources.get(name, "caller") if name in launch.given else "config" for name in changes},

@@ -43,10 +43,11 @@
 
 ## Phase 7: Завершение
 
-- [X] T020 (S) Ожидания тестов в `tests/engine/`: `test_cli.py`, `test_config.py`, `test_engine.py`, `test_journal.py`, `test_parallel.py` [SC-001]
+- [X] T020 (S) Ожидания тестов в `tests/engine/`: `test_config.py`, `test_journal.py`, `test_parallel.py`; `test_cli.py` и `test_engine.py` внес PR #287 [SC-001]
 - [X] T021 (S) Документация: `docs/engine/README.md`, ADR 0003 и 0009, `system.md`, `functions-1x.md` [FR-030]
 - [X] T022 (S) Проба `issue-dev` на заглушках и замер хука [SC-002]
 - [X] T023 (S) Срок ожидания CI в `src/workflows/issue_dev/stages/ready/stage.yaml`, тип в `src/modules/cicd/types.py`, `ah call` в `src/core/commands/call.py` [FR-006]
 - [X] T024 (M) Находки первого круга ревью: правила хуков workflow и этапа, `timeout` в `src/engine/run/limit.py`, `baseline`, секреты, чужой журнал [FR-021]
 - [X] T025 (M) Находки второго круга ревью: флаги запуска одного места, запуск без файлов workflow в хуках, срок подписчика, маска до обработки текста [FR-034]
 - [X] T026 (M) Находки третьего круга ревью: данные запуска одного места по их источнику, вложенные сроки, решение и его последствие одной группой записей [FR-034]
+- [X] T027 (M) Находки четвертого круга ревью: срок на границе и уборка после него, значения кода пройденных шагов, привязка сессии, задача и прошлые данные запуска одного места [FR-034]

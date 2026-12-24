@@ -35,4 +35,4 @@ def write(name: str, value: object) -> None:
     wrong = None if value is None else problem(value, hint(here.workflow, here.scope.data[name]), name)
     if wrong:
         raise DataError(wrong)
-    here.journal.give(here.run.id, name, value)
+    here.journal.give(here.run.id, here.run.step.step if here.run.step else None, name, value)

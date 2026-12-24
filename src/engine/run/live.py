@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -163,8 +164,7 @@ def delivered(config: Config, journal: Journal, written: Sequence[Written], shar
     for event, _ in written:
         for owner in (owner for owner in owners if owner.dir not in _late):
             try:
-                with limited(_DELIVERY):
-                    told = calls.invoke(config, owner, "event", {"event": event, "text": event["type"]})
+                told = limited(_DELIVERY, partial(calls.invoke, config, owner, "event", {"event": event, "text": event["type"]}))
             except Late:
                 warn(f"{owner.id}: {event['type']}: {msg('step_timeout', _DELIVERY)}")
                 _late.add(owner.dir)

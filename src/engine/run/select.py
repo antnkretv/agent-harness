@@ -43,10 +43,20 @@ def task_of(workflow: Owner, values: Mapping[str, Any]) -> dict[str, Any]:
 def to_continue(found: Sequence[Run], workflow: Owner, stage: str | None, given: Mapping[str, Any], branch: str) -> Run | None:
     """Returns the unfinished run of the task a call names, or the one of the branch."""
     same = [run for run in found if run.workflow == workflow.id and run.stage == stage]
-    task = task_of(workflow, given) if stage is None else {}
+    task = task_of(workflow, given)
     if task:
-        return _single([run for run in same if all(run.inputs.get(name) == value for name, value in task.items())], workflow)
+        return _single([run for run in same if of_task(run, workflow, task)], workflow)
     return _single([run for run in same if run.branch == branch], workflow)
+
+
+# Запуску одного места задачу мог дать не вход, а данные прошлого запуска.
+def of_task(run: Run, workflow: Owner, task: Mapping[str, Any]) -> bool:
+    """Tells whether the values that name a task are the ones of a run."""
+    known = dict(run.inputs)
+    if run.stage is not None:
+        known |= {spec["input"]: run.data[name] for name, spec in workflow.data.get("data", {}).items()
+                  if known.get(spec.get("input", ""), 0) in (None, "") and run.data.get(name) is not None}
+    return all(known.get(name) == value for name, value in task.items())
 
 
 # id называет и законченный запуск: об этом говорит отказ.

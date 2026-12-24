@@ -58,11 +58,11 @@ def invoked(live: Live, owner: Owner, action: str, data: Mapping[str, Any], plac
                "inputs": live.scope.inputs(place), **({"attempt": attempt} if attempt else {}),
                **({"agent": live.run.agent} if live.run.agent else {})}
     try:
-        with limited(timeout):
-            # Дальше из ответа собирают причину и находку: переписанное значение маска уже не узнает.
-            result: Result = mask_json(calls.invoke(live.config, owner, action, data, context=context), live.config.secret_values())
+        told = limited(timeout, lambda: calls.invoke(live.config, owner, action, data, context=context))
     except Late:
         return _error(msg("step_timeout", timeout))
+    # Дальше из ответа собирают причину и находку: переписанное значение маска уже не узнает.
+    result: Result = mask_json(told, live.config.secret_values())
     drafts = []
     for event in result.get("events", []):
         found, wrong = draft(live.config, event["type"], event["data"], place, step)
@@ -95,8 +95,7 @@ def _gate(live: Live, place: str, item: Mapping[str, Any], given: Mapping[str, A
     names = [given["id"]] if "id" in given else turned_on(live, None, base)
     wanted: dict[str, dict[str, Any]] = {name: {} for name in names if live.config.checks().get(name) != "off"}
     try:
-        with limited(item.get("timeout")):
-            results = judged(live, wanted, base, base, {"stage": place, "step": item["id"]})
+        results = limited(item.get("timeout"), lambda: judged(live, wanted, base, base, {"stage": place, "step": item["id"]}))
     except Late:
         return _error(msg("step_timeout", item["timeout"]))
     if results:

@@ -72,10 +72,14 @@ def call(run: str, command: Command, began: bool = False) -> None:
 
 
 # Первый вывод с id запуска - вызов, следующие только показывают его снова.
+def waiting(run: str) -> Waiting | None:
+    """Returns the call that waits for its session."""
+    found: Waiting | None = _value(_CALLS, run)
+    return found
+
+
 def called(run: str) -> Waiting | None:
     """Takes the call that waits for its session."""
-    if _value(_CALLS, run) is None:
-        return None
     with _opened().writing() as group:
         found: Waiting | None = group.value(_CALLS, run)
         group.remove(_CALLS, run)

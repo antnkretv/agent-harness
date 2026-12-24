@@ -42,7 +42,7 @@ def restarted(live: Live, before: Run, changes: Mapping[str, Change]) -> Draft |
         open_ = visit.open
         return Draft("engine/stage.restarted", {
             "to": step, "changed": alone or list(changes), **({"attempt": open_.attempt} if open_ and open_.attempt else {})},
-            visit.place, open_.step if open_ else None)
+            visit.place, open_.step if open_ else None, marks={"again": order[order.index(step):]})
     return None
 
 

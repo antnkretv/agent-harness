@@ -22,7 +22,7 @@ def rule(event: HookIn, run: RunView | None) -> HookOut | None:
         return None
     texts, leads = [], run["run"] if run else None
     for name in dict.fromkeys(_ID.findall(event.get("output", ""))):
-        call = machine.called(name)
+        call = machine.waiting(name)
         if call is None:
             continue
         leads, text = _taken(event, name, call, leads)
@@ -37,6 +37,7 @@ def _taken(event: HookIn, name: str, call: machine.Waiting, leads: str | None) -
     journal = of_project(config, warn)
     records = journal.whole(name)
     if not records:
+        machine.called(name)
         return leads, None
     run, session, agent = Run(name, records), event["session"], agent_of(config, event["agent"])
 
@@ -44,13 +45,17 @@ def _taken(event: HookIn, name: str, call: machine.Waiting, leads: str | None) -
         note(config, journal, run, warn, Draft(type_, {**data, "session": session}), agent.id if agent else None)
 
     if call["command"] != "run":
+        machine.called(name)
         tell("engine/session.called", command=call["command"])
         return leads, None
     if leads not in (None, name) and machine.asked(session) != run.workflow:
+        machine.called(name)
         if call["began"]:
             tell("engine/session.called", command="run")
         return leads, msg("session_elsewhere", name, leads, f"{skill_prefix(agent)}ah-{run.workflow}")
+    # Пока о привязке узнают подписчики, хук могут оборвать: повтор события доведет ее до конца.
+    machine.bind(session, name)
     if run.sessions[-1:] != [session]:
         tell("engine/session.bound")
-    machine.bind(session, name)
+    machine.called(name)
     return None if run.ended else name, None
