@@ -110,6 +110,9 @@ def build(args: argparse.Namespace) -> int:
             except Refusal as refusal:
                 print(refusal, file=sys.stderr)
                 return 1
+            except NotADirectoryError as error:
+                print(msg("kit_out_blocked", out, error.filename), file=sys.stderr)
+                return 1
         print(msg("kit_packed", packed, sha256(packed.read_bytes())))
         return 0
     folder = stage(kit, out)
