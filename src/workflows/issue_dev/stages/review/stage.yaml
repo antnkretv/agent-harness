@@ -8,7 +8,7 @@ reads:                   # в отдельном запуске их нет
   task:     optional     # нет - этап читает задачу сам
   verdicts: optional     # одобривший в круг не идет
 writes:
-  verdicts: '${{ .steps.wait-ci.outcome == "success" ? .data.verdicts : .steps.round.output.verdicts }}'
+  verdicts: '${{ .steps.round.outcome == "success" ? .steps.round.output.verdicts : .data.verdicts }}'
   findings: '${{ .steps.wait-ci.outcome == "success" ? .steps.wait-ci.output.findings : .steps.round.output.findings }}'
 gates:
   verdict-approved: {run: gates/verdict_approved.py, format: sarif}   # последний вердикт каждого проверяющего, на любой голове, - approve

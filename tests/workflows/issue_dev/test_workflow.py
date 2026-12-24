@@ -32,7 +32,7 @@ def test_files_refer_to_what_exists(workflow):
     assert not workflow.unread()
     assert not workflow.unwritten()
     assert not workflow.last()
-    assert not workflow.unnamed("task", "plan", "feedback", "findings", "advice", "conflicts")
+    assert not workflow.unnamed("task", "plan", "feedback", "findings", "verdicts", "advice", "conflicts")
 
 
 def test_inputs_that_name_the_task(workflow):
