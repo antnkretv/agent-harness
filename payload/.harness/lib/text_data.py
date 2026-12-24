@@ -7,7 +7,9 @@ import re
 from collections.abc import Mapping
 
 MARK = re.compile(r"<!-- harness-text: (\{.*?\}) -->")
-MODEL = re.compile(r"\n*<details>\n<summary>Статистика сессии</summary>\n.*?\n</details>|^Модель: \*\*[^\n]*\n?", re.M | re.S)
+STATS = re.compile(r"\n*<details>\n<summary>Статистика сессии</summary>\n.*?\n</details>", re.S)
+MODEL = re.compile(r"^Модель: \*\*[^\n]*\n?", re.M)
+MODEL_CELL = re.compile(r"^\|[^|\n]*(?=\|)", re.M)
 
 
 def mark(template: str, values: Mapping[str, object]) -> str:
@@ -51,7 +53,8 @@ def said(bodies: list[str], template: str, values: Mapping[str, object], anchor:
 
 
 def digest(text: str) -> str:
-    return hashlib.sha256(MODEL.sub("", text).strip().encode("utf-8")).hexdigest()[:16]
+    parts = [STATS.sub("", text), *(MODEL_CELL.sub("", stats) for stats in STATS.findall(text))]
+    return "".join(hashlib.sha256(MODEL.sub("", part).strip().encode("utf-8")).hexdigest()[:16] for part in parts)
 
 
 def file_hash(path: str | os.PathLike[str]) -> str:
@@ -65,6 +68,6 @@ def rendered(text: str) -> bool:
 
 def altered(text: str) -> str:
     for match, data in marks(text):
-        if "Digest" in data and data["Digest"] != digest(text[:match.start()]):
+        if "Digest" in data and not data["Digest"].startswith(digest(text[:match.start()])):
             return str(data.get("template", ""))
     return ""
