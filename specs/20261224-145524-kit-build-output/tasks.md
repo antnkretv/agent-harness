@@ -10,8 +10,8 @@
 
 **Independent Test**: первые две команды из [quickstart.md](quickstart.md)
 
-- [ ] T001 [US1] ⭐ (S) Заменить тексты итога сборки заголовком и подписанными строками в `tools/messages.env` [FR-001] [FR-002]
-- [ ] T002 [US1] ⭐ (S) Печатать итог обычной сборки одной функцией с коротким путем папки в `tools/kit_support/packaging.py`; отказы не менять [FR-001] [FR-002] [FR-003] [FR-005] (после T001)
+- [X] T001 [US1] ⭐ (S) Заменить тексты итога сборки заголовком и подписанными строками в `tools/messages.env` [FR-001] [FR-002]
+- [X] T002 [US1] ⭐ (S) Печатать итог обычной сборки одной функцией с коротким путем папки в `tools/kit_support/packaging.py`; отказы не менять [FR-001] [FR-002] [FR-003] [FR-005] (после T001)
 
 ## Phase 2: User Story 2 - Собрать архив под решения проекта (Priority: P2)
 
@@ -19,7 +19,7 @@
 
 **Independent Test**: третья команда из [quickstart.md](quickstart.md)
 
-- [ ] T003 [US2] (S) Перевести режим `--config` на ту же функцию в `tools/kit_support/packaging.py` и удалить неиспользуемые тексты из `tools/messages.env` [FR-004] (после T002)
+- [X] T003 [US2] (S) Перевести режим `--config` на ту же функцию в `tools/kit_support/packaging.py` и удалить неиспользуемые тексты из `tools/messages.env` [FR-004] (после T002)
 
 ## Порядок
 
