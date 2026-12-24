@@ -21,13 +21,13 @@ def read_sources(update: bool) -> dict:
     except (OSError, ValueError) as error:
         raise SystemExit(msg("kit_vendor_unreadable", error)) from None
     sources = data.get("sources") if isinstance(data, dict) else None
-    if not isinstance(sources, list) or not sources:
+    if not isinstance(sources, list):
         raise SystemExit(msg("kit_vendor_sources_missing"))
     required = {"repository": str, "skills": dict} if update else {"repository": str, "commit": str, "skills": dict}
     gaps = []
     for number, source in enumerate(sources, 1):
         fields = source if isinstance(source, dict) else {}
-        invalid = [field for field, kind in required.items() if not fields.get(field) or not isinstance(fields[field], kind)]
+        invalid = [field for field, kind in required.items() if fields.get(field) == "" or not isinstance(fields.get(field), kind)]
         if invalid:
             gaps.append(msg("kit_vendor_fields_invalid", number, ", ".join(invalid)))
     if gaps:
