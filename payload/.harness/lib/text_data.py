@@ -8,8 +8,8 @@ from collections.abc import Mapping
 
 MARK = re.compile(r"<!-- harness-text: (\{.*?\}) -->")
 STATS = re.compile(r"\n*<details>\n<summary>Статистика сессии</summary>\n.*?\n</details>", re.S)
-MODEL = re.compile(r"^Модель: \*\*[^\n]*\n?", re.M)
-MODEL_CELL = re.compile(r"^\|[^|\n]*(?=\|)", re.M)
+MODEL = re.compile(r"^(?:Модель|Разработку вел|Доработку вел): \*\*[^\n]*\n?", re.M)
+MODEL_CELL = re.compile(r"^\|[^|\n]*(?=\|)|^[^|\n]*(?=: запись кеша без срока - )", re.M)
 
 
 def mark(template: str, values: Mapping[str, object]) -> str:
