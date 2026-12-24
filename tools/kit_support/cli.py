@@ -74,6 +74,8 @@ def main() -> int:
     vendored.add_argument("--update", action="store_true", help=msg("kit_cli_vendor_update"))
     vendored.set_defaults(handler=vendor)
     args = parser.parse_args()
+    if args.command == "check" and args.matrix and args.no_smoke:
+        checked.error(msg("kit_cli_matrix_no_smoke"))
     try:
         return args.handler(args)
     except Refusal as refusal:

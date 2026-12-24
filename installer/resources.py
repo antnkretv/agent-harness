@@ -258,9 +258,11 @@ def agent_links():
 def load_json(path: Path, missing: str) -> dict:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except OSError:
+    except FileNotFoundError:
         raise Refusal(missing) from None
-    except json.JSONDecodeError as error:
+    except OSError as error:
+        raise Refusal(msg("file_unreadable", path, error.strerror)) from None
+    except ValueError as error:
         raise Refusal(msg("json_broken", path, error)) from None
     if not isinstance(data, dict):
         raise Refusal(msg("json_broken", path, "object"))
@@ -291,15 +293,18 @@ def manifest_rewritten(root: Path, edit) -> None:
     if not manifest.is_file():
         return
     raw = manifest.read_bytes()
-    project = json.loads(raw)
-    if edit(project) is None:
+    try:
+        project = json.loads(raw)
+    except ValueError as error:
+        raise Refusal(msg("json_broken", manifest, error)) from None
+    if not isinstance(project, dict) or edit(project) is None:
         return
     manifest.write_text(json_text(project, json_indent(raw)), encoding="utf-8", newline="\n")
 
 
 def read_lock(root: Path) -> dict:
     path = root / LOCK
-    lock = load_json(path, msg("lock_broken", path)) if path.exists() else {}
+    lock = load_json(path, msg("verify_no_lock", LOCK)) if path.exists() else {}
     try:
         found = json.loads((root / INSTALLED_FILES).read_text(encoding="utf-8"))
     except (OSError, ValueError):

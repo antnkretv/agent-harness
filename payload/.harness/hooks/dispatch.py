@@ -7,6 +7,7 @@ LIB = ROOT / ".harness" / "kit" / "lib"
 
 def main(args: list[str]) -> int:
     sys.path[0] = str(LIB)
+    sys.path.append(str(ROOT / ".harness"))
     import hook_dispatch
     return hook_dispatch.main(args)
 

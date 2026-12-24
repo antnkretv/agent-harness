@@ -358,6 +358,14 @@ PROBES = {
 
 # --- прогон ------------------------------------------------------------------------------------
 
+def compared_commits(refs: dict) -> dict:
+    """Коммиты сторон сравнения: разные ref одного коммита дают платный прогон без разницы."""
+    commits = {side: git("rev-parse", "--short", f"{ref}^{{commit}}") for side, ref in refs.items()}
+    if commits["before"] == commits["after"]:
+        raise ProbeError("harness", msg("probe_same_commit", refs["before"], refs["after"], commits["after"]))
+    return commits
+
+
 def resumable(prior: dict, state: dict) -> bool:
     """Досчитывать каталог можно только тем же прогоном: имя ref без коммита его не определяет."""
     def identity(run: dict) -> tuple:
@@ -425,6 +433,15 @@ def summarize(out: str) -> str:
     return "\n".join(lines)
 
 
+def refuses_same_commit() -> bool:
+    head = git("rev-parse", "--short", "HEAD")
+    try:
+        compared_commits({"before": "HEAD", "after": "HEAD^0"})
+    except ProbeError as error:
+        return head in str(error)
+    return False
+
+
 def self_test(harness: Harness, tree: str) -> int:
     with open(os.path.join(FIXTURES, "self-test.json"), encoding="utf-8") as handle:
         samples = json.load(handle)
@@ -439,6 +456,7 @@ def self_test(harness: Harness, tree: str) -> int:
         (msg("probe_self_resume_ref"), resumable(run_a, {**run_a, "variants": {"v1": {"ref": "HEAD", "commit": "a1"}}})),
         (msg("probe_self_resume_commit"), not resumable(run_a, {**run_a, "variants": {"v1": {"ref": "x", "commit": "b2"}}})),
         (msg("probe_self_resume_effort"), not resumable(run_a, {**run_a, "effort": "low"})),
+        (msg("probe_self_same_commit"), refuses_same_commit()),
         (msg("probe_self_checklist_max"), bad["checklist_max"] > good["checklist_max"]),
         (msg("probe_self_checklist_median"), bad["checklist_median"] > good["checklist_median"]),
         (msg("probe_self_code"), bad["code_per_100_words"] > good["code_per_100_words"]),
@@ -490,12 +508,18 @@ def main() -> int:
     args = parser.parse_args()
     scratch = tempfile.mkdtemp(prefix="prompt-probes-")
     try:
-        if args.score is not None and not os.path.isfile(args.score):
-            raise ProbeError("harness", msg("probe_score_missing", args.score))
+        if args.score is not None:
+            if not os.path.isfile(args.score):
+                raise ProbeError("harness", msg("probe_score_missing", args.score))
+            try:
+                read(args.score)
+            except UnicodeDecodeError:
+                raise ProbeError("harness", msg("probe_score_encoding", args.score)) from None
         sides = ("after",) if args.self_test or args.score else tuple(VARIANTS)
         refs = {"before": args.before, "after": args.after}
+        commits = compared_commits(refs) if len(sides) > 1 else {}
         print(msg("probe_preparing", ", ".join(f"{side} {refs[side]}" for side in sides)), flush=True)
-        trees = {side: prepare(refs[side], os.path.join(scratch, side)) for side in sides}
+        trees = {side: prepare(commits.get(side, refs[side]), os.path.join(scratch, side)) for side in sides}
         harness = Harness(trees["after"])
         if args.self_test:
             return self_test(harness, trees["after"])
@@ -508,8 +532,8 @@ def main() -> int:
             print(msg("probe_no_claude"), file=sys.stderr)
             return 2
         cfg = {"model": review_model(trees["after"]), "effort": args.effort, "refs": refs, "trees": trees,
-               "harness": harness, "commits": {side: git("rev-parse", "--short", ref) for side, ref in refs.items()},
-               "out": args.out, "budget": Budget(args.budget_usd), "write_lock": threading.Lock(), "scratch": scratch}
+               "harness": harness, "commits": commits, "out": args.out,
+               "budget": Budget(args.budget_usd), "write_lock": threading.Lock(), "scratch": scratch}
         state = {"flow": "prompt-probes", "metrics": [{"id": "pass", "label": msg("probe_metric_pass"), "kind": "binary"}],
                  "variants": {VARIANTS[side]: {"ref": refs[side], "commit": cfg["commits"][side]} for side in refs},
                  "model": cfg["model"], "effort": args.effort}

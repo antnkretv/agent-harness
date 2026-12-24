@@ -83,6 +83,14 @@ def archive(folder: Path) -> Path:
     return target
 
 
+def fresh_folder(folder: Path) -> None:
+    if folder.exists():
+        if not (folder / KIT_MANIFEST).is_file() and (not folder.is_dir() or any(folder.iterdir())):
+            raise Refusal(msg("pack_foreign", folder))
+        shutil.rmtree(folder)
+    folder.mkdir(parents=True)
+
+
 def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
     kit = load_kit(kit_dir)
     if kit.get("packed"):
@@ -95,9 +103,7 @@ def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
     digest = sha256(config.encode("utf-8"))
     name = f"{kit['name']}-{kit['version']}-{digest[:8]}"
     folder = out / name
-    if folder.exists():
-        shutil.rmtree(folder)
-    folder.mkdir(parents=True)
+    fresh_folder(folder)
     prune = registry_pruner(kit_dir, kit, paths)
     files = {}
     for path, meta in sorted(kit["files"].items()):
