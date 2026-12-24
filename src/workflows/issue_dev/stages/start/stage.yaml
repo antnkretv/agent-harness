@@ -8,8 +8,7 @@ writes:
   task:   '${{ .steps.issue != null ? .steps.issue.output.title + "\n\n" + .steps.issue.output.body : .data.task }}'
   branch: ${{ .steps.start.output.branch }}
   base:   ${{ .steps.start.output.base }}
-  plan:   null           # задачу исправили - прежние план и апрувы не о ней
-  verdicts: null
+  plan:   null           # задачу исправили - прежний план не о ней
 steps:
   - id: issue            # без трекера или ключа задача - текст поручения
     if: ${{ .settings.tracker != null && .data.issue != null }}

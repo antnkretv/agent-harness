@@ -156,13 +156,14 @@ def test_review_looks_at_the_change_from_the_base_of_its_own(workflow):
     assert steps(workflow, "review")["round"]["with"]["base"] == "${{ .steps.prepare.output.base }}"
 
 
-# Апрув стоит до мержа: после него в ревью ведет только исправленная задача, через start.
+# Апрув стоит до мержа: исправленная задача ведет назад через start, но мимо ревью.
 def test_new_head_after_the_approval_needs_no_other_round(workflow):
     ready, finish = workflow.places["ready"], workflow.places["finish"]
     assert not {"next", "onFailure"} & ready.keys() and "next" not in finish
     assert "review" not in {way["next"] for way in finish["onFailure"]}
     assert (workflow.writers("verdicts"), workflow.readers("verdicts")) == ({"review"}, {"review": "optional"})
-    assert workflow.stages["start"]["writes"]["verdicts"] is None
+    assert workflow.stages["review"]["writes"]["approved"] == '${{ .steps.verdict.outcome == "success" }}'
+    assert workflow.places["review"]["if"] == "${{ .data.approved == null || !.data.approved }}"
     assert steps(workflow, "review")["round"]["with"]["verdicts"] == "${{ .data.verdicts }}"
     assert workflow.writers("head") == {"ready"}
     assert steps(workflow, "finish")["merge-agent"]["with"]["headSha"] == "${{ .data.head }}"
