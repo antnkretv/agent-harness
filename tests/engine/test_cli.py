@@ -1,11 +1,16 @@
 """CLI contract of commands.json of the engine: registered commands and invalid invocations."""
 
+import re
+
 import pytest
 
 from tests.conftest import commands
 from tests.engine.conftest import echo
 
 COMMANDS = commands("engine")
+# Arguments of usage outside brackets.
+REQUIRED = {command: re.findall(r"(?:--[a-z-]+ )?<[^>]+>", re.sub(r"\[[^]]*\]", "", data["usage"]))
+            for command, data in COMMANDS.items()}
 
 
 @pytest.mark.parametrize("command", sorted(COMMANDS))
@@ -19,10 +24,12 @@ def test_unknown_command_is_invalid_invocation(project, command):
     assert project.ah(*command.split()).refused(2)
 
 
-@pytest.mark.parametrize("command", sorted(c for c, d in COMMANDS.items()
-                                           if any(a.get("required") for a in d.get("args", {}).values())))
-def test_missing_required_argument_is_invalid_invocation(project, command):
-    assert project.ah(*command.split(), *(["1"] if command.startswith("workflow requirement") else [])).refused(2)
+@pytest.mark.parametrize("command, missing", [(command, form) for command, forms in REQUIRED.items() for form in forms])
+def test_missing_required_argument_is_invalid_invocation(project, command, missing):
+    given = " ".join(form for form in REQUIRED[command] if form != missing)
+    result = project.ah(*command.split(), *re.sub("<[^>]+>", "1", given).split())
+    assert result.refused(2)
+    assert f"{missing.partition(' ')[0]} is required" in result.err
 
 
 @pytest.mark.parametrize("args", [("--no-such", "x"), ("--mode", "slow"), ("--issue", "7")])

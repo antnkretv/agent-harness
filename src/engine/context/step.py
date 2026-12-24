@@ -20,7 +20,7 @@ from . import rules
 from .form import Contract, contract
 
 # Их агент видит в других частях задания или они нужны только движку.
-_OWN_PARAMETERS = {"role", "prompt", "mode", "reviewers", "procedure", "capability", "diff"}
+_OWN_PARAMETERS = {"role", "prompt", "mode", "reviewers", "procedure", "diff"}
 _SHOWN = ("workdir", "branch", "base", "paths", "rules", "knowledge", "overrides", "skill", "language", "task", "requirements")
 
 _EVIDENCE = [{"kind": "file | command | read | quote", "path": "", "command": "", "exitCode": 0, "quote": ""}]
