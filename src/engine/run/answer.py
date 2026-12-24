@@ -37,6 +37,8 @@ def of(live: Live) -> Answer:
         cause = step.waiting.get("cause")
         text = msg("run_waits", f"{run.visit.place}.{step.step}", what) + (f": {' '.join(cause.split())}" if cause else "")
         return Answer(_with_proposals(run, text))
+    if live.brief and not run.ended:
+        return Answer(msg("run_goes_on", run.id, run.id))
     return Answer(msg("run_ended", run.id) if run.ended else None)
 
 

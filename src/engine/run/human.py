@@ -48,8 +48,8 @@ def is_command(text: str) -> bool:
     return text.split()[:2] == ["ah", "workflow"]
 
 
-# named узнает id запуска до его шагов; wait - сколько секунд ждать блокировку, None - предел из конфига.
-def obey(service: Service, order: Order, named: Callable[[str], None], *, wait: float | None = None) -> Answer:
+# named узнает id запуска до его шагов; wait - сколько секунд ждать блокировку, None - предел из конфига; brief - шагов не ждать.
+def obey(service: Service, order: Order, named: Callable[[str], None], *, wait: float | None = None, brief: bool = False) -> Answer:
     """Executes a command of a human."""
     target = service.find(order.run)
 
@@ -68,4 +68,4 @@ def obey(service: Service, order: Order, named: Callable[[str], None], *, wait: 
         if order.name in _MOVES:
             moved()
 
-    return answer.of(service.lead(target, act, wait=wait))
+    return answer.of(service.lead(target, act, wait=wait, brief=brief))

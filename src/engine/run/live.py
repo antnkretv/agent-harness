@@ -41,6 +41,7 @@ class Live:
         self.rejected = False           # отчет этого вызова не принят
         self.failed = False             # запуск остановила ошибка этого вызова, а не прежнего
         self.only = False               # остановиться после идущего шага: дальше ведет процесс, который запустил агента
+        self.brief = False              # остановиться перед шагом, который может идти долго: дальше ведет ah workflow next
         self._held: list[tuple[list[Written], Callable[[Writer], dict[str, Any]]]] | None = None   # события, о которых еще не сказано
         self._take(config)
 
