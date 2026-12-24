@@ -84,6 +84,10 @@ def stage(kit: dict, out: Path) -> Path:
     return folder
 
 
+def size_text(size: int) -> str:
+    return str(round(size / 1024))
+
+
 def folder_files(folder: Path) -> set[str]:
     return {path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()}
 
@@ -107,11 +111,11 @@ def build(args: argparse.Namespace) -> int:
             unpacked = Path(folder) / "unpacked"
             unpack(packed, unpacked)
             dropped = shipped - folder_files(next(unpacked.iterdir()))
-        print(msg("kit_packed", packed, sha256(packed.read_bytes()), len(dropped), len(shipped)))
+        print(msg("kit_packed", packed, size_text(packed.stat().st_size), sha256(packed.read_bytes()), len(dropped), len(shipped)))
         return 0
     folder = stage(kit, out)
     packed = archive(folder)
-    print(msg("kit_built", folder, packed, sha256(packed.read_bytes())))
+    print(msg("kit_built", folder, packed, size_text(packed.stat().st_size), sha256(packed.read_bytes())))
     for script in write_scripts(kit, out):
         print(msg("kit_built_script", script))
     return 0
