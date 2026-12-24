@@ -28,15 +28,16 @@ from .wrapper_checks import wrapper_problems
 def files_summary(problems: list[str]) -> list[str]:
     """Файл находки - путь в начале ее текста. Объявленного файла может не быть на диске, а ключи каталога тоже
     пишутся с точкой и косой чертой, поэтому путь узнается по расширению файлов репозитория."""
-    suffixes = {PurePosixPath(path).suffix for path in source_files()} - {""}
+    files = set(source_files())
+    suffixes = {PurePosixPath(path).suffix for path in files} - {""}
 
     def file_of(problem: str) -> str:
         start = re.match(r"[^\s:]*", problem).group()
-        known = PurePosixPath(start).suffix in suffixes or any((root / start).is_file() for root in (KIT, KIT / "payload"))
+        known = PurePosixPath(start).suffix in suffixes or not files.isdisjoint((start, f"payload/{start}"))
         return start if known else msg("kit_findings_no_file")
 
-    counts = Counter(map(file_of, problems))
-    return [msg("kit_findings_file", *item) for item in sorted(counts.items(), key=lambda item: (-item[1], item[0]))]
+    counts = Counter(sorted(map(file_of, problems)))
+    return [msg("kit_findings_file", *item) for item in counts.most_common()]
 
 
 def failed(problems: list[str]) -> int:
