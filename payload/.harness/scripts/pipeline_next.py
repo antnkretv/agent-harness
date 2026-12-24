@@ -481,13 +481,16 @@ class Session(Course):
     def keep(self, **fields) -> None:
         pin(self.root, self.state, facts={**self.state.get("facts", {}), **fields})
 
+    def apply(self, change) -> None:
+        update(self.root, change)
+        change(self.state)
+
     def restart(self) -> None:
         def clear(fresh: dict) -> None:
             fresh.pop("facts", None)
             fresh["acks"] = {}
 
-        update(self.root, clear)
-        clear(self.state)
+        self.apply(clear)
 
     def renewed(self) -> "Session":
         return type(self).open(self.root, self.state)
