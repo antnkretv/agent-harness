@@ -6,6 +6,7 @@ import sys
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
+from types import ModuleType
 from typing import Any
 
 from ..api.protocol import PROTOCOL
@@ -112,6 +113,21 @@ def call_each(config: Config, action: str, data: Mapping[str, Any]) -> dict[str,
             for name, owner in implementers(config, action).items()}
 
 
+# types - модуль, чьи типы названы в объявлении, или сам файл с ними.
+def data_problem(data: Any, declared: str | Mapping[str, str], types: str | ModuleType | None) -> str | None:
+    """Checks event data against its declaration: a type name or a map of fields to types."""
+    if isinstance(declared, str):
+        return problem(data, named(declared, types))
+    extra = next((name for name in data if name not in declared), None)
+    if extra is not None:
+        return f"{extra} {msg('key_unknown')}"
+    for name, spec in declared.items():
+        text = problem(data[name], short(spec, types), name) if name in data else f"{name} {msg('is_required')}"
+        if text:
+            return text
+    return None
+
+
 def _providers(config: Config, module: Module, action: str) -> list[Owner]:
     """Returns who implements an action: the module or its enabled extensions that have it."""
     if module.actions[action]["by"] == "module":
@@ -154,7 +170,7 @@ def _event_problem(owner: Owner, event: Mapping[str, Any]) -> str | None:
     if declared is None:
         return msg("event_undeclared", event["type"])
     module = owner.module.id if isinstance(owner, Extension) else owner.id
-    return _data_problem(event["data"], declared["data"], module)
+    return data_problem(event["data"], declared["data"], module)
 
 
 def _environment(config: Config, extension: Extension) -> dict[str, str]:
@@ -165,17 +181,3 @@ def _environment(config: Config, extension: Extension) -> dict[str, str]:
         own = {setting.get("env") for setting in extension.settings.values()}
         foreign = {setting["env"] for setting in config.secret_paths().values() if "env" in setting} - own
     return {name: value for name, value in os.environ.items() if name not in foreign} | {CALLER_ENV: extension.id}
-
-
-def _data_problem(data: Any, declared: str | Mapping[str, str], module: str | None) -> str | None:
-    """Checks event data against its declaration: a type name or a map of fields to types."""
-    if isinstance(declared, str):
-        return problem(data, named(declared, module))
-    extra = next((name for name in data if name not in declared), None)
-    if extra is not None:
-        return f"{extra} {msg('key_unknown')}"
-    for name, spec in declared.items():
-        text = problem(data[name], short(spec, module), name) if name in data else f"{name} {msg('is_required')}"
-        if text:
-            return text
-    return None

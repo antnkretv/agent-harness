@@ -1,5 +1,6 @@
 """Child processes in their own process group."""
 
+import math
 import os
 import shlex
 import shutil
@@ -8,7 +9,9 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -22,6 +25,10 @@ TAIL = 2000
 """Characters of a long output that are kept inline."""
 
 
+# Срок кода, который запускает команды сам: по часам time.monotonic.
+_end: ContextVar[float] = ContextVar("end", default=math.inf)
+
+
 # errors отделен от output, только если у команды есть ввод.
 @dataclass(frozen=True)
 class Completed:
@@ -31,6 +38,17 @@ class Completed:
     output: str
     timed_out: bool = False
     errors: str = ""
+
+
+# Сам код внутри идет дальше: оборвать можно только его команды. Вложенный срок внешнего не продлевает.
+@contextmanager
+def within(limit: float) -> Iterator[None]:
+    """Ends the commands the code inside runs when its seconds are over."""
+    token = _end.set(min(_end.get(), time.monotonic() + limit))
+    try:
+        yield
+    finally:
+        _end.reset(token)
 
 
 # Программа не запустилась - код 126 или 127.
@@ -52,8 +70,9 @@ def execute(command: str | Sequence[str], *, cwd: str | None = None, env: Mappin
         except OSError as error:
             return Completed(126, str(error))
         timed_out = False
+        left = min(math.inf if timeout is None else timeout, max(_end.get() - time.monotonic(), 0))
         try:
-            process.wait(timeout)
+            process.wait(None if left == math.inf else left)
         except subprocess.TimeoutExpired:
             timed_out = True
             _kill(process)
