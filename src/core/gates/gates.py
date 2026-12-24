@@ -111,7 +111,7 @@ def commands(config: Config, gate: Gate) -> list[tuple[str, Path]]:
     return [(values[name], workdir / values.get(directory, ".")) for values in found if values.get(name)]
 
 
-# Вызывающий дополняет своими полями вход, который получает гейт на Python, его params сильнее записи checks.
+# context - поля, которые вызвавшая часть добавляет ко входу гейта на Python; его params сильнее записи checks.
 def run(config: Config, ids: Iterable[str] | None = None, *, on: str | None = None, files: Iterable[str] | None = None,
         base: str | None = None, context: Mapping[str, Any] | None = None) -> list[GateResult]:
     """Runs gates by id, or the enabled ones whose paths cover the changed files."""

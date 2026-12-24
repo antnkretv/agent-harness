@@ -7,7 +7,7 @@
 ## Phase 1: Журнал и определения
 
 - [X] T001 ⭐ (M) Запись и чтение событий: конверт, маскирование, длинные тексты в `src/engine/journal/log.py`, `src/engine/api/journal.py` [FR-040]
-- [X] T002 (S) Полный вывод команд: `src/core/api/process.py`, `src/engine/run/outputs.py` [FR-040]
+- [X] T002 (S) Полный вывод команд: `src/core/api/process.py`, внес PR #287 [FR-040]
 - [X] T003 ⭐ (M) Вычисление выражений в `src/engine/definition/values.py` [FR-001]
 - [X] T004 (M) Файлы запуска из снимка в `src/engine/definition/snapshot.py` [FR-030]
 - [X] T005 ⭐ (M) Свертка событий в `src/engine/run/state.py` [FR-007]
@@ -21,7 +21,7 @@
 
 ## Phase 3: US2 - приемка отчета (P1)
 
-- [X] T010 (S) Параметр `context` в `src/core/gates/gates.py` [FR-020]
+- [X] T010 (S) Параметр `context` в `src/core/gates/gates.py`, внес PR #287 [FR-020]
 - [X] T011 ⭐ (L) Отчет, гейты, `baseline`, требования, пределы в `src/engine/run/accept.py` [FR-020]
 - [X] T012 (M) Контекст шага и текст задачи в `src/engine/context/`, `src/engine/prompts/` [FR-021]
 

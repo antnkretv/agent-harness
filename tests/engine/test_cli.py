@@ -46,7 +46,12 @@ def one_place(project):
         data={"given": {"type": "string"}})
 
 
-# Код 0 - проверки входов пройдены, и запуск прошел.
+# Код 0 - проверки входов пройдены, запуск дошел до конца.
+def answers(result, code):
+    """The run went to its end, or was refused with the code."""
+    return result.code == 0 if code == 0 else result.refused(code)
+
+
 @pytest.mark.parametrize("args, code, named", [
     ((), 2, "--word"),
     (("--word", "a"), 0, ""),
@@ -56,7 +61,7 @@ def one_place(project):
 def test_run_of_one_place_needs_what_other_places_give(project, args, code, named):
     one_place(project)
     result = project.ah("workflow", "run", "t-one", "--stage", "needs", *args)
-    assert result.refused(code) if code else result.code == 0
+    assert answers(result, code)
     assert named in result.err
 
 
@@ -84,7 +89,7 @@ def test_run_of_one_place_takes_the_data_it_reads_as_flags(project, args, code, 
                   "reads": {name: need for name, (_, need) in TAKES.items()}, "steps": echo("${{ .data.word }}")},
     }, data={**{name: {"type": type_} for name, (type_, _) in TAKES.items()}, "unread": {"type": "string"}})
     result = project.ah("workflow", "run", "t-reads", "--stage", "needs", *args)
-    assert result.refused(code) if code else result.code == 0
+    assert answers(result, code)
     assert named in result.err
 
 
@@ -123,8 +128,7 @@ def test_place_whose_stage_has_no_files_is_named(project):
 def test_flag_becomes_a_value_of_the_input_type(project, args, code):
     project.workflow("t-typed", {"main": echo("a")}, inputs={
         "count": {"type": "integer", "default": 0}, "fast": {"type": "boolean", "default": False}})
-    result = project.ah("workflow", "run", "t-typed", *args)
-    assert result.refused(code) if code else result.code == 0
+    assert answers(project.ah("workflow", "run", "t-typed", *args), code)
 
 
 @pytest.mark.parametrize("args, code, named", [
@@ -135,5 +139,5 @@ def test_input_expects_values_of_other_inputs_before_the_first_step(project, arg
     project.workflow("t-expects", {"main": echo("a")}, inputs={"version": {"type": "string", "default": ""}, "kind": {
         "type": "string", "default": "new", "enum": ["new", "back"], "expects": {"new": {"version": "^[0-9]*$"}, "back": {"version": ".+"}}}})
     result = project.ah("workflow", "run", "t-expects", *args)
-    assert result.refused(code) if code else result.code == 0
+    assert answers(result, code)
     assert named in result.err

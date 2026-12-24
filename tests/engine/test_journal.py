@@ -156,5 +156,7 @@ def test_long_step_output_is_stored_by_reference(flow):
 def test_full_output_is_kept_in_journal(flow, in_project):
     flow.start()
     result = process.run([sys.executable, "-c", "print('y' * 300000)"])
-    assert len(result["output"]["tail"]) < 300000
-    assert journal.text(result["output"]).strip() == "y" * 300000
+    journal.emit("t-flow/noted", {"text": result["output"]})
+    noted = list(journal.read(types=["t-flow/noted"]))[-1]["data"]["text"]
+    assert len(noted["tail"]) < 300000
+    assert journal.text(noted).strip() == "y" * 300000

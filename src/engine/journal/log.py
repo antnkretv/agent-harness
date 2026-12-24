@@ -1,6 +1,5 @@
 """Events of runs in the storage of a project: writing with the common fields, reading and long texts."""
 
-import hashlib
 import json
 import uuid
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
@@ -149,10 +148,7 @@ class Journal:
     def text(self, ref: TextRef) -> str | None:
         """Returns the full text of a reference."""
         with self.reading() as group:
-            found = group.text(ref["sha256"]) if group else None
-        # Вывод, который весь поместился в хвост, отдельно не хранится.
-        complete = found is None and hashlib.sha256(ref["tail"].encode()).hexdigest() == ref["sha256"]
-        return ref["tail"] if complete else found
+            return group.text(ref["sha256"]) if group else None
 
     def _add(self, group: Writer, common: Mapping[str, Any], draft: Draft) -> Written:
         run = common["run"]
