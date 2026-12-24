@@ -62,11 +62,18 @@ def shipped_manifest(kit: dict, folder: Path) -> dict:
     return shipped
 
 
+def refuse_foreign(folder: Path) -> None:
+    """Сборка заменяет только прошлую сборку и пустой каталог."""
+    if not (folder / KIT_MANIFEST).is_file() and (not folder.is_dir() or any(folder.iterdir())):
+        raise Refusal(msg("kit_build_foreign", folder))
+
+
 def stage(kit: dict, out: Path) -> Path:
     """Каталог полного комплекта."""
     name = f"{kit['name']}-{kit['version']}"
     folder = out / name
     if folder.exists():
+        refuse_foreign(folder)
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
     docs, stable = docs_url(kit), docs_url(kit, True)
@@ -104,7 +111,11 @@ def build(args: argparse.Namespace) -> int:
                 return 1
         print(msg("kit_packed", packed, sha256(packed.read_bytes())))
         return 0
-    folder = stage(kit, out)
+    try:
+        folder = stage(kit, out)
+    except Refusal as refusal:
+        print(refusal, file=sys.stderr)
+        return 1
     packed = archive(folder)
     print(msg("kit_built", folder, packed, sha256(packed.read_bytes())))
     for script in write_scripts(kit, out):
