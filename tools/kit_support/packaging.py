@@ -31,8 +31,7 @@ def reference_place(path: str) -> str:
 
 
 def shipped_files(kit: dict) -> dict:
-    """Таблица файлов поставки: записи kit.json и страницы справки, которые добавляет сборка."""
-    return {**kit["files"], **{reference_place(path): {"role": "managed", "module": "core"} for path in reference_files()}}
+    return kit["files"] | {reference_place(path): {"role": "managed", "module": "core"} for path in reference_files()}
 
 
 def reference_text(path: str, text: str, kit: dict) -> str:
