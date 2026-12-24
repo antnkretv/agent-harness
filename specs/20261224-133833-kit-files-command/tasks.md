@@ -12,7 +12,7 @@
 
 ## Phase 2: Foundational
 
-- [ ] T001 Выделить из `stage` в `tools/kit_support/packaging.py` функцию `shipped_files(kit)`: таблица `files` архива вместе со страницами справки модуля `core`; `stage` берет таблицу из нее, архив не меняется [FR-004] (S)
+- [X] T001 Выделить из `stage` в `tools/kit_support/packaging.py` функцию `shipped_files(kit)`: таблица `files` архива вместе со страницами справки модуля `core`; `stage` берет таблицу из нее, архив не меняется [FR-004] (S)
 
 ## Phase 3: User Story 1 - Размер модулей комплекта (Priority: P1) 🎯 MVP
 

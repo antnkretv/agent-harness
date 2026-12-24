@@ -26,6 +26,15 @@ def reference_files() -> list[str]:
     return sorted(path.relative_to(KIT).as_posix() for path in (KIT / REFERENCE).rglob("*") if path.is_file())
 
 
+def reference_place(path: str) -> str:
+    return REFERENCE_PLACE + path.removeprefix(REFERENCE)
+
+
+def shipped_files(kit: dict) -> dict:
+    """Таблица файлов поставки: записи kit.json и страницы справки, которые добавляет сборка."""
+    return {**kit["files"], **{reference_place(path): {"role": "managed", "module": "core"} for path in reference_files()}}
+
+
 def reference_text(path: str, text: str, kit: dict) -> str:
     folder = posixpath.dirname(path)
 
@@ -73,14 +82,11 @@ def stage(kit: dict, out: Path) -> Path:
         meta = kit["files"].get(path.removeprefix("payload/"), {}) if path.startswith("payload/") else {}
         tracked = path.startswith("fragments/") or bool(meta) and tracked_meta(meta)
         ship(path, folder, stable if tracked else local_docs(path), docs)
-    files = dict(kit["files"])
     for path in reference_files():
-        placed = REFERENCE_PLACE + path.removeprefix(REFERENCE)
-        target = folder / "payload" / placed
+        target = folder / "payload" / reference_place(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(reference_text(path, (KIT / path).read_text(encoding="utf-8"), kit), encoding="utf-8", newline="\n")
-        files[placed] = {"role": "managed", "module": "core"}
-    (folder / KIT_MANIFEST).write_text(json_text(shipped_manifest({**kit, "files": files}, folder)), encoding="utf-8", newline="\n")
+    (folder / KIT_MANIFEST).write_text(json_text(shipped_manifest({**kit, "files": shipped_files(kit)}, folder)), encoding="utf-8", newline="\n")
     return folder
 
 
