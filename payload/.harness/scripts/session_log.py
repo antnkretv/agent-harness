@@ -608,9 +608,15 @@ def journal_mark(state: dict) -> dict:
 def spoke(state: dict, mark: dict) -> bool:
     if not journaled(state):
         return state.get("stopped", "") > mark.get("at", "")
-    path = session_journal(state)
-    items = journal(path)
-    return bool(runner(state).said(items[mark.get("items", 0):] if mark.get("journal") == path else items))
+    return bool(runner(state).said(since(session_journal(state), mark)))
+
+
+def since(path: str, mark: dict) -> list:
+    return journal(path)[mark.get("items", 0) if mark.get("journal") == path else 0:]
+
+
+def chose(state: dict, mark: dict) -> bool:
+    return bool(mark) and runner(state).chosen(since(transcript(state), mark))
 
 
 def subagent_pending(state: dict) -> bool:
