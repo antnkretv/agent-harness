@@ -105,14 +105,13 @@ def build(args: argparse.Namespace) -> int:
         with tempfile.TemporaryDirectory() as folder:
             packed = pack_kit(stage(kit, Path(folder)), Path(args.config).resolve(), out)
         print(msg("kit_packed", packed, sha256(packed.read_bytes())))
-        print(f"Файлов в архиве: {archived_files(packed)}")
-        return 0
-    folder = stage(kit, out)
-    packed = archive(folder)
-    print(msg("kit_built", folder, packed, sha256(packed.read_bytes())))
+    else:
+        folder = stage(kit, out)
+        packed = archive(folder)
+        print(msg("kit_built", folder, packed, sha256(packed.read_bytes())))
+        for script in write_scripts(kit, out):
+            print(msg("kit_built_script", script))
     print(f"Файлов в архиве: {archived_files(packed)}")
-    for script in write_scripts(kit, out):
-        print(msg("kit_built_script", script))
     return 0
 
 
