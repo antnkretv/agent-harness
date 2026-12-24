@@ -8,7 +8,7 @@ import session_cost
 import session_log
 import text_templates
 from ci_common import forge, git, moment, msg
-from text_data import mark, marked, marks, opening, unmarked
+from text_data import STATS, mark, marked, marks, opening, unmarked
 
 TOKENS = ("in", "cache_read", "cache_write", "out")
 FIELDS = dict(zip(TOKENS, ("input", "cache_read", "cache_write", "output")))
@@ -207,6 +207,25 @@ def documents(state: dict, work: Path) -> dict:
     return {"documents": docs, "kind": state.get("agent", "")} if docs else {}
 
 
+def unnamed(body: str) -> bool:
+    if not any(item.get("template") in DESCRIPTIONS for _, item in marks(body)):
+        return False
+    blocks, found = STATS.findall(body.replace("\r\n", "\n")), kept(body)
+    if not blocks or not found:
+        return True
+    model, usage = str(found[1].get("model") or ""), session_cost.table(found[1].get("usage")) or {}
+    return bool(model or usage) and not any(name.strip(" -") and (f"**{name}**" in blocks[-1] or f"| {name} |" in blocks[-1])
+                                            for name in (model, *usage))
+
+
+def anonymous(usage: object) -> dict:
+    return session_cost.rounded(session_cost.combine(*({"-": tokens} for tokens in (session_cost.table(usage) or {}).values())))
+
+
+def anonymized(item: dict) -> dict:
+    return {**item, "model": "", **({"usage": anonymous(item["usage"])} if item.get("usage") else {})}
+
+
 def round_result(number: int, state: dict, head: str, verdict: str) -> None:
     notes, login = forge.notes(number), forge.login()
     spent = spent_of(notes, forge.reviews(number))
@@ -214,8 +233,11 @@ def round_result(number: int, state: dict, head: str, verdict: str) -> None:
                (marked(item.body, "comment/round-result") for item in notes if item.author == login)}
     if head not in spent["heads"] or (key(state), head, verdict) in written:
         return
-    before = records(forge.change_body(number), notes, login).get(key(state), ZERO)
+    body = forge.change_body(number)
+    before = records(body, notes, login).get(key(state), ZERO)
     current = own(state, spent, before)
+    if unnamed(body) or "-" in (session_cost.table(before.get("usage")) or {}):
+        before, current = anonymized(before), anonymized(current)
     delta = {**{key: max(0, current[key] - int(before[key])) for key in COUNTS if key in before},
              "model": current["model"]}
     was = part(before.get("usage"), bool(before.get("in") or before.get("out")))
@@ -235,10 +257,14 @@ def round_result(number: int, state: dict, head: str, verdict: str) -> None:
 def publish(number: int, state: dict) -> None:
     notes = forge.notes(number)
     spent = spent_of(notes, forge.reviews(number))
-    sessions = records(forge.change_body(number), notes, forge.login())
+    body = forge.change_body(number)
+    sessions = records(body, notes, forge.login())
     current = own(state, spent, sessions.get(key(state)))
     if current["in"] or current["out"] or current["seconds"]:
         sessions[key(state)] = current
+    if unnamed(body):
+        sessions = {name: anonymized(item) for name, item in sessions.items()}
+        spent = {**spent, "usage": anonymous(spent["usage"])}
     total = {key: sum(int(item[key]) for item in sessions.values()) for key in COUNTS
              if all(key in item for item in sessions.values())}
     lead = sessions.get(key(state)) or (list(sessions.values())[-1] if sessions else ZERO)

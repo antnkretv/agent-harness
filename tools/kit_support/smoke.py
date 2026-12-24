@@ -1613,7 +1613,7 @@ class Smoke:
             enabled = {key for key, value in base.items() if value != "off"}
             cases = [("all", {key: value for _, on in reversed(cases) if not on.keys() & enabled for key, value in on.items()})]
         for name, on in cases:
-            off = {key: base.get(key, "off") for key in on if key.count(".") == 1 or ".extensions." in key and ".settings." not in key}
+            off = {key: base.get(key, "off") for key in on if key.count(".") < 2 or ".extensions." in key and ".settings." not in key}
             installed = self.walk({**base, **on})
             self.check(step("matrix_install", name), installed)
             if not installed:
