@@ -7,10 +7,10 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from installer.archive import archive, pack_kit
+from installer.archive import archive, fresh_folder, pack_kit
 from installer.catalog import SOURCE_KEYS
 from installer.documents import json_text
-from installer.resources import DOCS_TOKEN, DOCS_URL_TOKEN, KIT_MANIFEST, Refusal, docs_url, kit_paths, sha256, tracked_meta
+from installer.resources import DOCS_TOKEN, DOCS_URL_TOKEN, KIT_MANIFEST, docs_url, kit_paths, sha256, tracked_meta
 
 from .composition import composition
 from .context import KIT, SHIPPED, manifest, msg
@@ -61,20 +61,11 @@ def shipped_manifest(kit: dict, folder: Path) -> dict:
     return shipped
 
 
-def refuse_foreign(folder: Path) -> None:
-    """Прошлой сборкой считается любой каталог с манифестом комплекта: содержимое манифеста не сверяется."""
-    if not (folder / KIT_MANIFEST).is_file() and (not folder.is_dir() or any(folder.iterdir())):
-        raise Refusal(msg("kit_build_foreign", folder))
-
-
 def stage(kit: dict, out: Path) -> Path:
     """Каталог полного комплекта."""
     name = f"{kit['name']}-{kit['version']}"
     folder = out / name
-    if folder.exists():
-        refuse_foreign(folder)
-        shutil.rmtree(folder)
-    folder.mkdir(parents=True)
+    fresh_folder(folder)
     docs, stable = docs_url(kit), docs_url(kit, True)
     for item in SHIPPED:
         ship(item, folder, docs, docs)
