@@ -215,8 +215,7 @@
           "done": ["pushed", "change-open"],
           "gates": ["pr-issue-link"],
           "prompts": {
-            "draft": {"prompt": ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"},
-            "stats": {"prompt": ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"}
+            "draft": {"prompt": ".harness/kit/prompts/steps/draft-pr/draft-pr/description.md"}
           }
         }
       ]

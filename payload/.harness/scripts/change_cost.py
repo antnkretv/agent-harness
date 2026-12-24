@@ -100,10 +100,6 @@ def key(state: dict) -> str:
     return Path(session_log.transcript(state)).stem or state.get("since", "")
 
 
-def transcribed(state: dict) -> bool:
-    return transcripts(state) or bool(session_log.transcript(state))
-
-
 def pending(state: dict) -> bool:
     return not session_log.transcript(state) and transcripts(state)
 

@@ -7,6 +7,7 @@ import re
 from collections.abc import Mapping
 
 MARK = re.compile(r"<!-- harness-text: (\{.*?\}) -->")
+MODEL = re.compile(r"\n*<details>\n<summary>Статистика сессии</summary>\n.*?\n</details>|^Модель: \*\*[^\n]*\n?", re.M | re.S)
 
 
 def mark(template: str, values: Mapping[str, object]) -> str:
@@ -50,7 +51,7 @@ def said(bodies: list[str], template: str, values: Mapping[str, object], anchor:
 
 
 def digest(text: str) -> str:
-    return hashlib.sha256(text.strip().encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha256(MODEL.sub("", text).strip().encode("utf-8")).hexdigest()[:16]
 
 
 def file_hash(path: str | os.PathLike[str]) -> str:

@@ -6,7 +6,6 @@ import re
 import subprocess
 import sys
 
-import change_cost
 from ci_common import BASE_BRANCH, forge, git, git_run, load_prompt, methodology, msg, processes, tracker
 from executables import executable
 from manifest import catalog_spec, extensions
@@ -218,10 +217,6 @@ def draft_values(context) -> dict:
 def opened(context, stage: dict, step: dict):
     if not context.pull:
         return act("draft", draft_values(context))
-    kept = change_cost.kept(context.pull.body)
-    if not kept or kept[0] == change_cost.key(context.state) and change_cost.missing(kept[1]) and change_cost.transcribed(context.state):
-        number = context.pull.number
-        return act("stats", {"ChangeNumber": number, "DescriptionFlags": description_flags(context, number)})
     return None
 
 
@@ -486,7 +481,7 @@ FACTS = {
                       history=True),
     "clean": Fact(clean, {"commit": ()}, observe=observe_clean, history=True, first=True),
     "pushed": Fact(pushed, dict.fromkeys(("push", "pull", "rewritten"), ("TaskBranch",))),
-    "change-open": Fact(opened, {"draft": ("DraftAction", "DescriptionFlags", "DescriptionChecks"), "stats": ("ChangeNumber", "DescriptionFlags")},
+    "change-open": Fact(opened, {"draft": ("DraftAction", "DescriptionFlags", "DescriptionChecks")},
                        observe=observe_change, history=True, first=True),
     "issue-closed": Fact(observe=observe_closed, history=True, first=True),
     "workspace-retired": Fact(retired, {"cleanup": ("ChangeNumber", "TaskBranch", "MainClone")}, after="retire-workspace"),
