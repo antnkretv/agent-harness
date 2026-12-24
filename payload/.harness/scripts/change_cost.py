@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import review_policy
@@ -207,15 +208,16 @@ def documents(state: dict, work: Path) -> dict:
     return {"documents": docs, "kind": state.get("agent", "")} if docs else {}
 
 
-def unnamed(body: str) -> bool:
+def unnamed(body: str, current: dict) -> bool:
     if not any(item.get("template") in DESCRIPTIONS for _, item in marks(body)):
         return False
     blocks, found = STATS.findall(body.replace("\r\n", "\n")), kept(body)
     if not blocks or not found:
         return True
-    model, usage = str(found[1].get("model") or ""), session_cost.table(found[1].get("usage")) or {}
-    return bool(model or usage) and not any(name.strip(" -") and (f"**{name}**" in blocks[-1] or f"| {name} |" in blocks[-1])
-                                            for name in (model, *usage))
+    told, models = str(found[1].get("model") or ""), {str(current.get("model") or "")} - {""}
+    if told.isascii() and re.search(r"\d", told):
+        models.add(told)
+    return bool(models or told) and not any(f"**{model}**" in blocks[-1] for model in models)
 
 
 def anonymous(usage: object) -> dict:
@@ -236,7 +238,7 @@ def round_result(number: int, state: dict, head: str, verdict: str) -> None:
     body = forge.change_body(number)
     before = records(body, notes, login).get(key(state), ZERO)
     current = own(state, spent, before)
-    if unnamed(body) or "-" in (session_cost.table(before.get("usage")) or {}):
+    if unnamed(body, current) or "-" in (session_cost.table(before.get("usage")) or {}):
         before, current = anonymized(before), anonymized(current)
     delta = {**{key: max(0, current[key] - int(before[key])) for key in COUNTS if key in before},
              "model": current["model"]}
@@ -262,7 +264,7 @@ def publish(number: int, state: dict) -> None:
     current = own(state, spent, sessions.get(key(state)))
     if current["in"] or current["out"] or current["seconds"]:
         sessions[key(state)] = current
-    if unnamed(body):
+    if unnamed(body, current):
         sessions = {name: anonymized(item) for name, item in sessions.items()}
         spent = {**spent, "usage": anonymous(spent["usage"])}
     total = {key: sum(int(item[key]) for item in sessions.values()) for key in COUNTS
