@@ -54,8 +54,8 @@ src/engine/
 ├── hooks/                правила hooks.json
 ├── journal/              + log.py (события), machine.py (сессии)
 ├── prompts/              общая часть задачи шага
-└── run/                  state, select, flags, returns, lock, copy, walk, steps, accept, service, outputs (длинный вывод)
-src/core/api/process.py, src/core/gates/gates.py    две правки ядра
+└── run/                  state, select, flags, returns, lock, limit, copy, walk, steps, gates, accept, service, outputs (длинный вывод)
+src/core/api/process.py, src/core/gates/gates.py, src/core/commands/call.py    правки ядра
 src/modules/agents/commands/hook.py                 команда хука
 ```
 
