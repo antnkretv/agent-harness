@@ -10,7 +10,7 @@ from pathlib import Path
 from installer.archive import archive, fresh_folder, pack_kit
 from installer.catalog import SOURCE_KEYS
 from installer.documents import json_text
-from installer.resources import DOCS_TOKEN, DOCS_URL_TOKEN, KIT_MANIFEST, Refusal, docs_url, kit_paths, sha256, tracked_meta
+from installer.resources import DOCS_TOKEN, DOCS_URL_TOKEN, KIT_MANIFEST, Refusal, docs_url, kit_paths, sha256, tracked_meta, unpack
 
 from .composition import composition
 from .context import KIT, SHIPPED, manifest, msg
@@ -104,7 +104,9 @@ def build(args: argparse.Namespace) -> int:
             full = stage(kit, Path(folder))
             shipped = folder_files(full)
             packed = pack_kit(full, Path(args.config).resolve(), out)
-        dropped = shipped - folder_files(packed.with_name(packed.name.removesuffix(".tar.gz")))
+            unpacked = Path(folder) / "unpacked"
+            unpack(packed, unpacked)
+            dropped = shipped - folder_files(next(unpacked.iterdir()))
         print(msg("kit_packed", packed, sha256(packed.read_bytes()), len(dropped), len(shipped)))
         return 0
     folder = stage(kit, out)
