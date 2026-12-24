@@ -411,7 +411,7 @@ class StageFailed(TypedDict):
 # места - не это событие, а stage.skipped.
 class StageRestarted(TypedDict):
     to: str                                  # шаг, к которому вернулся запуск: он и шаги после него идут снова
-    changed: list[str]                       # путь выражения: inputs.<вход workflow>, run.deferred, run.requirements
+    changed: list[str]                       # путь выражения: inputs.<вход workflow>, data.<имя>, run.deferred, run.requirements
     attempt: NotRequired[str]                # снятая попытка шага агента, отчет по ней отклоняется
 
 
