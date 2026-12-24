@@ -488,7 +488,7 @@ def main() -> int:
     args = parser.parse_args()
     scratch = tempfile.mkdtemp(prefix="prompt-probes-")
     try:
-        if args.score and not os.path.isfile(args.score):
+        if args.score is not None and not os.path.isfile(args.score):
             raise ProbeError("harness", msg("probe_score_missing", args.score))
         sides = ("after",) if args.self_test or args.score else tuple(VARIANTS)
         refs = {"before": args.before, "after": args.after}
