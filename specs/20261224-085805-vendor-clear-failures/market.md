@@ -8,14 +8,14 @@
 - **pre-commit** - запускает чужие инструменты по закрепленным версиям.
 - **vendir** - прямой аналог: собирает чужие файлы в репозиторий и закрепляет коммиты.
 
-Источники внешнего контура прочитаны выдержками поиска, страницы целиком не открывались. Внутренний контур:
+Источники pip и vendir прочитаны выдержками поиска, страницы целиком не открывались; у pre-commit прочитан исходный код. Внутренний контур:
 соседних треков и ADR по поставке нет, порядок обновления - [docs/maintainers/README.md](../../docs/maintainers/README.md).
 
 ## Сравнение по осям
 
 | Ось | pip | pre-commit | vendir | Заказ (спека) |
 |---|---|---|---|---|
-| Нет инструмента | Называет команду и спрашивает про `PATH`; правило общее для системы контроля версий ([PR 4461](https://github.com/pypa/pip/pull/4461), [документация](https://pip.pypa.io/en/latest/topics/vcs-support/)) | "Executable ... not found" с именем ([issue 543](https://www.github.com/lorenzwalthert/precommit/issues/543)) | Не найдено | FR-001: имя инструмента и репозиторий |
+| Нет инструмента | Называет команду и спрашивает про `PATH`; правило общее для системы контроля версий ([PR 4461](https://github.com/pypa/pip/pull/4461), [документация](https://pip.pypa.io/en/latest/topics/vcs-support/)) | Отказ "not found" с именем программы ([исходный код](https://github.com/pre-commit/pre-commit/blob/main/pre_commit/parse_shebang.py)) | Не найдено | FR-001: имя инструмента и репозиторий |
 | Закрепление версии | Не сравнивали | Не сравнивали | Коммиты пишутся в `vendir.lock.yml` ([sync](https://carvel.dev/vendir/docs/develop/sync/)) | FR-003: `tools/vendor.json` при отказе прежний |
 
 ## Расхождения
