@@ -126,10 +126,10 @@ def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
                          for path, meta in sorted(absent_entries(kit, paths).items())}
     shipped["packed"] = {"config": digest, "paths": sorted(paths)}
     put(folder / KIT_MANIFEST, json_text(shipped).encode("utf-8"), False)
-    return folder
+    return archive(folder)
 
 
 def pack(args: argparse.Namespace) -> int:
-    packed = archive(pack_kit(kit_root(), Path(args.config).resolve(), Path(args.out).resolve()))
+    packed = pack_kit(kit_root(), Path(args.config).resolve(), Path(args.out).resolve())
     say("pack_done", packed, sha256(packed.read_bytes()))
     return 0
