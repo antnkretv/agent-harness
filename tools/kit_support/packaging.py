@@ -4,6 +4,7 @@ import argparse
 import posixpath
 import re
 import shutil
+import tarfile
 import tempfile
 from pathlib import Path
 
@@ -84,6 +85,11 @@ def stage(kit: dict, out: Path) -> Path:
     return folder
 
 
+def archived_files(packed: Path) -> int:
+    with tarfile.open(packed) as tar:
+        return sum(member.isfile() for member in tar)
+
+
 def build(args: argparse.Namespace) -> int:
     kit = manifest()
     problems = composition(kit)
@@ -98,19 +104,21 @@ def build(args: argparse.Namespace) -> int:
         # Архив под решения собирается тем же pack, что и у владельца: из каталога полного комплекта.
         with tempfile.TemporaryDirectory() as folder:
             packed = pack_kit(stage(kit, Path(folder)), Path(args.config).resolve(), out)
-        report(kit, packed, [])
-        return 0
-    packed = archive(stage(kit, out))
-    report(kit, packed, write_scripts(kit, out))
+        scripts = []
+    else:
+        packed = archive(stage(kit, out))
+        scripts = write_scripts(kit, out)
+    report(kit, packed, archived_files(packed), scripts)
     return 0
 
 
-def report(kit: dict, packed: Path, scripts: list[Path]) -> None:
+def report(kit: dict, packed: Path, files: int, scripts: list[Path]) -> None:
     out, here = packed.parent, Path.cwd()
     shown = out.relative_to(here) if here in out.parents else out
     print(msg("kit_built", kit["name"], kit["version"], shown))
     print(msg("kit_built_archive", packed.name))
     print(msg("kit_built_sha", sha256(packed.read_bytes())))
+    print(msg("kit_built_files", files))
     print(msg("kit_built_folder", packed.name.removesuffix(".tar.gz")))
     if scripts:
         print(msg("kit_built_scripts", ", ".join(script.name for script in scripts)))
