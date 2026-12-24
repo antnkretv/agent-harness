@@ -57,10 +57,14 @@ def verify(args: argparse.Namespace) -> int:
     return 0
 
 
+def duration(seconds: float) -> str:
+    return msg("kit_duration", *divmod(round(seconds), 60))
+
+
 def check(args: argparse.Namespace) -> int:
     started = time.monotonic()
     code = verify(args)
-    print(msg("kit_check_duration", *divmod(round(time.monotonic() - started), 60)))
+    print(msg("kit_check_duration", duration(time.monotonic() - started)))
     return code
 
 
