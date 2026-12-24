@@ -512,7 +512,7 @@ def main() -> int:
         refs = {"before": args.before, "after": args.after}
         commits = compared_commits(refs) if len(sides) > 1 else {}
         print(msg("probe_preparing", ", ".join(f"{side} {refs[side]}" for side in sides)), flush=True)
-        trees = {side: prepare(refs[side], os.path.join(scratch, side)) for side in sides}
+        trees = {side: prepare(commits.get(side, refs[side]), os.path.join(scratch, side)) for side in sides}
         harness = Harness(trees["after"])
         if args.self_test:
             return self_test(harness, trees["after"])
