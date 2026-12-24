@@ -358,7 +358,7 @@ PROBES = {
 
 def compared_commits(refs: dict) -> dict:
     """Коммиты сторон сравнения: разные ref одного коммита дают платный прогон без разницы."""
-    commits = {side: git("rev-parse", "--short", "--verify", f"{ref}^{{commit}}") for side, ref in refs.items()}
+    commits = {side: git("rev-parse", "--short", f"{ref}^{{commit}}") for side, ref in refs.items()}
     if commits["before"] == commits["after"]:
         raise ProbeError("harness", msg("probe_same_commit", refs["before"], refs["after"], commits["after"]))
     return commits
