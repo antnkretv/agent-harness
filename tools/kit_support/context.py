@@ -3,6 +3,7 @@ from __future__ import annotations
 import functools
 import json
 import os
+import sys
 from pathlib import Path
 
 from installer.catalog import load_catalog, load_kit
@@ -22,9 +23,12 @@ def manifest() -> dict:
     extra = os.environ.get("AGENT_HARNESS_LEAKS")
     if extra:
         try:
-            kit["leaks"] = kit["leaks"] + json.loads(Path(extra).read_text(encoding="utf-8"))
+            patterns = json.loads(Path(extra).read_text(encoding="utf-8"))
         except (OSError, ValueError) as error:
             raise SystemExit(msg("kit_leaks_unreadable", extra, error)) from None
+        if not patterns:
+            print(msg("kit_leaks_empty", extra), file=sys.stderr)
+        kit["leaks"] = kit["leaks"] + patterns
     return kit
 
 
