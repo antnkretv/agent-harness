@@ -85,7 +85,7 @@ def commands(inputs: dict) -> list:
 def kit_refusal(agent: str, payload: dict, inputs: dict) -> str:
     cwd = str(payload.get("cwd") or ROOT)
     for line in segments(inputs["command"]):
-        words = line.split()
+        words = line.split() or [""]
         if words[0] == "cd" and len(words) > 1:
             cwd = os.path.join(cwd, os.path.expanduser(words[1]))
         elif agent_hook.hooked(agent).edits(line):
