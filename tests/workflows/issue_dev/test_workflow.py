@@ -57,7 +57,6 @@ def test_round_limit_covers_both_places_of_the_loop(workflow):
     assert workflow.stages["fix"]["writes"] == {"findings": None}   # разобранное не доходит до ready, если ревью дальше пропустят
 
 
-# Мерж, который сорвали соседние PR, проводит новую голову через все три.
 def test_places_a_new_head_goes_through_have_one_limit(workflow):
     assert len({workflow.places[name]["maxIterations"] for name in ("verify", "ready", "finish")}) == 1
 
@@ -157,18 +156,12 @@ def test_review_looks_at_the_change_from_the_base_of_its_own(workflow):
     assert steps(workflow, "review")["round"]["with"]["base"] == "${{ .steps.prepare.output.base }}"
 
 
-APPROVED = '.stages.review.outcome != "success" || .data.approved-head == .data.head'
-
-
-def test_agent_merges_only_the_head_the_review_approved(workflow):
-    assert (workflow.writers("head"), workflow.writers("approved-head")) == ({"ready"}, {"review"})
-    assert workflow.stages["review"]["writes"]["approved-head"] == (
-        '${{ .steps.verdict.outcome == "success" ? .steps.prepare.output.headSha : null }}')
-    assert workflow.places["finish"]["with"]["approved"] == f"${{{{ {APPROVED} }}}}"
-    order = [step["id"] for step in workflow.stages["finish"]["steps"]]
-    assert order.index("approval") < order.index("merge-agent")
-    assert steps(workflow, "finish")["approval"]["switch"] == [
-        {"if": '${{ .inputs.merge == "agent" && !.inputs.approved }}', "next": "fail"}]
+# Апрув стоит до мержа: после него в ревью ведет только исправленная задача, через start.
+def test_new_head_after_the_approval_needs_no_other_round(workflow):
+    ready, finish = workflow.places["ready"], workflow.places["finish"]
+    assert not {"next", "onFailure"} & ready.keys() and "next" not in finish
+    assert "review" not in {way["next"] for way in finish["onFailure"]}
+    assert workflow.writers("head") == {"ready"}
     assert steps(workflow, "finish")["merge-agent"]["with"]["headSha"] == "${{ .data.head }}"
 
 
@@ -189,9 +182,8 @@ def test_link_to_the_issue_is_what_the_flag_and_the_human_say_until_the_end(work
 
 
 def test_agent_that_could_not_merge_goes_on_without_a_human(workflow):
-    again, conflict = workflow.places["finish"]["onFailure"]
-    assert (again["next"], conflict["next"]) == ("review", "ready")
-    assert all('.inputs.merge == "agent" && .run.change != null' in way["if"] for way in (again, conflict))
+    assert workflow.places["finish"]["onFailure"] == [
+        {"if": '${{ .inputs.merge == "agent" && .run.change != null }}', "next": "ready"}]
     finish = steps(workflow, "finish")
     assert (finish["merge-agent"]["onFailure"], finish["sync-base"]["next"]) == ("sync-base", "fail")
     assert (workflow.writers("conflicts"), workflow.readers("conflicts")) == ({"finish"}, {"ready": "optional"})
@@ -245,7 +237,7 @@ def test_run_without_a_task_is_refused_before_the_first_step(project):
 
 def test_places_pass_only_parameters_of_the_run_and_the_subject_of_an_acceptance(workflow):
     assert workflow.carried() == {
-        "plan-accept.subject", "change-accept.subject", "publish.accepted", "finish.approved"}
+        "plan-accept.subject", "change-accept.subject", "publish.accepted"}
 
 
 # Код 3 - входы и данные приняты, отказывает уже исполнитель этапов.

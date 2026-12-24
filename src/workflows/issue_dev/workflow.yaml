@@ -42,7 +42,6 @@ data:     # общие данные этапов в хранилище прое�
   since:         {type: string}   # она же, если человек изменение правил
   change:        {type: int}
   findings:      {type: "list[Finding]"}   # последний круг ревью; он одобрил - это советы, fix разобрал - значения нет
-  approved-head: {type: string}   # голова, которую одобрил последний круг ревью
   head:          {type: string}   # голова, готовая к мержу
   conflicts:     {type: "list[string]"}   # файлы с конфликтом базы и ветки, слияние не закончено
   link:          {type: string, input: link}   # Refs - задача остается открытой
@@ -108,7 +107,7 @@ stages:
     next: review
 
   - id: verify           # итог требований и виды тестирования
-    maxIterations: 10    # как у ready и finish: новая голова после мержа соседних PR проходит и его
+    maxIterations: 10    # исправленная задача возвращает сюда через start
     with: {tests: "${{ .inputs.tests }}"}
     onFailure:           # задачу исправили во время запуска - снова с начала; другое падение кончает запуск
       - {if: "${{ .data.task-edit == \"human\" }}", next: start, resetIterations: true}
@@ -120,9 +119,6 @@ stages:
 
   - id: finish           # мерж, закрытие задачи, уборка
     maxIterations: 10
-    with:
-      merge: "${{ .inputs.merge }}"
-      approved: "${{ .stages.review.outcome != \"success\" || .data.approved-head == .data.head }}"
-    onFailure:           # агент не влил открытый PR: голову правили после ревью - снова ревью, мерж не прошел - ready с новой базой
-      - {if: "${{ .inputs.merge == \"agent\" && .run.change != null && .stages.review.outcome == \"success\" && .data.approved-head != .data.head }}", next: review}
+    with: {merge: "${{ .inputs.merge }}"}
+    onFailure:           # агент не влил открытый PR - ready с новой базой
       - {if: "${{ .inputs.merge == \"agent\" && .run.change != null }}", next: ready}

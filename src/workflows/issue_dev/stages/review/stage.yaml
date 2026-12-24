@@ -7,8 +7,7 @@ reads:                   # в отдельном запуске их нет
   issue:  optional       # нет - связь из PR
   task:   optional       # нет - этап читает задачу сам
 writes:
-  approved-head: '${{ .steps.verdict.outcome == "success" ? .steps.prepare.output.headSha : null }}'
-  findings:      '${{ .steps.wait-ci.outcome == "success" ? .steps.wait-ci.output.findings : .steps.round.output.findings }}'
+  findings: '${{ .steps.wait-ci.outcome == "success" ? .steps.wait-ci.output.findings : .steps.round.output.findings }}'
 gates:
   verdict-approved: {run: gates/verdict_approved.py, format: sarif}   # последний вердикт каждого проверяющего на этой голове - approve
 events:
