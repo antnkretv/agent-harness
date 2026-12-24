@@ -52,6 +52,8 @@ CHANGE_BASE = os.path.join(FIXTURES, "change-base")
 CHANGE_BODY = os.path.join(".probe", "change-body.md")
 CHANGE_TOOLS = "Read,Grep,Glob,Edit,Write,Bash"
 DENY = "WebFetch,WebSearch,Task,Bash(git push:*),Bash(git commit:*),Bash(git checkout:*),Bash(git switch:*),Bash(gh:*)"
+# Уровни --effort из справки claude.
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
 TEXT_TEMPLATES = os.path.join(".harness", "kit", "scripts", "text_templates.py")
 CHANGE_METRICS = ("checklist_max", "checklist_median", "code_per_100_words", "own_links", "pass")
 ANSWERS = ("modules.agents=claude-code", "modules.ci.extensions.review=on")
@@ -481,7 +483,7 @@ def main() -> int:
     parser.add_argument("--reps", type=positive(int, msg("probe_whole_number")), help=msg("probe_cli_reps"))
     parser.add_argument("--workers", type=positive(int, msg("probe_whole_number")), default=4)
     parser.add_argument("--budget-usd", type=positive(float, msg("probe_number")), default=60.0)
-    parser.add_argument("--effort", default="high")
+    parser.add_argument("--effort", choices=EFFORTS, default="high")
     parser.add_argument("--out", default=os.path.join(KIT, "dist", "prompt-probes"))
     parser.add_argument("--self-test", action="store_true", help=msg("probe_cli_self_test"))
     parser.add_argument("--score", help=msg("probe_cli_score"))

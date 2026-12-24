@@ -100,10 +100,16 @@ def build(args: argparse.Namespace) -> int:
         print("\n".join(problems))
         return 1
     out = Path(args.out).resolve()
+    blocking = next((path for path in (out, *out.parents) if path.exists() and not path.is_dir()), None)
+    if blocking:
+        raise Refusal(msg("kit_out_blocked", args.out, blocking))
     if args.config:
         # Архив под решения собирается тем же pack, что и у владельца: из каталога полного комплекта.
         with tempfile.TemporaryDirectory() as folder:
-            packed = pack_kit(stage(kit, Path(folder)), Path(args.config).resolve(), out)
+            try:
+                packed = pack_kit(stage(kit, Path(folder)), Path(args.config).resolve(), out)
+            except NotADirectoryError as error:
+                raise Refusal(msg("kit_out_blocked", args.out, error.filename)) from None
         print(msg("kit_packed", packed, sha256(packed.read_bytes())))
         return 0
     folder = stage(kit, out)

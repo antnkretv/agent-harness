@@ -8,7 +8,7 @@ import runpy
 import tokenize
 
 from .context import KIT, SHIPPED, msg
-from .source import git, tree_files
+from .source import source_files, tree_files
 
 TOOL_COMMENT = re.compile(r"^(?:-\*-|pragma|ruff:|fmt:|isort:|mypy:|pyright:|requires\s|"
                           r"yaml-language-server:)", re.IGNORECASE)
@@ -78,7 +78,7 @@ def comment_problems(kit: dict) -> list[str]:
         found = comments(path, text)
         if found:
             problems.append(msg("kit_commented", path, min(found)))
-    for path in git("ls-files", "-z", "--", "*.py", ":!payload").split("\0")[:-1]:
+    for path in source_files("*.py", ":!payload"):
         text = (KIT / path).read_text(encoding="utf-8")
         problems += [msg("kit_help_literal", v.path, v.line, v.rule, v.snippet)
                      for v in help_gate().help_literals(path, text, ast.parse(text))]
