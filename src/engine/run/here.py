@@ -1,5 +1,8 @@
 """Run the code of a step, a gate or a module works for."""
 
+from collections.abc import Iterator
+from contextlib import ExitStack, contextmanager
+
 from core.api.types import ConfigError
 from core.config import current as config
 from core.lib.refusal import Refusal, raised_as
@@ -10,6 +13,7 @@ from ..journal.log import of_project
 from ..messages import msg
 from .copy import branch_of
 from .live import Live
+from .lock import held
 from .select import runs
 from .walk import current
 
@@ -32,6 +36,21 @@ def live() -> Live:
         return Live(present, journal, here[0], lambda text: None)
     except Refusal as error:
         raise NoRun(str(error)) from None
+
+
+# Процесс, который ведет запуск, о чужой остановке не узнал бы. Ждать его хук не может: агент ограничивает время хука.
+@contextmanager
+def alone() -> Iterator[Live | None]:
+    """Gives the run as it is now while no other process leads it."""
+    here: Live | None = live()
+    assert here
+    with ExitStack() as taken:
+        try:
+            taken.enter_context(held(here.config.project, here.run.id, 0))
+            here.reread()
+        except Refusal:
+            here = None
+        yield here
 
 
 def stage(here: Live) -> Owner:

@@ -35,17 +35,18 @@ def rule(event: HookIn, run: RunView | None) -> HookOut | None:
 
 def _executed(text: str, run: str | None) -> bool:
     """Executes a message if it is a command of a human."""
+    said = text.split()
+    commands = running().parts["engine"].data["commands"]
+    for name, declaration in commands.items():
+        size = len(name.split())
+        if declaration.get("human") and said[1:size + 1] == name.split():
+            break
+    else:
+        return False
     try:
         words = shlex.split(text)
     except ValueError as error:
         raise Refusal(INVALID, f"{text}: {error}") from None
-    commands = running().parts["engine"].data["commands"]
-    for name, declaration in commands.items():
-        size = len(name.split())
-        if declaration.get("human") and words[1:size + 1] == name.split():
-            break
-    else:
-        return False
     given = _arguments(declaration["usage"], words[size + 1:])
     if name == "workflow log prune":
         told(current.project(), number(given.get("skip", "0"), 0), warn)

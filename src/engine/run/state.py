@@ -23,6 +23,7 @@ class StepRun:
     uses: str = ""
     input: dict[str, Any] = field(default_factory=dict)
     began: str = ""
+    hidden: bool = False                # журнал закрыл в input секрет
     status: Literal["success", "failure", "error", "skipped"] | None = None
     output: Any = None
     cause: str | None = None
@@ -124,6 +125,7 @@ class Run:
         self.sources: dict[str, Any] = {}
         self.skip: list[str] = []
         self.snapshot: dict[str, Any] = {}
+        self.hidden: list[str] = []                # файлы снимка, в которых журнал закрыл секрет
         self.config: dict[str, Any] = {}
         self.data: dict[str, Any] = {}
         self.versions: dict[str, int] = {}
@@ -192,11 +194,16 @@ class Run:
             if handler:
                 handler(event["data"], record)
 
+    def decide(self, number: int, status: Literal["deferred", "dropped"]) -> None:
+        """Takes the decision of a human about a requirement."""
+        self.requirements = [{**item, "status": status} if item["id"] == number else item for item in self.requirements]
+
     # --- запуск ---
 
     def _run_started(self, data: dict[str, Any], record: Record) -> None:
         self.workflow, self.source = data["workflow"], record.event["source"]
         self.attended, self.agent = record.marks.get("attended", True), record.marks.get("agent")
+        self.hidden = record.marks.get("hidden", [])
         self.stage, self.snapshot, self.config = data.get("stage"), data["snapshot"], data["config"]
         self.inputs, self.sources = dict(data["inputs"]), dict(data["sources"])
         off = f"workflows.{self.workflow}.stages.{{}}.enabled"
@@ -266,7 +273,8 @@ class Run:
         if self.visit is None:
             return
         step, before = record.event["step"], self.visit.runs(record.event["step"])
-        found = StepRun(step, data["iteration"], data["uses"], data.get("input", {}), record.event["time"])
+        found = StepRun(step, data["iteration"], data["uses"], data.get("input", {}), record.event["time"],
+                        record.marks.get("hidden", False))
         # Тот же заход, начатый заново, держит HEAD первого задания и в предел не идет.
         again = [run for run in before if run.iteration == found.iteration]
         found.head = next((run.head for run in again if run.head), "")
@@ -347,10 +355,10 @@ class Run:
         self.rejected = Rejected(step, finding, state, data["message"], old.count + 1 if old and same else 1)
 
     def _requirement_deferred(self, data: dict[str, Any], record: Record) -> None:
-        self._decide(data["number"], "deferred")
+        self.decide(data["number"], "deferred")
 
     def _requirement_dropped(self, data: dict[str, Any], record: Record) -> None:
-        self._decide(data["number"], "dropped")
+        self.decide(data["number"], "dropped")
 
     def _agent_subagent_started(self, data: dict[str, Any], record: Record) -> None:
         self.delegated.add(data["attempt"])
@@ -366,7 +374,10 @@ class Run:
     def _hook_continued(self, data: dict[str, Any], record: Record) -> None:
         self.continues = data["count"]
 
+    # Отказ на сообщение - ответ человеку, агент его не повторяет.
     def _hook_denied(self, data: dict[str, Any], record: Record) -> None:
+        if data["event"] == "prompt.submit":
+            return
         self.denied = (data, self.denied[1] + 1 if self.denied[0] == data else 1)
 
     # --- общее ---
@@ -383,9 +394,6 @@ class Run:
         self.outcomes[place] = outcome
         self._written(record.event["data"])
         self.left, self.visit, self.to = (place, outcome or "skipped"), None, None
-
-    def _decide(self, number: int, status: Literal["deferred", "dropped"]) -> None:
-        self.requirements = [{**item, "status": status} if item["id"] == number else item for item in self.requirements]
 
 
 # Поле requirements формы шага - сами требования, общее поле отчета - сведения о них.

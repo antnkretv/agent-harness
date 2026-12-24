@@ -146,7 +146,7 @@ def _about(recorded: Recorded, records: Sequence[Record], files: dict[str, str])
                 files[path] = value
             data.setdefault(name, []).append(_version(event, path if value is not None else None))
     events = [record.event for record in records]
-    started, last = events[0], events[-1]
+    started = events[0]
     first = started["data"]
     about: ExportedRun = {
         "format": FORMAT, "run": run.id, "source": started["source"] if recorded.source == "local" else recorded.source,
@@ -158,8 +158,9 @@ def _about(recorded: Recorded, records: Sequence[Record], files: dict[str, str])
         "replies": [Reply(time=event["time"], stage=event["stage"], reply=cast(HumanReply, event["data"]))
                     for event in events if event["type"] == "engine/human.reply"]}
     if run.ended:
-        about["finished"] = next(event["time"] for event in reversed(events) if event["type"] in ENDED)
-        if last["type"] == ENDED[0] and "output" in last["data"]:
+        last = next(event for event in reversed(events) if event["type"] in ENDED)   # после конца пишут хуки
+        about["finished"] = last["time"]
+        if "output" in last["data"]:
             about["output"] = last["data"]["output"]
     reason = run.blocked["reason"] if run.blocked else run.reason
     if reason:

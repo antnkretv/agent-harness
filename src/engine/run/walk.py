@@ -1,9 +1,11 @@
 """Way of a run over its places and steps up to an agent task, a human or the end."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from typing import Any
 
+from core.lib.mask import mask_json
 from core.lib.refusal import INVALID, Refusal
 from core.registry.typecheck import problem
 
@@ -18,6 +20,7 @@ from .state import Return, StepRun, Visit
 from .steps import perform
 
 _END, _FAIL = "end", "fail"
+_NEEDED = ("run", "id", "type", "event", "action", "role", "prompt")
 
 current: ContextVar[Live | None] = ContextVar("run", default=None)
 """Run whose step this process executes."""
@@ -27,18 +30,24 @@ class Headless(Exception):
     """Task the CLI of the agent does while nobody holds the run."""
 
 
+@contextmanager
+def leading(live: Live) -> Iterator[None]:
+    """Marks a run as the one the code inside works for."""
+    token = current.set(live)
+    try:
+        yield
+    finally:
+        current.reset(token)
+
+
 # Каждый оборот читает состояние и делает одно: место, шаг или переход. Поэтому обрыв между событиями ничего не теряет.
 def go(live: Live) -> None:
     """Executes places and steps while the run may go on."""
-    token = current.set(live)
-    try:
-        # Задание ждет отчета, остальное спрашивают при каждом вызове.
-        if live.run.status == "waiting" and live.run.step and live.run.step.attempt is None and not _step(live):
-            return
-        while live.run.status == "running" and (_place(live) if live.run.visit is None else _step(live)):
-            pass
-    finally:
-        current.reset(token)
+    # Задание ждет отчета, остальное спрашивают при каждом вызове.
+    if live.run.status == "waiting" and live.run.step and live.run.step.attempt is None and not _step(live):
+        return
+    while live.run.status == "running" and (_place(live) if live.run.visit is None else _step(live)):
+        pass
 
 
 # Место или шаг, которых больше нет, запуск не меняют.
@@ -63,11 +72,18 @@ def position(live: Live) -> tuple[str | None, str | None]:
     try:
         if run.visit is None:
             return run.to or _next_place(live)[0], None
-        return run.visit.place, _at(live, run.visit)[0]
+        at, last = _at(live, run.visit)[0], run.visit.last
+        if last and last.status in (None, "error") and last.to is None:
+            return run.visit.place, at
     except ExpressionError:   # перехода нет: запуск стоит там, откуда не ушел
         if run.visit is None:
             return run.left[0] if run.left else None, None
         return run.visit.place, run.visit.last.step if run.visit.last else None
+    # Шаги с ложным условием запуск уже прошел, а событий о них нет. Условие не посчитать - на этом шаге он и стоит.
+    with suppress(ExpressionError):
+        while (following := _passed_by(live, run.visit, at)) is not None:
+            at = following
+    return run.visit.place, at
 
 
 # Пропуск закрывает то, что закрыло бы место.
@@ -106,11 +122,10 @@ def _step(live: Live) -> bool:
             assert visit.last
             live.emit(Draft("engine/step.branched", {"to": at, "via": via}, visit.place, visit.last.step))
             return True
-        while at not in (_END, _FAIL):
-            item = scope.step(visit.place, at)
-            if item.get("enabled") is not False and scope.holds(item.get("if"), scope.inside(visit, at)):
-                return _enter(live, visit, item)
-            at = scope.way(visit.place, at).passed
+        while (following := _passed_by(live, visit, at)) is not None:
+            at = following
+        if at not in (_END, _FAIL):
+            return _enter(live, visit, scope.step(visit.place, at))
     except ExpressionError as error:
         live.emit(blocked(live.run.id, "error", f"{visit.place}: {error}", visit.place))
         return False
@@ -208,6 +223,16 @@ def _at(live: Live, visit: Visit) -> tuple[str, str | None]:
     return _transition(live, visit, way) or (following, None)
 
 
+# None - шаг идет, или это конец места.
+def _passed_by(live: Live, visit: Visit, at: str) -> str | None:
+    """Returns the step after one that does not go."""
+    if at in (_END, _FAIL):
+        return None
+    item = live.scope.step(visit.place, at)
+    goes = item.get("enabled") is not False and live.scope.holds(item.get("if"), live.scope.inside(visit, at))
+    return None if goes else live.scope.way(visit.place, at).passed
+
+
 def _retried(live: Live, visit: Visit, item: Mapping[str, Any], step: StepRun, result: Mapping[str, Any]) -> bool:
     """Tells whether a step that could not be done is tried again."""
     if result["status"] != "error" or step.retries >= item.get("retry", 0):
@@ -242,12 +267,16 @@ def _close(live: Live, visit: Visit, step: StepRun, result: Mapping[str, Any]) -
 def _go_on(live: Live, visit: Visit, step: StepRun, fresh: bool = False) -> bool:
     """Goes on with a step that is not finished."""
     item = live.scope.step(visit.place, step.step)
+    # Параметр самого движка обязателен, а выражение дало null.
+    empty = next((name for name in _NEEDED if name in step.input and step.input[name] is None), None) if "." not in step.uses else None
+    if empty:
+        return _close(live, visit, step, {"status": "error", "cause": msg("step_value_none", empty)})
     if step.uses == "agent":
         return _agent(live, visit, item, step)
+    if not fresh and step.hidden:
+        step.input = _given(live, visit, item)
     if not fresh and step.waiting is None:
-        _start(live, visit.place, step.step, step.uses, step.iteration, step.input)
-        assert live.run.step
-        step = live.run.step
+        step = _start(live, visit.place, step.step, step.uses, step.iteration, step.input)
     while True:
         try:
             result = perform(live, visit.place, item, step)
@@ -271,10 +300,7 @@ def _enter(live: Live, visit: Visit, item: Mapping[str, Any]) -> bool:
         to, via = _transition(live, visit, way) or (following, "switch")
         live.emit(Draft("engine/step.branched", {"to": to, "via": via}, visit.place, name))
         return True
-    given = scope.render({key: value for key, value in item.get("with", {}).items() if (item["uses"], key) != ("wait", "if")}, roots)
-    _start(live, visit.place, name, item["uses"], iteration, given)
-    step = run.step
-    assert step
+    step = _start(live, visit.place, name, item["uses"], iteration, _given(live, visit, item))
     return _go_on(live, visit, step, fresh=True)
 
 
@@ -354,5 +380,22 @@ def _agent(live: Live, visit: Visit, item: Mapping[str, Any], step: StepRun) -> 
     raise Headless
 
 
-def _start(live: Live, place: str, step: str, uses: str, iteration: int, given: Mapping[str, Any]) -> None:
-    live.emit(Draft("engine/step.started", {"uses": uses, "iteration": iteration, **({"input": given} if given else {})}, place, step))
+# Условие шага wait считают при каждом опросе.
+def _given(live: Live, visit: Visit, item: Mapping[str, Any]) -> dict[str, Any]:
+    """Returns the computed parameters of a step."""
+    found: dict[str, Any] = live.scope.render(
+        {key: value for key, value in item.get("with", {}).items() if (item["uses"], key) != ("wait", "if")},
+        live.scope.inside(visit, item["id"]))
+    return found
+
+
+# Журнал закрывает секрет, а шагу нужно само значение.
+def _start(live: Live, place: str, step: str, uses: str, iteration: int, given: dict[str, Any]) -> StepRun:
+    """Writes the start of a step."""
+    hidden = mask_json(given, live.config.secret_values()) != given
+    live.emit(Draft("engine/step.started", {"uses": uses, "iteration": iteration, **({"input": given} if given else {})}, place, step,
+                    marks={"hidden": True} if hidden else {}))
+    found = live.run.step
+    assert found
+    found.input = given
+    return found

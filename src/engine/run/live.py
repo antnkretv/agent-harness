@@ -1,22 +1,27 @@
 """Run in work: its state, its files with the present config and its events."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
 from core.api.types import TextRef
 from core.config import current
 from core.config.effective import Config
+from core.lib.mask import mask, mask_json
+from core.lib.refusal import INVALID, Refusal
 from core.registry import calls
 from core.registry.declarations import Owner
 
 from ..api.types import Event
-from ..definition.places import workflow_named
-from ..definition.snapshot import restore
-from ..journal.log import Draft, Journal, Warn
+from ..definition.places import stages, workflow_named
+from ..definition.snapshot import files, restore
+from ..journal.declared import draft
+from ..journal.log import Draft, Journal, Warn, Writer, Written, branch_in
+from ..messages import msg
 from .copy import enter
+from .launch import has_code
 from .scope import Scope
-from .state import Run
+from .state import Run, summary
 
 
 class Live:
@@ -45,22 +50,23 @@ class Live:
     # Модель называет только агент режима headless.
     def emit(self, *drafts: Draft, model: str | None = None) -> list[Event]:
         """Writes events of the run, takes them into its state and returns them."""
+        name = self.scope.kind_name("branch")
+        # Событие, которое записало ветку, уже несет ее метку.
+        branch = next((draft.data["data"][name] for draft in drafts if name and draft.data.get("data", {}).get(name)), None)
+
+        def shared(group: Writer) -> dict[str, Any]:
+            return common(self.run, group, branch, self.agent, model)
+
         with self.journal.writing() as group:
-            written = self.journal.append(group, self.common(drafts, model), drafts)
+            written = self.journal.append(group, shared(group), drafts)
         self.run.apply(item.whole for item in written)
         self.failed = self.failed or any(draft.type == "engine/run.blocked" and draft.data["cause"] == "error" for draft in drafts)
-        if calls.implementers(self.config, "event"):
-            for event, _ in written:
-                calls.call_each(self.config, "event", {"event": event, "text": event["type"]})
+        self.run.apply(item.whole for item in delivered(self.config, self.journal, written, shared, self.warn))
         return [event for event, _ in written]
 
-    # Событие, которое записало ветку, уже несет ее метку.
-    def common(self, drafts: Sequence[Draft], model: str | None = None) -> dict[str, Any]:
-        """Returns the common fields of events of the run."""
-        name = self.scope.kind_name("branch")
-        given = next((draft.data["data"][name] for draft in drafts if name and draft.data.get("data", {}).get(name)), None)
-        return {"run": self.run.id, "source": self.run.source, "workflow": self.run.workflow, "branch": given or self.run.branch,
-                "issue": str(self.run.inputs.get("issue") or ""), "agent": self.agent or self.run.agent, "model": model}
+    def reread(self) -> None:
+        """Takes the events other processes have written."""
+        self.run = self.scope.run = Run(self.run.id, self.journal.whole(self.run.id))
 
     def keep(self, text: str) -> TextRef:
         """Stores a long text."""
@@ -86,9 +92,50 @@ class Live:
     def _take(self, config: Config) -> None:
         """Puts the files of the run over the present config."""
         self.config = config
-        refs = self.run.snapshot
-        restore(config, self.run.workflow, {path: self.journal.text(ref) or "" for path, ref in refs.items()})
+        texts = {path: self.journal.text(ref) or "" for path, ref in self.run.snapshot.items()}
+        # С закрытым секретом снимок уже не тот файл, по которому запуск начат: годится нынешний, если он не менялся.
+        for path in self.run.hidden if self.run.workflow in config.owners else ():
+            workflow = workflow_named(config.owners, self.run.workflow)
+            file = files(workflow, (stage for _, stage in stages(config, workflow))).get(path)
+            text = file.read_text(encoding="utf-8") if file and file.is_file() else ""
+            if mask(text, config.secret_values()) != texts[path]:
+                raise Refusal(INVALID, msg("workflow_secret", self.run.id, path))
+            texts[path] = text
+        restore(config, self.run.workflow, texts)
         self.scope = Scope(config, workflow_named(config.owners, self.run.workflow), self.run)
+
+
+# Хук мог прочесть запуск до того, как другой процесс перевел его на другую ветку, поэтому ветку говорит журнал.
+def common(run: Run, group: Writer, branch: str | None = None, agent: str | None = None, model: str | None = None) -> dict[str, Any]:
+    """Returns the common fields of events of a run."""
+    return {"run": run.id, "source": run.source, "workflow": run.workflow, "branch": branch or branch_in(group, run.id),
+            "issue": str(run.inputs.get("issue") or ""), "agent": agent or run.agent, "model": model}
+
+
+# Ответ подписчика подписчикам не идет: два подписчика отвечали бы друг другу без конца.
+def delivered(config: Config, journal: Journal, written: Sequence[Written], shared: Callable[[Writer], dict[str, Any]],
+              warn: Warn) -> list[Written]:
+    """Gives events to the modules that subscribe to them and writes the events they answer with."""
+    # Кода подписчика в выпуске еще может не быть.
+    owners = [owner for owner in calls.implementers(config, "event").values() if has_code(owner, "event")]
+    answers = []
+    for event, _ in written:
+        for owner in owners:
+            told = calls.invoke(config, owner, "event", {"event": event, "text": event["type"]})
+            result: dict[str, Any] = mask_json(told, config.secret_values())
+            if result["status"] != "success":
+                cause = result.get("cause") or summary(result.get("findings", [])) or result["status"]
+                warn(f"{owner.id}: {event['type']}: {cause}")
+            for given in result.get("events", []):
+                answer, wrong = draft(config, given["type"], given["data"], event.get("stage"), event.get("step"))
+                if wrong:
+                    warn(f"{owner.id}: {wrong}")
+                else:
+                    answers.append(answer)
+    if not answers:
+        return []
+    with journal.writing() as group:
+        return journal.append(group, shared(group), answers)
 
 
 def contents(declared: Any, data: dict[str, Any], workdir: Path) -> dict[str, str]:

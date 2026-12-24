@@ -39,7 +39,7 @@ class _Place(NamedTuple):
     stage: Owner
     unset: list[str]              # обязательные входы без значения
     flags: Mapping[str, Any]
-    same: Mapping[str, Any]
+    same: dict[str, Any]          # входы workflow, которые заменяют флаги места
     values: Mapping[str, Any]
 
 
@@ -59,7 +59,9 @@ def check(config: Config, workflow: Owner, inputs: Mapping[str, object], *, stag
         declared = workflow.data.get("inputs", {})
         given = typed({name: short_type(spec) for name, spec in declared.items()}, inputs)
         values = input_values(config, workflow, given)
-        wrong += [*_input_problems(declared, given), *input_expects(declared, values), *input_needs(config, workflow, given)]
+        wrong += _input_problems(declared, given)
+        wrong += [msg("input_missing", f"--{name}") for name, value in values.items() if value is None]
+        wrong += [*input_expects(declared, values), *input_needs(config, workflow, given)]
         named = set(given)
         first = {name: values[spec["input"]] for name, spec in data.declared(config, workflow).items()
                  if "input" in spec and values.get(spec["input"]) not in (None, "")}
@@ -85,11 +87,17 @@ def check_code(config: Config, workflow: Owner, skip: Collection[str], stage: st
         for step in steps(owner.data, changes, name):
             if action := _without_code(config, step):
                 raise Refusal(UNAVAILABLE, msg("action_no_code", running().dir.name, action))
+            given = step.get("with", {})
             named = [entry if isinstance(entry, str) else entry["gate"] for entry in step.get("acceptance", [])]
-            if step.get("uses") == "gate" and "id" in step.get("with", {}):
-                named.append(step["with"]["id"])
-            for name in named:
-                gate = gates.find(config, name)
+            whole = step.get("uses") == "gate" and "id" not in given
+            if "checks" in named or whole:
+                here = None if whole or given.get("diff") == "change" else {name, f"{name}.{step['id']}"}
+                named += [gate.id for gate in gates.sound(config, config.checks()) if config.checks()[gate.id] != "off" and
+                          (here is None or here & set(gate.labels))]
+            if step.get("uses") == "gate" and not whole:
+                named.append(given["id"])
+            for id_ in named:
+                gate = gates.find(config, id_)
                 if gate and gate.is_python and gate.owner and not (gate.owner.dir / gate.spec["run"]).is_file():
                     raise Refusal(UNAVAILABLE, msg("gate_no_code", running().dir.name, gate.id))
 
@@ -98,6 +106,20 @@ def check_release() -> None:
     """Refuses a release whose own declarations are unusable."""
     for name in ("events", "hooks"):
         running().declaration(f"engine/{name}.json", f"module#/$defs/{name}")
+
+
+def place_inputs(config: Config, workflow: Owner, place: str, flags: Mapping[str, object]) -> dict[str, Any]:
+    """Returns the workflow inputs that the flags of a run of one place stand for."""
+    return _place_values(config, workflow, *_one_place(list(stages(config, workflow)), place), flags, {}).same
+
+
+# Код своего расширения - отдельная программа, его сверяет только вызов.
+def has_code(owner: Owner, action: str) -> bool:
+    """Tells whether the release has the code of an action of its implementer."""
+    name = action.replace("-", "_")
+    if isinstance(owner, Extension):
+        return owner.custom or hasattr(code.package(owner), name)
+    return (owner.code / "actions" / f"{name}.py").is_file()
 
 
 # Имя этапа значит все его места.
@@ -121,7 +143,8 @@ def _place_values(config: Config, workflow: Owner, place: Mapping[str, Any], sta
     given = typed(types, flags)
     changes = section(config.values.tree, workflow.id).get("stages", {}).get(place["id"], {})
     passed = {**place.get("with", {}), **changes.get("with", {})}
-    # Нужный модуль называет вход workflow, поэтому флаг засчитан входу, который место передает без изменений или который дает данные.
+    # Нужный модуль и задачу называет вход workflow, поэтому флаг засчитан входу, который место передает без изменений или который
+    # дает данные.
     same = {name: given[key] for key, value in passed.items() if key in given and (name := input_of(value))}
     same |= {spec["input"]: given[name] for name, spec in declared.items() if name in given and "input" in spec}
     run = input_values(config, workflow, same)
@@ -181,7 +204,6 @@ def _skip_problems(found: _Places, names: Sequence[str]) -> Iterator[str]:
         yield from (msg("place_required", f"--skip {name}", place["id"]) for place in named if not place.get("optional"))
 
 
-# Код чужого расширения - отдельная программа, его сверяет только вызов.
 def _without_code(config: Config, step: Mapping[str, Any]) -> str | None:
     """Returns the action of a step whose code the release does not have."""
     uses = step.get("uses", "")
@@ -190,8 +212,5 @@ def _without_code(config: Config, step: Mapping[str, Any]) -> str | None:
     action = name.partition(".")[2]
     if module is None or action not in module.actions:
         return None
-    if module.actions[action]["by"] == "module":
-        return None if (module.code / "actions" / f"{action.replace('-', '_')}.py").is_file() else name
-    owner = calls.provider(config, module, action)
-    known = not isinstance(owner, Extension) or owner.custom or hasattr(code.package(owner), action.replace("-", "_"))
-    return None if known else name
+    owner = module if module.actions[action]["by"] == "module" else calls.provider(config, module, action)
+    return None if owner is None or has_code(owner, action) else name

@@ -13,8 +13,8 @@ from .records import Recorded, chosen
 
 def everywhere(config: Config, run: str | None, take: int, warn: Warn) -> list[Recorded]:
     """Returns the runs a command asks for, each with the runs of its task outside this machine."""
-    own = chosen(config.project, [], run=run, take=take)
-    return chosen(config.project, _of_tasks(config, own, warn), run=run, take=take)
+    own = chosen(config.project, [], run=run, take=take, warn=warn)
+    return chosen(config.project, _of_tasks(config, own, warn), run=run, take=take, warn=warn)
 
 
 # Чужие запуски - дополнение к своим: их отказ команду не останавливает.

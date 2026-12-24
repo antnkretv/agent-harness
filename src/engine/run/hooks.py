@@ -7,6 +7,7 @@ from typing import Any
 from core.api.types import ApiError
 from core.config import current as config
 from core.config.effective import Config
+from core.lib.refusal import Refusal
 from core.registry import calls, code
 from core.registry.calls import acting_as
 from core.registry.declarations import Extension, Owner, running
@@ -46,7 +47,10 @@ def decide(present: Config, event: HookIn, warn: Warn) -> HookOut | None:
     token = current.set(live)
     try:
         engine, own = running().parts["engine"], running().declaration("engine/hooks.json", "module#/$defs/hooks")
-        for owner in (*_owners(present), engine):
+        for owner in (*_owners(present), *_parts(live), engine):
+            # Сообщение, которое отклонило правило проекта, командой и ответом человека не становится.
+            if owner is engine and event["event"] == "prompt.submit" and any(item["decision"] == "deny" for item in found):
+                break
             declared = own if owner is engine else owner.data.get("hooks", {})
             for name, rule in declared.items():
                 if rule["event"] != event["event"] or (live is None and not (owner is engine and name in _WITHOUT_RUN)):
@@ -87,7 +91,11 @@ def _led(present: Config, event: HookIn, warn: Warn) -> Live | None:
         return None
     if run.sessions[-1:] != [event["session"]]:
         return None
-    live = Live(present, journal, run, warn)
+    try:
+        live = Live(present, journal, run, warn)
+    except Refusal as refusal:   # workflow запуска в проекте больше нет: работать агенту это не мешает
+        warn(str(refusal))
+        return None
     agent = agent_of(present, event["agent"])
     live.agent = agent.id if agent else None
     return live
@@ -95,6 +103,15 @@ def _led(present: Config, event: HookIn, warn: Warn) -> Live | None:
 
 def _owners(present: Config) -> list[Owner]:
     return [*present.enabled.values(), *(entry.extension for entry in present.entries)]
+
+
+# Правила этапа действуют, пока запуск стоит на его месте.
+def _parts(live: Live | None) -> list[Owner]:
+    """Returns the workflow of a run and the stage it stands on."""
+    if live is None:
+        return []
+    stage = live.scope.stage(live.run.visit.place) if live.run.visit else None
+    return [live.scope.workflow, *([stage] if stage else [])]
 
 
 # Кода правила в выпуске еще может не быть. Ошибка чужого правила работу агента не останавливает.

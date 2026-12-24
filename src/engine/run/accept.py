@@ -7,6 +7,7 @@ from typing import Any
 
 from core.api.types import GateResult
 from core.context import git
+from core.lib.mask import mask_json
 from core.registry import calls
 
 from ..api.types import Requirement, RoleMode
@@ -14,7 +15,7 @@ from ..context import step as context
 from ..journal.log import Draft, new_id
 from ..messages import msg
 from .copy import head_of
-from .gates import agent_of, judged, new_findings, turned_on, unseen, verdict
+from .gates import agent_of, judged, new_findings, steady, turned_on, unseen, verdict
 from .live import Live
 from .scope import Scope
 from .state import StepRun, Visit, reported, summary
@@ -53,11 +54,12 @@ def headless(live: Live) -> dict[str, Any]:
     servers = [name for result in calls.call_each(live.config, "role-servers", {"role": role}).values()
                if result["status"] == "success" for name in result["data"]]
     settings = live.config.settings(agent.id)
+    timeout = live.scope.step(visit.place, step.step).get("timeout")
     data = {"role": role, "prompt": live.journal.text(step.text), "attempt": step.attempt, "servers": servers,
             "permissions": settings.get("permissions", {}).get(role, {}).get("allow", [])}
     if model := settings.get("model"):
         data["model"] = model
-    return invoked(live, agent, "run", data, visit.place, step.step)
+    return invoked(live, agent, "run", data, visit.place, step.step, timeout)
 
 
 # Негодный отчет сюда не доходит: его форму сверяет команда.
@@ -90,12 +92,13 @@ def reject(live: Live, gate: str, message: str, report: Mapping[str, Any], befor
     visit, step = live.run.visit, live.run.step
     assert visit and step
     live.rejected = True
-    body = json.dumps(report, ensure_ascii=False, sort_keys=True)
+    # До записи в строку: в ней перевод строки и кавычка секрета выглядят иначе, и маска его не узнает.
+    body = json.dumps(mask_json(report, live.config.secret_values()), ensure_ascii=False, sort_keys=True)
     state = _hash(git.git(live.workdir, "rev-parse", "HEAD"), git.git(live.workdir, "diff", "HEAD"), *_untracked(live),
                   json.dumps({**report, "attempt": ""}, ensure_ascii=False, sort_keys=True))
     live.emit(*before, Draft("engine/agent.report.rejected", {
         "gate": gate, "message": message, "report": live.keep(body), "attempt": step.attempt}, visit.place, step.step,
-        marks={"finding": _hash(gate, message), "state": state}))
+        marks={"finding": _hash(gate, steady(message)), "state": state}))
     old = live.run.rejected
     if old and old.count >= live.scope.engine_limit("sameFinding"):
         live.emit(blocked(live.run.id, "sameFinding", msg("same_finding", old.count, message), visit.place, step.step))
@@ -156,7 +159,7 @@ def _judge(live: Live, visit: Visit, step: StepRun, report: Mapping[str, Any],
              **({"task": task} if task is not None else {})}
     results = []
     for gate, params in wanted.items():
-        results += judged(live, {gate: params}, base if whole else step.head or base,
+        results += judged(live, {gate: params}, base if whole else step.head or base, base,
                           given | ({"source": sources[gate]} if gate in sources else {}))
     return skipped, results
 
@@ -173,7 +176,7 @@ def _hash(*parts: str | None) -> str:
 def _untracked(live: Live) -> list[str]:
     """Returns the files git does not track with their contents."""
     found = []
-    for path in (git.git(live.workdir, "ls-files", "--others", "--exclude-standard") or "").splitlines():
+    for path in filter(None, (git.git(live.workdir, "ls-files", "--others", "--exclude-standard", "-z") or "").split("\0")):
         file = live.workdir / path
         found += [path, hashlib.sha256(file.read_bytes()).hexdigest() if file.is_file() else ""]
     return found

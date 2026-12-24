@@ -6,6 +6,7 @@ from typing import Any
 from core.lib.refusal import INVALID, NOT_CLEAN, Refusal
 
 from ..context.form import contract, report_problem
+from ..journal.log import json_value
 from ..messages import msg
 from .accept import receive
 from .gates import agent_of
@@ -39,7 +40,7 @@ def received(service: Service, attempt: str, text: str) -> Live:
 def _read(live: Live, attempt: str, text: str) -> dict[str, Any]:
     """Reads a report by its form."""
     try:
-        report = json.loads(text)
+        report = json_value(json.loads(text))
     except ValueError as error:
         raise Refusal(INVALID, msg("report_not_json", error)) from None
     step = live.run.step

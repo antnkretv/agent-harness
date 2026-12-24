@@ -6,6 +6,7 @@ from core.lib.refusal import Refusal
 from ..api.types import HookIn, HookOut, RunView
 from ..journal import machine
 from ..run.flags import read
+from ..run.gates import agent_of, skill_prefix
 
 
 def rule(event: HookIn, run: RunView | None) -> HookOut | None:
@@ -13,7 +14,8 @@ def rule(event: HookIn, run: RunView | None) -> HookOut | None:
         return None
     config = current.valid()
     try:
-        found = read(config, event["prompt"], "message" if event["human"] else "session")
+        prefix = skill_prefix(agent_of(config, event["agent"]))
+        found = read(config, event["prompt"], "message" if event["human"] else "session", prefix)
     except Refusal as refusal:
         return {"decision": "deny", "reason": str(refusal)}
     if found:

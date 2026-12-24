@@ -15,6 +15,7 @@ from ..journal.declared import draft
 from ..journal.log import Draft
 from ..messages import msg
 from .gates import judged, turned_on, verdict
+from .limit import Late, limited
 from .live import Live
 from .state import StepRun, summary
 
@@ -33,29 +34,34 @@ def perform(live: Live, place: str, item: Mapping[str, Any], step: StepRun) -> R
         return _emit(live, place, item, given)
     if step.uses == "wait":
         return _wait(live, item, step)
-    return called(live, step.uses, given, place, item["id"])
+    return called(live, step.uses, given, place, item["id"], item.get("timeout"))
 
 
 # null в with - параметр не передан.
-def called(live: Live, name: str, given: Mapping[str, Any], place: str, step: str) -> Result:
+def called(live: Live, name: str, given: Mapping[str, Any], place: str, step: str, timeout: str | None) -> Result:
     """Calls a module action and writes the events it returns."""
     module_name, _, action = name.partition(".")
     module = live.config.active(module_name)
     owner = calls.provider(live.config, module, action) if module and action in module.actions else None
     if module is None or owner is None:
         return _error(msg("action_missing", name))
-    result = invoked(live, owner, action, {key: value for key, value in given.items() if value is not None}, place, step)
+    result = invoked(live, owner, action, {key: value for key, value in given.items() if value is not None}, place, step,
+                     timeout)
     artifact = module.actions[action].get("artifact")
     return result | ({"artifact": artifact} if artifact else {})
 
 
-def invoked(live: Live, owner: Owner, action: str, data: Mapping[str, Any], place: str, step: str) -> Result:
+def invoked(live: Live, owner: Owner, action: str, data: Mapping[str, Any], place: str, step: str, timeout: str | None) -> Result:
     """Calls an action of its implementer and writes the events it returns."""
     attempt = live.run.step.attempt if live.run.step else None
-    result: Result = dict(calls.invoke(live.config, owner, action, data, context={
-        "source": live.run.source, "run": live.run.id, "workflow": live.run.workflow, "stage": place, "step": step,
-        "inputs": live.scope.inputs(place), **({"attempt": attempt} if attempt else {}),
-        **({"agent": live.run.agent} if live.run.agent else {})}))
+    context = {"source": live.run.source, "run": live.run.id, "workflow": live.run.workflow, "stage": place, "step": step,
+               "inputs": live.scope.inputs(place), **({"attempt": attempt} if attempt else {}),
+               **({"agent": live.run.agent} if live.run.agent else {})}
+    try:
+        with limited(timeout):
+            result: Result = dict(calls.invoke(live.config, owner, action, data, context=context))
+    except Late:
+        return _error(msg("step_timeout", timeout))
     drafts = []
     for event in result.get("events", []):
         found, wrong = draft(live.config, event["type"], event["data"], place, step)
@@ -84,8 +90,14 @@ def _shell(live: Live, place: str, item: Mapping[str, Any], given: Mapping[str, 
 
 
 def _gate(live: Live, place: str, item: Mapping[str, Any], given: Mapping[str, Any]) -> Result:
-    names = [given["id"]] if "id" in given else turned_on(live, None, live.scope.base)
-    results = judged(live, {name: {} for name in names}, live.scope.base, {"stage": place, "step": item["id"]})
+    base = live.scope.base
+    names = [given["id"]] if "id" in given else turned_on(live, None, base)
+    wanted: dict[str, dict[str, Any]] = {name: {} for name in names if live.config.checks().get(name) != "off"}
+    try:
+        with limited(item.get("timeout")):
+            results = judged(live, wanted, base, base, {"stage": place, "step": item["id"]})
+    except Late:
+        return _error(msg("step_timeout", item["timeout"]))
     if results:
         live.emit(*(Draft("engine/gate.finished", result, place, item["id"]) for result in results))
     return verdict(results)
@@ -109,13 +121,13 @@ def _wait(live: Live, item: Mapping[str, Any], step: StepRun) -> Result:
     if "event" in given:
         candidates = [(data, None) for data in _events(live, step, given["event"])]
     else:
-        result = called(live, given["action"], given.get("input", {}), visit.place, step.step)
+        result = called(live, given["action"], given.get("input") or {}, visit.place, step.step, item.get("timeout"))
         cause = result.get("cause") or summary(result.get("findings", [])) or None
         candidates = [(result.get("data"), result.get("artifact"))] if result["status"] == "success" else []
     for data, artifact in candidates:
         if live.scope.holds(condition, live.scope.inside(visit, step.step, last=data)):
             return {"status": "success", "data": data} | ({"artifact": artifact} if artifact else {})
-    if "deadline" in given and since(step.began, given["deadline"]):
+    if given.get("deadline") and since(step.began, given["deadline"]):
         text = msg("wait_late", given["deadline"], given.get("event") or given.get("action")) + (f": {cause}" if cause else "")
         return {"status": "failure", "findings": [
             {"ruleId": f"{live.run.workflow}.{visit.place}/{step.step}", "message": {"text": text}}]}

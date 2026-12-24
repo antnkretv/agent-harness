@@ -10,14 +10,13 @@ from ..journal import machine
 from ..messages import msg
 from . import answer
 from .live import Live
-from .service import Service, cancel, decide, reply, resume, skip
+from .service import Service, decide, reply, resume, skip
 
 
 _MOVES: dict[str, machine.Command] = {"resume": "resume", "skip": "skip", "cancel": "cancel"}
 _ACTIONS: dict[str, Callable[[Live, Mapping[str, Any], CommandSource], None]] = {
     "resume": lambda live, given, source: resume(live, source),
     "skip": lambda live, given, source: skip(live, given["stage"], given["reason"], source),
-    "cancel": lambda live, given, source: cancel(live, given.get("reason"), source),
     "accept": lambda live, given, source: reply(live, given.get("changes"), source),
     "requirement defer": lambda live, given, source: decide(live, number(given["number"], 1), "deferred", given.get("reason", "")),
     "requirement drop": lambda live, given, source: decide(live, number(given["number"], 1), "dropped", given["reason"]),
@@ -41,14 +40,20 @@ def obey(service: Service, name: str, given: Mapping[str, Any], source: CommandS
          wait: float | None = None) -> int:
     """Executes a command of a human, prints its answer and returns the exit code."""
     target = service.find(given.get("id") or run)
-    act = _ACTIONS[name]
+
+    def named() -> None:
+        if source == "shell":
+            machine.call(target, _MOVES[name])
+        answer.name(target)
+
+    if name == "cancel":
+        service.cancel(target, given.get("reason"), source, wait)
+        named()
+        return 0
 
     def told(live: Live) -> None:
-        act(live, given, source)
+        _ACTIONS[name](live, given, source)
         if name in _MOVES:
-            if source == "shell":
-                machine.call(live.run.id, _MOVES[name])
-            answer.name(live.run.id)
+            named()
 
-    live = service.lead(target, told, move=name != "cancel", wait=wait)
-    return 0 if name == "cancel" else answer.told(live)
+    return answer.told(service.lead(target, told, wait=wait))

@@ -15,7 +15,7 @@ from core.lib.mask import mask, mask_json
 from core.lib.process import TAIL
 from core.registry.declarations import running
 from core.storage import Reader as Reader
-from core.storage import Writer
+from core.storage import Writer as Writer
 
 from ..api.types import Event
 from ..definition.values import now
@@ -29,6 +29,7 @@ Warn = Callable[[str], None]
 _GIVEN = "data:"
 _BASE = "baseline:"
 _STAGE_EDGES = {"engine/stage.started", "engine/stage.finished", "engine/stage.failed", "engine/stage.restarted", *ENDED}
+WITH_BRANCH = (STARTED, "engine/run.resumed", "engine/stage.finished", "engine/stage.failed", "engine/stage.skipped")
 _LABELS = ("type", "workflow", "stage", "step", "branch", "issue")
 
 
@@ -120,7 +121,7 @@ class Journal:
 
     def kept(self, group: Writer, run: str, text: str) -> TextRef:
         """Stores a long text of a run inside a group."""
-        text = mask(text, self._secrets)
+        text = mask(_sound(text), self._secrets)
         return {"sha256": group.keep(run, text), "tail": text[-TAIL:]}
 
     # Значения, которые код этапа дал данным: в событие они уйдут вместе с концом этапа.
@@ -143,7 +144,7 @@ class Journal:
     def keep_base(self, run: str, key: str, found: list[list[str]]) -> None:
         """Keeps what a gate has found on the base branch until the end of the run."""
         with self.writing() as group:
-            group.put(f"{_BASE}{run}", key, found)
+            group.put(f"{_BASE}{run}", key, mask_json(found, self._secrets))
 
     def text(self, ref: TextRef) -> str | None:
         """Returns the full text of a reference."""
@@ -197,6 +198,13 @@ def of_project(config: Config, warn: Warn = lambda text: None) -> Journal:
     return Journal(state.directory(config.project), config.secret_values(), warn)
 
 
+# Ветку меняют только события, которые пишут данные.
+def branch_in(group: Reader, run: str) -> str:
+    """Returns the present branch of a run."""
+    found = group.records(run, {"type": WITH_BRANCH})
+    return Record(*found[-1]).event.get("branch", "") if found else ""
+
+
 def unfinished(group: Reader) -> list[str]:
     """Returns ids of runs without an end in the order of their start."""
     ended = {Record(*body).event["run"] for body in group.records(labels={"type": ENDED})}
@@ -225,11 +233,17 @@ def own_directory(directory: Path) -> None:
 
 def json_value(value: Any) -> Any:
     """Returns a value the way JSON gives it back."""
-    return json.loads(json.dumps(value))
+    return json.loads(_sound(json.dumps(value, ensure_ascii=False)))
 
 
 def _records(group: Reader | None, run: str) -> list[Record]:
     return [Record(*body) for body in group.records(run)] if group else []
+
+
+# Половину пары знаков, которую агент отрезал от текста, ни напечатать, ни записать в файл нельзя.
+def _sound(text: str) -> str:
+    """Returns a text any file can hold."""
+    return text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
 
 
 @cache

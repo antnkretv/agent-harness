@@ -122,8 +122,8 @@ class Scope:
         declared, given = self.part(place, "inputs"), self.parameters(place)
         found = {}
         for name, spec in declared.items():
-            # Запуск одного места получает входы этапа флагами.
-            value = self.run.inputs[name] if self.run.stage and name in self.run.inputs and name in self.run.sources else \
+            # Запуск одного места получает входы этапа флагами. Умолчание одноименного входа workflow - не флаг.
+            value = self.run.inputs[name] if self.run.stage and name in self.run.inputs and self.run.sources.get(name, "config") != "config" else \
                 self.render(given.get(name), self.outside())
             if value is None and "default" not in spec:
                 raise ExpressionError(msg("input_missing", f"{place}.with.{name}"))

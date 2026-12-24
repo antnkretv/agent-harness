@@ -22,7 +22,7 @@ class Pruned(NamedTuple):
 # Одной группой: журнал, данные этапов и длинные тексты, на которые больше никто не ссылается. Затем место на диске и отложенные
 # копии другой версии формата: они старше любого запуска, поэтому остаются, пока законченных запусков меньше, чем keep.
 # Архивы и состояние машины не трогает
-def prune(storage: Storage, *, keep: int = 0) -> Pruned:
+def prune(storage: Storage, *, keep: int = 0, copies: bool = True) -> Pruned:
     """Deletes finished runs but the last ones by their start."""
     before = storage.size()
     with storage.writing() as group:
@@ -33,14 +33,26 @@ def prune(storage: Storage, *, keep: int = 0) -> Pruned:
         for run in gone:
             group.drop(run)
     storage.compact()
-    if len(finished) >= keep:
+    if copies and len(finished) >= keep:
         storage.discard_copies()
     return Pruned(len(gone), len(finished) - len(gone), left, max(before - storage.size(), 0))
 
 
 def told(project: Project, keep: int, warn: Warn) -> None:
     """Deletes finished runs of a project and prints what is left."""
-    done = prune(opened(directory(project), warn), keep=keep)
+    place, fresh = directory(project), []
+    if not place.is_dir():   # удаление журнал не заводит
+        print(msg("runs_deleted", 0, 0, 0))
+        return
+
+    def aside(text: str) -> None:
+        fresh.append(text)
+        warn(text)
+
+    storage = opened(place, aside)
+    with storage.reading():   # данные другого формата уходят в копию здесь, и эту копию человек еще не видел
+        pass
+    done = prune(storage, keep=keep, copies=not fresh)
     print(msg("runs_deleted", done.deleted, done.kept, done.freed))
     for name in done.unfinished:
         print(msg("run_unfinished", name, name))

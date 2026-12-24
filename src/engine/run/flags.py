@@ -14,14 +14,14 @@ from ..journal.machine import Message, told
 from ..messages import msg
 from .service import Call
 
-_SKILL = re.compile(r"\s*[/$]ah-([a-z0-9][a-z0-9-]*)(?=\s|$)")
+_SKILL = r"\s*{}ah-([a-z0-9][a-z0-9-]*)(?=\s|$)"
 _FLAG = re.compile(r"""\s+--(?P<name>[a-z][a-z0-9-]*)(?:(?:=|\s+)(?!--)(?:"(?P<double>[^"]*)"|'(?P<single>[^']*)'|(?P<plain>\S+)))?""")
 
 
 # Флаги стоят сразу за скиллом, дальше идет свободный текст.
-def read(config: Config, text: str, source: InputsSource) -> tuple[str, Message] | None:
+def read(config: Config, text: str, source: InputsSource, prefix: str) -> tuple[str, Message] | None:
     """Returns the workflow and the flags of a message that starts with the skill of a workflow."""
-    skill = _SKILL.match(text)
+    skill = re.match(_SKILL.format(re.escape(prefix)), text)
     if skill is None or skill[1] not in config.owners or config.owners[skill[1]].kind != "workflow":
         return None
     workflow = workflow_named(config.owners, skill[1])

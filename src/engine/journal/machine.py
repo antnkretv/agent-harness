@@ -34,7 +34,7 @@ class Message(TypedDict):
 # Хук зовут на каждое действие агента, поэтому чужой вызов отсеивается до чтения конфига.
 def concerns(text: str) -> bool:
     """Tells whether the input of a hook can be about a run."""
-    if CORRELATION in text or "ah workflow " in text or "/ah-" in text or "$ah-" in text:
+    if CORRELATION in text or "ah workflow " in text or "ah-" in text:   # слово перед ah- у каждого агента свое
         return True
     if not _directory().is_dir():
         return False

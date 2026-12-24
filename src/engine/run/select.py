@@ -6,7 +6,7 @@ from typing import Any
 from core.lib.refusal import INVALID, Refusal
 from core.registry.declarations import Owner
 
-from ..journal.log import Reader, records_in, unfinished
+from ..journal.log import STARTED, WITH_BRANCH, Reader, Record, records_in, unfinished
 from ..messages import msg
 from .state import Run
 
@@ -14,6 +14,17 @@ from .state import Run
 def runs(group: Reader) -> list[Run]:
     """Returns the unfinished runs in the order of their start."""
     return [Run(name, records_in(group, name)) for name in unfinished(group)]
+
+
+# Последнюю ветку запуска говорит его последнее событие: здесь - только запуски, которые на ней были.
+def started(group: Reader, workflow: Owner, branch: str | None) -> list[str]:
+    """Returns the runs of a workflow in the order of their start, with a branch the ones that were on it."""
+    labels = {"type": [STARTED], "workflow": [workflow.id]}
+    found = [Record(*body).event["run"] for body in group.records(labels=labels)]
+    if not branch:
+        return found
+    here = {Record(*body).event["run"] for body in group.records(labels={"type": WITH_BRANCH, "branch": [branch]})}
+    return [run for run in found if run in here]
 
 
 # Не назван ни один вход с task - задачу называет текст, вход данных с kind: task.
