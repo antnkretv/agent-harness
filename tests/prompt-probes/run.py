@@ -6,6 +6,7 @@
     python3 tests/prompt-probes/run.py --probe change-text --reps 1
     python3 tests/prompt-probes/run.py --score описание.md
     python3 tests/prompt-probes/run.py --self-test
+    python3 tests/prompt-probes/run.py --list
 """
 
 from __future__ import annotations
@@ -505,7 +506,11 @@ def main() -> int:
     parser.add_argument("--out", default=os.path.join(KIT, "dist", "prompt-probes"))
     parser.add_argument("--self-test", action="store_true", help=msg("probe_cli_self_test"))
     parser.add_argument("--score", help=msg("probe_cli_score"))
+    parser.add_argument("--list", action="store_true", help=msg("probe_cli_list"))
     args = parser.parse_args()
+    if args.list:
+        print("\n".join(PROBES))
+        return 0
     scratch = tempfile.mkdtemp(prefix="prompt-probes-")
     try:
         if args.score is not None:
