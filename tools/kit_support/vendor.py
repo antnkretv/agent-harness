@@ -88,13 +88,12 @@ def ship(source: dict, target: str, origin: Path) -> None:
             path.rmdir()
 
 
-def changed(sources: dict) -> int:
+def changed(shipped: list[tuple[dict, list[tuple[str, Path]]]]) -> int:
     """Счет от HEAD, а не от состояния до запуска: повтор команды не прячет поставку, которую еще не закоммитили.
     tools/vendor.json входит в счет: --update может изменить только закрепленный коммит."""
     paths = [SOURCES.relative_to(KIT).as_posix()]
-    for source in sources["sources"]:
-        paths += [f"payload/{SKILLS}/{name}" for name in source["skills"]]
-        paths += [f"payload/{tree}" for tree in source.get("trees", [])]
+    for source, places in shipped:
+        paths += [f"payload/{target}" for target, _ in places]
         paths += [f":(exclude)payload/{path}" for path in source.get("keep", [])]
     return len(git("status", "--porcelain", "--untracked-files=all", "--no-renames", "--", *paths).splitlines())
 
@@ -125,5 +124,5 @@ def vendor(args: argparse.Namespace) -> int:
             print(msg("kit_vendor_shipped", source["repository"], source["commit"][:12], len(places)))
     if args.update:
         SOURCES.write_text(json.dumps(sources, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
-    print(msg("kit_vendor_changed", changed(sources)))
+    print(msg("kit_vendor_changed", changed(fetched)))
     return 0
