@@ -84,6 +84,13 @@ def stage(kit: dict, out: Path) -> Path:
     return folder
 
 
+def report_other_versions(kit: dict, out: Path) -> None:
+    own = re.compile(re.escape(f"{kit['name']}-{kit['version']}") + r"(-[0-9a-f]{8})?\.tar\.gz")
+    others = sorted(path.name for path in out.glob(f"{kit['name']}-[0-9]*.tar.gz") if not own.fullmatch(path.name))
+    if others:
+        print(f"В каталоге {out} лежат архивы других версий: {', '.join(others)}")
+
+
 def build(args: argparse.Namespace) -> int:
     kit = manifest()
     problems = composition(kit)
@@ -99,12 +106,14 @@ def build(args: argparse.Namespace) -> int:
         with tempfile.TemporaryDirectory() as folder:
             packed = pack_kit(stage(kit, Path(folder)), Path(args.config).resolve(), out)
         print(msg("kit_packed", packed, sha256(packed.read_bytes())))
+        report_other_versions(kit, out)
         return 0
     folder = stage(kit, out)
     packed = archive(folder)
     print(msg("kit_built", folder, packed, sha256(packed.read_bytes())))
     for script in write_scripts(kit, out):
         print(msg("kit_built_script", script))
+    report_other_versions(kit, out)
     return 0
 
 
