@@ -138,7 +138,7 @@ class Installer:
             current = target.read_bytes()
             try:
                 found = unshipped(json.loads(current), entry.get("lists", {}), "")
-            except json.JSONDecodeError as error:
+            except ValueError as error:
                 raise Refusal(msg("json_broken", path, error)) from None
             rest = None if found is DROPPED or hollow(found) else json_text(found, json_indent(current))
         elif entry.get("role") == "block":
@@ -175,7 +175,7 @@ class Installer:
         if item.role == "json" and current != new:
             try:
                 kit, mine = json.loads(new), json.loads(current)
-            except json.JSONDecodeError as error:
+            except ValueError as error:
                 raise Refusal(msg("json_broken", item.path, error)) from None
             merged = overlay_json(kit, mine, previous.get("lists") if previous else {})
             new = json_text(merged, json_indent(current)).encode("utf-8")
