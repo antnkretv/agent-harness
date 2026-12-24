@@ -15,6 +15,19 @@ SOURCES = KIT / "tools" / "vendor.json"
 SKILLS = ".agents/skills"
 
 
+def require_tools(source: dict) -> None:
+    for tool in ("git", "uvx") if "render" in source else ("git",):
+        if not shutil.which(tool):
+            raise SystemExit(msg("kit_vendor_tool_missing", source["repository"], tool))
+
+
+def head(repository: str) -> str:
+    listed = git("ls-remote", repository, "HEAD").split()
+    if not listed:
+        raise SystemExit(msg("kit_vendor_head_missing", repository))
+    return listed[0]
+
+
 def fetch(source: dict, folder: Path) -> None:
     """Источник с render - CLI первоисточника: поставку пишет его команда в пустом репозитории, а не checkout."""
     git("init", "-q", cwd=folder)
@@ -60,19 +73,29 @@ def ship(source: dict, target: str, origin: Path) -> None:
 
 
 def vendor(args: argparse.Namespace) -> int:
-    """--update сначала закрепляет коммит HEAD первоисточника; без него поставка повторяет закрепленный коммит."""
+    """--update сначала закрепляет коммит HEAD первоисточника; без него поставка повторяет закрепленный коммит.
+    Запись начинается, когда получены все первоисточники: отказ одного не оставляет поставку обновленной частично."""
     sources = json.loads(SOURCES.read_text(encoding="utf-8"))
     for source in sources["sources"]:
-        if args.update:
-            source["commit"] = git("ls-remote", source["repository"], "HEAD").split()[0]
-        with tempfile.TemporaryDirectory() as temp:
-            folder = Path(temp)
+        require_tools(source)
+    with tempfile.TemporaryDirectory() as temp:
+        fetched = []
+        for source in sources["sources"]:
+            if args.update:
+                source["commit"] = head(source["repository"])
+            folder = Path(tempfile.mkdtemp(dir=temp))
             fetch(source, folder)
-            places = [(f"{SKILLS}/{name}", path) for name, path in source["skills"].items()]
-            places += [(tree, tree) for tree in source.get("trees", [])]
-            for target, path in places:
-                ship(source, target, folder / path)
-        print(msg("kit_vendor_shipped", source["repository"], source["commit"][:12], len(places)))
+            places = [(f"{SKILLS}/{name}", folder / path) for name, path in source["skills"].items()]
+            places += [(tree, folder / tree) for tree in source.get("trees", [])]
+            for _, origin in places:
+                if not origin.is_dir():
+                    missing = origin.relative_to(folder).as_posix()
+                    raise SystemExit(msg("kit_vendor_place_missing", source["repository"], source["commit"][:12], missing))
+            fetched.append((source, places))
+        for source, places in fetched:
+            for target, origin in places:
+                ship(source, target, origin)
+            print(msg("kit_vendor_shipped", source["repository"], source["commit"][:12], len(places)))
     if args.update:
         SOURCES.write_text(json.dumps(sources, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     return 0

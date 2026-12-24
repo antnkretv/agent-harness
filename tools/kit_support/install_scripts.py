@@ -53,15 +53,16 @@ def script_problems(kit: dict) -> list[str]:
         problems.append(msg("kit_ps1_not_ascii", POWERSHELL))
     elif ESCAPE.sub(lambda found: chr(int(found.group(1), 16)), built.decode("ascii")) != substituted(kit, POWERSHELL):
         problems.append(msg("kit_ps1_round_trip", POWERSHELL))
-    return problems + powershell_problems(kit)
+    return problems + powershell_problems(kit, source)
 
 
-def powershell_problems(kit: dict) -> list[str]:
+def powershell_problems(kit: dict, source: str) -> list[str]:
+    refusal = re.search(r'if \(-not \$root\) \{ throw "([^"]+)" \}', source)
+    if not refusal:
+        return [msg("kit_ps1_no_refusal", POWERSHELL)]
     shell = shutil.which("pwsh")
     if not shell:
         return []
-    expected = re.search(r"if \(-not \$root\) \{ throw \"([^\"]+)\" \}",
-                         (KIT / "installer" / POWERSHELL).read_text(encoding="utf-8")).group(1)
     with tempfile.TemporaryDirectory() as folder:
         script = Path(folder) / POWERSHELL
         script.write_bytes(release_script(kit, POWERSHELL))
@@ -70,6 +71,6 @@ def powershell_problems(kit: dict) -> list[str]:
                  "Invoke-Expression" % script]]
         for command in runs:
             done = subprocess.run(command, cwd=folder, capture_output=True, text=True, encoding="utf-8", check=False)
-            if expected not in done.stdout + done.stderr:
+            if refusal.group(1) not in done.stdout + done.stderr:
                 return [msg("kit_ps1_run", POWERSHELL, " ".join(command[2:4]), (done.stdout + done.stderr).strip()[-300:])]
     return []

@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import argparse
+import sys
 import tempfile
 from pathlib import Path
 
 from installer.archive import archive
-from installer.resources import KIT_MANIFEST, STACKS_WITH_ADAPTER, sha256
+from installer.resources import KIT_MANIFEST, STACKS_WITH_ADAPTER, Refusal, sha256
 
 from .comment_checks import comment_problems
 from .composition import composition
@@ -66,6 +67,10 @@ def main() -> int:
     vendored.add_argument("--update", action="store_true", help=msg("kit_cli_vendor_update"))
     vendored.set_defaults(handler=vendor)
     args = parser.parse_args()
-    return args.handler(args)
+    try:
+        return args.handler(args)
+    except Refusal as refusal:
+        print(refusal, file=sys.stderr)
+        return 1
 
 
