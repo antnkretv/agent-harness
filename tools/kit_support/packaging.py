@@ -100,7 +100,7 @@ def build(args: argparse.Namespace) -> int:
     target = out if args.config else stage_folder(kit, out)
     blocking = next((path for path in (target, *target.parents) if path.exists() and not path.is_dir()), None)
     if blocking:
-        print(msg("kit_out_blocked", out, blocking), file=sys.stderr)
+        print(msg("kit_out_blocked", args.out, blocking), file=sys.stderr)
         return 1
     if args.config:
         # Архив под решения собирается тем же pack, что и у владельца: из каталога полного комплекта.
@@ -111,7 +111,7 @@ def build(args: argparse.Namespace) -> int:
                 print(refusal, file=sys.stderr)
                 return 1
             except NotADirectoryError as error:
-                print(msg("kit_out_blocked", out, error.filename), file=sys.stderr)
+                print(msg("kit_out_blocked", args.out, error.filename), file=sys.stderr)
                 return 1
         print(msg("kit_packed", packed, sha256(packed.read_bytes())))
         return 0
