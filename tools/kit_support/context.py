@@ -26,9 +26,10 @@ def manifest() -> dict:
             patterns = json.loads(Path(extra).read_text(encoding="utf-8"))
         except (OSError, ValueError) as error:
             raise SystemExit(msg("kit_leaks_unreadable", extra, error)) from None
-        if not patterns:
+        if patterns:
+            kit["leaks"] = kit["leaks"] + patterns
+        else:
             print(msg("kit_leaks_empty", extra), file=sys.stderr)
-        kit["leaks"] = kit["leaks"] + patterns
     return kit
 
 
