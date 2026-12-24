@@ -7,7 +7,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from installer.archive import archive, fresh_folder, pack_kit
+from installer.archive import archive, fresh_folder, own_version, pack_kit
 from installer.catalog import SOURCE_KEYS
 from installer.documents import json_text
 from installer.resources import DOCS_TOKEN, DOCS_URL_TOKEN, KIT_MANIFEST, Refusal, docs_url, kit_paths, sha256, tracked_meta
@@ -114,6 +114,9 @@ def report(kit: dict, packed: Path, scripts: list[Path]) -> None:
     print(msg("kit_built_folder", packed.name.removesuffix(".tar.gz")))
     if scripts:
         print(msg("kit_built_scripts", ", ".join(script.name for script in scripts)))
+    others = sorted(path.name for path in out.glob(f"{kit['name']}-[0-9]*.tar.gz") if not own_version(kit, path.name))
+    if others:
+        print(f"Там же лежат архивы других версий: {', '.join(others)}")
 
 
 def ship(path: str, folder: Path, docs: str, published: str) -> None:
