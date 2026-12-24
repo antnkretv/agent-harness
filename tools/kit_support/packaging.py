@@ -84,6 +84,10 @@ def stage(kit: dict, out: Path) -> Path:
     return folder
 
 
+def folder_files(folder: Path) -> set[str]:
+    return {path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()}
+
+
 def build(args: argparse.Namespace) -> int:
     kit = manifest()
     problems = composition(kit)
@@ -97,8 +101,11 @@ def build(args: argparse.Namespace) -> int:
     if args.config:
         # Архив под решения собирается тем же pack, что и у владельца: из каталога полного комплекта.
         with tempfile.TemporaryDirectory() as folder:
-            packed = pack_kit(stage(kit, Path(folder)), Path(args.config).resolve(), out)
-        print(msg("kit_packed", packed, sha256(packed.read_bytes())))
+            full = stage(kit, Path(folder))
+            shipped = folder_files(full)
+            packed = pack_kit(full, Path(args.config).resolve(), out)
+        dropped = shipped - folder_files(packed.with_name(packed.name.removesuffix(".tar.gz")))
+        print(msg("kit_packed", packed, sha256(packed.read_bytes()), len(dropped), len(shipped)))
         return 0
     folder = stage(kit, out)
     packed = archive(folder)
