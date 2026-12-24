@@ -13,7 +13,6 @@ from .source import git
 
 SOURCES = KIT / "tools" / "vendor.json"
 SKILLS = ".agents/skills"
-REQUIRED = ("repository", "commit", "skills")
 
 
 def read_sources(update: bool) -> dict:
@@ -24,7 +23,7 @@ def read_sources(update: bool) -> dict:
     sources = data.get("sources") if isinstance(data, dict) else None
     if not isinstance(sources, list) or not sources:
         raise SystemExit(msg("kit_vendor_sources_missing"))
-    required = [field for field in REQUIRED if not (update and field == "commit")]
+    required = ("repository", "skills") if update else ("repository", "commit", "skills")
     gaps = []
     for number, source in enumerate(sources, 1):
         missing = [field for field in required if not isinstance(source, dict) or not source.get(field)]
