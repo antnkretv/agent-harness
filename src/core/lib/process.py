@@ -51,7 +51,8 @@ class Completed:
     errors: str = ""
 
 
-# Обрывает только команды execute: код между ними и команды git идут до конца.
+# Для одного потока. Обрывает только команды execute: код между ними и команды git ядра идут до конца. Уборка после оборванной
+# команды пройдет, а если срок истек между командами, следующая не начнется, чем бы она ни была.
 def within(limit: float, work: Callable[[], _Result]) -> _Result:
     """Does work and raises Late when a command of it runs after its seconds are over."""
     level = len(_ends)
