@@ -164,6 +164,9 @@ class Agent:
     def chosen(self, items: list) -> bool:
         return False
 
+    def edits(self, command: str) -> bool:
+        return False
+
     def spent(self, item: dict, facts: dict, early: bool) -> list[tuple[str, dict]]:
         return []
 

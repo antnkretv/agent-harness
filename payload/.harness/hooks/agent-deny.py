@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 from pathlib import Path
@@ -17,6 +18,7 @@ from platform_messages import msg
 
 PREFIXES = {"if", "then", "else", "elif", "do", "while", "until", "{", "!", "time", "nohup", "exec", "env", "command"}
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
+CACHED = re.compile(r"/\.cache/agent-harness-[^/]+/")
 DELIMITER = re.compile(r"[A-Za-z_][\w.-]*")
 
 
@@ -80,6 +82,19 @@ def commands(inputs: dict) -> list:
     return [inputs, *({**inputs, "command": line} for line in segments(inputs["command"]))]
 
 
+def kit_refusal(agent: str, payload: dict, inputs: dict) -> str:
+    cwd = str(payload.get("cwd") or ROOT)
+    for line in segments(inputs["command"]):
+        words = line.split()
+        if words[0] == "cd" and len(words) > 1:
+            cwd = os.path.join(cwd, os.path.expanduser(words[1]))
+        elif agent_hook.hooked(agent).edits(line):
+            for path in (os.path.realpath(os.path.join(cwd, word)) for word in words[1:]):
+                if os.path.isfile(path) and (CACHED.search(path) or Path(path).is_relative_to(KIT.resolve())):
+                    return msg("perms_kit_edit", words[0])
+    return ""
+
+
 def merge_refusal(payload: dict, name: str, inputs: dict) -> str:
     scripts()
     import merge_policy
@@ -104,6 +119,8 @@ def main() -> int:
         given = commands(inputs) if name in agent_hook.SHELLS else [inputs]
         entry = next(filter(None, (agent_hook.refused(entries, name, each) for each in given)), "")
         reason = msg("perms_required_deny", entry) if entry else merge_refusal(payload, name, inputs)
+        if not reason and name in agent_hook.SHELLS:
+            reason = kit_refusal(agent, payload, inputs)
     except Exception as error:
         reason = str(error) or type(error).__name__
     try:

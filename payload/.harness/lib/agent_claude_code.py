@@ -17,6 +17,7 @@ HANDBACK = "SubagentHandback"
 ASYNC = "async_launched"
 BACKGROUND = "backgroundTaskId"
 QUIET = 600
+SED_LINES = re.compile(r"sed (?:-\w+ )*\d+(?:,\d+)?p(?: |$)")
 NOTIFIED = re.compile(r"<task-id>([^<]+)</task-id>")
 
 
@@ -147,6 +148,9 @@ class ClaudeCode(Agent):
     def chosen(self, items: list) -> bool:
         return any(isinstance(item, dict) and not item.get("isSidechain") and isinstance(item.get("toolUseResult"), dict)
                    and item["toolUseResult"].get("questions") and item["toolUseResult"].get("answers") for item in items)
+
+    def edits(self, command: str) -> bool:
+        return command.startswith("sed ") and not SED_LINES.match(command)
 
     def spent(self, item: dict, facts: dict, early: bool) -> list[tuple[str, dict]]:
         from session_cost import stream_spent
