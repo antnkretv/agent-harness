@@ -13,6 +13,26 @@ from .source import git
 
 SOURCES = KIT / "tools" / "vendor.json"
 SKILLS = ".agents/skills"
+REQUIRED = ("repository", "commit", "skills")
+
+
+def read_sources(update: bool) -> dict:
+    try:
+        data = json.loads(SOURCES.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise SystemExit(msg("kit_vendor_unreadable", error)) from None
+    sources = data.get("sources") if isinstance(data, dict) else None
+    if not isinstance(sources, list) or not sources:
+        raise SystemExit(msg("kit_vendor_sources_missing"))
+    required = [field for field in REQUIRED if not (update and field == "commit")]
+    gaps = []
+    for number, source in enumerate(sources, 1):
+        missing = [field for field in required if not isinstance(source, dict) or not source.get(field)]
+        if missing:
+            gaps.append(msg("kit_vendor_fields_missing", number, ", ".join(missing)))
+    if gaps:
+        raise SystemExit("\n".join(gaps))
+    return data
 
 
 def require_tools(source: dict) -> None:
@@ -75,7 +95,7 @@ def ship(source: dict, target: str, origin: Path) -> None:
 def vendor(args: argparse.Namespace) -> int:
     """--update сначала закрепляет коммит HEAD первоисточника; без него поставка повторяет закрепленный коммит.
     Запись начинается, когда получены все первоисточники: отказ одного не оставляет поставку обновленной частично."""
-    sources = json.loads(SOURCES.read_text(encoding="utf-8"))
+    sources = read_sources(args.update)
     for source in sources["sources"]:
         require_tools(source)
     with tempfile.TemporaryDirectory() as temp:
