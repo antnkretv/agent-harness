@@ -59,14 +59,16 @@ def owned(path: str, keep: list[str]) -> bool:
     return any(path == item or path.startswith(item.rstrip("/") + "/") for item in keep)
 
 
-def ship(source: dict, target: str, origin: Path) -> None:
+def ship(source: dict, target: str, origin: Path) -> int:
     """Файлы комплекта из keep внутри поставочного дерева остаются как есть: поставка их не пишет и не снимает.
-    Запись kit.json файлу поставки дает правило его каталога, исполняемость - режим файла."""
+    Запись kit.json файлу поставки дает правило его каталога, исполняемость - режим файла.
+    Возвращает число записанных файлов, в том числе тех, чье содержимое не изменилось."""
     keep = source.get("keep", [])
     folder = KIT / "payload" / target
     for path in sorted(folder.rglob("*")) if folder.exists() else []:
         if path.is_file() and not owned(path.relative_to(KIT / "payload").as_posix(), keep):
             path.unlink()
+    written = 0
     for path in sorted(item for item in origin.rglob("*") if item.is_file()):
         relative = path.relative_to(origin)
         published = f"{target}/{relative.as_posix()}"
@@ -75,11 +77,13 @@ def ship(source: dict, target: str, origin: Path) -> None:
         copy = folder / relative
         copy.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, copy)
+        written += 1
         if os.access(path, os.X_OK):
             copy.chmod(0o755)
     for path in sorted(folder.rglob("*"), reverse=True):
         if path.is_dir() and not any(path.iterdir()):
             path.rmdir()
+    return written
 
 
 def vendor(args: argparse.Namespace) -> int:
@@ -102,10 +106,12 @@ def vendor(args: argparse.Namespace) -> int:
                     missing = origin.relative_to(folder).as_posix()
                     raise SystemExit(msg("kit_vendor_place_missing", source["repository"], source["commit"][:12], missing))
             fetched.append((source, places))
+        written = 0
         for source, places in fetched:
             for target, origin in places:
-                ship(source, target, origin)
+                written += ship(source, target, origin)
             print(msg("kit_vendor_shipped", source["repository"], source["commit"][:12], len(places)))
     if args.update:
         SOURCES.write_text(json.dumps(sources, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(msg("kit_vendor_total", len(fetched), written))
     return 0
