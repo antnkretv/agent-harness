@@ -202,7 +202,7 @@ def launches(words: list[str]) -> bool:
         words = words[1:]
     return (len(words) >= 3 and re.search(r"(^|[/\\])pipeline-run\.py$", words[0]) is not None
             and words[1] == "next" and words[2] in engine.entry_pipelines()
-            and not any(word.split("=", 1)[0] in ("--report", "--delegate") for word in words))
+            and not any(word.split("=", 1)[0] in ("--report", "--delegate", "--call") for word in words))
 
 
 def starts(command) -> bool:
@@ -811,6 +811,29 @@ def delegation(state: dict) -> str:
     return engine.render(engine.session("delegate"), {**session_values(state), "DelegateDoc": doc})
 
 
+def renew(root: Path, entry: dict) -> None:
+    delegated_file(root).unlink(missing_ok=True)
+    write_json(heard_file(root), entry)
+    with state_lock(root):
+        save(root, {**load(root), "superseded": now()})
+
+
+def call(root: Path, text: str) -> dict | None:
+    entry = spoken(root, text)
+    if entry is None:
+        raise RuntimeError(msg("gate_session_unknown", root))
+    checked(dict(entry))
+    current = live(root)
+    if (closed(root) or awaiting(current)) and root.resolve() == Workspace(root).main:
+        renew(root, entry)
+    elif current:
+        return entry
+    else:
+        heard_file(root).parent.mkdir(parents=True, exist_ok=True)
+        write_json(heard_file(root), entry)
+    return None
+
+
 def on_prompt(root: Path, transcript: str = "", prompt: str = "") -> str:
     human = not prompt.lstrip().startswith(NOTIFICATION)
     entry = spoken(root, prompt)
@@ -818,10 +841,7 @@ def on_prompt(root: Path, transcript: str = "", prompt: str = "") -> str:
     if entry is not None and human and (ended or awaiting(current)) and root.resolve() == Workspace(root).main:
         if "error" in entry:
             return msg("gate_entry_flag", entry["error"])
-        delegated_file(root).unlink(missing_ok=True)
-        write_json(heard_file(root), entry)
-        with state_lock(root):
-            save(root, {**load(root), "superseded": now()})
+        renew(root, entry)
         return ""
     if ended and human and not ended.get("superseded"):
         delegated_file(root).unlink(missing_ok=True)
@@ -981,12 +1001,13 @@ def on_stop(root: Path, state: dict, transcript: str = "") -> str:
     return reply[0] if reply else ""
 
 
-def resolve(root: Path) -> dict:
+def resolve(root: Path, text: str = "") -> dict:
     if os.environ.get("HARNESS_AGENT_RUN"):
         raise RuntimeError(msg("gate_agent_run"))
+    entry = call(root, text) if text else None
     state = live(root)
     if state:
-        return state
+        return {**state, "spoken": entry} if entry is not None else state
     if not heard_file(root).is_file():
         raise RuntimeError(msg("gate_session_unknown", root))
     given = conditions(root, {})
@@ -1133,12 +1154,13 @@ def cli(argv: list[str]) -> int:
     parser.add_argument("--background", action="store_true")
     parser.add_argument("--report", type=argparse.FileType("r", encoding="utf-8"), metavar="FILE")
     parser.add_argument("--delegate", default="", metavar="FILE")
+    parser.add_argument("--call", default="", metavar="TEXT")
     args = parser.parse_args(argv)
     root = Path(git("rev-parse", "--show-toplevel", cwd=Path.cwd()))
     try:
         if args.delegate:
             return delegate(root, args.delegate)
-        state = resolve(root)
+        state = resolve(root, args.call)
         if args.report:
             print(summary(root, state, args.report.read()))
             return 0
