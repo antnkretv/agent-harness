@@ -15,8 +15,17 @@ def git(workdir: Path, *args: str) -> str | None:
 
 
 def base_branch(config: Config) -> str:
-    """Returns the development branch: setting base, otherwise the default branch."""
-    return config.values.at(("base",)) or _default_branch(config.project.workdir)
+    """Returns the development branch: setting base, otherwise the default branch of origin."""
+    found = config.values.at(("base",)) or default_branch(config.project.workdir)
+    if not found:
+        raise Refusal(UNAVAILABLE, msg("base_unknown"))
+    return str(found)
+
+
+def default_branch(workdir: Path) -> str:
+    """Returns the default branch of origin, or nothing when the clone does not know it."""
+    remote = git(workdir, "symbolic-ref", "--short", "refs/remotes/origin/HEAD") or ""
+    return remote.strip().removeprefix("origin/")
 
 
 def base_refs(workdir: Path, base: str) -> list[str]:
@@ -56,14 +65,6 @@ def read_at(workdir: Path, ref: str, path: str) -> bytes | None:
 def _output(workdir: Path, *args: str) -> bytes | None:
     done = _run(workdir, *args)
     return done.stdout if done.returncode == 0 else None
-
-
-def _default_branch(workdir: Path) -> str:
-    """Returns the default branch of origin, otherwise the current branch."""
-    remote = git(workdir, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
-    if remote:
-        return remote.strip().removeprefix("origin/")
-    return (git(workdir, "symbolic-ref", "--short", "HEAD") or "HEAD").strip()
 
 
 # Сбой команды - отказ, а не пустой список.

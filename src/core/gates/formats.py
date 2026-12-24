@@ -10,9 +10,10 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from ..api.gates import NOT_STARTED
-from ..api.types import Finding, GateFormat, GateResult, Location, Region
+from ..api.types import Finding, FindingProperties, GateFormat, GateResult, Location, Region
 from ..lib.process import TAIL
 from ..messages import msg
+from ..registry.typecheck import problem
 
 
 def parse(gate: str, format: GateFormat, output: str, exit_code: int, pattern: str | None, *,
@@ -30,6 +31,9 @@ def parse(gate: str, format: GateFormat, output: str, exit_code: int, pattern: s
             findings = list(_sarif(gate, output))
         elif format == "junit":
             findings = list(_junit(gate, output))
+        wrong = problem(findings, list[Finding])
+        if wrong:
+            raise ValueError(wrong)
     except (ValueError, KeyError, TypeError, AttributeError, ET.ParseError, re.error) as error:
         cause = msg("report_unreadable", exit_code, format, error)
         return {"gate": gate, "status": "error", "cause": cause}
@@ -56,6 +60,8 @@ def _pattern(gate: str, output: str, pattern: str) -> Iterator[Finding]:
 
 def _sarif(gate: str, output: str) -> Iterator[Finding]:
     # stderr инструмента идет в тот же вывод, отчет - от первой фигурной скобки до последней.
+    if "{" not in output:
+        raise ValueError(msg("report_empty"))
     report = json.loads(output[output.index("{"):output.rindex("}") + 1])
     for result in (result for run in report["runs"] for result in run.get("results") or []):
         if result.get("suppressions") or result.get("baselineState") == "absent":
@@ -69,7 +75,9 @@ def _sarif(gate: str, output: str) -> Iterator[Finding]:
         if locations:
             finding["locations"] = locations
         properties = result.get("properties", {})
-        known: Any = {key: properties[key] for key in ("severity", "fix") if key in properties}
+        # Раздел свободный: чужой инструмент держит под этими именами свое.
+        known: Any = {key: properties[key] for key in ("severity", "fix")
+                      if key in properties and not problem({key: properties[key]}, FindingProperties)}
         if known:
             finding["properties"] = known
         yield finding
@@ -79,6 +87,8 @@ def _junit(gate: str, output: str) -> Iterator[Finding]:
     # Разбор XML без внешних сущностей: DTD в отчете JUnit не бывает, а вложенные сущности раздувают память.
     if "<!DOCTYPE" in output or "<!ENTITY" in output:
         raise ValueError(msg("report_dtd"))
+    if "<" not in output:
+        raise ValueError(msg("report_empty"))
     root = ET.fromstring(output[output.index("<"):output.rindex(">") + 1])
     if root.tag not in ("testsuites", "testsuite"):
         raise ValueError(msg("report_root", root.tag))

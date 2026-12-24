@@ -45,8 +45,8 @@ def _mapping(loader: _Loader, node: _yaml.MappingNode) -> dict[Any, Any]:
     seen = set()
     for key, _ in node.value:
         name = loader.construct_object(key, deep=True)
-        if isinstance(name, (list, dict)):
-            raise _yaml.MarkedYAMLError(None, None, msg("yaml_key_scalar"), key.start_mark)
+        if not isinstance(name, str):
+            raise _yaml.MarkedYAMLError(None, None, msg("yaml_key_string", name), key.start_mark)
         if name in seen:
             raise _yaml.MarkedYAMLError(None, None, msg("yaml_key_twice", name), key.start_mark)
         seen.add(name)

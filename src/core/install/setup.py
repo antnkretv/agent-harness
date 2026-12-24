@@ -13,7 +13,7 @@ from ..config import current, machine
 from ..config.edit import write_whole
 from ..config.effective import Values
 from ..config.project import Project, write_lock
-from ..context.git import files, git
+from ..context.git import default_branch, files, git
 from ..context.masks import matching
 from ..lib import yaml
 from ..lib.refusal import INVALID, UNAVAILABLE, Refusal
@@ -104,6 +104,9 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
     if mode == "project" and project.is_local():
         raise Refusal(INVALID, msg("init_mode_local", project.exclude_file))
     draft: dict[str, Any] = {"schema": machine.kit()["schema"], "language": replies["language"]}
+    # Копия на сервере сборки обычно не знает ветку по умолчанию.
+    if base := default_branch(project.workdir):
+        draft["base"] = base
     settings = _owner_settings(registry, answers)
     # Опечатка в имени вопроса видна до вызова кода модулей; ответы модулей названы <модуль>.<вопрос>.
     answers.refuse([key for key in answers.given
