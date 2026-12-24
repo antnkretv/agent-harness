@@ -16,7 +16,7 @@ from .configure import origin_url
 from .prompt import answered, rollback
 from .install import apply, released_entry, tokens_asked
 from .lock_install import archive_build, loader
-from .resources import KIT_ENTRY, LOADER, LOCK, PROJECT, Refusal, git, kit_root, kit_tree, msg, read_lock, repository, say, sha256, staging
+from .resources import KIT_ENTRY, LOADER, LOCK, PROJECT, Refusal, git, kit_root, kit_tree, load_json, msg, read_lock, repository, say, sha256, staging
 
 
 @staging
@@ -41,7 +41,7 @@ def configured(args: argparse.Namespace, change: bool) -> int:
             raise Refusal(msg("configure_answer_shape", pair))
         scripted[key.strip()] = value
     kit, restore = own_kit(), rollback(root)
-    before = json.loads((root / PROJECT).read_text(encoding="utf-8")) if quiet and (root / PROJECT).is_file() else None
+    before = load_json(root / PROJECT, msg("no_project", root / PROJECT)) if quiet and (root / PROJECT).is_file() else None
     try:
         problems = answered(root, change, scripted)
         if problems:

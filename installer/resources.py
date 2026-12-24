@@ -292,11 +292,10 @@ def manifest_rewritten(root: Path, edit) -> None:
     manifest = root / PROJECT
     if not manifest.is_file():
         return
-    raw = manifest.read_bytes()
-    project = json.loads(raw)
+    project = load_json(manifest, msg("no_project", manifest))
     if edit(project) is None:
         return
-    manifest.write_text(json_text(project, json_indent(raw)), encoding="utf-8", newline="\n")
+    manifest.write_text(json_text(project, json_indent(manifest.read_bytes())), encoding="utf-8", newline="\n")
 
 
 def read_lock(root: Path) -> dict:
