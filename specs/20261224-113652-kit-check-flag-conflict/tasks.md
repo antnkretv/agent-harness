@@ -12,8 +12,8 @@
 
 **Independent Test**: команды из [quickstart.md](quickstart.md).
 
-- [ ] T001 [US1] ⭐ (S) Добавить в tools/messages.env текст отказа, который называет `--matrix` и `--no-smoke` [FR-001]
-- [ ] T002 [US1] ⭐ (S) В tools/kit_support/cli.py после разбора аргументов отклонять пару `--no-smoke` и `--matrix` ошибкой парсера `check`, не меняя допустимость `--adapters --matrix` [FR-001] [FR-002]
+- [X] T001 [US1] ⭐ (S) Добавить в tools/messages.env текст отказа, который называет `--matrix` и `--no-smoke` [FR-001]
+- [X] T002 [US1] ⭐ (S) В tools/kit_support/cli.py после разбора аргументов отклонять пару `--no-smoke` и `--matrix` ошибкой парсера `check`, не меняя допустимость `--adapters --matrix` [FR-001] [FR-002]
 
 ## Dependencies & Execution Order
 
