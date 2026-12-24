@@ -344,6 +344,9 @@ def check_marker_gate() -> None:
                            "tool_input": {"body": body + "\n\n" + signature}})
 
     expect_silent(SHARED_LINT, payload(text + "\n\n" + record))
+    named = text + "\n\n---\nМодель: **model-one**\nСессия: **s**"
+    expect_silent(SHARED_LINT, payload(named.replace("Модель: **model-one**\n", "") + "\n\n" + text_data.mark(
+        "comment/note", {"Digest": text_data.digest(named)})))
     for body, expected in ((text, lint.msg("textlint_unmarked", "body")),
                            ("Правка. " + text + "\n\n" + record, lint.msg("textlint_altered", "body", "comment/note"))):
         denied = expect_json(SHARED_LINT, payload(body))
