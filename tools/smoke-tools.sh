@@ -12,7 +12,7 @@ if [ "${1:-}" = --github ]; then
   shift
 fi
 if [ $# -gt 0 ]; then
-  printf 'smoke-tools: неизвестный аргумент "%s"; допустимо: --github или запуск без аргументов\n' "$1" >&2
+  printf 'smoke-tools: аргумент "%s" не принят; допустимо: один --github или запуск без аргументов\n' "$1" >&2
   exit 2
 fi
 

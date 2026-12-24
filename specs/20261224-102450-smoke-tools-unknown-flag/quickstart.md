@@ -7,6 +7,7 @@
 ```bash
 bash tools/smoke-tools.sh --githb; echo "код $?"
 bash tools/smoke-tools.sh --github --foo; echo "код $?"
+bash tools/smoke-tools.sh --github --github; echo "код $?"
 bash tools/smoke-tools.sh github; echo "код $?"
 bash tools/smoke-tools.sh ""; echo "код $?"
 ```
