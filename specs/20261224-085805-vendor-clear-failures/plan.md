@@ -6,9 +6,10 @@
 
 ## Summary
 
-`tools/kit.py vendor` до первой записи проверяет, что `git` и `uvx` есть в `PATH`, и что первоисточник вернул
-`HEAD`. Нет одного из них - команда завершается сообщением из `tools/messages.env`. Команда сначала получает
-все первоисточники во временный каталог и только потом пишет поставку.
+`tools/kit.py vendor` до первой записи проверяет, что нужные первоисточнику `git` и `uvx` есть в `PATH`, а с
+`--update` - и то, что первоисточник вернул `HEAD`. Команда сначала получает все первоисточники во временный каталог, сверяет, что в них есть каждый
+каталог из `tools/vendor.json`, и только потом пишет поставку. Условие не выполнено - команда завершается
+сообщением из `tools/messages.env`.
 
 ## Technical Context
 
@@ -30,7 +31,7 @@
 
 **Constraints**: тексты отказов - в реестре `tools/messages.env`; `git` запускает обертка `source.git`
 
-**Scale/Scope**: одна команда, два сообщения
+**Scale/Scope**: одна команда, три сообщения
 
 ## Constitution Check
 
@@ -59,8 +60,8 @@ specs/20261224-085805-vendor-clear-failures/
 
 ```text
 tools/
-├── kit_support/vendor.py   # проверка инструментов, чтение HEAD, порядок "получить все, потом писать"
-└── messages.env            # kit_vendor_tool_missing, kit_vendor_head_missing
+├── kit_support/vendor.py   # проверка инструментов, HEAD и каталогов, порядок "получить все, потом писать"
+└── messages.env            # kit_vendor_tool_missing, kit_vendor_head_missing, kit_vendor_place_missing
 ```
 
 **Structure Decision**: правка в модуле команды. Общая обертка `source.git` не меняется: имя репозитория знает только `vendor`.

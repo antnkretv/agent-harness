@@ -85,12 +85,16 @@ def vendor(args: argparse.Namespace) -> int:
                 source["commit"] = head(source["repository"])
             folder = Path(tempfile.mkdtemp(dir=temp))
             fetch(source, folder)
-            fetched.append((source, folder))
-        for source, folder in fetched:
-            places = [(f"{SKILLS}/{name}", path) for name, path in source["skills"].items()]
-            places += [(tree, tree) for tree in source.get("trees", [])]
-            for target, path in places:
-                ship(source, target, folder / path)
+            places = [(f"{SKILLS}/{name}", folder / path) for name, path in source["skills"].items()]
+            places += [(tree, folder / tree) for tree in source.get("trees", [])]
+            for _, origin in places:
+                if not origin.is_dir():
+                    missing = origin.relative_to(folder).as_posix()
+                    raise SystemExit(msg("kit_vendor_place_missing", source["repository"], source["commit"][:12], missing))
+            fetched.append((source, places))
+        for source, places in fetched:
+            for target, origin in places:
+                ship(source, target, origin)
             print(msg("kit_vendor_shipped", source["repository"], source["commit"][:12], len(places)))
     if args.update:
         SOURCES.write_text(json.dumps(sources, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")

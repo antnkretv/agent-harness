@@ -28,10 +28,18 @@
 
 - [X] T003 [US2] [FR-002] отказать на пустом ответе `git ls-remote` в `tools/kit_support/vendor.py`, сообщение `kit_vendor_head_missing` в `tools/messages.env`
 
+## Phase 4: Каталог поставки не найден
+
+**Goal**: отказ вместо удаления поставленного каталога, которого нет у первоисточника
+
+**Independent Test**: сценарий "Нет каталога поставки" из `quickstart.md`
+
+- [X] T004 [FR-003] до записи сверить каталоги из `tools/vendor.json` с полученными в `tools/kit_support/vendor.py`, сообщение `kit_vendor_place_missing` в `tools/messages.env`
+
 ## Dependencies & Execution Order
 
-T001, T002, T003 по очереди: они правят один файл, параллельных задач нет. US1 и US2 друг от друга не зависят.
+T001, T002, T003, T004 по очереди: они правят один файл, параллельных задач нет. US1 и US2 друг от друга не зависят.
 
 ## Implementation Strategy
 
-MVP - T001 и T002. T003 добавляет второй отказ. Приемка - сценарии `quickstart.md`.
+MVP - T001 и T002. T003 и T004 добавляют остальные отказы. Приемка - сценарии `quickstart.md`.
