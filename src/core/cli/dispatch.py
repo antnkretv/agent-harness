@@ -25,7 +25,10 @@ _HELP = ("-h", "--help")
 def main(args: Sequence[str], silent: Callable[[], bool] = lambda: False) -> int:
     """Runs a command and returns its exit code."""
     # Без обработчика отмена завершает только ah, а команда гейта в своей группе работает дальше.
-    signal.signal(signal.SIGTERM, lambda number, _: sys.exit(128 + number))
+    for name in ("SIGTERM", "SIGHUP", "SIGQUIT"):
+        # Сигнал, который запретил nohup, остается запрещенным. SIGHUP и SIGQUIT в Windows нет.
+        if hasattr(signal, name) and signal.getsignal(getattr(signal, name)) != signal.SIG_IGN:
+            signal.signal(getattr(signal, name), lambda number, _: sys.exit(128 + number))
     try:
         exit_code = _dispatch(args)
         sys.stdout.flush()
@@ -33,7 +36,7 @@ def main(args: Sequence[str], silent: Callable[[], bool] = lambda: False) -> int
     except BrokenPipeError:
         # Читатель вывода закрылся раньше, например head; иначе Python допишет трассировку при выходе.
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-        return 0
+        return 128 + 13  # SIGPIPE, как у других программ: итог команды не дочитан
     except KeyboardInterrupt:
         return 128 + signal.SIGINT
     except Refusal as refusal:

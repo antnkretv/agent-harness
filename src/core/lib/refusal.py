@@ -15,7 +15,7 @@ class Refusal(Exception):
     """Refusal with its exit code."""
 
     def __init__(self, code: int, text: str) -> None:
-        super().__init__(" ".join(text.split()))
+        super().__init__(text)
         self.code = code
 
 

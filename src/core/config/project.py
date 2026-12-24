@@ -60,7 +60,8 @@ def find(start: Path) -> Project | None:
             if not common.is_file():
                 return Project(workdir, workdir, own)
             shared = (own / common.read_text(encoding="utf-8").strip()).resolve()
-            return Project(shared.parent, workdir, shared)
+            # У голого репозитория основного клона нет, .ah/ лежит в самой рабочей копии.
+            return Project(shared.parent if shared.name == ".git" else workdir, workdir, shared)
     return None
 
 
