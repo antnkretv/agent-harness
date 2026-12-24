@@ -58,9 +58,14 @@ def dialog(command: list[str], cwd, env: dict[str, str], keys: dict | None = Non
     keys = keys or {}
     raw, mark, steps, frame, frames, used = bytearray(), 0, [], "", [], set()
     while True:
-        if len(frames) > QUESTIONS_MAX or not select.select([fd], [], [], quiet)[0]:
+        stop = ""
+        if len(frames) > QUESTIONS_MAX:
+            stop = f"вопросов больше {QUESTIONS_MAX}: диалог не заканчивается"
+        elif not select.select([fd], [], [], quiet)[0]:
+            stop = f"{quiet} с без вывода, задано вопросов: {len(frames)}"
+        if stop:
             os.kill(pid, signal.SIGKILL)
-            raw += f"\n[{len(frames)} вопросов, {quiet} с без вывода: вопрос не принял ответ]\n".encode()
+            raw += f"\n[{stop}]\n".encode()
             break
         try:
             chunk = os.read(fd, 65536)
