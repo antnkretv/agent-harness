@@ -18,7 +18,7 @@
 
 **Independent Test**: сценарии "Нет `uvx`" и "Нет `git`" из `quickstart.md`
 
-- [ ] T002 [US1] [FR-001] проверить инструменты всех первоисточников до первого запуска в `tools/kit_support/vendor.py`, сообщение `kit_vendor_tool_missing` в `tools/messages.env`
+- [X] T002 [US1] [FR-001] проверить инструменты всех первоисточников до первого запуска в `tools/kit_support/vendor.py`, сообщение `kit_vendor_tool_missing` в `tools/messages.env`
 
 ## Phase 3: User Story 2 - Первоисточник не вернул HEAD (P1)
 

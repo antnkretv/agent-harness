@@ -15,6 +15,12 @@ SOURCES = KIT / "tools" / "vendor.json"
 SKILLS = ".agents/skills"
 
 
+def require_tools(source: dict) -> None:
+    for tool in ("git", "uvx") if "render" in source else ("git",):
+        if not shutil.which(tool):
+            raise SystemExit(msg("kit_vendor_tool_missing", source["repository"], tool))
+
+
 def fetch(source: dict, folder: Path) -> None:
     """Источник с render - CLI первоисточника: поставку пишет его команда в пустом репозитории, а не checkout."""
     git("init", "-q", cwd=folder)
@@ -63,6 +69,8 @@ def vendor(args: argparse.Namespace) -> int:
     """--update сначала закрепляет коммит HEAD первоисточника; без него поставка повторяет закрепленный коммит.
     Запись начинается, когда получены все первоисточники: отказ одного не оставляет поставку обновленной частично."""
     sources = json.loads(SOURCES.read_text(encoding="utf-8"))
+    for source in sources["sources"]:
+        require_tools(source)
     with tempfile.TemporaryDirectory() as temp:
         folders = [Path(temp, str(number)) for number in range(len(sources["sources"]))]
         for source, folder in zip(sources["sources"], folders):
