@@ -22,9 +22,12 @@ def manifest() -> dict:
     extra = os.environ.get("AGENT_HARNESS_LEAKS")
     if extra:
         try:
-            kit["leaks"] = kit["leaks"] + json.loads(Path(extra).read_text(encoding="utf-8"))
+            rules = json.loads(Path(extra).read_text(encoding="utf-8"))
         except (OSError, ValueError) as error:
             raise SystemExit(msg("kit_leaks_unreadable", extra, error)) from None
+        if not isinstance(rules, list) or not all(isinstance(rule, dict) and "pattern" in rule for rule in rules):
+            raise SystemExit(msg("kit_leaks_shape", extra))
+        kit["leaks"] = kit["leaks"] + rules
     return kit
 
 
