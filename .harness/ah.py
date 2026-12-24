@@ -7,7 +7,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterable
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 OWN_ARCHIVE = ("init", "apply")
@@ -35,10 +37,11 @@ MSG_help='Загрузчик: ставит комплект версии из lo
 
 
 def msg(key: str, *args: object) -> str:
-    return globals()["MSG_" + key] % args
+    template: str = globals()["MSG_" + key]
+    return template % args
 
 
-def tree_digest(files) -> str:
+def tree_digest(files: Iterable[tuple[str, bytes]]) -> str:
     return hashlib.sha256("".join(f"{name}\0{hashlib.sha256(data).hexdigest()}\n"
                                   for name, data in sorted(files)).encode("utf-8")).hexdigest()
 
@@ -101,11 +104,11 @@ def cached(home: Path, tree: str) -> bool:
     return True
 
 
-def release(kit: dict) -> str:
+def release(kit: dict[str, Any]) -> str:
     return f"{kit['repository']}/releases/download/v{kit['version']}/{kit['name']}-{kit['version']}.tar.gz"
 
 
-def downloaded(kit: dict) -> Path:
+def downloaded(kit: dict[str, Any]) -> Path:
     import urllib.request
 
     url = release(kit)
@@ -120,7 +123,7 @@ def downloaded(kit: dict) -> Path:
     return Path(path)
 
 
-def locked() -> dict:
+def locked() -> dict[str, Any]:
     try:
         raw = (ROOT / LOCK).read_bytes()
     except OSError as error:
@@ -137,11 +140,11 @@ def locked() -> dict:
     return kit
 
 
-def home_of(kit: dict) -> Path:
+def home_of(kit: dict[str, Any]) -> Path:
     return CACHE / f"{kit.get('name') or 'agent-harness'}-{kit['version']}" / "kit"
 
 
-def prepared(archive: "Path | None", network: bool = True) -> Path:
+def prepared(archive: Path | None, network: bool = True) -> Path:
     kit = locked()
     tree = kit.get("tree") or sys.exit(msg("unpinned"))
     if not kit.get("version"):
@@ -245,7 +248,7 @@ def relinked(link: Path, home: Path) -> None:
     link.symlink_to(home, target_is_directory=True)
 
 
-def utility(link: Path, args: list[str], **streams) -> subprocess.CompletedProcess:
+def utility(link: Path, args: list[str], **streams: Any) -> subprocess.CompletedProcess[Any]:
     return subprocess.run([sys.executable, "-B", str(link / ENTRY), *args, "--target", str(ROOT)],
                           env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}, **streams)
 
