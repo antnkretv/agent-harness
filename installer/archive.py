@@ -84,7 +84,6 @@ def archive(folder: Path) -> Path:
 
 
 def fresh_folder(folder: Path) -> None:
-    """Прошлой сборкой считается любой каталог с манифестом комплекта: содержимое манифеста не сверяется."""
     if folder.exists():
         if not (folder / KIT_MANIFEST).is_file() and (not folder.is_dir() or any(folder.iterdir())):
             raise Refusal(msg("pack_foreign", folder))
