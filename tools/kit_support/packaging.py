@@ -5,6 +5,7 @@ import posixpath
 import re
 import shutil
 import tempfile
+import time
 from pathlib import Path
 
 from installer.archive import archive, fresh_folder, pack_kit
@@ -84,7 +85,12 @@ def stage(kit: dict, out: Path) -> Path:
     return folder
 
 
+def duration_text(seconds: float) -> str:
+    return msg("kit_build_duration", round(seconds))
+
+
 def build(args: argparse.Namespace) -> int:
+    started = time.monotonic()
     kit = manifest()
     problems = composition(kit)
     if problems:
@@ -99,12 +105,13 @@ def build(args: argparse.Namespace) -> int:
         with tempfile.TemporaryDirectory() as folder:
             packed = pack_kit(stage(kit, Path(folder)), Path(args.config).resolve(), out)
         print(msg("kit_packed", packed, sha256(packed.read_bytes())))
-        return 0
-    folder = stage(kit, out)
-    packed = archive(folder)
-    print(msg("kit_built", folder, packed, sha256(packed.read_bytes())))
-    for script in write_scripts(kit, out):
-        print(msg("kit_built_script", script))
+    else:
+        folder = stage(kit, out)
+        packed = archive(folder)
+        print(msg("kit_built", folder, packed, sha256(packed.read_bytes())))
+        for script in write_scripts(kit, out):
+            print(msg("kit_built_script", script))
+    print(duration_text(time.monotonic() - started))
     return 0
 
 
