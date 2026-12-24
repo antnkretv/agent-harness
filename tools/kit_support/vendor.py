@@ -79,13 +79,14 @@ def vendor(args: argparse.Namespace) -> int:
     for source in sources["sources"]:
         require_tools(source)
     with tempfile.TemporaryDirectory() as temp:
-        folders = [Path(temp, str(number)) for number in range(len(sources["sources"]))]
-        for source, folder in zip(sources["sources"], folders):
+        fetched = []
+        for source in sources["sources"]:
             if args.update:
                 source["commit"] = head(source["repository"])
-            folder.mkdir()
+            folder = Path(tempfile.mkdtemp(dir=temp))
             fetch(source, folder)
-        for source, folder in zip(sources["sources"], folders):
+            fetched.append((source, folder))
+        for source, folder in fetched:
             places = [(f"{SKILLS}/{name}", path) for name, path in source["skills"].items()]
             places += [(tree, tree) for tree in source.get("trees", [])]
             for target, path in places:
