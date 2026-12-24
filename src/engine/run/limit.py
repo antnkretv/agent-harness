@@ -13,11 +13,23 @@ from ..definition.values import seconds
 _LEAST = 0.001
 
 
+_ends: list[float] = []   # сроки кода, который идет сейчас: внешний раньше вложенного
+
+
 class Late(BaseException):
     """End of the time of a step, which code of a module cannot take for its own failure."""
 
 
+class _Over(BaseException):
+    """End of the time of one of the limits on its way to the code that has set it."""
+
+    def __init__(self, level: int) -> None:
+        super().__init__(level)
+        self.level = level
+
+
 # Сигнал обрывает и ожидание дочернего процесса, а тот при этом завершается. В Windows и вне главного потока оборвать нечем.
+# Код шага сам начинает запуски со своими сроками: истекший внешний срок проходит сквозь вложенный запуск.
 @contextmanager
 def limited(limit: str | None) -> Iterator[None]:
     """Raises Late when the code inside takes longer than a duration."""
@@ -25,15 +37,32 @@ def limited(limit: str | None) -> Iterator[None]:
         yield
         return
 
-    def late(number: int, frame: FrameType | None) -> None:
-        raise Late
-
-    before, began = signal.signal(signal.SIGALRM, late), time.monotonic()
-    left, _ = signal.setitimer(signal.ITIMER_REAL, max(seconds(limit), _LEAST))
+    level, before = len(_ends), signal.signal(signal.SIGALRM, _late)
+    _ends.append(time.monotonic() + seconds(limit))
     try:
+        _wait()
         yield
+    except _Over as over:
+        if over.level != level:
+            raise
+        raise Late from None
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
+        del _ends[level:]
         signal.signal(signal.SIGALRM, before)
-        if left:   # шаг внешнего запуска, код которого начал этот
-            signal.setitimer(signal.ITIMER_REAL, max(left - (time.monotonic() - began), _LEAST))
+        _wait()
+
+
+def _late(number: int, frame: FrameType | None) -> None:
+    """Stops the code of the outermost limit that is over."""
+    now = time.monotonic()
+    for level, end in enumerate(_ends):
+        if end <= now:
+            raise _Over(level)
+    _wait()
+
+
+def _wait() -> None:
+    """Sets the timer to the nearest of the limits."""
+    if _ends:
+        signal.setitimer(signal.ITIMER_REAL, max(min(_ends) - time.monotonic(), _LEAST))

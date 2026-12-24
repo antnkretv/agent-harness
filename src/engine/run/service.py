@@ -27,7 +27,7 @@ from .accept import blocked, headless
 from .ahead import check_steps
 from .answer import warn
 from .copy import branch_of, enter
-from .launch import check, check_code, check_release, place_inputs
+from .launch import check, check_code, check_release, place_flags
 from .live import Live, contents, delivered, note
 from .lock import forget, held
 from .returns import Change, restarted
@@ -91,7 +91,7 @@ class Service:
             shared = {"run": id_, "source": call.source, "workflow": name, "branch": branch, "agent": call.agent,
                       "issue": str(started["inputs"].get("issue") or "")}
             written = self.journal.append(group, shared, [Draft("engine/run.started", started, marks={
-                "attended": call.attended, "agent": call.agent, "flagged": launch["flagged"],
+                "attended": call.attended, "agent": call.agent, "flagged": launch["flagged"], "past": launch["past"],
                 "hidden": [path for path, text in texts.items() if mask(text, self.config.secret_values()) != text]})])
         delivered(self.config, self.journal, written, lambda group: shared, self._warn)
         taken = next((run for run in runs if run.branch == branch and run.moved), None)
@@ -195,13 +195,17 @@ class Service:
             **({"stage": call.stage} if call.stage else {}), **({"skip": skip} if skip else {}),
             **({"data": launch.data} if launch.data else {})}
         owners = (owner for place, owner in places if call.stage in (None, place["id"]))
-        return {"data": started, "flagged": launch.flagged, "texts": {path: file.read_text(encoding="utf-8") for path, file in files(workflow, owners).items()},
+        return {"data": started, "flagged": launch.flagged, "past": launch.past,
+                "texts": {path: file.read_text(encoding="utf-8") for path, file in files(workflow, owners).items()},
                 "files": contents(data.declared(config, workflow), launch.data, config.project.workdir)}
 
-    # Не назвали задачу - ее говорит ветка.
+    # Не назвали задачу - ее говорит ветка. Вызов назвал хоть одни данные - прошлые не нужны.
     def _last(self, workflow: Owner, place: str, flags: Mapping[str, object], branch: str) -> Mapping[str, Any]:
         """Returns the data of the last run of the task a call names, or of the branch."""
-        task = select.task_of(workflow, place_inputs(self.config, workflow, place, flags))
+        inputs, flagged = place_flags(self.config, workflow, place, flags)
+        task = select.task_of(workflow, inputs)
+        if flagged:
+            return {}
         with self.journal.reading() as group:
             if group is None:
                 return {}
@@ -226,11 +230,12 @@ def skip(live: Live, target: str, reason: str, source: CommandSource) -> None:
         raise Refusal(NOT_CLEAN, msg("run_not_blocked", run.id))
     if place != here or (step and step != at):
         raise Refusal(INVALID, msg("skip_elsewhere", target, ".".join(filter(None, (here, at)))))
-    live.emit(Draft("engine/run.unblocked", {"command": "skip", "source": source}))
-    if step:
-        live.emit(Draft("engine/step.skipped", {"reason": reason}, place, step))
-    else:
-        skip_place(live, place, "command", reason)
+    with live.together():
+        live.emit(Draft("engine/run.unblocked", {"command": "skip", "source": source}))
+        if step:
+            live.emit(Draft("engine/step.skipped", {"reason": reason}, place, step))
+        else:
+            skip_place(live, place, "command", reason)
 
 
 class _New(NamedTuple):
@@ -240,7 +245,8 @@ class _New(NamedTuple):
     sources: dict[str, InputsSource]
     skip: list[str] | None = None
     data: Mapping[str, Any] = {}
-    flagged: list[str] = []
+    flagged: Sequence[str] = ()
+    past: Sequence[str] = ()
 
 
 # Рабочую копию меняет сам запуск, вызвавшему коду она возвращается. Пустой skip - вызов его не назвал.
@@ -274,13 +280,12 @@ def renew(live: Live, by: By, call: Call = _SAME, first: Sequence[Draft] = ()) -
                               for name, value in changes.items()}
     if skip is not None:
         inputs["skip"] = {"value": skip, "was": run.skip, "source": sources["skip"]}
-    given: dict[str, Any] = {name: changes[spec["input"]] if changes[spec["input"]] != "" else None for name, spec in live.scope.data.items()
-             if spec.get("input") in changes and (name in run.given or name not in run.versions)}
+    given: dict[str, Any] = {name: changes[spec["input"]] if changes[spec["input"]] != "" else None
+                             for name, spec in live.scope.data.items()
+                             if spec.get("input") in changes and (name in run.given or name not in run.versions)
+                             and name not in (*run.flagged, *run.past)}
     given |= new.data
     before = copy.deepcopy(run)
-    live.emit(*first, Draft("engine/run.resumed", {
-        "by": by, "kit": machine.kit()["version"], **({"inputs": inputs} if inputs else {}), **live.versioned(given)},
-        marks={"flagged": new.flagged}))
 
     def change(name: str) -> Change:
         def put(state: Run) -> None:
@@ -294,7 +299,12 @@ def renew(live: Live, by: By, call: Call = _SAME, first: Sequence[Draft] = ()) -
         return put
 
     alone = [name for name in new.data if live.scope.data[name].get("input") not in changes]
-    _return(live, before, {f"inputs.{name}": change(name) for name in changes} | {f"data.{name}": change_data(name) for name in alone})
+    puts = {f"inputs.{name}": change(name) for name in changes} | {f"data.{name}": change_data(name) for name in alone}
+    with live.together():
+        live.emit(*first, Draft("engine/run.resumed", {
+            "by": by, "kit": machine.kit()["version"], **({"inputs": inputs} if inputs else {}), **live.versioned(given)},
+            marks={"flagged": list(new.flagged), "past": list(new.past)}))
+        _return(live, before, puts)
     _tell_late(live, list(changes))
 
 
@@ -304,13 +314,13 @@ def decide(live: Live, number: int, decision: Literal["deferred", "dropped"], re
     if found is None:
         raise Refusal(NOT_CLEAN, msg("requirement_none", number))
     before = copy.deepcopy(live.run)
-    live.emit(Draft(f"engine/requirement.{decision}", {"number": number, "reason": reason}, *live.run.at))
 
     def put(state: Run) -> None:
         state.decide(number, decision)
 
-    changed = "run.deferred" if before.deferred != live.run.deferred else "run.requirements"
-    _return(live, before, {changed: put})
+    with live.together():
+        live.emit(Draft(f"engine/requirement.{decision}", {"number": number, "reason": reason}, *live.run.at))
+        _return(live, before, {"run.deferred" if before.deferred != live.run.deferred else "run.requirements": put})
 
 
 def resume(live: Live, source: CommandSource) -> None:
@@ -355,8 +365,7 @@ def _changed(live: Live, call: Call) -> _New:
     return _New(changes, sources | {"skip": call.sources.get("skip", "caller")}, skip)
 
 
-# Прежние флаги остаются: проверки до первого шага смотрят на все значения сразу. Вызов назвал хоть одни данные - флагами становятся
-# и остальные, иначе проверка взяла бы их только из входов workflow.
+# Прежние флаги остаются, пустые тоже: проверки до первого шага смотрят на все значения сразу.
 def _changed_place(live: Live, call: Call) -> _New:
     """Returns what is new for a run of one place."""
     run, place = live.run, live.run.stage
@@ -364,14 +373,17 @@ def _changed_place(live: Live, call: Call) -> _New:
     reads = [name for name in live.scope.part(place, "reads") if name in live.scope.data]
     flags: dict[str, object] = {name: run.inputs[name] for name in live.scope.part(place, "inputs")
                                 if name in run.inputs and run.sources.get(name, "config") != "config"}
-    kept = reads if any(name in call.flags for name in reads) else run.flagged
-    flags |= {name: run.data[name] for name in kept if run.data.get(name) is not None}
-    launch = check(live.config, live.workflow, {**flags, **call.flags}, stage=place, last=run.data)
+    flags |= {name: "" if run.data.get(name) is None else run.data[name] for name in run.flagged}
+    launch = check(live.config, live.workflow, {**flags, **call.flags}, stage=place,
+                   last={name: run.data.get(name) for name in run.past})
     task = set(select.task_of(live.workflow, run.inputs))
     changes = {name: value for name, value in launch.inputs.items()
                if value != run.inputs.get(name) and (name in launch.given or name not in task)}
+    values = {name: launch.data.get(name) for name in reads if name in call.flags and launch.data.get(name) != run.data.get(name)}
+    if changes or values:
+        check_steps(live.config, live.workflow, launch, stage=place, attended=run.attended, source=run.source, agent=run.agent)
     return _New(changes, {name: call.sources.get(name, "caller") if name in launch.given else "config" for name in changes},
-                data={name: launch.data.get(name) for name in reads if name in call.flags and launch.data.get(name) != run.data.get(name)}, flagged=launch.flagged)
+                data=values, flagged=launch.flagged, past=launch.past)
 
 
 # Условие места стало ложным или его назвал --skip - место пропускается целиком.

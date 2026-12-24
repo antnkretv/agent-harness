@@ -12,7 +12,7 @@ from core.registry import code
 
 from ..api.types import Event, RemoteState
 from ..messages import msg
-from .log import STARTED, Record, Warn, branch_in, whole
+from .log import STARTED, Reader, Record, Warn, branch_in, whole
 from .state import directory, opened
 
 _RESERVED = re.compile(r"(?i)(con|prn|aux|nul|com\d|lpt\d)(\.|$)")
@@ -67,6 +67,9 @@ def read(recorded: Recorded) -> Read:
 
             printed.append(json.dumps({**record.event, "data": _filed(record.event["data"], (), named)}, ensure_ascii=False))
         full = [whole(group, record) for record in records]
+    # Половину суррогатной пары не напечатать и не записать в архив.
+    for text in (*printed, *texts.values()):
+        text.encode("utf-8")
     return Read(full, printed, texts)
 
 
@@ -160,12 +163,23 @@ def _started(state: Path, warn: Warn) -> list[Event]:
 def _foreign(place: RemoteState, warn: Warn) -> list[tuple[Event, str]]:
     """Returns the first events of the runs of another machine with their branches."""
     state, found = Path(place["path"]), []
+
+    def add(body: Any, group: Reader) -> None:
+        event = Record(*body).event
+        if _RUN.fullmatch(str(event.get("run"))):
+            found.append((event, "" if event.get("issue") else branch_in(group, event["run"])))
+        else:
+            warn(msg("remote_run_wrong", place["source"], ascii(event.get("run"))))
+
+    if not state.is_dir():
+        return []
     try:
-        for event in _started(state, warn):
-            if _RUN.fullmatch(str(event.get("run"))):
-                found.append((event, "" if event.get("issue") else _branch(state, event["run"])))
-            else:
-                warn(msg("remote_run_wrong", place["source"], ascii(event.get("run"))))
+        with opened(state, warn).reading() as group:
+            for body in group.records(labels={"type": [STARTED]}):
+                try:
+                    add(body, group)
+                except Exception as error:
+                    warn(f"{place['source']}: {code.failure(error)}")
     except Refusal as refusal:
         warn(f"{place['source']}: {refusal}")
     except Exception as error:

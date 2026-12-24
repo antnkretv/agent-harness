@@ -69,11 +69,15 @@ class Journal:
         self.directory = directory
         self._secrets = secrets
         self._storage = state.opened(directory, warn)
+        self._group: Writer | None = None   # идущая общая группа
 
     # Чтение каталога не создает.
     @contextmanager
     def reading(self) -> Iterator[Reader | None]:
         """Opens a group that reads, or gives nothing when there is no journal yet."""
+        if self._group:
+            yield self._group
+            return
         if not self.directory.is_dir():
             yield None
             return
@@ -83,9 +87,22 @@ class Journal:
     @contextmanager
     def writing(self) -> Iterator[Writer]:
         """Opens a group that writes."""
+        if self._group:
+            yield self._group
+            return
         own_directory(self.directory)
         with self._storage.writing() as group:
             yield group
+
+    @contextmanager
+    def together(self) -> Iterator[None]:
+        """Makes one group of all the groups opened inside."""
+        with self.writing() as group:
+            before, self._group = self._group, group
+            try:
+                yield
+            finally:
+                self._group = before
 
     def append(self, group: Writer, common: Mapping[str, Any], drafts: Sequence[Draft]) -> list[Written]:
         """Writes events of a run with the common fields."""

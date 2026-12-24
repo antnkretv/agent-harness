@@ -29,6 +29,7 @@ class Launch(NamedTuple):
     data: dict[str, Any]     # с чего начинают данные
     skip: list[str]          # места из skip в порядке запуска
     flagged: list[str]       # данные, которые назвал вызов запуска одного места
+    past: list[str]          # данные такого запуска, которые дал прошлый
 
 
 class _Place(NamedTuple):
@@ -39,13 +40,14 @@ class _Place(NamedTuple):
     data: dict[str, Any]
     stage: Owner
     unset: list[str]              # обязательные входы без значения
+    past: list[str]               # данные, которые дал прошлый запуск
     flags: Mapping[str, Any]
     same: dict[str, Any]          # входы workflow, которые заменяют флаги места
     values: Mapping[str, Any]
 
 
 # Со stage идет только это место: входы - его этапа и данные, которые он читает. skip называет места или этапы, done - места,
-# которые запуск уже прошел. last - данные прошлого запуска. Текст заменяет значение по типу входа.
+# которые запуск уже прошел. last - данные прошлого запуска, флаг сильнее их. Текст заменяет значение по типу входа.
 def check(config: Config, workflow: Owner, inputs: Mapping[str, object], *, stage: str | None = None, skip: Sequence[str] = (),
           done: Collection[str] = (), last: Mapping[str, Any] | None = None) -> Launch:
     """Refuses a run that lacks something, with the first reason, or returns its values."""
@@ -57,6 +59,7 @@ def check(config: Config, workflow: Owner, inputs: Mapping[str, object], *, stag
         if item:
             item.data
     flagged: list[str] = []
+    past: list[str] = []
     if stage is None:
         declared = workflow.data.get("inputs", {})
         given = typed({name: short_type(spec) for name, spec in declared.items()}, inputs)
@@ -70,12 +73,12 @@ def check(config: Config, workflow: Owner, inputs: Mapping[str, object], *, stag
     else:
         place = _place_values(config, workflow, *_one_place(found, stage), inputs, last or {})
         values, named, first = place.inputs, place.given, place.data
-        flagged = [name for name in place.flags if name in place.stage.data.get("reads", {})]
+        flagged, past = _named_data(place), place.past
         wrong += _place_problems(config, workflow, place)
     wrong += _skip_problems(found, skip)
     if wrong:
         raise Refusal(INVALID, wrong[0])
-    return Launch(values, named, first, [item["id"] for item, _ in found if item["id"] in skipped], flagged)
+    return Launch(values, named, first, [item["id"] for item, _ in found if item["id"] in skipped], flagged, past)
 
 
 # Кода гейта в выпуске еще может не быть, а узнать это после работы агента поздно.
@@ -111,9 +114,10 @@ def check_release() -> None:
         running().declaration(f"engine/{name}.json", f"module#/$defs/{name}")
 
 
-def place_inputs(config: Config, workflow: Owner, place: str, flags: Mapping[str, object]) -> dict[str, Any]:
-    """Returns the workflow inputs that the flags of a run of one place stand for."""
-    return _place_values(config, workflow, *_one_place(list(stages(config, workflow)), place), flags, {}).same
+def place_flags(config: Config, workflow: Owner, place: str, flags: Mapping[str, object]) -> tuple[dict[str, Any], list[str]]:
+    """Returns the workflow inputs that the flags of a run of one place stand for and the data they name."""
+    found = _place_values(config, workflow, *_one_place(list(stages(config, workflow)), place), flags, {})
+    return found.same, _named_data(found)
 
 
 # Код своего расширения - отдельная программа, его сверяет только вызов.
@@ -154,21 +158,19 @@ def _place_values(config: Config, workflow: Owner, place: Mapping[str, Any], sta
     first = {name: run.get(spec.get("input", "")) for name, spec in declared.items()}
     first |= {name: value for name, value in given.items() if name in declared}
     values: dict[str, Any] = dict(first)   # данные прошлого запуска образцу не засчитываются
-    if not any(name in declared for name in given):
-        first |= {name: value for name, value in last.items() if name in declared and value is not None}
+    past = [name for name, value in last.items() if name in declared and name not in given and value is not None]
+    first |= {name: last[name] for name in past}
     first = {name: value for name, value in first.items() if value not in (None, "")}
     unset = []
     for name, spec in inputs.items():
         value = passed.get(name)
-        source = input_of(value)
-        if name not in given and "default" not in spec and (
-                value is None or (source and run.get(source) is None) or
-                any(path.root in ("stages", "data") for path in paths(value))):
+        if name not in given and "default" not in spec and (value is None or any(
+                path.root in ("stages", "data") or (path.root == "inputs" and run.get(path.name) is None) for path in paths(value))):
             unset.append(name)
         # Значение выражения посчитает запуск.
-        values[name] = spec.get("default") if value is None else run.get(source or "") if is_expression(value) else value
+        values[name] = spec.get("default") if value is None else run.get(input_of(value) or "") if is_expression(value) else value
     own = {name: value for name, value in given.items() if name not in declared}
-    return _Place({**run, **own}, set(own) | set(same), first, stage, unset, given, same, values | own)
+    return _Place({**run, **own}, set(own) | set(same), first, stage, unset, past, given, same, values | own)
 
 
 def _one_place(found: _Places, name: str) -> tuple[Mapping[str, Any], Owner]:
@@ -181,6 +183,11 @@ def _one_place(found: _Places, name: str) -> tuple[Mapping[str, Any], Owner]:
     if stage is None:
         raise Refusal(INVALID, f"--stage {name}: {msg('stage_unknown', stage_of(place))}")
     return place, stage
+
+
+def _named_data(place: _Place) -> list[str]:
+    """Returns the data the flags of a run of one place name."""
+    return [name for name in place.flags if name in place.stage.data.get("reads", {})]
 
 
 def _place_problems(config: Config, workflow: Owner, place: _Place) -> Iterator[str]:

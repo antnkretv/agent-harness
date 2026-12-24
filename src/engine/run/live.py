@@ -1,6 +1,7 @@
 """Run in work: its state, its files with the present config and its events."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,7 @@ from .scope import Scope
 from .state import Run, summary
 
 _DELIVERY = "10s"
+_late: set[Path] = set()   # подписчики, которые в этом процессе не ответили в срок
 
 
 class Live:
@@ -38,6 +40,7 @@ class Live:
         self.rejected = False           # отчет этого вызова не принят
         self.failed = False             # запуск остановила ошибка этого вызова, а не прежнего
         self.only = False               # остановиться после идущего шага: дальше ведет процесс, который запустил агента
+        self._held: list[tuple[list[Written], Callable[[Writer], dict[str, Any]]]] | None = None   # события, о которых еще не сказано
         self._take(config)
 
     @property
@@ -64,8 +67,27 @@ class Live:
             written = self.journal.append(group, shared(group), drafts)
         self.run.apply(item.whole for item in written)
         self.failed = self.failed or any(draft.type == "engine/run.blocked" and draft.data["cause"] == "error" for draft in drafts)
-        self.run.apply(item.whole for item in delivered(self.config, self.journal, written, shared, self.warn))
+        if self._held is None:
+            self._deliver(written, shared)
+        else:
+            self._held.append((written, shared))
         return [event for event, _ in written]
+
+    # Решение без своего последствия осталось бы навсегда: повтор той же команды нового в нем не увидит.
+    @contextmanager
+    def together(self) -> Iterator[None]:
+        """Writes the events emitted inside as one group and tells the subscribers of them after it."""
+        if self._held is not None:
+            yield
+            return
+        held = self._held = []
+        try:
+            with self.journal.together():
+                yield
+        finally:
+            self._held = None
+        for written, shared in held:
+            self._deliver(written, shared)
 
     def reread(self) -> None:
         """Takes the events other processes have written."""
@@ -91,6 +113,10 @@ class Live:
         if told:
             self.warn(told)
         self._take(current.valid())
+
+    def _deliver(self, written: Sequence[Written], shared: Callable[[Writer], dict[str, Any]]) -> None:
+        """Tells the subscribers of events and takes their answers."""
+        self.run.apply(item.whole for item in delivered(self.config, self.journal, written, shared, self.warn))
 
     def _take(self, config: Config) -> None:
         """Puts the files of the run over the present config."""
@@ -127,7 +153,7 @@ def note(config: Config, journal: Journal, run: Run, warn: Warn, found: Draft, a
 
 
 # Ответ подписчика подписчикам не идет: два подписчика отвечали бы друг другу без конца. Доставка идет под блокировкой запуска,
-# поэтому подписчика, который не ответил в срок, об остальных событиях группы уже не спрашивают.
+# поэтому подписчика, который не ответил в срок, этот процесс больше не спрашивает.
 def delivered(config: Config, journal: Journal, written: Sequence[Written], shared: Callable[[Writer], dict[str, Any]],
               warn: Warn) -> list[Written]:
     """Gives events to the modules that subscribe to them and writes the events they answer with."""
@@ -135,13 +161,13 @@ def delivered(config: Config, journal: Journal, written: Sequence[Written], shar
     owners = [owner for owner in calls.implementers(config, "event").values() if has_code(owner, "event")]
     answers = []
     for event, _ in written:
-        for owner in list(owners):
+        for owner in (owner for owner in owners if owner.dir not in _late):
             try:
                 with limited(_DELIVERY):
                     told = calls.invoke(config, owner, "event", {"event": event, "text": event["type"]})
             except Late:
                 warn(f"{owner.id}: {event['type']}: {msg('step_timeout', _DELIVERY)}")
-                owners.remove(owner)
+                _late.add(owner.dir)
                 continue
             result: dict[str, Any] = mask_json(told, config.secret_values())
             if result["status"] != "success":

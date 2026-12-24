@@ -130,6 +130,7 @@ class Run:
         self.data: dict[str, Any] = {}
         self.versions: dict[str, int] = {}
         self.flagged: list[str] = []               # данные, которые назвал флаг запуска одного места
+        self.past: list[str] = []                  # данные такого запуска, которые дал прошлый
         self.given: set[str] = set()               # данные, которые дал вход, а этапы еще не писали
         self.requirements: list[Requirement] = []
         self.outcomes: dict[str, Outcome | None] = {}
@@ -205,7 +206,8 @@ class Run:
     def _run_started(self, data: dict[str, Any], record: Record) -> None:
         self.workflow, self.source = data["workflow"], record.event["source"]
         self.attended, self.agent = record.marks.get("attended", True), record.marks.get("agent")
-        self.hidden, self.flagged = record.marks.get("hidden", []), record.marks.get("flagged", [])
+        self.hidden = record.marks.get("hidden", [])
+        self.flagged, self.past = record.marks.get("flagged", []), record.marks.get("past", [])
         self.stage, self.snapshot, self.config = data.get("stage"), data["snapshot"], data["config"]
         self.inputs, self.sources = dict(data["inputs"]), dict(data["sources"])
         off = f"workflows.{self.workflow}.stages.{{}}.enabled"
@@ -220,7 +222,7 @@ class Run:
                 self.skip = change["value"]
             else:
                 self.inputs[name] = change["value"]
-        self.flagged = record.marks.get("flagged", self.flagged)
+        self.flagged, self.past = record.marks.get("flagged", self.flagged), record.marks.get("past", self.past)
         given = self.given
         self._written(data)
         self.given = given | set(data.get("data", {}))
