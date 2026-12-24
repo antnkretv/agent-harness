@@ -22,15 +22,20 @@ dirs=()
 add() {
   case " ${dirs[*]} " in *" $1 "*) ;; *) dirs+=("$1") ;; esac
 }
+failed() {
+  printf 'smoke-tools: не поставлен %s\n' "$1" >&2
+  exit 1
+}
 binary() {
   local found
-  found="$(bash "$scripts/ensure-$1.sh" | tail -n 1)"
+  found="$(bash "$scripts/ensure-$1.sh" | tail -n 1)" || failed "$1"
   add "$(dirname "$found")"
 }
 
 binary vale
 binary gitleaks
-dotnet="$(bash "$scripts/ensure-dotnet-sdk.sh" --repo "$kit/tools/fixtures/dotnet/src" --no-runtimes | tail -n 1)"
+dotnet="$(bash "$scripts/ensure-dotnet-sdk.sh" --repo "$kit/tools/fixtures/dotnet/src" --no-runtimes | tail -n 1)" \
+  || failed ".NET SDK"
 dotnet="${dotnet#DOTNET_ROOT=}"
 add "$dotnet"
 
