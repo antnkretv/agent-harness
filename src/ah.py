@@ -22,7 +22,7 @@ def main() -> int:
             return 0
         if not isinstance(error, (Refusal, OSError)):
             raise
-        print(f"ah: {error}", file=sys.stderr)
+        print(f"ah: {' '.join(str(error).split())}", file=sys.stderr)
         return error.code if isinstance(error, Refusal) else UNAVAILABLE
 
 
@@ -75,10 +75,14 @@ def _silent(args: list[str]) -> bool:
 
 def _hand_over(release: Path, args: list[str]) -> int:
     """Runs the command by the code of a cached release in this process."""
+    from core.lib.refusal import damaged
+
     _forget_core()
     sys.path[:] = [str(release), *(path for path in sys.path if path != str(_OWN))]
-    from core.cli import dispatch
-
+    try:
+        from core.cli import dispatch
+    except ImportError as error:
+        raise damaged(release, "core", error) from None
     code: int = dispatch.main(args, lambda: _silent(args))
     return code
 
