@@ -9,8 +9,8 @@ reads:                   # в отдельном запуске их нет
   verdicts: optional     # одобривший в следующий круг не идет
 writes:
   approved: '${{ .steps.verdict.outcome == "success" }}'
-  # одобрили все или ответил CI - пусто: следующий круг, если его начнут, смотрят все
-  verdicts: '${{ .steps.verdict.outcome == "success" || .steps.wait-ci.outcome == "success" ? null : .steps.round.outcome == "success" ? .steps.round.output.verdicts : .data.verdicts }}'
+  # одобрили все - пусто: отдельный запуск ревью смотрят все
+  verdicts: '${{ .steps.verdict.outcome == "success" ? null : .steps.round.outcome == "success" ? .steps.round.output.verdicts : .data.verdicts }}'
   findings: '${{ .steps.wait-ci.outcome == "success" ? .steps.wait-ci.output.findings : .steps.round.output.findings }}'
 gates:
   verdict-approved: {run: gates/verdict_approved.py, format: sarif}   # последний вердикт каждого проверяющего, на любой голове, - approve; ответил CI - его общий вердикт
