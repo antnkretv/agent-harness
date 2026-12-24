@@ -194,8 +194,9 @@ def _next_place(live: Live) -> tuple[str | None, tuple[str, bool] | None]:
     place, outcome = run.left
     way, following = _way(scope.places, place)
     if outcome == "failure":
-        ways = way.item.get("onFailure", [])
-        for target, found in zip(way.on_failure, [{}] if isinstance(ways, str) else ways, strict=True):
+        given = way.item.get("onFailure", [])
+        ways: list[Mapping[str, Any]] = [{}] if isinstance(given, str) else given
+        for target, found in zip(way.on_failure, ways, strict=True):
             if scope.holds(found.get("if"), scope.outside()):
                 return target, ("onFailure", bool(found.get("resetIterations")))
         return None, None
