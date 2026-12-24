@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from installer.archive import archive
@@ -14,7 +15,7 @@ from .install_scripts import script_problems
 from .context import KIT, manifest, msg
 from installer.resources import unpack
 
-from .packaging import build, stage
+from .packaging import build, folder_files, stage
 from .prompt_checks import override_problems
 from .smoke import smoke
 from .source import leak_rules, leaks, syntax_problems
@@ -28,7 +29,7 @@ def failed(problems: list[str]) -> int:
     return 1
 
 
-def check(args: argparse.Namespace) -> int:
+def verify(args: argparse.Namespace) -> int:
     broken = syntax_problems()
     if broken:
         return failed(broken)
@@ -36,7 +37,7 @@ def check(args: argparse.Namespace) -> int:
     problems = composition(kit) + comment_problems(kit) + wrapper_problems() + script_problems(kit) + override_problems()
     with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
         folder = stage(kit, Path(first))
-        shipped = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
+        shipped = sorted(folder_files(folder))
         problems += leaks(leak_rules(kit), folder, [path for path in shipped if path != KIT_MANIFEST])
         problems += [msg("kit_skill_unlinked", path) for path in shipped
                      if path.startswith("skills/") and b"{{harness" in (folder / path).read_bytes()]
@@ -47,14 +48,24 @@ def check(args: argparse.Namespace) -> int:
         unpacked = Path(second) / "unpacked"
         unpack(packed[0], unpacked)
         extracted = unpacked / folder.name
-        listed = {path.relative_to(extracted).as_posix() for path in extracted.rglob("*") if path.is_file()}
-        problems += [msg("kit_archive_missing", path) for path in sorted(set(shipped) - listed)]
+        problems += [msg("kit_archive_missing", path) for path in sorted(set(shipped) - folder_files(extracted))]
         if not problems and not args.no_smoke:
             problems += smoke(extracted, list(STACKS_WITH_ADAPTER) if args.adapters else [], args.matrix)
     if problems:
         return failed(problems)
     print(msg("kit_check_clean", kit["version"], digests.pop()))
     return 0
+
+
+def duration(seconds: float) -> str:
+    return msg("kit_duration", *divmod(round(seconds), 60))
+
+
+def check(args: argparse.Namespace) -> int:
+    started = time.monotonic()
+    code = verify(args)
+    print(msg("kit_check_duration", duration(time.monotonic() - started)))
+    return code
 
 
 def main() -> int:

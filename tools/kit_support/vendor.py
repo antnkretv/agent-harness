@@ -82,6 +82,15 @@ def ship(source: dict, target: str, origin: Path) -> None:
             path.rmdir()
 
 
+def shipped(source: dict, previous: str | None, places: int) -> str:
+    repository, commit = source["repository"], source["commit"][:12]
+    if not previous:
+        return msg("kit_vendor_pinned", repository, commit, places)
+    if previous == source["commit"]:
+        return msg("kit_vendor_unmoved", repository, commit, places)
+    return msg("kit_vendor_moved", repository, previous[:12], commit, places)
+
+
 def vendor(args: argparse.Namespace) -> int:
     """--update сначала закрепляет коммит HEAD первоисточника; без него поставка повторяет закрепленный коммит.
     Запись начинается, когда получены все первоисточники: отказ одного не оставляет поставку обновленной частично."""
@@ -91,6 +100,7 @@ def vendor(args: argparse.Namespace) -> int:
     with tempfile.TemporaryDirectory() as temp:
         fetched = []
         for source in sources["sources"]:
+            previous = source.get("commit")
             if args.update:
                 source["commit"] = head(source["repository"])
             folder = Path(tempfile.mkdtemp(dir=temp))
@@ -101,11 +111,14 @@ def vendor(args: argparse.Namespace) -> int:
                 if not origin.is_dir():
                     missing = origin.relative_to(folder).as_posix()
                     raise SystemExit(msg("kit_vendor_place_missing", source["repository"], source["commit"][:12], missing))
-            fetched.append((source, places))
-        for source, places in fetched:
+            fetched.append((source, previous, places))
+        for source, previous, places in fetched:
             for target, origin in places:
                 ship(source, target, origin)
-            print(msg("kit_vendor_shipped", source["repository"], source["commit"][:12], len(places)))
+            if args.update:
+                print(shipped(source, previous, len(places)))
+            else:
+                print(msg("kit_vendor_shipped", source["repository"], source["commit"][:12], len(places)))
     if args.update:
         SOURCES.write_text(json.dumps(sources, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     return 0

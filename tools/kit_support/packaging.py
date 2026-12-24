@@ -10,7 +10,7 @@ from pathlib import Path
 from installer.archive import archive, fresh_folder, pack_kit
 from installer.catalog import SOURCE_KEYS
 from installer.documents import json_text
-from installer.resources import DOCS_TOKEN, DOCS_URL_TOKEN, KIT_MANIFEST, Refusal, docs_url, kit_paths, sha256, tracked_meta
+from installer.resources import DOCS_TOKEN, DOCS_URL_TOKEN, KIT_MANIFEST, Refusal, docs_url, kit_paths, sha256, tracked_meta, unpack
 
 from .composition import composition
 from .context import KIT, SHIPPED, manifest, msg
@@ -84,6 +84,14 @@ def stage(kit: dict, out: Path) -> Path:
     return folder
 
 
+def size_text(size: int) -> str:
+    return str(round(size / 1024))
+
+
+def folder_files(folder: Path) -> set[str]:
+    return {path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()}
+
+
 def build(args: argparse.Namespace) -> int:
     kit = manifest()
     problems = composition(kit)
@@ -97,12 +105,17 @@ def build(args: argparse.Namespace) -> int:
     if args.config:
         # Архив под решения собирается тем же pack, что и у владельца: из каталога полного комплекта.
         with tempfile.TemporaryDirectory() as folder:
-            packed = pack_kit(stage(kit, Path(folder)), Path(args.config).resolve(), out)
-        print(msg("kit_packed", packed, sha256(packed.read_bytes())))
+            full = stage(kit, Path(folder))
+            shipped = folder_files(full)
+            packed = pack_kit(full, Path(args.config).resolve(), out)
+            unpacked = Path(folder) / "unpacked"
+            unpack(packed, unpacked)
+            dropped = shipped - folder_files(next(unpacked.iterdir()))
+        print(msg("kit_packed", packed, size_text(packed.stat().st_size), sha256(packed.read_bytes()), len(dropped), len(shipped)))
         return 0
     folder = stage(kit, out)
     packed = archive(folder)
-    print(msg("kit_built", folder, packed, sha256(packed.read_bytes())))
+    print(msg("kit_built", folder, packed, size_text(packed.stat().st_size), sha256(packed.read_bytes())))
     for script in write_scripts(kit, out):
         print(msg("kit_built_script", script))
     return 0

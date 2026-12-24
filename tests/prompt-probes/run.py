@@ -499,10 +499,13 @@ def main() -> int:
     parser.add_argument("--after", default="HEAD", help=msg("probe_cli_after"))
     parser.add_argument("--probe", action="append", choices=sorted(PROBES), help=msg("probe_cli_probe"))
     parser.add_argument("--reps", type=positive(int, msg("probe_whole_number")), help=msg("probe_cli_reps"))
-    parser.add_argument("--workers", type=positive(int, msg("probe_whole_number")), default=4)
-    parser.add_argument("--budget-usd", type=positive(float, msg("probe_number")), default=60.0)
-    parser.add_argument("--effort", choices=EFFORTS, default="high")
-    parser.add_argument("--out", default=os.path.join(KIT, "dist", "prompt-probes"))
+    parser.add_argument("--workers", type=positive(int, msg("probe_whole_number")), default=4,
+                        help=msg("probe_cli_workers"))
+    parser.add_argument("--budget-usd", type=positive(float, msg("probe_number")), default=60.0,
+                        help=msg("probe_cli_budget"))
+    parser.add_argument("--effort", choices=EFFORTS, default="high", help=msg("probe_cli_effort"))
+    parser.add_argument("--out", default=os.path.join(KIT, "dist", "prompt-probes"),
+                        help=msg("probe_cli_out"))
     parser.add_argument("--self-test", action="store_true", help=msg("probe_cli_self_test"))
     parser.add_argument("--score", help=msg("probe_cli_score"))
     args = parser.parse_args()
