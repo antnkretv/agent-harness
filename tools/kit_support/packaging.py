@@ -4,7 +4,6 @@ import argparse
 import posixpath
 import re
 import shutil
-import sys
 import tempfile
 from pathlib import Path
 
@@ -104,18 +103,10 @@ def build(args: argparse.Namespace) -> int:
     if args.config:
         # Архив под решения собирается тем же pack, что и у владельца: из каталога полного комплекта.
         with tempfile.TemporaryDirectory() as folder:
-            try:
-                packed = pack_kit(stage(kit, Path(folder)), Path(args.config).resolve(), out)
-            except Refusal as refusal:
-                print(refusal, file=sys.stderr)
-                return 1
+            packed = pack_kit(stage(kit, Path(folder)), Path(args.config).resolve(), out)
         print(msg("kit_packed", packed, sha256(packed.read_bytes())))
         return 0
-    try:
-        folder = stage(kit, out)
-    except Refusal as refusal:
-        print(refusal, file=sys.stderr)
-        return 1
+    folder = stage(kit, out)
     packed = archive(folder)
     print(msg("kit_built", folder, packed, sha256(packed.read_bytes())))
     for script in write_scripts(kit, out):
