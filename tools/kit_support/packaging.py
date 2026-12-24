@@ -85,6 +85,10 @@ def stage(kit: dict, out: Path) -> Path:
     return folder
 
 
+def duration_text(seconds: float) -> str:
+    return msg("kit_build_duration", round(seconds))
+
+
 def build(args: argparse.Namespace) -> int:
     started = time.monotonic()
     kit = manifest()
@@ -107,7 +111,7 @@ def build(args: argparse.Namespace) -> int:
         print(msg("kit_built", folder, packed, sha256(packed.read_bytes())))
         for script in write_scripts(kit, out):
             print(msg("kit_built_script", script))
-    print(msg("kit_build_duration", round(time.monotonic() - started)))
+    print(duration_text(time.monotonic() - started))
     return 0
 
 
