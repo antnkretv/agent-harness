@@ -21,7 +21,7 @@ class Refusal(Exception):
 
 def damaged(release: Path, file: str, problem: object) -> Refusal:
     """Returns the refusal of a release with an unusable file."""
-    return Refusal(UNAVAILABLE, msg("release_damaged", release.name, f"{file}: {problem}"))
+    return Refusal(UNAVAILABLE, msg("release_damaged", release.name, f"{file}: {problem}", release))
 
 
 @contextmanager
