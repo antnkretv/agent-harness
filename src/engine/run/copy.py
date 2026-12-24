@@ -40,8 +40,8 @@ def copy_of(project: Project, branch: str) -> Path | None:
 
 
 # Новую копию называет строка для человека. Без ветки запуск идет там, откуда его зовут.
-def enter(project: Project, branch: str) -> str | None:
-    """Makes the working copy of a branch the current directory and tells when it had to be made."""
+def enter(project: Project, branch: str, run: str) -> str | None:
+    """Makes the working copy of the branch of a run the current directory and tells when it had to be made."""
     if not branch or branch_of(project.workdir) == branch:
         os.chdir(project.workdir)
         return None
@@ -51,7 +51,7 @@ def enter(project: Project, branch: str) -> str | None:
     tree = task_directory(project, branch) / "tree"
     if not any(git(project.root, "rev-parse", "--verify", "--quiet", ref)
                for ref in (f"refs/heads/{branch}", f"refs/remotes/origin/{branch}")):
-        raise Refusal(INVALID, msg("branch_none", branch))
+        raise Refusal(INVALID, msg("branch_none", branch, run))
     own_directory(project.ah / "worktrees")
     git(project.root, "worktree", "prune")
     if git(project.root, "worktree", "add", str(tree), branch) is None:

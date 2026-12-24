@@ -1,6 +1,7 @@
 """Learns which session has called a command of a run."""
 
 import re
+from collections.abc import Callable
 
 from core.config import current
 
@@ -23,7 +24,7 @@ def rule(event: HookIn, run: RunView | None) -> HookOut | None:
     texts, leads = [], run["run"] if run else None
     for name in dict.fromkeys(_ID.findall(event.get("output", ""))):
         call = machine.waiting(name)
-        if call is None:
+        if call is None and machine.leads(event["session"]) != name:
             continue
         leads, text = _taken(event, name, call, leads)
         if text:
@@ -31,31 +32,38 @@ def rule(event: HookIn, run: RunView | None) -> HookOut | None:
     return {"decision": "context", "context": "\n\n".join(texts)} if texts else None
 
 
-def _taken(event: HookIn, name: str, call: machine.Waiting, leads: str | None) -> tuple[str | None, str | None]:
+def _taken(event: HookIn, name: str, call: machine.Waiting | None, leads: str | None) -> tuple[str | None, str | None]:
     """Tells the journal which session has made a call, returns the run the session leads now and a text for the agent."""
     config = current.valid()
     journal = of_project(config, warn)
     records = journal.whole(name)
     if not records:
-        machine.called(name)
+        if call:
+            machine.take(name, call)
         return leads, None
     run, session, agent = Run(name, records), event["session"], agent_of(config, event["agent"])
 
-    def tell(type_: str, **data: str) -> None:
-        note(config, journal, run, warn, Draft(type_, {**data, "session": session}), agent.id if agent else None)
+    def called(command: str) -> None:
+        note(config, journal, run, warn, Draft("engine/session.called", {"command": command, "session": session}),
+             agent.id if agent else None)
 
+    def bound(wanted: Callable[[Run], bool]) -> None:
+        note(config, journal, run, warn, Draft("engine/session.bound", {"session": session}), agent.id if agent else None, wanted)
+
+    # Хук оборвали между состоянием машины и журналом: привязку доводит повтор события.
+    if call is None:
+        if not run.ended and session not in run.sessions:
+            bound(lambda present: session not in present.sessions)
+        return leads, None
     if call["command"] != "run":
-        machine.called(name)
-        tell("engine/session.called", command=call["command"])
+        if machine.take(name, call):
+            called(call["command"])
         return leads, None
     if leads not in (None, name) and machine.asked(session) != run.workflow:
-        machine.called(name)
-        if call["began"]:
-            tell("engine/session.called", command="run")
+        if machine.take(name, call) and call["began"]:
+            called("run")
         return leads, msg("session_elsewhere", name, leads, f"{skill_prefix(agent)}ah-{run.workflow}")
-    # Пока о привязке узнают подписчики, хук могут оборвать: повтор события доведет ее до конца.
-    machine.bind(session, name)
-    if run.sessions[-1:] != [session]:
-        tell("engine/session.bound")
-    machine.called(name)
+    if not machine.take(name, call, session):
+        return leads, None
+    bound(lambda present: present.sessions[-1:] != [session])
     return None if run.ended else name, None

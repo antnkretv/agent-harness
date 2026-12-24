@@ -1,6 +1,7 @@
 """Flags of a run in a message and in the arguments of a call."""
 
 import re
+import uuid
 from collections.abc import Mapping
 from typing import Any
 
@@ -38,24 +39,24 @@ def read(config: Config, text: str, source: InputsSource, prefix: str) -> tuple[
         raise Refusal(INVALID, msg("message_no_value", "--stage" if stage is True else "--skip"))
     if stage is None:
         _check(declared, given)
-    return workflow.id, {"flags": given, "stage": stage, "skip": None if skip is None else skip.split(","), "source": source}
+    return workflow.id, {"id": str(uuid.uuid4()), "flags": given, "stage": stage, "skip": None if skip is None else skip.split(","), "source": source}
 
 
 # Аргумент сильнее сообщения. Сообщение о другой задаче или другом месте остается ждать своего вызова.
-def merged(config: Config, workflow: str, flags: Mapping[str, object], stage: str | None, skip: list[str] | None) -> tuple[Call, bool]:
-    """Returns the call with the flags of the message and whether the message is spent."""
+def merged(config: Config, workflow: str, flags: Mapping[str, object], stage: str | None, skip: list[str] | None) -> tuple[Call, Message | None]:
+    """Returns the call with the flags of the message and the message when the call takes it."""
     message = told(str(config.project.workdir), workflow)
     sources: dict[str, InputsSource] = dict.fromkeys((*flags, "stage", "skip"), "shell")
     declared = workflow_named(config.owners, workflow).data.get("inputs", {})
     if message is None or _elsewhere(message, declared, flags, stage):
-        return Call(flags, sources, stage=stage, skip=skip), False
+        return Call(flags, sources, stage=stage, skip=skip), None
     all_flags = {**message["flags"], **flags}
     sources |= {name: message["source"] for name, value in message["flags"].items() if str(all_flags[name]) == str(value)}
     if stage in (None, message["stage"]) and message["stage"] is not None:
         stage, sources["stage"] = message["stage"], message["source"]
     if skip in (None, message["skip"]) and message["skip"] is not None:
         skip, sources["skip"] = message["skip"], message["source"]
-    return Call(all_flags, sources, stage=stage, skip=skip), True
+    return Call(all_flags, sources, stage=stage, skip=skip), message
 
 
 def _is_flag(declared: Mapping[str, Any], name: str) -> bool:

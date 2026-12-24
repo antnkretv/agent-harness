@@ -18,7 +18,7 @@ from ..api.types import Event
 from ..definition.places import stages, workflow_named
 from ..definition.snapshot import files, restore
 from ..journal.declared import draft
-from ..journal.log import Draft, Journal, Warn, Writer, Written, branch_in
+from ..journal.log import Draft, Journal, Warn, Writer, Written, branch_in, records_in
 from ..messages import msg
 from .copy import enter
 from .launch import has_code
@@ -110,7 +110,7 @@ class Live:
     # Ветка могла переехать, а конфиг и файлы проекта - измениться.
     def move(self) -> None:
         """Goes to the working copy where the branch of the run stands."""
-        told = enter(self.config.project, self.run.branch)
+        told = enter(self.config.project, self.run.branch, self.run.id)
         if told:
             self.warn(told)
         self._take(current.valid())
@@ -122,17 +122,22 @@ class Live:
     def _take(self, config: Config) -> None:
         """Puts the files of the run over the present config."""
         self.config = config
-        texts = {path: self.journal.text(ref) or "" for path, ref in self.run.snapshot.items()}
-        # С закрытым секретом снимок уже не тот файл, по которому запуск начат: годится нынешний, если он не менялся.
-        for path in self.run.hidden if self.run.workflow in config.owners else ():
-            workflow = workflow_named(config.owners, self.run.workflow)
-            file = files(workflow, (stage for _, stage in stages(config, workflow))).get(path)
-            text = file.read_text(encoding="utf-8") if file and file.is_file() else ""
-            if mask(text, config.secret_values()) != texts[path]:
-                raise Refusal(INVALID, msg("workflow_secret", self.run.id, path))
-            texts[path] = text
-        restore(config, self.run.workflow, texts)
-        self.scope = Scope(config, workflow_named(config.owners, self.run.workflow), self.run)
+        self.scope = Scope(config, restored(config, self.journal, self.run), self.run)
+
+
+def restored(config: Config, journal: Journal, run: Run) -> Owner:
+    """Puts the files a run goes by into a config and returns its workflow."""
+    texts = {path: journal.text(ref) or "" for path, ref in run.snapshot.items()}
+    # С закрытым секретом снимок уже не тот файл, по которому запуск начат: годится нынешний, если он не менялся.
+    for path in run.hidden if run.workflow in config.owners else ():
+        workflow = workflow_named(config.owners, run.workflow)
+        file = files(workflow, (stage for _, stage in stages(config, workflow))).get(path)
+        text = file.read_text(encoding="utf-8") if file and file.is_file() else ""
+        if mask(text, config.secret_values()) != texts[path]:
+            raise Refusal(INVALID, msg("workflow_secret", run.id, path))
+        texts[path] = text
+    restore(config, run.workflow, texts)
+    return workflow_named(config.owners, run.workflow)
 
 
 # Хук мог прочесть запуск до того, как другой процесс перевел его на другую ветку, поэтому ветку говорит журнал.
@@ -143,12 +148,15 @@ def common(run: Run, group: Writer, branch: str | None = None, agent: str | None
 
 
 # Файлы workflow этим событиям не нужны: их могло уже не быть ни в проекте, ни в этой рабочей копии.
-def note(config: Config, journal: Journal, run: Run, warn: Warn, found: Draft, agent: str | None = None) -> None:
-    """Writes an event of a run nobody leads here."""
+def note(config: Config, journal: Journal, run: Run, warn: Warn, found: Draft, agent: str | None = None,
+         wanted: Callable[[Run], bool] = lambda present: True) -> None:
+    """Writes an event of a run nobody leads here unless the run as it is now does not want it."""
     def shared(group: Writer) -> dict[str, Any]:
         return common(run, group, agent=agent)
 
     with journal.writing() as group:
+        if not wanted(Run(run.id, records_in(group, run.id))):
+            return
         written = journal.append(group, shared(group), [found])
     delivered(config, journal, written, shared, warn)
 

@@ -25,7 +25,7 @@ def run(invocation: Invocation) -> int:
         if not started:
             renew(live, "run", call)
         if spent:
-            machine.spend(str(config.project.workdir), workflow)
+            machine.spend(str(config.project.workdir), workflow, spent)
         machine.call(name, "run", started)
         answer.name(name)
 

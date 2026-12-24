@@ -4,7 +4,7 @@ import copy
 import os
 import platform
 from collections.abc import Callable, Mapping, Sequence
-from contextlib import AbstractContextManager
+from contextlib import AbstractContextManager, suppress
 from pathlib import Path
 from typing import Any, Literal, NamedTuple
 
@@ -28,7 +28,7 @@ from .ahead import check_steps
 from .answer import warn
 from .copy import branch_of, enter
 from .launch import check, check_code, check_release, place_flags
-from .live import Live, contents, delivered, note
+from .live import Live, contents, delivered, note, restored
 from .lock import forget, held
 from .returns import Change, restarted
 from .scope import Scope
@@ -70,17 +70,26 @@ class Service:
         workflow = workflow_named(self.config.owners, name)
         branch = branch_of(self.config.project.workdir)
         declared = workflow.data.get("inputs", {})
-        given = typed({key: short_type(spec) for key, spec in declared.items()}, call.flags) if call.stage is None else \
-            place_flags(self.config, workflow, call.stage, call.flags)[0]
+        given = typed({key: short_type(spec) for key, spec in declared.items()}, call.flags)
+
+        # Флаги места значат то, что говорят файлы самого запуска: нынешние могли с тех пор измениться.
+        def named(run: Run) -> tuple[Owner, Mapping[str, Any]]:
+            if call.stage is None:
+                return workflow, given
+            config, owner = current.valid(), workflow
+            with suppress(Refusal):   # снимок не восстановить: об этом скажет продолжение запуска
+                owner = restored(config, self.journal, run)
+            return owner, place_flags(config, owner, call.stage, call.flags)[0]
+
         # Проверки идут до группы записи, а отказ нужен, только если продолжать нечего.
         ready: dict[str, Any] | Refusal
         try:
             ready = self._started(workflow, call, branch)
         except Refusal as error:
             ready = error
-        with self.journal.writing() as group:
+        with self.journal.together(), self.journal.writing() as group:
             runs = select.runs(group)
-            run = select.to_continue(runs, workflow, call.stage, given, branch)
+            run = select.to_continue(runs, workflow, call.stage, named, branch)
             if run:
                 return run.id, False
             if isinstance(ready, Refusal):
@@ -165,7 +174,7 @@ class Service:
     def _open(self, run: str) -> Live:
         """Opens a run in the working copy of its branch."""
         state = self._unfinished(run)
-        told = enter(self.config.project, state.branch)
+        told = enter(self.config.project, state.branch, state.id)
         if told:
             self._warn(told)
         config = current.valid()

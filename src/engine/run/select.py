@@ -39,23 +39,24 @@ def task_of(workflow: Owner, values: Mapping[str, Any]) -> dict[str, Any]:
     return {name: values[name] for name in texts if values.get(name) not in (None, "")}
 
 
-# given - только то, что назвал вызов. None - нужен новый запуск.
-def to_continue(found: Sequence[Run], workflow: Owner, stage: str | None, given: Mapping[str, Any], branch: str) -> Run | None:
+# given - workflow, по которому запуск идет, и только то, что назвал вызов. None - нужен новый запуск.
+def to_continue(found: Sequence[Run], workflow: Owner, stage: str | None, given: Callable[[Run], tuple[Owner, Mapping[str, Any]]],
+                branch: str) -> Run | None:
     """Returns the unfinished run of the task a call names, or the one of the branch."""
-    same = [run for run in found if run.workflow == workflow.id and run.stage == stage]
-    task = task_of(workflow, given)
-    if task:
-        return _single([run for run in same if of_task(run, workflow, task)], workflow)
-    return _single([run for run in same if run.branch == branch], workflow)
+    def fits(run: Run) -> bool:
+        owner, values = given(run)
+        task = task_of(owner, values)
+        return of_task(run, owner, task) if task else run.branch == branch
+
+    same = [run for run in found if run.workflow == workflow.id and run.stage == stage and fits(run)]
+    if len(same) > 1:
+        raise Refusal(INVALID, msg("runs_task", _listed(same, lambda run: workflow)))
+    return same[0] if same else None
 
 
-# Запуску одного места задачу мог дать не вход, а данные прошлого запуска.
 def of_task(run: Run, workflow: Owner, task: Mapping[str, Any]) -> bool:
     """Tells whether the values that name a task are the ones of a run."""
-    known = dict(run.inputs)
-    if run.stage is not None:
-        known |= {spec["input"]: run.data[name] for name, spec in workflow.data.get("data", {}).items()
-                  if known.get(spec.get("input", ""), 0) in (None, "") and run.data.get(name) is not None}
+    known = _known(run, workflow)
     return all(known.get(name) == value for name, value in task.items())
 
 
@@ -75,17 +76,21 @@ def by_id(found: Sequence[Run], name: str | None, branch: str, workflow: Callabl
     return here[0]
 
 
-def _single(found: Sequence[Run], workflow: Owner) -> Run | None:
-    if len(found) > 1:
-        raise Refusal(INVALID, msg("runs_several", _listed(found, lambda run: workflow)))
-    return found[0] if found else None
-
-
 def _listed(found: Sequence[Run], workflow: Callable[[Run], Owner | None]) -> str:
     """Names runs with their tasks and branches."""
     lines = []
     for run in found:
         owner = workflow(run)
-        task = " ".join(f"--{name} {value}" for name, value in (task_of(owner, run.inputs) if owner else {}).items())
+        task = " ".join(f"--{name} {value}" for name, value in (task_of(owner, _known(run, owner)) if owner else {}).items())
         lines.append(" ".join(filter(None, (run.id, run.workflow, task, f"({run.branch or 'HEAD'})"))))
     return ", ".join(lines)
+
+
+# Запуску одного места задачу мог дать не вход, а данные прошлого запуска.
+def _known(run: Run, workflow: Owner) -> dict[str, Any]:
+    """Returns the inputs of a run with the ones only its data give."""
+    known = dict(run.inputs)
+    if run.stage is not None:
+        known |= {spec["input"]: run.data[name] for name, spec in workflow.data.get("data", {}).items()
+                  if known.get(spec.get("input", ""), 0) in (None, "") and run.data.get(name) is not None}
+    return known

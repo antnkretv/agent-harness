@@ -1,6 +1,7 @@
 """State of the machine: which session leads which run, calls that wait for their session and flags of messages."""
 
 import re
+import uuid
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
@@ -22,6 +23,7 @@ _SESSIONS, _CALLS, _FLAGS, _SKILLS = "sessions", "calls", "flags", "skills"
 class Waiting(TypedDict):
     """Call from a shell whose session the hook has not told yet."""
 
+    id: str          # под ключом запуска лежит последний вызов: забирают только тот, который прочли
     command: Command
     began: bool      # вызов начал запуск
 
@@ -29,6 +31,7 @@ class Waiting(TypedDict):
 class Message(TypedDict):
     """Flags of the last message with the skill of a workflow."""
 
+    id: str                      # пока запуск начинается, может прийти следующее сообщение
     flags: dict[str, Any]
     stage: str | None
     skip: list[str] | None
@@ -52,13 +55,6 @@ def leads(session: str) -> str | None:
     return found
 
 
-def bind(session: str, run: str) -> None:
-    """Remembers the run a session leads."""
-    with _opened().writing() as group:
-        group.put(_SESSIONS, session, run)
-        group.remove(_SKILLS, session)
-
-
 def release(session: str) -> None:
     """Forgets a session whose run has ended."""
     with _opened().writing() as group:
@@ -68,7 +64,7 @@ def release(session: str) -> None:
 def call(run: str, command: Command, began: bool = False) -> None:
     """Remembers a call from a shell until the hook tells its session."""
     with _opened().writing() as group:
-        group.put(_CALLS, run, Waiting(command=command, began=began))
+        group.put(_CALLS, run, Waiting(id=str(uuid.uuid4()), command=command, began=began))
 
 
 # Первый вывод с id запуска - вызов, следующие только показывают его снова.
@@ -78,12 +74,18 @@ def waiting(run: str) -> Waiting | None:
     return found
 
 
-def called(run: str) -> Waiting | None:
-    """Takes the call that waits for its session."""
+# Одной группой: хук могут позвать дважды сразу или оборвать.
+def take(run: str, call: Waiting, session: str | None = None) -> bool:
+    """Takes a call unless another process has done it or a newer one has come, and gives the run to a session."""
     with _opened().writing() as group:
         found: Waiting | None = group.value(_CALLS, run)
+        if found is None or found["id"] != call["id"]:
+            return False
         group.remove(_CALLS, run)
-    return found
+        if session is not None:
+            group.put(_SESSIONS, session, run)
+            group.remove(_SKILLS, session)
+    return True
 
 
 def tell(session: str, workdir: str, workflow: str, message: Message) -> None:
@@ -99,10 +101,13 @@ def told(workdir: str, workflow: str) -> Message | None:
     return found
 
 
-def spend(workdir: str, workflow: str) -> None:
-    """Forgets the flags a run has taken."""
+def spend(workdir: str, workflow: str, message: Message) -> None:
+    """Forgets the flags a run has taken unless a newer message has come."""
+    key = f"{workdir}|{workflow}"
     with _opened().writing() as group:
-        group.remove(_FLAGS, f"{workdir}|{workflow}")
+        found: Message | None = group.value(_FLAGS, key)
+        if found is not None and found["id"] == message["id"]:
+            group.remove(_FLAGS, key)
 
 
 def asked(session: str) -> str | None:
