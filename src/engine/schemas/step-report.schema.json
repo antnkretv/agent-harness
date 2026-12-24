@@ -56,6 +56,7 @@
         }
       }
     },
+    "paths": {"type": "array", "items": {"type": "string"}, "description": "Globs of the files the task touches"},
     "commit": {"type": "object", "description": "Fields of the commit"},
     "data": {"type": "object", "description": "Own fields of the step"}
   },

@@ -16,7 +16,7 @@ from ..registry import calls
 def run(invocation: Invocation) -> int:
     config = current.valid()
     data = _read_json(invocation.text("file"))
-    result = calls.call(config, os.environ.get(CALLER_ENV), invocation.text("module.action") or "", data)
+    result = calls.call(config, os.environ.get(CALLER_ENV), invocation.text("module") or "", data)
     if result["status"] == "error":
         raise Refusal(UNAVAILABLE, result["cause"])
     print(json.dumps(result, ensure_ascii=False))

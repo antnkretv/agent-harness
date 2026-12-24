@@ -10,7 +10,7 @@ from typing import Any, NamedTuple
 FUNCTIONS = ("len", "now", "pick", "procedure", "since")
 """Functions an expression may call."""
 
-_EXPRESSION = re.compile(r"\$\{\{(.+?)\}\}", re.DOTALL)
+EXPRESSION = re.compile(r"\$\{\{(.+?)\}\}", re.DOTALL)
 _STRING = re.compile(r'"[^"]*"')
 _CALL = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*\(")
 # Точка после имени или скобки - поле найденного значения, а не корень.
@@ -58,7 +58,7 @@ def input_of(value: object) -> str | None:
 def _expressions(value: Any) -> Iterator[str]:
     """Returns the text of every expression in a value without its strings."""
     if isinstance(value, str):
-        yield from (_STRING.sub("", expression) for expression in _EXPRESSION.findall(value))
+        yield from (_STRING.sub("", expression) for expression in EXPRESSION.findall(value))
     elif isinstance(value, (Mapping, list)):
         for item in value.values() if isinstance(value, Mapping) else value:
             yield from _expressions(item)

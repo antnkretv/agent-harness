@@ -17,12 +17,14 @@ from engine.api import types as api_types
 
 EVENTS = json.loads((Path(__file__).resolve().parents[2] / "src" / "engine" / "events.json").read_text(encoding="utf-8"))
 ENVELOPE = {"time", "run", "type", "version", "source", "data"}
-OPTIONAL = {"workflow", "stage", "step", "branch", "issue", "agent", "model"}
+OPTIONAL = {"workflow", "stage", "step", "branch", "task", "agent", "model"}
 GUID = r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 
 
 def matches(value: Any, hint: Any) -> bool:
     """Light check of a JSON value against a type hint from engine/api/types.py."""
+    if hint is api_types.TextRef:   # ah workflow log show добавляет к длинному тексту путь в архиве
+        hint = api_types.ExportedText
     origin = get_origin(hint)
     if hint is Any:
         return True

@@ -175,6 +175,10 @@
             "task": {
               "const": true,
               "description": "The input names the task"
+            },
+            "apart": {
+              "const": true,
+              "description": "The input asks for a separate working copy"
             }
           }
         }

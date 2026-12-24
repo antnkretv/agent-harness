@@ -94,6 +94,7 @@ class StepReport(TypedDict):
     requirements: NotRequired[list[RequirementReport]] # отчет по требованиям в области шага
     added: NotRequired[list[NewRequirement]]           # новые требования из ответа человека
     conflicts: NotRequired[list[Conflict]]             # новые расхождения правил проекта
+    paths: NotRequired[list[str]]                      # маски путей, которые задача затронет: пока диффа нет, по ним отбирают правила
     commit: NotRequired[dict[str, Any]]                # поля коммита шага, который правит файлы; форму сверяет действие, которое коммитит
     data: NotRequired[dict[str, Any]]                  # поля формы шага из его контракта
 
@@ -181,7 +182,7 @@ class StepContext(TypedDict):
 class StepData(TypedDict):
     outcome: StepStatus                   # статус шага
     # Выход действия, у шага wait - данные события. У шага агента - принятый отчет одним уровнем: поля формы из data рядом с общими
-    # полями commit, requirements, added и conflicts, поля data нет
+    # полями commit, paths, requirements, added и conflicts, поля data нет
     output: Any
     cause: NotRequired[str]               # причина failure или error, для цепочек onFailure  # вывод
 
@@ -226,7 +227,7 @@ class _ExprContext(TypedDict):
     inputs: dict[str, Any]
     data: dict[str, Any]                  # последние значения данных; в stage.yaml - только имена из reads этапа
     # Действующий конфиг: разделы модулей и частей комплекта, у выключенного модуля - null. base посчитан: ключа нет - ветка
-    # по умолчанию origin
+    # по умолчанию origin, не известна и она - отказ с кодом 3
     settings: dict[str, Any]
     workflow: WorkflowData                # вывод: настройки workflow только здесь, а не в .settings.<workflow>
     run: RunData                          # вывод: признаки запуска
@@ -265,7 +266,7 @@ class Event(TypedDict):
     stage: NotRequired[str]      # место этапа
     step: NotRequired[str]       # шаг
     branch: NotRequired[str]     # ветка запуска: где он начат, затем - данные с kind: branch; по ней запуск находит следующий вызов
-    issue: NotRequired[str]      # значение --issue; имя флага одно для всех workflow, пусто - поля нет
+    task: NotRequired[dict[str, Any]]  # задача: входы с task: true, у которых есть значение; нет таких - поля нет
     agent: NotRequired[str]      # агент
     model: NotRequired[str]      # модель
 
@@ -432,6 +433,14 @@ class StepStarted(TypedDict):
 # по нему выгрузка собирает артефакты запуска и имен модулей не знает.
 ArtifactKind = Literal["task", "change", "commit", "merge", "review"]
 """Kind of an artifact."""
+
+
+# По нему движок узнает открытый PR ветки задачи. Остальные поля выхода у каждого действия свои.
+class ChangeArtifact(TypedDict):
+    """Fields of an output with the artifact change."""
+
+    number: int                              # номер PR
+    state: NotRequired[Literal["open", "closed", "merged"]]   # поля нет - PR открыт
 
 
 # статус success задает сам тип события
@@ -686,6 +695,96 @@ class HookRule(Protocol):
     """Hook rule of an owner."""
 
     def __call__(self, event: HookIn, run: RunView | None) -> HookOut | None: ...  # None - только у run-inputs, human-command и session-bind
+
+
+# --- agent extension ---
+
+# Расширение агента - то, у которого в capabilities есть hooks. Остальные возможности объявляет модуль агентов.
+
+class HooksCapability(TypedDict):
+    events: dict[HookEvent, list[str]]           # общее событие -> события агента
+    decisions: dict[HookEvent, list[Decision]]   # решения, которые агент исполняет
+    userFile: str                                  # файл хуков пользователя, сюда пишет ah sync
+    sessionField: str                              # поле входа хука с идентификатором сессии
+
+
+class AgentCapabilities(TypedDict):
+    """Capabilities the engine reads."""
+
+    hooks: HooksCapability
+    skillPrefix: str                  # слово вызова скилла перед его именем: / или $
+
+
+# Вход и выход действий, которые движок зовет у расширения агента: parse-hook, render-hook, run и transcript. Права роли и модель
+# расширение берет из своих настроек.
+
+class HookCall(TypedDict):
+    agent: str                        # имя расширения без модуля
+    event: str                        # событие в формате агента
+    payload: dict[str, Any]           # JSON входа хука как его дал агент
+
+
+class RenderHookIn(TypedDict):
+    call: HookCall
+    decision: HookOut
+
+
+class HookReply(TypedDict):
+    stdout: str                       # ответ в формате агента
+    exitCode: int
+
+
+class RunIn(TypedDict):
+    role: str
+    prompt: str                       # задание шага целиком
+    attempt: str
+    servers: list[str]                # серверы MCP, разрешенные роли
+
+
+# шаг, агент и модель - общие поля конверта события (ADR 0009)
+class Usage(TypedDict):  # вывод
+    """Usage of a model."""
+    inputTokens: int                  # токены входа
+    outputTokens: int                 # токены выхода
+    cacheTokens: NotRequired[int]     # токены кеша, если агент их сообщает
+    cost: NotRequired[float]          # стоимость в USD, если агент ее сообщает
+
+
+class RunOut(TypedDict):
+    exitCode: int
+    session: str                      # идентификатор сессии для transcript и других действий расширения
+    model: NotRequired[str]           # модель, движок пишет ее в конверт события usage
+    usage: NotRequired[Usage]         # расход режима headless для события usage
+
+
+class TranscriptIn(TypedDict):
+    session: str
+
+
+class ToolCall(TypedDict):
+    tool: str
+    input: dict[str, Any]
+    exitCode: NotRequired[int]
+    subagent: NotRequired[str]        # идентификатор субагента; нет - основная сессия
+    time: str
+
+
+class SubagentSpan(TypedDict):
+    id: str                           # идентификатор субагента
+    start: str                        # начало, RFC 3339
+    end: NotRequired[str]             # конец; нет - субагент не завершился
+
+
+class TranscriptOut(TypedDict):
+    calls: list[ToolCall]
+    subagents: list[SubagentSpan]
+    model: NotRequired[str]           # модель сессии для конверта события usage
+    usage: NotRequired[Usage]         # расход сессии для события usage; источник для режимов session и subagent
+
+
+# role-servers: общее действие, движок отдает серверы роли расширению агента в режиме headless
+class RoleServersIn(TypedDict):
+    role: str                         # роль шага
 
 
 # --- actions ---

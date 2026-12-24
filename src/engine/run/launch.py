@@ -1,53 +1,133 @@
 """Checks before the first step of a run: what the workflow, one place or a skip of places needs."""
 
-from collections.abc import Iterator, Mapping, Sequence
-from typing import Any, NoReturn
+from collections.abc import Collection, Iterator, Mapping, Sequence
+from typing import Any, NamedTuple
 
 from core.checks.shared import required_modules
 from core.config.effective import Config
+from core.gates import gates
 from core.lib.refusal import INVALID, UNAVAILABLE, Refusal
-from core.registry.declarations import Owner, running
+from core.registry import calls, code
+from core.registry.declarations import Extension, Owner, running
 from core.registry.typecheck import problem
 
 from ..definition import data
 from ..definition.checks import problems
 from ..definition.expressions import input_of, is_expression, paths
 from ..definition.inputs import input_expects, input_needs, input_problem, input_values, short_type, typed
-from ..definition.places import section, stage_of, stages
+from ..definition.places import section, stage_of, stages, steps
 from ..messages import msg
 
 _Places = Sequence[tuple[Mapping[str, Any], Owner | None]]
 
 
-# Со stage идет только это место: входы - его этапа и данные, которые он читает. skip называет места или этапы. Текст
-# заменяет значение по типу входа.
-def check(config: Config, workflow: Owner, inputs: Mapping[str, object], *, stage: str | None = None,
-          skip: Sequence[str] = ()) -> None:
-    """Refuses a run that lacks something, with the first reason."""
+class Launch(NamedTuple):
+    """Values a run goes with."""
+
+    inputs: dict[str, Any]
+    given: set[str]          # входы, которые назвал вызов
+    data: dict[str, Any]     # с чего начинают данные
+    skip: list[str]          # места из skip в порядке запуска
+    flagged: list[str]       # данные, которые назвал вызов запуска одного места
+    past: list[str]          # данные такого запуска, которые дал прошлый
+
+
+class _Place(NamedTuple):
+    """Values of a run of one place."""
+
+    inputs: dict[str, Any]
+    given: set[str]
+    data: dict[str, Any]
+    stage: Owner
+    unset: list[str]              # обязательные входы без значения
+    past: list[str]               # данные, которые дал прошлый запуск
+    flags: Mapping[str, Any]
+    same: dict[str, Any]          # входы workflow, которые заменяют флаги места
+    values: Mapping[str, Any]
+
+
+# Со stage идет только это место: входы - его этапа и данные, которые он читает. skip называет места или этапы, done - места,
+# которые запуск уже прошел. last - данные прошлого запуска, флаг сильнее их. Текст заменяет значение по типу входа.
+def check(config: Config, workflow: Owner, inputs: Mapping[str, object], *, stage: str | None = None, skip: Sequence[str] = (),
+          done: Collection[str] = (), last: Mapping[str, Any] | None = None) -> Launch:
+    """Refuses a run that lacks something, with the first reason, or returns its values."""
+    check_release()
     found = list(stages(config, workflow))
-    wrong = [*required_modules(config), *problems(config, workflow, [item["id"] for name in skip for item in _named(found, name)])]
+    skipped = {item["id"] for name in skip for item in _named(found, name)}
+    wrong = [*required_modules(config), *problems(config, workflow, [name for name in skipped if name not in done])]
     for _, item in found:
         if item:
             item.data
+    flagged: list[str] = []
+    past: list[str] = []
     if stage is None:
         declared = workflow.data.get("inputs", {})
         given = typed({name: short_type(spec) for name, spec in declared.items()}, inputs)
-        wrong += [*_input_problems(declared, given), *input_expects(declared, input_values(config, workflow, given)),
-                  *input_needs(config, workflow, given)]
+        values = input_values(config, workflow, given)
+        wrong += _input_problems(declared, given)
+        wrong += [msg("input_missing", f"--{name}") for name, value in values.items() if value is None]
+        wrong += [*input_expects(declared, values), *input_needs(config, workflow, given)]
+        named = set(given)
+        first = {name: values[spec["input"]] for name, spec in data.declared(config, workflow).items()
+                 if "input" in spec and values.get(spec["input"]) not in (None, "")}
     else:
-        wrong += _place_problems(config, workflow, *_one_place(found, stage), inputs)
+        place = _place_values(config, workflow, *_one_place(found, stage), inputs, last or {})
+        values, named, first = place.inputs, place.given, place.data
+        flagged, past = _named_data(place), place.past
+        wrong += _place_problems(config, workflow, place)
     wrong += _skip_problems(found, skip)
     if wrong:
         raise Refusal(INVALID, wrong[0])
+    return Launch(values, named, first, [item["id"] for item, _ in found if item["id"] in skipped], flagged, past)
 
 
-# Исполнителя этапов в выпуске еще нет.
-def refuse_without_runner() -> NoReturn:
-    """Refuses what only the runner of stages can do."""
-    release = running()
+# Кода гейта в выпуске еще может не быть, а узнать это после работы агента поздно.
+def check_code(config: Config, workflow: Owner, skip: Collection[str], stage: str | None = None) -> None:
+    """Refuses a run whose gates or actions cannot be executed."""
+    changes = section(config.values.tree, workflow.id)
+    for place, owner in stages(config, workflow):
+        name = place["id"]
+        if owner is None or name in skip or (stage is not None and name != stage) or \
+                changes.get("stages", {}).get(name, {}).get("enabled") is False:
+            continue
+        own = changes.get("stages", {}).get(name, {}).get("steps", {})
+        for step in steps(owner.data, changes, name):
+            if action := _without_code(config, step):
+                raise Refusal(UNAVAILABLE, msg("action_no_code", running().dir.name, action))
+            given = {**step.get("with", {}), **{name: value for name, value in own.get(step["id"], {}).get("with", {}).items() if value is not None}}
+            named = [entry if isinstance(entry, str) else entry["gate"] for entry in step.get("acceptance", [])]
+            whole = step.get("uses") == "gate" and "id" not in given
+            if "checks" in named or whole:
+                here = None if whole or given.get("diff") == "change" else {name, f"{name}.{step['id']}"}
+                named += [gate.id for gate in gates.sound(config, config.checks()) if config.checks()[gate.id] != "off" and
+                          (here is None or here & set(gate.labels))]
+            if step.get("uses") == "gate" and not whole:
+                named.append(given["id"])
+            for id_ in named:
+                gate = gates.find(config, id_)
+                if gate and gate.is_python and gate.owner and not (gate.owner.dir / gate.spec["run"]).is_file():
+                    raise Refusal(UNAVAILABLE, msg("gate_no_code", running().dir.name, gate.id))
+
+
+def check_release() -> None:
+    """Refuses a release whose own declarations are unusable."""
     for name in ("events", "hooks"):
-        release.declaration(f"engine/{name}.json", f"module#/$defs/{name}")
-    raise Refusal(UNAVAILABLE, msg("engine_missing", release.dir.name))
+        running().declaration(f"engine/{name}.json", f"module#/$defs/{name}")
+
+
+def place_flags(config: Config, workflow: Owner, place: str, flags: Mapping[str, object]) -> tuple[dict[str, Any], list[str]]:
+    """Returns the workflow inputs that the flags of a run of one place stand for and the data they name."""
+    found = _place_values(config, workflow, *_one_place(list(stages(config, workflow)), place), flags, {})
+    return found.same, _named_data(found)
+
+
+# Код своего расширения - отдельная программа, его сверяет только вызов.
+def has_code(owner: Owner, action: str) -> bool:
+    """Tells whether the release has the code of an action of its implementer."""
+    name = action.replace("-", "_")
+    if isinstance(owner, Extension):
+        return owner.custom or hasattr(code.package(owner), name)
+    return (owner.code / "actions" / f"{name}.py").is_file()
 
 
 # Имя этапа значит все его места.
@@ -62,38 +142,36 @@ def _input_problems(declared: Mapping[str, Any], given: Mapping[str, Any]) -> li
 
 
 # Другие места не идут: ни их данные, ни итог не считаются.
-def _place_problems(config: Config, workflow: Owner, place: Mapping[str, Any], stage: Owner,
-                    flags: Mapping[str, object]) -> Iterator[str]:
-    """Names what a run of one place lacks."""
-    # Данные прошлого запуска задачи добавит исполнитель: без него хранилища нет.
+def _place_values(config: Config, workflow: Owner, place: Mapping[str, Any], stage: Owner, flags: Mapping[str, object],
+                  last: Mapping[str, Any]) -> _Place:
+    """Returns the values a run of one place goes with."""
     inputs, reads = stage.data.get("inputs", {}), stage.data.get("reads", {})
     declared = {name: spec for name, spec in data.declared(config, workflow).items() if name in reads}
     types = {name: short_type(spec) for name, spec in inputs.items()} | {name: spec["type"] for name, spec in declared.items()}
     given = typed(types, flags)
     changes = section(config.values.tree, workflow.id).get("stages", {}).get(place["id"], {})
     passed = {**place.get("with", {}), **changes.get("with", {})}
-    # Нужный модуль называет вход workflow, поэтому флаг засчитан входу, который место передает без изменений или который дает данные.
+    # Нужный модуль и задачу называет вход workflow, поэтому флаг засчитан входу, который место передает без изменений или который
+    # дает данные.
     same = {name: given[key] for key, value in passed.items() if key in given and (name := input_of(value))}
     same |= {spec["input"]: given[name] for name, spec in declared.items() if name in given and "input" in spec}
     run = input_values(config, workflow, same)
-    values: dict[str, Any] = {name: run.get(spec.get("input", "")) for name, spec in declared.items()}
+    first = {name: run.get(spec.get("input", "")) for name, spec in declared.items()}
+    first |= {name: value for name, value in given.items() if name in declared}
+    values: dict[str, Any] = dict(first)   # данные прошлого запуска образцу не засчитываются
+    past = [name for name, value in last.items() if name in declared and name not in given and value is not None]
+    first |= {name: last[name] for name in past}
+    first = {name: value for name, value in first.items() if value not in (None, "")}
+    unset = []
     for name, spec in inputs.items():
         value = passed.get(name)
-        if name not in given and "default" not in spec and (
-                value is None or any(path.root in ("stages", "data") for path in paths(value))):
-            yield msg("input_missing", f"--{name}")
+        if name not in given and "default" not in spec and (value is None or any(
+                path.root in ("stages", "data") or (path.root == "inputs" and run.get(path.name) is None) for path in paths(value))):
+            unset.append(name)
         # Значение выражения посчитает запуск.
         values[name] = spec.get("default") if value is None else run.get(input_of(value) or "") if is_expression(value) else value
-    values |= given
-    yield from (msg("data_not_given", name) for name, need in reads.items()
-                if need == "required" and values.get(name) in (None, ""))
-    yield from _input_problems(inputs, {name: value for name, value in given.items() if name not in declared})
-    for name in (name for name in given if name in declared):
-        text = problem(given[name], data.hint(workflow, declared[name]), f"--{name}")
-        if text:
-            yield text
-    yield from input_expects(inputs, values)
-    yield from input_needs(config, workflow, same)
+    own = {name: value for name, value in given.items() if name not in declared}
+    return _Place({**run, **own}, set(own) | set(same), first, stage, unset, past, given, same, values | own)
 
 
 def _one_place(found: _Places, name: str) -> tuple[Mapping[str, Any], Owner]:
@@ -108,6 +186,25 @@ def _one_place(found: _Places, name: str) -> tuple[Mapping[str, Any], Owner]:
     return place, stage
 
 
+def _named_data(place: _Place) -> list[str]:
+    """Returns the data the flags of a run of one place name."""
+    return [name for name in place.flags if name in place.stage.data.get("reads", {})]
+
+
+def _place_problems(config: Config, workflow: Owner, place: _Place) -> Iterator[str]:
+    """Names what a run of one place lacks."""
+    inputs, reads, declared = place.stage.data.get("inputs", {}), place.stage.data.get("reads", {}), data.declared(config, workflow)
+    yield from (msg("input_missing", f"--{name}") for name in place.unset)
+    yield from (msg("data_not_given", name) for name, need in reads.items() if need == "required" and name not in place.data)
+    yield from _input_problems(inputs, {name: value for name, value in place.flags.items() if name not in reads})
+    for name in (name for name in place.flags if name in reads):
+        text = problem(place.flags[name], data.hint(workflow, declared[name]), f"--{name}")
+        if text:
+            yield text
+    yield from input_expects(inputs, place.values)
+    yield from input_needs(config, workflow, place.same)
+
+
 def _skip_problems(found: _Places, names: Sequence[str]) -> Iterator[str]:
     """Names places --skip may not turn off."""
     for name in names:
@@ -118,3 +215,15 @@ def _skip_problems(found: _Places, names: Sequence[str]) -> Iterator[str]:
         if not named:
             yield msg("place_none", "--skip", name, ", ".join(place["id"] for place, _ in found))
         yield from (msg("place_required", f"--skip {name}", place["id"]) for place in named if not place.get("optional"))
+
+
+def _without_code(config: Config, step: Mapping[str, Any]) -> str | None:
+    """Returns the action of a step whose code the release does not have."""
+    uses = step.get("uses", "")
+    name = step.get("with", {}).get("action", "") if uses == "wait" else uses
+    module = running().modules.get(name.partition(".")[0])
+    action = name.partition(".")[2]
+    if module is None or action not in module.actions:
+        return None
+    owner = module if module.actions[action]["by"] == "module" else calls.provider(config, module, action)
+    return None if owner is None or has_code(owner, action) else name

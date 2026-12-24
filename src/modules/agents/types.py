@@ -2,7 +2,7 @@
 from typing import Any, Literal, NotRequired, Protocol, TypedDict
 
 from core.api.types import ActionResult
-from engine.api.types import Decision, HookEvent, HookIn, HookOut
+from engine.api.types import AgentCapabilities, HookCall, HookIn, HookReply, RenderHookIn, RunIn, RunOut, TranscriptIn, TranscriptOut
 
 Permission = Literal["read", "search", "edit", "shell", "subagent", "network", "mcp"]   # вывод: общие имена прав
 
@@ -24,13 +24,6 @@ class PlanCapability(TypedDict):
     headless: NotRequired[PlanHeadless]
 
 
-class HooksCapability(TypedDict):
-    events: dict[HookEvent, list[str]]           # общее событие -> события агента
-    decisions: dict[HookEvent, list[Decision]]   # решения, которые агент исполняет
-    userFile: str                                  # файл хуков пользователя, сюда пишет ah sync
-    sessionField: str                              # поле входа хука с идентификатором сессии
-
-
 class DirsCapability(TypedDict):
     native: str                       # родной каталог агента
     skills: str                       # каталог скиллов
@@ -49,85 +42,17 @@ class FormatsCapability(TypedDict):
     skill: FileFormat                 # SKILL.md
 
 
-# module.json: "capabilities": "Capabilities"
-class Capabilities(TypedDict):
+# module.json: "capabilities": "Capabilities". Поля hooks и skillPrefix объявляет движок
+class Capabilities(AgentCapabilities):
     plan: NotRequired[PlanCapability]
     parallel: bool                    # хуки или транскрипт отличают вызовы субагента
-    hooks: HooksCapability
     dirs: DirsCapability
     formats: FormatsCapability
     cli: str                          # имя CLI режима headless
     mention: str                      # обращение в задаче или комментарии, например @name
-    skillPrefix: str                  # слово вызова скилла перед его именем: / или $
 
 
 # --- действия ---
-
-class HookCall(TypedDict):
-    agent: str                        # имя расширения без модуля
-    event: str                        # событие агента из аргумента команды ah agents hook
-    payload: dict[str, Any]           # JSON входа хука как его дал агент
-
-
-class RenderHookIn(TypedDict):
-    call: HookCall
-    decision: HookOut
-
-
-class HookReply(TypedDict):
-    stdout: str                       # ответ в формате агента
-    exitCode: int
-
-
-class RunIn(TypedDict):
-    role: str
-    prompt: str                       # задание шага целиком
-    attempt: str
-    servers: list[str]                # серверы MCP, разрешенные роли
-    permissions: list[Permission]
-    model: NotRequired[str]
-
-
-# шаг, агент и модель - общие поля конверта события (ADR 0009)
-class Usage(TypedDict):  # вывод
-    """Model usage, data of the agents/usage event."""
-    inputTokens: int                  # токены входа
-    outputTokens: int                 # токены выхода
-    cacheTokens: NotRequired[int]     # токены кеша, если агент их сообщает
-    cost: NotRequired[float]          # стоимость в USD, если агент ее сообщает
-
-
-class RunOut(TypedDict):
-    exitCode: int
-    session: str                      # идентификатор сессии для transcript и capture-plan
-    model: NotRequired[str]           # модель, движок пишет ее в конверт события usage
-    usage: NotRequired[Usage]         # расход режима headless для события usage
-
-
-class TranscriptIn(TypedDict):
-    session: str
-
-
-class ToolCall(TypedDict):
-    tool: str
-    input: dict[str, Any]
-    exitCode: NotRequired[int]
-    subagent: NotRequired[str]        # идентификатор субагента; нет - основная сессия
-    time: str
-
-
-class SubagentSpan(TypedDict):
-    id: str                           # идентификатор субагента
-    start: str                        # начало, RFC 3339
-    end: NotRequired[str]             # конец; нет - субагент не завершился
-
-
-class TranscriptOut(TypedDict):
-    calls: list[ToolCall]
-    subagents: list[SubagentSpan]
-    model: NotRequired[str]           # модель сессии для конверта события usage
-    usage: NotRequired[Usage]         # расход сессии для события usage; источник для режимов session и subagent
-
 
 class PermissionsIn(TypedDict):
     role: str

@@ -474,6 +474,15 @@
           "type": "string",
           "description": "Capability of the agent the step uses"
         },
+        "diff": {
+          "enum": [
+            "step",
+            "change",
+            null
+          ],
+          "default": "step",
+          "description": "Diff the acceptance judges"
+        },
         "base": {
           "type": "string",
           "description": "Base of the diff"

@@ -73,7 +73,7 @@ def test_children_merge_themselves_into_the_branch_of_a_parent_that_a_human_merg
     for run in children:
         work(tasked, run)
         assert of(tasked, run, "engine/run.finished")
-        assert not of(tasked, run, "engine/step.waiting")
+        assert all("attempt" in event["data"] for event in of(tasked, run, "engine/step.waiting"))   # человека не ждал
     assert of(tasked, parent) == before
     assert all((tasked.root / f"{issue}.txt").exists() for issue in ("2", "3"))
 

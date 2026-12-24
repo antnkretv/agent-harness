@@ -2,7 +2,12 @@
 
 from typing import NamedTuple
 
+from core.config.project import Project
 from core.storage import Storage
+
+from ..messages import msg
+from .log import STARTED, Record, Warn, unfinished
+from .state import directory, opened
 
 
 class Pruned(NamedTuple):
@@ -17,6 +22,34 @@ class Pruned(NamedTuple):
 # Одной группой: журнал, данные этапов и длинные тексты, на которые больше никто не ссылается. Затем место на диске и отложенные
 # копии другой версии формата: они старше любого запуска, поэтому остаются, пока законченных запусков меньше, чем keep.
 # Архивы и состояние машины не трогает
-def prune(storage: Storage, *, keep: int = 0) -> Pruned:
+def prune(storage: Storage, *, keep: int = 0, copies: bool = True) -> Pruned:
     """Deletes finished runs but the last ones by their start."""
-    raise NotImplementedError
+    before = storage.size()
+    with storage.writing() as group:
+        left = unfinished(group)
+        found = (Record(*body).event["run"] for body in group.records(labels={"type": [STARTED]}))
+        finished = [run for run in found if run not in left]
+        gone = finished[:-keep] if keep else finished
+        for run in gone:
+            group.drop(run)
+    storage.compact()
+    if copies and len(finished) >= keep:
+        storage.discard_copies()
+    return Pruned(len(gone), len(finished) - len(gone), left, max(before - storage.size(), 0))
+
+
+def cleaned(project: Project, keep: int, warn: Warn) -> list[str]:
+    """Deletes finished runs of a project and returns lines about what is left."""
+    place, fresh = directory(project), []
+    if not place.is_dir():   # удаление журнал не заводит
+        return [msg("runs_deleted", 0, 0, 0)]
+
+    def aside(text: str) -> None:
+        fresh.append(text)
+        warn(text)
+
+    storage = opened(place, aside)
+    with storage.reading():   # данные другого формата уходят в копию здесь, и эту копию человек еще не видел
+        pass
+    done = prune(storage, keep=keep, copies=not fresh)
+    return [msg("runs_deleted", done.deleted, done.kept, done.freed), *(msg("run_unfinished", name, name) for name in done.unfinished)]

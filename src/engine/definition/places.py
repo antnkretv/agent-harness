@@ -10,14 +10,16 @@ from core.registry.declarations import Owner
 from ..messages import msg
 
 
-# Без переходов - следующий по порядку, при падении идти некуда. skip - куда идет место, которое не исполняется.
+# Без переходов - следующий по порядку, при падении идти некуда.
 class Way(NamedTuple):
     """Place or step with its transitions."""
 
     item: Mapping[str, Any]
     next: list[str]
     on_failure: list[str]
-    skip: list[str]
+    skip: list[str]             # куда идет место, которое не исполняется
+    leads: Mapping[str, Any]    # чьи условия выбирают из next: у последней вставки - того, после кого она стоит
+    passed: str                 # куда идет шаг, который не исполняется
 
 
 def section(config: Mapping[str, Any], workflow: str) -> Mapping[str, Any]:
@@ -45,19 +47,23 @@ def ways(items: Sequence[Mapping[str, Any]], changes: Mapping[str, Any]) -> list
     before, after = changes.get("before", {}), changes.get("after", {})
     first = {name: found[0]["id"] for name, found in before.items()}
 
-    def way(item: Mapping[str, Any], next_: list[str], inside: str | None = None, skip: list[str] | None = None) -> Way:
+    def way(item: Mapping[str, Any], leads: Mapping[str, Any], passed: str, inside: str | None = None,
+            skip: list[str] | None = None) -> Way:
         # Из своей вставки к X идут прямо, иначе вставка входила бы сама в себя.
         def enter(names: list[str]) -> list[str]:
             return [name if name == inside else first.get(name, name) for name in names]
 
-        return Way(item, enter(next_), enter(failures(item)), enter(next_ if skip is None else skip))
+        next_ = targets(leads)
+        return Way(item, enter(next_), enter(failures(item)), enter(next_ if skip is None else skip), leads, *enter([passed]))
 
     found = []
     for item, following in zip(items, [*(item["id"] for item in items[1:]), "end"], strict=True):
         name, inserted = item["id"], after.get(item["id"], [])
-        found += [way(extra, targets(extra), inside=name) for extra in before.get(name, [])]
-        found.append(way(item, [], skip=targets(item) or [following]) if inserted else way(item, targets(item)))
-        found += [way(extra, targets(extra) or (targets(item) if extra is inserted[-1] else [])) for extra in inserted]
+        ahead = before.get(name, [])
+        found += [way(extra, extra, then, inside=name) for extra, then in zip(ahead, _following(ahead, name), strict=True)]
+        found.append(way(item, {}, following, skip=targets(item) or [following]) if inserted else way(item, item, following))
+        found += [way(extra, item if extra is inserted[-1] and not targets(extra) else extra, then)
+                  for extra, then in zip(inserted, _following(inserted, following), strict=True)]
     return found
 
 
@@ -97,3 +103,8 @@ def stages(config: Config, workflow: Owner) -> Iterator[tuple[Mapping[str, Any],
     """Iterates over places of a workflow with the owner of the stage."""
     for place in places(workflow.data, section(config.values.tree, workflow.id)):
         yield place, config.owners.get(f"{workflow.id}.{stage_of(place)}")
+
+
+def _following(items: Sequence[Mapping[str, Any]], last: str) -> list[str]:
+    """Returns what stands after each item."""
+    return [*(item["id"] for item in items[1:]), last][:len(items)]
