@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import review_policy
@@ -214,7 +215,7 @@ def unnamed(body: str) -> bool:
     if not blocks or not found:
         return True
     model, usage = str(found[1].get("model") or ""), session_cost.table(found[1].get("usage")) or {}
-    return bool(model or usage) and not any(name.strip(" -") and (f"**{name}**" in blocks[-1] or f"| {name} |" in blocks[-1])
+    return bool(model or usage) and not any(re.search(r"\d", name) and (f"**{name}**" in blocks[-1] or f"| {name} |" in blocks[-1])
                                             for name in (model, *usage))
 
 
