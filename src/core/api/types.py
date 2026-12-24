@@ -4,9 +4,6 @@ from typing import Any, Generic, Literal, NotRequired, Protocol, TypeAlias, Type
 
 # --- statuses and modes ---
 
-Severity = Literal["blocker", "major", "minor", "info"]
-"""Finding severity."""
-
 # local - .ah/ в .git/info/exclude, project - .ah/ в git
 InstallMode = Literal["local", "project"]
 """Installation mode."""
@@ -59,8 +56,7 @@ class Message(TypedDict):
 
 
 class FindingProperties(TypedDict, total=False):
-    severity: Severity  # уровень комплекта
-    fix: str            # команда исправления, ее печатает ah doctor  # вывод: имя поля
+    fix: str  # команда исправления, ее печатает ah doctor  # вывод: имя поля
 
 
 class Finding(TypedDict):
@@ -72,7 +68,6 @@ class Finding(TypedDict):
     locations: NotRequired[list[Location]]                                # файл и строка
     baselineState: NotRequired[Literal["new", "unchanged", "updated", "absent"]]  # unchanged - есть и на базовой ветке
     properties: NotRequired[FindingProperties]                            # поля комплекта
-    # вывод: без properties.severity уровень берется из level: error - blocker, warning - major, note - minor, none - info
 
 
 # --- gates ---
