@@ -11,7 +11,7 @@ provisioning="$kit/payload/.harness/utils/provisioning"
 github=false
 case "${1:-}" in
   --github) github=true; shift ;;
-  --help)
+  -h|--help)
     # shellcheck source=../payload/.harness/utils/provisioning/lib/shell-common.sh
     . "$provisioning/lib/shell-common.sh"
     print_header_help "$0"
