@@ -38,8 +38,21 @@ def uncalled_prompts(project: Path, run) -> list[str]:
             for path in sorted(folder.rglob("*.md")) if path.resolve() not in named]
 
 
+def template_text(template: str) -> str | None:
+    try:
+        return (TEMPLATES / f"{template}.md").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+
+
 def override_problems() -> list[str]:
     overrides = json.loads((TEMPLATES / "variables.json").read_text(encoding="utf-8")).get("overrides", {})
-    return [msg("kit_template_override_variable", template, name)
-            for template, given in overrides.items()
-            for name in VARIABLE.findall((TEMPLATES / f"{template}.md").read_text(encoding="utf-8")) if name not in given]
+    problems = []
+    for template, given in overrides.items():
+        text = template_text(template)
+        if text is None:
+            problems.append(msg("kit_template_override_missing", template))
+        else:
+            problems += [msg("kit_template_override_variable", template, name)
+                         for name in VARIABLE.findall(text) if name not in given]
+    return problems
