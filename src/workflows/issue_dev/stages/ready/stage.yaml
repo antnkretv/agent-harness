@@ -15,7 +15,6 @@ gates:
 steps:
   - id: ready            # итоговый шаг: checks - все включенные гейты
     uses: agent
-    maxIterations: 2     # CI упал - одна попытка починить; снова красный - blocked, PR остается черновиком, дальше решает человек
     with: {role: developer, prompt: issue-dev.ready/ready, findings: "${{ .steps.ci.cause }}", advice: "${{ .data.findings }}", conflicts: "${{ .data.conflicts }}", diff: change}
     report: issue-dev.ready/ready
     acceptance:
@@ -37,8 +36,12 @@ steps:
     if: ${{ .settings.cicd != null && .inputs.checks != "none" }}
     uses: cicd.get-checks
     with: {headSha: "${{ .steps.push.output.head }}", wait: "${{ .run.attended ? 0 : 2700 }}"}
-    onFailure: ready
+    onFailure: ci-red
   - id: mark-ready
     uses: git.mark-ready
     with: {number: "${{ .data.change }}"}
     onFailure: ready
+    next: end
+  - id: ci-red           # одна попытка починить; снова красный, чья бы ошибка ни была, - blocked, вливает человек
+    maxIterations: 1
+    switch: [{next: ready}]
