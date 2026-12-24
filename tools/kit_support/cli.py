@@ -31,13 +31,13 @@ def failed(problems: list[str]) -> int:
 
 def duration(seconds: float) -> str:
     minutes, rest = divmod(round(seconds), 60)
-    return msg("kit_minutes_seconds", minutes, rest) if minutes else msg("kit_seconds", rest)
+    return f"{minutes} мин {rest} с" if minutes else f"{rest} с"
 
 
 def check(args: argparse.Namespace) -> int:
     started = time.monotonic()
     code = verify(args)
-    print(msg("kit_check_time", duration(time.monotonic() - started)))
+    print(f"Проверка заняла {duration(time.monotonic() - started)}.")
     return code
 
 
