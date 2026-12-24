@@ -59,7 +59,7 @@ def check(args: argparse.Namespace) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=msg("kit_cli"))
-    commands = parser.add_subparsers(dest="command", required=True)
+    commands = parser.add_subparsers(dest="command")
     built = commands.add_parser("build", help=msg("kit_cli_build"))
     built.add_argument("--out", default=str(KIT / "dist"), help=msg("kit_cli_out"))
     built.add_argument("--config", help=msg("kit_cli_config"))
@@ -74,6 +74,9 @@ def main() -> int:
     vendored.add_argument("--update", action="store_true", help=msg("kit_cli_vendor_update"))
     vendored.set_defaults(handler=vendor)
     args = parser.parse_args()
+    if args.command is None:
+        parser.print_help(sys.stderr)
+        return 2
     if args.command == "check" and args.matrix and args.no_smoke:
         checked.error(msg("kit_cli_matrix_no_smoke"))
     try:
