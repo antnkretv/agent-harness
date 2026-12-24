@@ -27,10 +27,15 @@ steps:
   - id: push
     uses: git.push
     with: {branch: "${{ .data.branch }}"}
-  - id: ci               # итог задания CI проекта на голове
+  - id: wait-ci          # каждый ah workflow next спрашивает CI; заданий на голове еще нет - ждет дальше
+    if: ${{ .run.attended && .settings.cicd != null && .inputs.checks != "none" }}
+    uses: wait
+    with: {action: cicd.get-checks, input: {headSha: "${{ .steps.push.output.head }}"}, if: "${{ .last.output.state != \"pending\" && len(.last.output.jobs) > 0 }}", deadline: 45m}
+    onFailure: ci
+  - id: ci               # итог задания CI проекта на голове; без человека ждет сам. К сроку итога нет - blocked, дальше ведет ah workflow resume
     if: ${{ .settings.cicd != null && .inputs.checks != "none" }}
     uses: cicd.get-checks
-    with: {headSha: "${{ .steps.push.output.head }}", wait: 2700}   # срок вышел - blocked, дальше ведет ah workflow resume
+    with: {headSha: "${{ .steps.push.output.head }}", wait: "${{ .run.attended ? 0 : 2700 }}"}
     onFailure: ready
   - id: mark-ready
     uses: git.mark-ready
