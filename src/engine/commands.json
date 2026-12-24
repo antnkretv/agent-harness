@@ -5,8 +5,8 @@
     "run": "First line of ah workflow run is always Correlation ID: <run id>, untranslated; the agent repeats it to the human before anything else",
     "command": "First line of ah workflow resume, skip and cancel is the same Correlation ID line",
     "task": "Step task only: contract, context files, requirements, report form, attempt",
-    "waiting": "One line with what the step waits for and the last error of its action",
-    "blocked": "One line with the reason and the resume command",
+    "waiting": "One line with what the step waits for and the last error of its action, then a line for each requirement the agent proposes to defer or drop",
+    "blocked": "One line with the reason and the resume command, then the same lines about requirements",
     "busy": "One stderr line: the task is busy, retry later",
     "log show": "Lines of events.jsonl of the archive byte for byte, runs one after another, nothing else",
     "log export": "One line with the path of the archive",
@@ -15,10 +15,9 @@
 
   "commands": {
     "workflow run": {
-      "usage": "ah workflow run <workflow> [--issue <key>] [--stage <stage>] [--skip <stages>] [--<input> <value>]...",
+      "usage": "ah workflow run <workflow> [--stage <stage>] [--skip <stages>] [--<input> <value>]...",
       "description": "Start or continue a run",
       "runner": "lock",
-      "taskLock": true,
       "args": {
         "workflow":  {"positional": true},
         "--<input>": {"repeat": true}
@@ -30,7 +29,6 @@
       "usage": "ah workflow next [--id <id>]",
       "description": "Print the next agent task",
       "runner": "lock",
-      "taskLock": true,
       "exit": [0, 1, 2, 3]
     },
 
@@ -38,7 +36,6 @@
       "usage": "ah workflow report <attempt> [--file <path>]",
       "description": "Hand in the report of an agent",
       "runner": "lock",
-      "taskLock": true,
       "args": {
         "attempt": {"positional": true}
       },
@@ -49,9 +46,7 @@
       "usage": "ah workflow resume [--id <id>]",
       "description": "Resume a blocked run",
       "runner": "lock",
-      "taskLock": true,
       "human": true,
-      "starter": true,
       "exit": [0, 1, 2, 3]
     },
 
@@ -59,9 +54,7 @@
       "usage": "ah workflow skip <stage>[.<step>] --reason <text> [--id <id>]",
       "description": "Skip a stage or a step",
       "runner": "lock",
-      "taskLock": true,
       "human": true,
-      "starter": true,
       "args": {
         "stage":    {"positional": true},
         "--reason": {"required": true}
@@ -73,9 +66,7 @@
       "usage": "ah workflow cancel [--reason <text>] [--id <id>]",
       "description": "Cancel a run",
       "runner": "lock",
-      "taskLock": true,
       "human": true,
-      "starter": true,
       "exit": [0, 2, 3]
     },
 
@@ -83,7 +74,6 @@
       "usage": "ah workflow accept [--changes <text>] [--id <id>]",
       "description": "Answer a step that waits for a human",
       "runner": "lock",
-      "taskLock": true,
       "human": true,
       "exit": [0, 1, 2, 3]
     },
@@ -92,7 +82,6 @@
       "usage": "ah workflow requirement defer <number> [--reason <text>] [--id <id>]",
       "description": "Defer a requirement to the next PR",
       "runner": "lock",
-      "taskLock": true,
       "human": true,
       "exit": [0, 1, 2, 3]
     },
@@ -101,7 +90,6 @@
       "usage": "ah workflow requirement drop <number> --reason <text> [--id <id>]",
       "description": "Drop a requirement",
       "runner": "lock",
-      "taskLock": true,
       "human": true,
       "args": {
         "--reason": {"required": true}

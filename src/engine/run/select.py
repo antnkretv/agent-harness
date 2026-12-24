@@ -27,13 +27,18 @@ def started(group: Reader, workflow: Owner, branch: str | None) -> list[str]:
     return [run for run in found if run in here]
 
 
+# data - что дали данные запуска одного места: у него задачу мог назвать не вход.
+def key_of(workflow: Owner, inputs: Mapping[str, Any], data: Mapping[str, Any]) -> dict[str, Any]:
+    """Returns the inputs with task: true that have a value."""
+    known = _with_data(workflow, inputs, data)
+    return {name: known[name] for name, spec in workflow.data.get("inputs", {}).items()
+            if isinstance(spec, dict) and spec.get("task") and known.get(name) not in (None, "")}
+
+
 # Не назван ни один вход с task - задачу называет текст, вход данных с kind: task.
 def task_of(workflow: Owner, values: Mapping[str, Any]) -> dict[str, Any]:
     """Returns the inputs that name the task."""
-    declared = workflow.data.get("inputs", {})
-    named = {name: values[name] for name, spec in declared.items()
-             if isinstance(spec, dict) and spec.get("task") and values.get(name) not in (None, "")}
-    if named:
+    if named := key_of(workflow, values, {}):
         return named
     texts = [spec["input"] for spec in workflow.data.get("data", {}).values() if spec.get("kind") == "task" and "input" in spec]
     return {name: values[name] for name in texts if values.get(name) not in (None, "")}
@@ -76,6 +81,12 @@ def by_id(found: Sequence[Run], name: str | None, branch: str, workflow: Callabl
     return here[0]
 
 
+def _with_data(workflow: Owner, inputs: Mapping[str, Any], data: Mapping[str, Any]) -> dict[str, Any]:
+    """Returns inputs with the ones only the data give."""
+    return {**inputs, **{spec["input"]: data[name] for name, spec in workflow.data.get("data", {}).items()
+                         if inputs.get(spec.get("input", ""), 0) in (None, "") and data.get(name) is not None}}
+
+
 def _listed(found: Sequence[Run], workflow: Callable[[Run], Owner | None]) -> str:
     """Names runs with their tasks and branches."""
     lines = []
@@ -89,8 +100,4 @@ def _listed(found: Sequence[Run], workflow: Callable[[Run], Owner | None]) -> st
 # Запуску одного места задачу мог дать не вход, а данные прошлого запуска.
 def _known(run: Run, workflow: Owner) -> dict[str, Any]:
     """Returns the inputs of a run with the ones only its data give."""
-    known = dict(run.inputs)
-    if run.stage is not None:
-        known |= {spec["input"]: run.data[name] for name, spec in workflow.data.get("data", {}).items()
-                  if known.get(spec.get("input", ""), 0) in (None, "") and run.data.get(name) is not None}
-    return known
+    return _with_data(workflow, run.inputs, run.data if run.stage is not None else {})

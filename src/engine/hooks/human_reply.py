@@ -1,8 +1,5 @@
 """Takes the message of a human as the answer a step waits for."""
 
-from contextlib import redirect_stdout
-from io import StringIO
-
 from core.config import current
 from core.lib.refusal import Refusal
 
@@ -23,10 +20,9 @@ def rule(event: HookIn, run: RunView | None) -> HookOut | None:
     skill = f"{skill_prefix(agent_of(here.config, event['agent']))}ah-"
     if not text or is_command(text) or text.startswith(("/", skill)) or run["state"] != "waiting" or not waits_for_human(here.run):
         return None
-    service, printed = Service(current.valid(), answer.warn), StringIO()
+    service = Service(current.valid(), answer.warn)
     try:
-        with redirect_stdout(printed):
-            answer.told(service.lead(run["run"], lambda live: reply(live, text, "message"), wait=0))
+        told = answer.of(service.lead(run["run"], lambda live: reply(live, text, "message"), wait=0))
     except Refusal as refusal:
         return {"decision": "deny", "reason": str(refusal)}
-    return {"decision": "context", "context": msg("reply_taken", printed.getvalue().strip())}
+    return {"decision": "context", "context": msg("reply_taken", (told.text or "").strip())}

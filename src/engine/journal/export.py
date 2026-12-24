@@ -84,7 +84,7 @@ class ExportedRun(TypedDict):
     sessions: list[str]                                # сессии агента, привязанные к запуску
     starter: NotRequired[str]                          # сессия, которая начала дочерний запуск; нет - не дочерний или она неизвестна
     branch: NotRequired[str]                           # ветка задачи
-    issue: NotRequired[str]                            # ключ задачи
+    task: NotRequired[dict[str, Any]]                  # задача: входы с task: true, у которых есть значение
     stage: NotRequired[str]                            # место из --stage
     skip: NotRequired[list[str]]                       # пропущенные места
     inputs: dict[str, Any]                             # действующие, вместе с sources и skip; прежние - в events.jsonl
@@ -168,8 +168,8 @@ def _about(recorded: Recorded, records: Sequence[Record], files: dict[str, str])
         about["starter"] = run.starter
     if run.branch:
         about["branch"] = run.branch
-    if run.issue:
-        about["issue"] = run.issue
+    if run.task:
+        about["task"] = run.task
     if run.stage:
         about["stage"] = run.stage
     if run.skip:

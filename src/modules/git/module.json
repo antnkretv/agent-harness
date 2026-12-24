@@ -27,7 +27,7 @@
     "start":          {"in": "StartIn", "out": "StartOut", "by": "module"},
     "parse-ref":      {"in": "ParseRefIn", "out": "ParseRefOut", "by": "module"},
     "render-ref":     {"in": "RenderRefIn", "out": "RenderRefOut", "by": "module"},
-    "commit":         {"in": "CommitIn", "out": "CommitOut", "by": "module", "artifact": "commit"},
+    "commit":         {"in": "CommitIn", "out": "CommitOut", "by": "module", "artifact": "commit", "fields": "CommitFields"},
     "sync-base":      {"in": "SyncBaseIn", "out": "SyncBaseOut", "by": "module"},
     "push":           {"in": "PushIn", "out": "PushOut", "by": "module"},
     "head":           {"in": "HeadIn", "out": "HeadOut", "by": "module"},

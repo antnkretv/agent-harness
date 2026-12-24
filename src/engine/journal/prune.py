@@ -38,12 +38,11 @@ def prune(storage: Storage, *, keep: int = 0, copies: bool = True) -> Pruned:
     return Pruned(len(gone), len(finished) - len(gone), left, max(before - storage.size(), 0))
 
 
-def told(project: Project, keep: int, warn: Warn) -> None:
-    """Deletes finished runs of a project and prints what is left."""
+def cleaned(project: Project, keep: int, warn: Warn) -> list[str]:
+    """Deletes finished runs of a project and returns lines about what is left."""
     place, fresh = directory(project), []
     if not place.is_dir():   # удаление журнал не заводит
-        print(msg("runs_deleted", 0, 0, 0))
-        return
+        return [msg("runs_deleted", 0, 0, 0)]
 
     def aside(text: str) -> None:
         fresh.append(text)
@@ -53,6 +52,4 @@ def told(project: Project, keep: int, warn: Warn) -> None:
     with storage.reading():   # данные другого формата уходят в копию здесь, и эту копию человек еще не видел
         pass
     done = prune(storage, keep=keep, copies=not fresh)
-    print(msg("runs_deleted", done.deleted, done.kept, done.freed))
-    for name in done.unfinished:
-        print(msg("run_unfinished", name, name))
+    return [msg("runs_deleted", done.deleted, done.kept, done.freed), *(msg("run_unfinished", name, name) for name in done.unfinished)]

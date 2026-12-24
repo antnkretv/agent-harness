@@ -10,7 +10,7 @@ from core.context import git
 from core.lib.mask import mask_json
 from core.registry import calls
 
-from ..api.types import Requirement, RoleMode
+from ..api.types import Requirement, RoleMode, RoleServersIn, RunIn
 from ..context import step as context
 from ..journal.log import Draft, new_id
 from ..messages import msg
@@ -51,14 +51,11 @@ def headless(live: Live) -> dict[str, Any]:
     if agent is None:
         return {"status": "error", "cause": msg("agent_unknown")}
     role = step.input["role"]
-    servers = [name for result in calls.call_each(live.config, "role-servers", {"role": role}).values()
+    asked: RoleServersIn = {"role": role}
+    servers = [name for result in calls.call_each(live.config, "role-servers", asked).values()
                if result["status"] == "success" for name in result["data"]]
-    settings = live.config.settings(agent.id)
     timeout = live.scope.step(visit.place, step.step).get("timeout")
-    data = {"role": role, "prompt": live.journal.text(step.text), "attempt": step.attempt, "servers": servers,
-            "permissions": settings.get("permissions", {}).get(role, {}).get("allow", [])}
-    if model := settings.get("model"):
-        data["model"] = model
+    data: RunIn = {"role": role, "prompt": live.journal.text(step.text) or "", "attempt": step.attempt or "", "servers": servers}
     return invoked(live, agent, "run", data, visit.place, step.step, timeout)
 
 

@@ -8,6 +8,7 @@ from core.cli.usage import Invocation
 from core.config import current
 from core.lib.refusal import INVALID, Refusal
 
+from ..cli.answer import show
 from ..run import answer
 from ..run.reports import received
 from ..run.service import Service
@@ -20,4 +21,4 @@ def run(invocation: Invocation) -> int:
         text = Path(file).read_text(encoding="utf-8") if file else sys.stdin.buffer.read().decode("utf-8")
     except (OSError, ValueError) as error:
         raise Refusal(INVALID, f"{file or 'stdin'}: {error}") from None
-    return answer.told(received(service, attempt, text))
+    return show(answer.of(received(service, attempt, text)))

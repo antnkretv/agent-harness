@@ -31,9 +31,9 @@ def test_hook_event_is_common_event(name):
 
 
 def test_starter_of_a_run_has_a_part_of_the_commands_of_a_human():
-    human, starter = ({name for name, command in COMMANDS.items() if command.get(who)} for who in ("human", "starter"))
-    assert starter == {"workflow resume", "workflow skip", "workflow cancel"} == set(
-        f"workflow {name}" for name in typing.get_args(typing.get_type_hints(api_types.SessionCalled)["command"]) if name != "run")
+    human = {name for name, command in COMMANDS.items() if command.get("human")}
+    starter = {f"workflow {name}" for name in typing.get_args(typing.get_type_hints(api_types.SessionCalled)["command"]) if name != "run"}
+    assert starter == {"workflow resume", "workflow skip", "workflow cancel"}
     assert human - starter == {
         "workflow accept", "workflow requirement defer", "workflow requirement drop", "workflow log prune"}
 

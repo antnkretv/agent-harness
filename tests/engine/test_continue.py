@@ -22,7 +22,7 @@ def tasks(project, name="t-task", command=SWITCH):
     }, [{"id": "ask", "with": {"subject": "The task"}}, {"id": "start", "with": {"worktree": "${{ .inputs.worktree }}"}},
         {"id": "work"}, {"id": "look", "with": {"note": "${{ .inputs.note }}"}}],
         inputs={"issue": {**text, "task": True, "expects": {"": {"text": ".+"}}}, "text": text, "note": text, "link": text,
-                "worktree": {"type": "boolean", "default": False}},
+                "worktree": {"type": "boolean", "default": False, "apart": True}},
         data={"task": {"type": "string", "kind": "task", "input": "text"}, "issue": {"type": "string", "input": "issue"},
               "link": {"type": "string", "input": "link"},
               "branch": {"type": "string", "kind": "branch"}, "feedback": {"type": "string"}})

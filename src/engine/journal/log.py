@@ -29,7 +29,7 @@ _GIVEN = "data:"
 _BASE = "baseline:"
 _STAGE_EDGES = {"engine/stage.started", "engine/stage.finished", "engine/stage.failed", "engine/stage.restarted", *ENDED}
 WITH_BRANCH = (STARTED, "engine/run.resumed", "engine/stage.finished", "engine/stage.failed", "engine/stage.skipped")
-_LABELS = ("type", "workflow", "stage", "step", "branch", "issue")
+_LABELS = ("type", "workflow", "stage", "step", "branch")
 
 
 class Draft(NamedTuple):

@@ -3,9 +3,9 @@
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
-from ..api.types import Requirement, RoleMode, RunState
+from ..api.types import ChangeArtifact, Proposal, Requirement, RoleMode, RunState
 from ..journal.log import Record
 
 Outcome = Literal["success", "failure"]
@@ -133,6 +133,7 @@ class Run:
         self.past: list[str] = []                  # данные такого запуска, которые дал прошлый
         self.given: set[str] = set()               # данные, которые дал вход, а этапы еще не писали
         self.requirements: list[Requirement] = []
+        self.proposals: dict[int, Proposal] = {}   # что агент предложил человеку сделать с требованием
         self.outcomes: dict[str, Outcome | None] = {}
         self.entries: Counter[str] = Counter()     # заходы на места за запуск
         self.counted: Counter[str] = Counter()     # заходы на места в предел
@@ -151,7 +152,7 @@ class Run:
         self.denied: tuple[list[Any], int] = ([], 0)   # отказы последнего вызова агента и сколько раз подряд они те же
         self._denying: list[Any] = []
         self.branch = ""
-        self.issue = ""
+        self.task: dict[str, Any] = {}             # входы, которые называют задачу
         self.paths: list[str] = []                 # пути, которые назвал отчет, пока диффа нет
         self.moved = False                         # ветку создал сам запуск
         self.change: int | None = None             # открытый PR
@@ -188,7 +189,7 @@ class Run:
             event = record.event
             prefix, _, name = event["type"].partition("/")
             self.moved = self.moved or bool(self.branch and event.get("branch", "") != self.branch)
-            self.branch, self.issue = event.get("branch", ""), event.get("issue", self.issue)
+            self.branch, self.task = event.get("branch", ""), event.get("task", self.task)
             if prefix != "engine":
                 continue
             if name in _PROGRESS:
@@ -200,6 +201,7 @@ class Run:
     def decide(self, number: int, status: Literal["deferred", "dropped"]) -> None:
         """Takes the decision of a human about a requirement."""
         self.requirements = [{**item, "status": status} if item["id"] == number else item for item in self.requirements]
+        self.proposals.pop(number, None)
 
     # --- запуск ---
 
@@ -307,8 +309,10 @@ class Run:
             self.paths = output.get("paths") or self.paths
             if procedure := step.input.get("procedure"):
                 self.procedures.add((procedure["from"], procedure["name"]))
+            self._proposed(output)
         if data.get("artifact") == "change" and isinstance(output.get("number"), int):
-            self.change = output["number"] if output.get("state", "open") == "open" else None
+            change = cast(ChangeArtifact, output)
+            self.change = change["number"] if change.get("state", "open") == "open" else None
         elif data.get("artifact") == "merge":
             self.change = None
 
@@ -396,6 +400,15 @@ class Run:
         self.data.update(data.get("data", {}))
         self.versions.update(data.get("versions", {}))
         self.given -= set(data.get("data", {}))
+
+    # Новый отчет о требовании заменяет прежнее предложение.
+    def _proposed(self, output: Mapping[str, Any]) -> None:
+        """Takes what an agent proposes to do with the requirements."""
+        for item in output.get("requirements") or []:
+            if "text" not in item:
+                self.proposals.pop(item["id"], None)
+                if "propose" in item and any(known["id"] == item["id"] and known["status"] == "open" for known in self.requirements):
+                    self.proposals[item["id"]] = item["propose"]
 
     def _leave(self, record: Record, outcome: Outcome | None) -> None:
         """Ends the visit to a place."""

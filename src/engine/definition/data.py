@@ -109,6 +109,11 @@ def declared(config: Config, workflow: Owner) -> dict[str, Mapping[str, Any]]:
     return {**section(config.values.tree, workflow.id).get("data", {}), **workflow.data.get("data", {})}
 
 
+def of_kind(names: Mapping[str, Mapping[str, Any]], kind: str) -> str | None:
+    """Returns the name of the data of a kind."""
+    return next((name for name, spec in names.items() if spec.get("kind") == kind), None)
+
+
 # Тип без краткой записи дает types.py workflow.
 def hint(workflow: Owner, spec: Mapping[str, Any]) -> Any:
     """Returns the type of the data."""

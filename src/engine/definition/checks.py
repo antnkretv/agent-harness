@@ -6,6 +6,7 @@ from typing import Any
 
 from core.config.effective import Config
 from core.context import texts
+from core.lib.json_schema import describe
 from core.lib.refusal import Refusal
 from core.registry.declarations import Owner
 from core.registry.typecheck import problem, short
@@ -166,11 +167,12 @@ def _place_section(config: Config, workflow: Owner, place: Mapping[str, Any], st
     if change.get("enabled") is False and not place.get("optional"):
         yield msg("place_required", f"{key}.enabled", place["id"])
     names = {step["id"] for step in stage.data["steps"]}
-    known = {"before": names, "after": names,
-             "steps": {step["id"] for step in steps(stage.data, section(config.values.tree, workflow.id), place["id"])}}
+    found = {step["id"]: step for step in steps(stage.data, section(config.values.tree, workflow.id), place["id"])}
+    known = {"before": names, "after": names, "steps": found}
     yield from (msg("step_unknown", f"{key}.{part}.{name}") for part, steps_ in known.items()
                 for name in change.get(part, {}) if name not in steps_)
     for step, settings in change.get("steps", {}).items():
+        yield from _agent_parameters(config, found.get(step, {}), settings, f"{key}.steps.{step}.with")
         for reviewer in settings.get("reviewers", []):
             name = reviewer if "/" in reviewer else f"{stage.id}/{reviewer}"
             try:
@@ -202,6 +204,17 @@ def _step(config: Config, step: Mapping[str, Any], where: str) -> Iterator[str]:
     for name in dict.fromkeys(filter(None, [step.get("report"), given.get("prompt") if uses == "agent" else None])):
         if not texts.find(config, "prompt", name):
             yield f"{where}: {msg('step_prompt_missing', name)}"
+
+
+# Схема этапа видит только файл этапа, а null снимает параметр.
+def _agent_parameters(config: Config, step: Mapping[str, Any], settings: Mapping[str, Any], where: str) -> Iterator[str]:
+    """Checks parameters of an agent step together with the ones of the config."""
+    if step.get("uses") != "agent" or not settings.get("with"):
+        return
+    given = {name: value for name, value in {**step["with"], **settings["with"]}.items() if value is not None}
+    wrong = config.registry.release.schemas.check(given, "stage#/$defs/withAgent")
+    if wrong:
+        yield f"{where}: {describe(wrong)}"
 
 
 # О негодном владельце говорит своя находка.

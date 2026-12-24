@@ -1,6 +1,7 @@
 """Context of an agent step and the text of its task."""
 
 import json
+import typing
 from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -8,6 +9,7 @@ from typing import Any
 from core.config.effective import Config
 from core.context import git, texts
 from core.context.masks import matching
+from core.registry.typecheck import short
 
 from ..api.types import DocRef, OverrideRef, RoleMode, RuleRef, StepContext
 from ..run.copy import task_directory
@@ -17,8 +19,8 @@ from ..run.state import StepRun, Visit
 from . import rules
 from .form import Contract, contract
 
-# Их агент видит в других частях задания.
-_OWN_PARAMETERS = {"role", "prompt", "mode", "reviewers", "procedure"}
+# Их агент видит в других частях задания или они нужны только движку.
+_OWN_PARAMETERS = {"role", "prompt", "mode", "reviewers", "procedure", "capability", "diff"}
 _SHOWN = ("workdir", "branch", "base", "paths", "rules", "knowledge", "overrides", "skill", "language", "task", "requirements")
 
 _EVIDENCE = [{"kind": "file | command | read | quote", "path": "", "command": "", "exitCode": 0, "quote": ""}]
@@ -26,7 +28,7 @@ _COMMON: dict[str, Any] = {
     "requirements": [{"id": 1, "status": "done | partial | none", "evidence": _EVIDENCE}],
     "added": [{"text": "", "quote": ""}],
     "conflicts": [{"rule": {"path": "", "quote": ""}, "other": {"path": "", "quote": ""}}],
-    "commit": {"type": "", "scope": "", "breaking": "", "summary": "", "body": ""},
+    "paths": [""],
 }
 
 
@@ -99,7 +101,7 @@ def text(live: Live, step: StepRun, context: StepContext, findings: str | None) 
     parameters = {name: value for name, value in step.input.items() if name not in _OWN_PARAMETERS and value is not None}
     return _part(config, "step", Step=f"{context['stage']}.{context['step']}", Attempt=context["attempt"], Role=context["role"],
                  Mode=context["mode"], Contract="\n\n".join(more), Input=_json({**context["data"], **parameters}),
-                 Context=_json(shown), Form=_json(_form(form, context["attempt"])))
+                 Context=_json(shown), Form=_json(_form(config, form, context["attempt"])))
 
 
 def _rules(registry: Mapping[str, Any], files: Sequence[str], paths: Sequence[str], role: str) -> Iterator[RuleRef]:
@@ -159,13 +161,22 @@ def _json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, indent=2)
 
 
-def _form(form: Contract, attempt: str) -> dict[str, Any]:
+def _form(config: Config, form: Contract, attempt: str) -> dict[str, Any]:
     """Returns the form of a report as an example."""
     fields = {name: f"{spec['type']}: {spec.get('description', '')}" + (f" {_json(spec['items'])}" if "items" in spec else "")
               for name, spec in form.fields.items()}
-    return {"attempt": attempt, **{name: _COMMON[name] for name in form.common}, **({"data": fields} if fields else {})}
+    common = {**_COMMON, "commit": _commit(config)}
+    return {"attempt": attempt, **{name: common[name] for name in form.common}, **({"data": fields} if fields else {})}
 
 
 def _files(files: Sequence[str], path: str) -> list[str]:
     """Returns the files of a path or of a mask."""
     return matching(files, [path]) if any(char in path for char in "*?{[") else [path]
+
+
+# Форму объявляет действие, которое коммитит.
+def _commit(config: Config) -> dict[str, str]:
+    """Returns the fields of a commit as an example."""
+    declared = next(((module, action["fields"]) for module in config.enabled.values() for action in module.actions.values()
+                     if action.get("artifact") == "commit" and "fields" in action), None)
+    return dict.fromkeys(typing.get_type_hints(short(declared[1], declared[0].id)), "") if declared else {}

@@ -31,6 +31,21 @@ ENGINE_WORDS = {
     "docs": "documents of the project in the registry",
     "reply": "the event human.reply",
 }
+# Names that a workflow, a stage or a module gives inside itself and the engine also uses, with what they mean there.
+ENGINE_NAMES = {
+    **dict.fromkeys(("role-servers", "parse-hook", "render-hook", "run", "transcript", "detect", "event", "logs"),
+                    "an action the engine calls by the types of its API"),
+    **dict.fromkeys(("task", "change", "commit", "merge", "review"), "a kind of an artifact"),
+    **dict.fromkeys(("base", "branch"), "a kind of data"),
+    **dict.fromkeys(("requirements", "evidence"), "a common field of a report"),
+    **dict.fromkeys(("mode", "skill", "servers"), "a parameter of an agent step or of a run of an agent"),
+    **dict.fromkeys(("findings", "message", "format", "context", "accepted", "text", "kind", "version", "title", "checks", "commands"),
+                    "a key of a declaration, of an event or of a result"),
+    **dict.fromkeys(("agent", "model", "config", "head", "project", "replies"), "a field of the journal or of its archive"),
+    "take": "an option of ah workflow log",
+    "worktree": "a command of git",
+    "*": "a mask of paths",
+}
 # A string that is exactly a name would look up a module, so each one is listed with its file.
 CORE_STRINGS = {
     ("core/context/git.py", "git"),              # program
@@ -64,6 +79,19 @@ def upper_names() -> set[str]:
     return {*MODULES, *EXTENSIONS, *WORKFLOWS, *STAGES, *(name for name in inner if "-" in name),
             *(label for owner in owners for label in owner.get("labels", [])),
             *filter(None, (owner.get("capabilities", {}).get("cli") for owner in EXTENSIONS.values()))}
+
+
+# Поля отчета объявляет заголовок контракта; в common - поля самого движка.
+@cache
+def inner_names() -> set[str]:
+    """Names of inputs, settings, actions and own report fields of the upper layers."""
+    heads = [path.read_text(encoding="utf-8").removeprefix("---\n").partition("\n---\n")[0]
+             for path in SRC.glob("workflows/*/stages/*/contracts/*.md")]
+    owners = [*MODULES.values(), *EXTENSIONS.values(), *WORKFLOWS.values()]
+    return {*(name for owner in (*WORKFLOWS.values(), *STAGES.values()) for name in owner.get("inputs", {})),
+            *(name for owner in owners for name in owner.get("settings", {})),
+            *(name for module in MODULES.values() for name in module.get("actions", {})),
+            *(name for head in heads for name in yaml.load(head)["report"] if name != "common")}
 
 
 def data_names() -> set[str]:
@@ -148,6 +176,16 @@ def test_part_names_no_module_extension_or_workflow(part):
     assert not leaks(part, upper_names(), ENGINE_WORDS, set())
 
 
+@pytest.mark.parametrize("part", PARTS)
+def test_part_uses_no_name_an_upper_layer_gives_inside_itself(part):
+    found = {(path.relative_to(SRC).as_posix(), text) for path in files(part) for text in strings(path) if text in inner_names()}
+    assert not sorted((name, text) for name, text in found if text not in ENGINE_NAMES)
+
+
+def test_names_of_the_agent_contract_and_of_task_inputs_belong_to_upper_layers():
+    assert {"issue", "alert", "permissions", "apiKey", "parse-hook", "plan"} <= inner_names()
+
+
 @pytest.mark.parametrize("directory", ["core", *PARTS])
 def test_lower_layers_take_no_data_of_a_workflow_by_name(directory):
     found = {path.relative_to(SRC).as_posix(): names for path in files(directory) if (names := taken(path.read_text(encoding="utf-8")))}
@@ -203,6 +241,14 @@ def test_workflow_names_no_other_workflow_and_stage_no_other_stage(owner):
     directory = (f"workflows/{workflow}/stages/{stage}" if stage else f"workflows/{workflow}").replace("-", "_")
     found = {path.relative_to(SRC).as_posix(): names for path in files(directory)
              if (names := foreign(path.read_text(encoding="utf-8"), owner))}
+    assert not found
+
+
+# Продукт знает только его расширение.
+def test_workflows_name_no_product():
+    products = {name for name in EXTENSIONS if name not in MODULES}
+    found = {path.relative_to(SRC).as_posix(): names for path in files("workflows")
+             if (names := named(path.read_text(encoding="utf-8"), products))}
     assert not found
 
 
@@ -263,14 +309,31 @@ def test_basic_tools_import_only_each_other_and_the_reader_of_texts():
 
 # The CLI of the core opens to modules through core.api.cli, which is a part of the CLI itself.
 CLI_DOOR = {"core/api/__init__.py", "core/api/cli.py"}
+# A message with a command is a command line, so its rule parses it through the same door.
+COMMAND_IN_A_MESSAGE = "engine/hooks/human_command.py"
 COMMAND_LINE = {"cli", "commands"}
 
 
 def test_services_do_not_import_the_command_line():
     wrong = [f"{name}: {imported}" for path in SRC.glob("*/**/*.py") if (name := path.relative_to(SRC).as_posix()) not in CLI_DOOR
              and not COMMAND_LINE & set(path.relative_to(SRC).parts[:-1])
-             for imported in imports(path) if COMMAND_LINE & set(imported.split("."))]
+             for imported in imports(path) if COMMAND_LINE & set(imported.split("."))
+             and not (name == COMMAND_IN_A_MESSAGE and imported.startswith("core.api.cli."))]
     assert not wrong
+
+
+# Предупреждение в stderr - не ответ команды.
+def printed(text: str) -> list[int]:
+    """Returns the lines that print to stdout."""
+    return [node.lineno for node in ast.walk(ast.parse(text)) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+            and node.func.id == "print" and not any(ast.unparse(word) == "file=sys.stderr" for word in node.keywords)]
+
+
+def test_services_print_no_answers():
+    wrong = [f"{name}:{line}" for path in SRC.glob("*/**/*.py") if (name := path.relative_to(SRC).as_posix()) not in CLI_DOOR
+             and not COMMAND_LINE & set(path.relative_to(SRC).parts[:-1]) for line in printed(path.read_text(encoding="utf-8"))]
+    assert not wrong
+    assert printed("print(1)\nprint(2, file=sys.stderr)\n") == [1]
 
 
 def test_nothing_imports_a_file_of_a_command():

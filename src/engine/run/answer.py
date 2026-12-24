@@ -1,43 +1,47 @@
-"""Answers of the commands about a run."""
+"""What a run answers to a call."""
 
 import sys
+from typing import Literal, NamedTuple
 
-from core.lib.refusal import NOT_CLEAN, UNAVAILABLE
-
-from ..journal.machine import CORRELATION
 from ..messages import msg
 from .live import Live
+from .state import Run
 
 
-# Службы командную строку ядра не импортируют, поэтому печать предупреждения у движка своя.
+# broken - запуск остановила ошибка этого вызова.
+class Answer(NamedTuple):
+    """What a run waits for after a call."""
+
+    text: str | None = None
+    state: Literal["led", "stopped", "broken"] = "led"
+
+
+# Службы командную строку ядра не импортируют, а предупреждают и те, которые зовет код модуля.
 def warn(text: str) -> None:
     """Prints a warning that does not change the exit code."""
     print(f"ah: {text}", file=sys.stderr)
 
 
-# Первая строка run, resume, skip и cancel: по ней хук узнает запуск.
-def name(run: str) -> None:
-    """Prints the id of a run."""
-    print(f"{CORRELATION}{run}", flush=True)
-
-
-def told(live: Live) -> int:
-    """Prints what a run waits for and returns the exit code."""
+def of(live: Live) -> Answer:
+    """Returns the task of a run, what it waits for or why it has stopped."""
     run = live.run
     if run.blocked:
-        print(msg("run_blocked", run.blocked["reason"], run.blocked["resume"]))
-        return UNAVAILABLE if live.failed else NOT_CLEAN
+        return Answer(_with_proposals(run, msg("run_blocked", run.blocked["reason"], run.blocked["resume"])), "broken" if live.failed else "stopped")
     if run.ended == "failed":
-        print(msg("run_failed", run.reason))
-        return NOT_CLEAN
+        return Answer(msg("run_failed", run.reason), "stopped")
     step = run.step
     if step and step.attempt:
-        print(live.journal.text(step.text))
-        return NOT_CLEAN if live.rejected else 0
-    elif step and run.visit and step.waiting is not None:
+        return Answer(live.journal.text(step.text), "stopped" if live.rejected else "led")
+    if step and run.visit and step.waiting is not None:
         what = step.input.get("event") or step.input.get("action") or step.uses
         cause = step.waiting.get("cause")
-        print(msg("run_waits", f"{run.visit.place}.{step.step}", what) + (f": {' '.join(cause.split())}" if cause else ""))
-    elif run.ended:
-        print(msg("run_ended", run.id))
-    return 0
+        text = msg("run_waits", f"{run.visit.place}.{step.step}", what) + (f": {' '.join(cause.split())}" if cause else "")
+        return Answer(_with_proposals(run, text))
+    return Answer(msg("run_ended", run.id) if run.ended else None)
+
+
+# Решает человек, поэтому предложения идут туда, где запуск ждет его.
+def _with_proposals(run: Run, text: str) -> str:
+    """Adds what the agent proposes to do with the requirements."""
+    return "\n".join([text, *(msg("requirement_proposed", item["action"], number, " ".join(item["reason"].split()), item["action"],
+                                  number, run.id) for number, item in sorted(run.proposals.items()))])
