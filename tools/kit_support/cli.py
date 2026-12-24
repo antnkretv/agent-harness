@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 from installer.archive import archive
+from installer.catalog import load_kit
 from installer.resources import KIT_MANIFEST, STACKS_WITH_ADAPTER, Refusal, sha256
 
 from .comment_checks import comment_problems
@@ -57,6 +58,12 @@ def check(args: argparse.Namespace) -> int:
     return 0
 
 
+def dependencies(args: argparse.Namespace) -> int:
+    for item in load_kit(KIT)["dependencies"]:
+        print(item["name"], item["need"], item.get("minimum", "-"), sep="\t")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=msg("kit_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
@@ -70,6 +77,8 @@ def main() -> int:
     smoked.add_argument("--no-smoke", action="store_true", help=msg("kit_cli_no_smoke"))
     checked.add_argument("--matrix", action="store_true", help=msg("kit_cli_matrix"))
     checked.set_defaults(handler=check)
+    listed = commands.add_parser("dependencies", help=msg("kit_cli_dependencies"))
+    listed.set_defaults(handler=dependencies)
     vendored = commands.add_parser("vendor", help=msg("kit_cli_vendor"))
     vendored.add_argument("--update", action="store_true", help=msg("kit_cli_vendor_update"))
     vendored.set_defaults(handler=vendor)
