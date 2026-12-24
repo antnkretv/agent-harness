@@ -53,12 +53,11 @@ def script_problems(kit: dict) -> list[str]:
         problems.append(msg("kit_ps1_not_ascii", POWERSHELL))
     elif ESCAPE.sub(lambda found: chr(int(found.group(1), 16)), built.decode("ascii")) != substituted(kit, POWERSHELL):
         problems.append(msg("kit_ps1_round_trip", POWERSHELL))
-    return problems + powershell_problems(kit)
+    return problems + powershell_problems(kit, source)
 
 
-def powershell_problems(kit: dict) -> list[str]:
-    refusal = re.search(r"if \(-not \$root\) \{ throw \"([^\"]+)\" \}",
-                        (KIT / "installer" / POWERSHELL).read_text(encoding="utf-8"))
+def powershell_problems(kit: dict, source: str) -> list[str]:
+    refusal = re.search(r'if \(-not \$root\) \{ throw "([^"]+)" \}', source)
     if not refusal:
         return [msg("kit_ps1_no_refusal", POWERSHELL)]
     shell = shutil.which("pwsh")
