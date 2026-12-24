@@ -104,15 +104,24 @@ def build(args: argparse.Namespace) -> int:
         # Архив под решения собирается тем же pack, что и у владельца: из каталога полного комплекта.
         with tempfile.TemporaryDirectory() as folder:
             packed = pack_kit(stage(kit, Path(folder)), Path(args.config).resolve(), out)
-        print(msg("kit_packed", packed, sha256(packed.read_bytes())))
+        scripts = []
     else:
-        folder = stage(kit, out)
-        packed = archive(folder)
-        print(msg("kit_built", folder, packed, sha256(packed.read_bytes())))
-        for script in write_scripts(kit, out):
-            print(msg("kit_built_script", script))
-    print(f"Файлов в архиве: {archived_files(packed)}")
+        packed = archive(stage(kit, out))
+        scripts = write_scripts(kit, out)
+    report(kit, packed, archived_files(packed), scripts)
     return 0
+
+
+def report(kit: dict, packed: Path, files: int, scripts: list[Path]) -> None:
+    out, here = packed.parent, Path.cwd()
+    shown = out.relative_to(here) if here in out.parents else out
+    print(msg("kit_built", kit["name"], kit["version"], shown))
+    print(msg("kit_built_archive", packed.name))
+    print(msg("kit_built_sha", sha256(packed.read_bytes())))
+    print(msg("kit_built_files", files))
+    print(msg("kit_built_folder", packed.name.removesuffix(".tar.gz")))
+    if scripts:
+        print(msg("kit_built_scripts", ", ".join(script.name for script in scripts)))
 
 
 def ship(path: str, folder: Path, docs: str, published: str) -> None:
