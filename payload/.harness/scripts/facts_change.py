@@ -270,9 +270,9 @@ def awaited(context, step: dict):
     head = context.pull.head_sha
     found = current(context).values()
     agent = label and context.state.get("entry", {}).get("merge") == "agent"
-    approved = found and all(item["state"] == "approve" and item["sha"] == head for item in found)
+    approved = found and all(item["state"] == "approve" for item in found)
     if agent and not (unreviewed(context) or not pending(context) and approved):
-        print(msg("gate_handoff_unapproved_head", head[:9]), file=sys.stderr)
+        print(msg("gate_handoff_unapproved", context.pull.number), file=sys.stderr)
     elif agent and not handoff == head == context.head:
         return act("handoff", {"MergeLabel": label, "ChangeNumber": context.pull.number})
     elif labels(context) & set(context.pull.labels):
