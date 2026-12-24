@@ -12,7 +12,7 @@
     "stage": {"type": "string", "description": "Place of the stage in the workflow"},
     "step": {"type": "string"},
     "branch": {"type": "string"},
-    "issue": {"type": "string"},
+    "task": {"type": "object", "description": "Inputs that name the task"},
     "type": {"type": "string", "pattern": "^[a-z0-9.-]+/[a-z0-9.-]+$"},
     "version": {"type": "integer", "minimum": 1},
     "source": {"type": "string", "pattern": "^(local|[a-z][a-z0-9-]*:.+)$"},

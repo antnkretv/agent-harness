@@ -62,11 +62,6 @@ class McpServeIn(TypedDict):
     name: str                         # сервер, который проксировать через stdio
 
 
-# role-servers: общее действие, движок отдает серверы роли расширению агента в режиме headless
-class RoleServersIn(TypedDict):
-    role: str                         # роль шага
-
-
 class ServerSource(Protocol):
     """Interface of tools.* extensions."""
     def servers(self, i: Empty, /) -> ActionResult[dict[str, Server]]: ...   # серверы по имени
