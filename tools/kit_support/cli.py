@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 from installer.archive import archive
+from installer.catalog import load_kit
 from installer.resources import KIT_MANIFEST, STACKS_WITH_ADAPTER, Refusal, sha256
 
 from .comment_checks import comment_problems
@@ -58,7 +59,7 @@ def check(args: argparse.Namespace) -> int:
 
 
 def repository(args: argparse.Namespace) -> int:
-    print(manifest()["repository"])
+    print(load_kit(KIT)["repository"])
     return 0
 
 
