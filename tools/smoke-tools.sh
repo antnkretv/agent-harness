@@ -6,6 +6,16 @@
 # Каталог каждого инструмента берется из вывода его скрипта установки: путь к файлу или DOTNET_ROOT=.
 set -euo pipefail
 
+github=false
+if [ "${1:-}" = --github ]; then
+  github=true
+  shift
+fi
+if [ $# -gt 0 ]; then
+  printf 'smoke-tools: неизвестный аргумент "%s"; допустимо: --github или запуск без аргументов\n' "$1" >&2
+  exit 2
+fi
+
 kit="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 scripts="$kit/payload/.harness/utils/provisioning/scripts"
 dirs=()
@@ -24,7 +34,7 @@ dotnet="$(bash "$scripts/ensure-dotnet-sdk.sh" --repo "$kit/tools/fixtures/dotne
 dotnet="${dotnet#DOTNET_ROOT=}"
 add "$dotnet"
 
-if [ "${1:-}" = --github ]; then
+if "$github"; then
   printf '%s\n' "${dirs[@]}" >> "$GITHUB_PATH"
   echo "DOTNET_ROOT=$dotnet" >> "$GITHUB_ENV"
 else
