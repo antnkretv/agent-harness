@@ -144,6 +144,10 @@ class ClaudeCode(Agent):
                                          and not item.get("isSidechain")
                                          for block in uses(item, "thinking") if (text := narration(block))]
 
+    def chosen(self, items: list) -> bool:
+        return any(isinstance(item, dict) and not item.get("isSidechain") and isinstance(item.get("toolUseResult"), dict)
+                   and item["toolUseResult"].get("questions") and item["toolUseResult"].get("answers") for item in items)
+
     def spent(self, item: dict, facts: dict, early: bool) -> list[tuple[str, dict]]:
         from session_cost import stream_spent
 

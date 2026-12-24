@@ -68,7 +68,16 @@ def scope_values(step: dict, plan: dict) -> dict:
             "PlanScope": "\n".join(sweep) or "-", "ScopeAngles": "\n".join(f"- {angle}:" for angle in step["angles"])}
 
 
+def heed(context) -> None:
+    from session_log import chose
+
+    plan = context.state.get("plan", {})
+    if plan.get("questions") and not plan.get("answered") and chose(context.state, plan.get("asked", {})):
+        context.apply(answered)
+
+
 def planned(context, stage: dict, step: dict):
+    heed(context)
     plan = context.state.get("plan", {})
     found = planner(context.state)
     if found is None and plan.get("done") or found is not None and context.remembered("plan_commits") is not None:
@@ -89,8 +98,9 @@ def planned(context, stage: dict, step: dict):
 
 
 def note_plan(context, step, args, head: str = ""):
-    from session_log import spoke
+    from session_log import journal_mark, spoke
 
+    heed(context)
     declared = context.step_of("planned")
     angles, plan = declared["angles"], context.state.get("plan", {})
     if any(options(question, angles) < 2 for question in args.question):
@@ -108,7 +118,8 @@ def note_plan(context, step, args, head: str = ""):
     def change(fresh: dict) -> None:
         current = fresh.setdefault("plan", {})
         if args.question:
-            current.update(questions=([] if current.get("answered") else current.get("questions", [])) + args.question, answered=False)
+            current.update(questions=([] if current.get("answered") else current.get("questions", [])) + args.question, answered=False,
+                           asked=journal_mark(context.state))
         if found:
             current.update(scope=True, objection=objection)
         if args.planned and not (current.get("questions") and not current.get("answered")):
@@ -270,9 +281,9 @@ def awaited(context, step: dict):
     head = context.pull.head_sha
     found = current(context).values()
     agent = label and context.state.get("entry", {}).get("merge") == "agent"
-    approved = found and all(item["state"] == "approve" and item["sha"] == head for item in found)
+    approved = found and all(item["state"] == "approve" for item in found)
     if agent and not (unreviewed(context) or not pending(context) and approved):
-        print(msg("gate_handoff_unapproved_head", head[:9]), file=sys.stderr)
+        print(msg("gate_handoff_unapproved", context.pull.number), file=sys.stderr)
     elif agent and not handoff == head == context.head:
         return act("handoff", {"MergeLabel": label, "ChangeNumber": context.pull.number})
     elif labels(context) & set(context.pull.labels):

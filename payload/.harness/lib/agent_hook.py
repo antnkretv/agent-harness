@@ -161,6 +161,9 @@ class Agent:
     def said(self, items: list) -> list[str]:
         return assistant_texts(items)
 
+    def chosen(self, items: list) -> bool:
+        return False
+
     def spent(self, item: dict, facts: dict, early: bool) -> list[tuple[str, dict]]:
         return []
 
