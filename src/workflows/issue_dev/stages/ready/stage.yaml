@@ -43,5 +43,6 @@ steps:
     onFailure: ready
     next: end
   - id: ci-red           # одна попытка починить; снова красный, чья бы ошибка ни была, - blocked, вливает человек
+    if: ${{ .steps.ci.outcome == "failure" }}   # сюда ведет и пропущенный mark-ready
     maxIterations: 1
     switch: [{next: ready}]
