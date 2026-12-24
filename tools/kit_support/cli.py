@@ -57,6 +57,12 @@ def check(args: argparse.Namespace) -> int:
     return 0
 
 
+def version(args: argparse.Namespace) -> int:
+    kit = manifest()
+    print(kit["name"], kit["version"])
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=msg("kit_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
@@ -73,6 +79,7 @@ def main() -> int:
     vendored = commands.add_parser("vendor", help=msg("kit_cli_vendor"))
     vendored.add_argument("--update", action="store_true", help=msg("kit_cli_vendor_update"))
     vendored.set_defaults(handler=vendor)
+    commands.add_parser("version", help=msg("kit_cli_version")).set_defaults(handler=version)
     args = parser.parse_args()
     if args.command == "check" and args.matrix and args.no_smoke:
         checked.error(msg("kit_cli_matrix_no_smoke"))
