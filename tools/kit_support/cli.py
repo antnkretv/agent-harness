@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from installer.archive import archive
@@ -28,7 +29,7 @@ def failed(problems: list[str]) -> int:
     return 1
 
 
-def check(args: argparse.Namespace) -> int:
+def verify(args: argparse.Namespace) -> int:
     broken = syntax_problems()
     if broken:
         return failed(broken)
@@ -54,6 +55,17 @@ def check(args: argparse.Namespace) -> int:
         return failed(problems)
     print(msg("kit_check_clean", kit["version"], digests.pop()))
     return 0
+
+
+def duration(seconds: float) -> str:
+    return msg("kit_duration", *divmod(round(seconds), 60))
+
+
+def check(args: argparse.Namespace) -> int:
+    started = time.monotonic()
+    code = verify(args)
+    print(msg("kit_check_duration", duration(time.monotonic() - started)))
+    return code
 
 
 def main() -> int:
