@@ -258,9 +258,11 @@ def agent_links():
 def load_json(path: Path, missing: str) -> dict:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except OSError:
+    except FileNotFoundError:
         raise Refusal(missing) from None
-    except json.JSONDecodeError as error:
+    except OSError as error:
+        raise Refusal(msg("file_unreadable", path, error.strerror)) from None
+    except ValueError as error:
         raise Refusal(msg("json_broken", path, error)) from None
     if not isinstance(data, dict):
         raise Refusal(msg("json_broken", path, "object"))
