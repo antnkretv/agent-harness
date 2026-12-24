@@ -111,7 +111,7 @@ def _emit(live: Live, place: str, item: Mapping[str, Any], given: Mapping[str, A
     return {"status": "success"}
 
 
-# Ошибка опроса ждать не мешает: причину видно, пока не кончится срок.
+# Ошибка опроса ждать не мешает: причину видно, пока не кончится срок. Находки действия - уже итог.
 def _wait(live: Live, item: Mapping[str, Any], step: StepRun) -> Result:
     given, condition = step.input, item["with"].get("if")
     visit = live.run.visit
@@ -122,7 +122,9 @@ def _wait(live: Live, item: Mapping[str, Any], step: StepRun) -> Result:
         candidates = [(data, None) for data in _events(live, step, given["event"])]
     else:
         result = called(live, given["action"], given.get("input") or {}, visit.place, step.step, item.get("timeout"))
-        cause = result.get("cause") or summary(result.get("findings", [])) or None
+        if result["status"] == "failure":
+            return result
+        cause = result.get("cause")
         candidates = [(result.get("data"), result.get("artifact"))] if result["status"] == "success" else []
     for data, artifact in candidates:
         if live.scope.holds(condition, live.scope.inside(visit, step.step, last=data)):
