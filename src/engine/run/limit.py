@@ -9,15 +9,13 @@ from collections.abc import Callable
 from types import FrameType
 from typing import TypeVar
 
+from core.lib.process import Late, within
+
 from ..definition.values import seconds
 
 _LEAST = 0.001
 _Result = TypeVar("_Result")
 _ends: list[float] = []   # сроки кода, который идет сейчас: внешний раньше вложенного
-
-
-class Late(BaseException):
-    """End of the time of a step, which code of a module cannot take for its own failure."""
 
 
 class _Over(BaseException):
@@ -28,13 +26,16 @@ class _Over(BaseException):
         self.level = level
 
 
-# Сигнал обрывает и ожидание дочернего процесса, а тот при этом завершается. В Windows и вне главного потока оборвать нечем.
+# Сигнал обрывает и ожидание дочернего процесса, а тот при этом завершается. В Windows сигнала нет:
+# там срок обрывает только команды, которые запустил код. Вне главного потока срока нет: within ядра - для одного потока.
 # Код шага сам начинает запуски со своими сроками: истекший внешний срок проходит сквозь вложенный запуск.
 # Это не менеджер контекста: сигнал между концом работы и его выходом прошел бы мимо обработки.
 def limited(limit: str | None, work: Callable[[], _Result]) -> _Result:
     """Does work and raises Late when it takes longer than a duration."""
-    if sys.platform == "win32" or limit is None or threading.current_thread() is not threading.main_thread():
+    if limit is None or threading.current_thread() is not threading.main_thread():
         return work()
+    if sys.platform == "win32":
+        return within(seconds(limit), work)
     level, before = len(_ends), signal.getsignal(signal.SIGALRM)
     try:
         try:

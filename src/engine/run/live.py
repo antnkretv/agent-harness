@@ -10,6 +10,7 @@ from core.api.types import TextRef
 from core.config import current
 from core.config.effective import Config
 from core.lib.mask import mask, mask_json
+from core.lib.process import Late
 from core.lib.refusal import INVALID, Refusal
 from core.registry import calls
 from core.registry.declarations import Owner
@@ -22,7 +23,7 @@ from ..journal.log import Draft, Journal, Warn, Writer, Written, branch_in, reco
 from ..messages import msg
 from .copy import enter
 from .launch import has_code
-from .limit import Late, limited
+from .limit import limited
 from .scope import Scope
 from .state import Run, summary
 
