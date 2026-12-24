@@ -28,6 +28,7 @@ binary() {
   add "$(dirname "$found")"
 }
 
+printf 'smoke-tools: проверяю vale, gitleaks и .NET SDK, недостающие поставлю; загрузка .NET SDK идет минуты\n' >&2
 binary vale
 binary gitleaks
 dotnet="$(bash "$scripts/ensure-dotnet-sdk.sh" --repo "$kit/tools/fixtures/dotnet/src" --no-runtimes | tail -n 1)"
