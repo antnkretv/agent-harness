@@ -1,9 +1,9 @@
 {
   "kit": {
     "name": "agent-harness",
-    "version": "1.2.2-rc.2",
+    "version": "1.2.1",
     "repository": "https://github.com/antnkretv/agent-harness",
-    "tree": "d34f889cb40bc600dbf2cdd36496a746974bd2e92a9b6783d6ade5b7d043ea43"
+    "tree": "ee02e83e11b89cda343299004310b71ff18a8dded46fd0e64b5ffc4d37c9a1ef"
   },
   "manifest": "733ff8990994bb18e1ace9bbb649a6625b107df0"
 }
