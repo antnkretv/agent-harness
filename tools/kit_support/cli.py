@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 from installer.archive import archive
+from installer.catalog import load_kit
 from installer.resources import KIT_MANIFEST, STACKS_WITH_ADAPTER, Refusal, sha256
 
 from .comment_checks import comment_problems
@@ -58,7 +59,7 @@ def check(args: argparse.Namespace) -> int:
 
 
 def dependencies(args: argparse.Namespace) -> int:
-    for item in manifest()["dependencies"]:
+    for item in load_kit(KIT)["dependencies"]:
         print(item["name"], item["need"], item.get("minimum", "-"), sep="\t")
     return 0
 
