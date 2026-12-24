@@ -3,18 +3,21 @@ from __future__ import annotations
 import argparse
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 from installer.archive import archive
+from installer.catalog import file_modules
 from installer.resources import KIT_MANIFEST, STACKS_WITH_ADAPTER, Refusal, sha256
 
+from .catalog_checks import catalog_paths
 from .comment_checks import comment_problems
 from .composition import composition
 from .install_scripts import script_problems
-from .context import KIT, manifest, msg
+from .context import KIT, catalog, manifest, msg
 from installer.resources import unpack
 
-from .packaging import build, stage
+from .packaging import build, shipped_files, stage
 from .prompt_checks import override_problems
 from .smoke import smoke
 from .source import leak_rules, leaks, syntax_problems
@@ -57,6 +60,15 @@ def check(args: argparse.Namespace) -> int:
     return 0
 
 
+def files(args: argparse.Namespace) -> int:
+    shipped = shipped_files(manifest())
+    counts = Counter(module for meta in shipped.values() for module in file_modules(meta))
+    for module in sorted(catalog_paths(catalog())):
+        print(msg("kit_files_module", module, counts[module]))
+    print(msg("kit_files_total", len(shipped)))
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=msg("kit_cli"))
     commands = parser.add_subparsers(dest="command", required=True)
@@ -70,6 +82,8 @@ def main() -> int:
     smoked.add_argument("--no-smoke", action="store_true", help=msg("kit_cli_no_smoke"))
     checked.add_argument("--matrix", action="store_true", help=msg("kit_cli_matrix"))
     checked.set_defaults(handler=check)
+    listed = commands.add_parser("files", help=msg("kit_cli_files"))
+    listed.set_defaults(handler=files)
     vendored = commands.add_parser("vendor", help=msg("kit_cli_vendor"))
     vendored.add_argument("--update", action="store_true", help=msg("kit_cli_vendor_update"))
     vendored.set_defaults(handler=vendor)
