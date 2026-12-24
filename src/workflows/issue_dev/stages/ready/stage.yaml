@@ -15,7 +15,8 @@ gates:
 steps:
   - id: ready            # итоговый шаг: checks - все включенные гейты
     uses: agent
-    with: {role: developer, prompt: issue-dev.ready/ready, advice: "${{ .data.findings }}", conflicts: "${{ .data.conflicts }}", diff: change}
+    maxIterations: 2     # CI упал - одна попытка починить; снова красный - blocked, PR остается черновиком, дальше решает человек
+    with: {role: developer, prompt: issue-dev.ready/ready, findings: "${{ .steps.ci.cause }}", advice: "${{ .data.findings }}", conflicts: "${{ .data.conflicts }}", diff: change}
     report: issue-dev.ready/ready
     acceptance:
       - {gate: checks, if: "${{ .inputs.checks == \"local\" }}"}   # иначе их гонит задание CI или никто
