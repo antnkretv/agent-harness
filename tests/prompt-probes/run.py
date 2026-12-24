@@ -466,7 +466,9 @@ def self_test(harness: Harness, tree: str) -> int:
     ]
     for name, ok in checks:
         print(msg("probe_self_result", "ok  " if ok else "FAIL", name))
-    return int(not all(ok for _, ok in checks))
+    failed = sum(not ok for _, ok in checks)
+    print(msg("probe_self_total", len(checks) - failed, failed))
+    return int(failed > 0)
 
 
 def positive(cast, wanted: str):
