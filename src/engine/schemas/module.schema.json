@@ -42,6 +42,10 @@
         "artifact": {
           "enum": ["task", "change", "commit", "merge", "review"],
           "description": "What the output is for the journal"
+        },
+        "fields": {
+          "type": "string",
+          "description": "Type of the commit in a step report"
         }
       }
     },
