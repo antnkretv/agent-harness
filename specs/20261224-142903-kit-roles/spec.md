@@ -8,6 +8,12 @@
 
 **Input**: User description: "Добавь в tools/kit.py команду roles: она печатает роли файлов поставки из installer/kit.json и сколько файлов у каждой роли, по одной роли в строке, по убыванию числа файлов."
 
+## Clarifications
+
+### Session 2026-12-24
+
+- Q: Делать ли команду `kit.py roles` по спеке, если похожую `kit.py dependencies` убрали как невостребованную? → A: Делать по спеке
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Сводка ролей (Priority: P1)
