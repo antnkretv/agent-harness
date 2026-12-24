@@ -6,16 +6,12 @@
     "apiKey": {"type": "string", "secret": true, "env": "ANTHROPIC_API_KEY", "description": "Agent key for headless runs"},
     "model":  {"type": "string", "description": "Model of headless runs"}
   },
-  "actions": ["parse-hook", "render-hook", "run", "transcript", "permissions", "capture-plan"],
+  "actions": ["parse-hook", "render-hook", "run", "transcript", "permissions"],
   "tools": {
     "claude": {"version": "<pin>"}
   },
   "versions": "<checked in stage 0>",
   "capabilities": {
-    "plan": {
-      "session":  {"enter": "plan permission mode", "capture": "ExitPlanMode tool input in the tool.before event"},
-      "headless": {"args": ["--permission-mode", "plan"], "capture": "last assistant message in the session transcript"}
-    },
     "parallel": true,
     "hooks": {
       "userFile": "~/.claude/settings.json",
