@@ -68,7 +68,7 @@ AGENTS_FAKE: dict[str, Any] = {
     "id": "agents.fake",
     "implements": "agents",
     "run": "ext.py",
-    "actions": ["parse-hook", "render-hook", "run", "transcript", "permissions", "capture-plan"],
+    "actions": ["parse-hook", "render-hook", "run", "transcript", "permissions"],
     "capabilities": {
         "parallel": True,
         "hooks": {

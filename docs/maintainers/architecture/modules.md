@@ -99,7 +99,7 @@
 | `git` | Локальный git: ветка, коммит, рабочая копия. Git-хостинг: запрос на слияние, комментарий, метки | ровно одно | `github`, `gitlab` | `gitverse`, `bitbucket`, `gitea` |
 | `stack` | Возможности и факты стека: поиск приложений, команды сборки, тестов, линтера, формата, анализа и архитектурных тестов, разбор их вывода, признаки комментария, теста, подавления и порожденного файла, языковой сервер | одно на приложение | `node`, `dotnet` | `go`, `python`, `java` |
 | `tracker` | Задача трекера: прочитать, прокомментировать, сменить статус, связать с PR | одно или ни одного | `github-issues`, `gitlab-issues`, `jira` | `yandex-tracker`, `linear` |
-| `agents` | Агент: команды `ah agents hook` и `ah agents add`, раскладка файлов `ah-*`, где у агента лежат правила и скиллы, режим `headless` в CI, входной параметр `--parallel` и гейт `agents/parallel`; расширение объявляет возможности `parallel` и `plan` | одно и больше | `cursor`, `claude-code`, `codex` | `antigravity`, `gemini` |
+| `agents` | Агент: команды `ah agents hook` и `ah agents add`, раскладка файлов `ah-*`, где у агента лежат правила и скиллы, режим `headless` в CI, входной параметр `--parallel` и гейт `agents/parallel`; расширение объявляет возможность `parallel` | одно и больше | `cursor`, `claude-code`, `codex` | `antigravity`, `gemini` |
 | `docs` | Инструменты проверки текстов | любое число | `vale` | `markdownlint` |
 | `security` | Сканы секретов и зависимостей | любое число | `gitleaks` | `trufflehog`, `osv-scanner` |
 | `environments` | Окружение: хост (`use`, `host`), деплой версии `deploy`, защищенное окружение CI/CD-системы `protection`, адрес стенда `url` для видов тестирования | любое число | `linux`, в 1.x - `stands/mcp-stand` | `windows`, `kubernetes` |

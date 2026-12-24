@@ -25,7 +25,6 @@
     "run":          {"in": "RunIn", "out": "RunOut", "by": "extension"},
     "transcript":   {"in": "TranscriptIn", "out": "TranscriptOut", "by": "extension"},
     "permissions":  {"in": "PermissionsIn", "out": "PermissionsOut", "by": "extension"},
-    "capture-plan": {"in": "CapturePlanIn", "out": "CapturePlanOut", "by": "extension"},
     "sync":         {"in": "SyncIn", "out": "SyncOut", "by": "module"}
   },
 
