@@ -25,6 +25,12 @@ def read_sources() -> dict:
     return data
 
 
+def require_commits(sources: dict) -> None:
+    for source in sources["sources"]:
+        if not source.get("commit"):
+            raise SystemExit(msg("kit_vendor_unpinned", source["repository"]))
+
+
 def require_tools(source: dict) -> None:
     for tool in ("git", "uvx") if "render" in source else ("git",):
         if not shutil.which(tool):
@@ -86,6 +92,12 @@ def vendor(args: argparse.Namespace) -> int:
     """--update сначала закрепляет коммит HEAD первоисточника; без него поставка повторяет закрепленный коммит.
     Запись начинается, когда получены все первоисточники: отказ одного не оставляет поставку обновленной частично."""
     sources = read_sources()
+    if not args.update:
+        require_commits(sources)
+    if args.list:
+        for source in sources["sources"]:
+            print(msg("kit_vendor_listed", source["repository"], source["commit"]))
+        return 0
     for source in sources["sources"]:
         require_tools(source)
     with tempfile.TemporaryDirectory() as temp:

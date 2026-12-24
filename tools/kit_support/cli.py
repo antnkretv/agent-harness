@@ -71,7 +71,9 @@ def main() -> int:
     checked.add_argument("--matrix", action="store_true", help=msg("kit_cli_matrix"))
     checked.set_defaults(handler=check)
     vendored = commands.add_parser("vendor", help=msg("kit_cli_vendor"))
-    vendored.add_argument("--update", action="store_true", help=msg("kit_cli_vendor_update"))
+    vendoring = vendored.add_mutually_exclusive_group()
+    vendoring.add_argument("--update", action="store_true", help=msg("kit_cli_vendor_update"))
+    vendoring.add_argument("--list", action="store_true", help=msg("kit_cli_vendor_list"))
     vendored.set_defaults(handler=vendor)
     args = parser.parse_args()
     if args.command == "check" and args.matrix and args.no_smoke:
