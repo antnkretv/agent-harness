@@ -104,21 +104,6 @@ def pending(state: dict) -> bool:
     return not session_log.transcript(state) and transcripts(state)
 
 
-def renamed(item: dict, name: str) -> dict:
-    found = session_cost.table(item.get("usage"))
-    return {**item, "model": name, **({"usage": {name or "-": session_cost.total(found.values())}} if found else {})}
-
-
-def named(item: dict, known: dict | None, body: str) -> dict:
-    if known is None:
-        hidden = marked(body, "change/description") and not kept(body)
-        return renamed(item, "") if hidden else item
-    name = known.get("model", "")
-    if missing(known) or name and any(name.startswith(model) for model in (item.get("model") or name, *(item.get("usage") or {}))):
-        return item
-    return renamed(item, name)
-
-
 def entry(text: str, template: str) -> tuple[str, dict] | None:
     data = marked(text or "", template)
     try:
@@ -229,11 +214,8 @@ def round_result(number: int, state: dict, head: str, verdict: str) -> None:
                (marked(item.body, "comment/round-result") for item in notes if item.author == login)}
     if head not in spent["heads"] or (key(state), head, verdict) in written:
         return
-    body = forge.change_body(number)
-    known = records(body, notes, login).get(key(state))
-    spent_own = own(state, spent, known)
-    current = named(spent_own, known, body)
-    before = ZERO if known is None else known if current is spent_own else renamed(known, current["model"])
+    before = records(forge.change_body(number), notes, login).get(key(state), ZERO)
+    current = own(state, spent, before)
     delta = {**{key: max(0, current[key] - int(before[key])) for key in COUNTS if key in before},
              "model": current["model"]}
     was = part(before.get("usage"), bool(before.get("in") or before.get("out")))
@@ -253,10 +235,8 @@ def round_result(number: int, state: dict, head: str, verdict: str) -> None:
 def publish(number: int, state: dict) -> None:
     notes = forge.notes(number)
     spent = spent_of(notes, forge.reviews(number))
-    body = forge.change_body(number)
-    sessions = records(body, notes, forge.login())
-    known = sessions.get(key(state))
-    current = named(own(state, spent, known), known, body)
+    sessions = records(forge.change_body(number), notes, forge.login())
+    current = own(state, spent, sessions.get(key(state)))
     if current["in"] or current["out"] or current["seconds"]:
         sessions[key(state)] = current
     total = {key: sum(int(item[key]) for item in sessions.values()) for key in COUNTS

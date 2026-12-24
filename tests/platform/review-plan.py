@@ -466,36 +466,6 @@ report("после шага ready шаг ready закрыт только для 
         facts_review.ready(replaced, {}, {}) is not None))
 stale = SimpleNamespace(pull=SimpleNamespace(draft=True, body="", number=7), state={"rounds": [], "session": "s"}, head=HEAD)
 report("перед Ready описание пересобирается на текущей голове", "describe", getattr(facts_review.ready(stale, {}, {}), "variant", ""))
-import change_cost
-
-with tempfile.TemporaryDirectory() as folder:
-    journal = Path(folder, "session.jsonl")
-    journal.write_text("".join(json.dumps({"type": "assistant", "timestamp": f"2026-01-02T00:0{n}:00Z", "message": {
-        "id": f"m{n}", "model": name, "usage": {"input_tokens": 10, "output_tokens": 5}}}) + "\n"
-        for n, name in enumerate(("model-one", "model-two"))), encoding="utf-8")
-    spent = {"since": "2026-01-01T00:00:00Z", "agent": "claude-code", "agents": {"claude-code": {"journals": [str(journal)]}}, "rounds": []}
-    item, told = change_cost.own(spent, change_cost.review([])), {}
-    published = {name: getattr(change_cost.forge, name) for name in ("notes", "reviews", "change_body", "login", "comment")}
-
-    def described(data: dict) -> str:
-        text = change_cost.stats(data) if data else "Описание"
-        return text + "\n\n" + text_data.mark("change/description", {"Digest": text_data.digest(text), "SHA": HEAD, **({
-            "Session": change_cost.key(spent), "Dev": json.dumps(data, sort_keys=True)} if data else {})})
-
-    full = described(item)
-    for name, body in {"полное": full, "без имени": full.replace("model-one", "agent").replace("model-two", "agent"), "без блока": described({}),
-                       "человека": "Описание"}.items():
-        said = []
-        vars(change_cost.forge).update(notes=lambda number: [], reviews=lambda number: [], change_body=lambda number: body,
-                                       login=lambda: "agent", comment=lambda number, text, *args, **kwargs: said.append(text))
-        try:
-            change_cost.publish(7, spent)
-        finally:
-            vars(change_cost.forge).update(published)
-        opened = SimpleNamespace(pull=SimpleNamespace(draft=True, body=body, number=7), state=spent, head=HEAD, data={"base": "main"})
-        told[name] = ("model-" in "".join(said), len(said), text_data.altered(body), facts_change.opened(opened, {}, {}))
-report("имя модели стоит в отчете о затратах, пока агент не убрал его из описания; описание без имени или без блока не отклоняется и закрывает шаг PR",
-       {"полное": (True, 1, "", None), "без имени": (False, 1, "", None), "без блока": (False, 1, "", None), "человека": (True, 1, "", None)}, told)
 import agent_provider
 import shlex
 
