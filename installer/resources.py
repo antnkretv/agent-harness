@@ -304,7 +304,7 @@ def manifest_rewritten(root: Path, edit) -> None:
 
 def read_lock(root: Path) -> dict:
     path = root / LOCK
-    lock = load_json(path, msg("lock_broken", path)) if path.exists() else {}
+    lock = load_json(path, msg("verify_no_lock", LOCK)) if path.exists() else {}
     try:
         found = json.loads((root / INSTALLED_FILES).read_text(encoding="utf-8"))
     except (OSError, ValueError):
