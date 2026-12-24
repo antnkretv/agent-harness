@@ -33,8 +33,15 @@ def require_tools(source: dict) -> None:
             raise SystemExit(msg("kit_vendor_tool_missing", source["repository"], tool))
 
 
+def remote_head(repository: str) -> list[str]:
+    try:
+        return git("ls-remote", repository, "HEAD").split()
+    except SystemExit as error:
+        raise SystemExit(msg("kit_vendor_unreachable", repository, " ".join(str(error).split()))) from None
+
+
 def head(repository: str) -> str:
-    listed = git("ls-remote", repository, "HEAD").split()
+    listed = remote_head(repository)
     if not listed:
         raise SystemExit(msg("kit_vendor_head_missing", repository))
     return listed[0]
@@ -110,7 +117,11 @@ def vendor(args: argparse.Namespace) -> int:
             if args.update:
                 source["commit"] = head(source["repository"])
             folder = Path(tempfile.mkdtemp(dir=temp))
-            fetch(source, folder)
+            try:
+                fetch(source, folder)
+            except SystemExit:
+                remote_head(source["repository"])
+                raise
             places = [(f"{SKILLS}/{name}", folder / path) for name, path in source["skills"].items()]
             places += [(tree, folder / tree) for tree in source.get("trees", [])]
             for _, origin in places:

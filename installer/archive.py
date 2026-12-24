@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import re
 import shutil
 import tarfile
 from pathlib import Path
@@ -27,6 +28,7 @@ from .resources import (
 )
 
 STACKS = "stacks"
+DIGEST_SHOWN = 8
 
 
 def config_decisions(source: Path, catalog: dict) -> tuple[dict, dict, list[str]]:
@@ -61,6 +63,11 @@ def put(path: Path, data: bytes, executable: bool) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
     path.chmod(0o755 if executable else 0o644)
+
+
+def own_version(kit: dict, file: str) -> bool:
+    name = re.escape(f"{kit['name']}-{kit['version']}")
+    return bool(re.fullmatch(rf"{name}(-[0-9a-f]{{{DIGEST_SHOWN}}})?\.tar\.gz", file))
 
 
 def archive(folder: Path) -> Path:
@@ -101,7 +108,7 @@ def pack_kit(kit_dir: Path, source: Path, out: Path) -> Path:
     paths = enabled(project)
     config = json.dumps({"decisions": decisions}, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
     digest = sha256(config.encode("utf-8"))
-    name = f"{kit['name']}-{kit['version']}-{digest[:8]}"
+    name = f"{kit['name']}-{kit['version']}-{digest[:DIGEST_SHOWN]}"
     folder = out / name
     fresh_folder(folder)
     prune = registry_pruner(kit_dir, kit, paths)
