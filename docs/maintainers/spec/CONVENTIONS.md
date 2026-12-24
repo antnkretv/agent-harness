@@ -129,7 +129,7 @@ docs/maintainers/spec/machine/         файл машины, локальный
 - Набор полей, который зависит от значения другого поля, - объединение `TypedDict` с тегом `Literal` (`status`, `kind`, `event`, `decision`, `on`, `op`), как `oneOf` и `if`/`then` в JSON Schema. Поля `NotRequired` - только для действительно необязательного.
 - Структура внутри типа - свой `TypedDict`, а не `dict[str, str]` с перечнем ключей в комментарии.
 - `core/api/` и `engine/api/` помечены `py.typed`. Файлов `.pyi` в `src/` нет: типы сторонней библиотеки дает пакет `types-*` из группы `dev` в `pyproject.toml`.
-- Общие типы объявлены один раз и импортируются, а не повторяются: `Finding`, `GateResult`, `ActionResult`, `Empty`, `Severity` - в `core/api/types.py`, `Event`, `StepReport`, `HookIn` - в `engine/api/types.py`, `CommitFields` - в `modules/git/types.py`, `Server` - в `modules/tools/types.py`. Модуль, который отдает чужую форму, объявляет ее `map`.
+- Общие типы объявлены один раз и импортируются, а не повторяются: `Finding`, `GateResult`, `ActionResult`, `Empty` - в `core/api/types.py`, `Event`, `StepReport`, `HookIn` - в `engine/api/types.py`, `CommitFields` - в `modules/git/types.py`, `Server` - в `modules/tools/types.py`. Модуль, который отдает чужую форму, объявляет ее `map`.
 
 ## Порядок в файле
 
@@ -146,7 +146,7 @@ Workflow состоит из этапов, этап - из шагов ([ADR 0003
 
 - Файл workflow не называет другой workflow, файл этапа - другой этап и корень `.stages`. Проверяет тест границ.
 - То, что один этап передает другому, - данные раздела `data`: этап называет их в `reads` и `writes`. `with` места несет параметры запуска и места и предмет `accept`. У каждого имени данных есть и источник, и читатель.
-- Имя данных - слово предметной области, без имени этапа, который его пишет: `plan`, `findings`, `approved-head`.
+- Имя данных - слово предметной области, без имени этапа, который его пишет: `plan`, `findings`, `head`.
 - `file: true` у данных - значение может быть путем к файлу: журнал хранит и его содержимое.
 - Модуль хранилище не читает: значение ему передает параметр шага. Имен данных нет в `src/core/` и `src/engine/`, проверяет тест границ.
 - Id владельца этапа - `<workflow>.<этап>`: `issue-dev.review/round`. Гейт, промпт и событие одного этапа лежат у этапа, нескольких - у workflow.
@@ -167,4 +167,3 @@ Workflow состоит из этапов, этап - из шагов ([ADR 0003
 - События хуков: `session.start`, `prompt.submit`, `tool.before`, `tool.after`, `file.read`, `stop`, `subagent.start`, `subagent.stop`. Ответы хука: `allow`, `deny`, `context`, `continue` (раздел "Общие события хуков").
 - Режимы ролей: `session`, `subagent`, `headless`.
 - Статусы шага: `success`, `failure`, `error`, `pending`; состояние запуска `blocked`.
-- Severity находки: `blocker`, `major`, `minor`, `info`.

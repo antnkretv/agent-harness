@@ -9,21 +9,6 @@ Permission = Literal["read", "search", "edit", "shell", "subagent", "network", "
 
 # --- объявления extension.json: capabilities ---
 
-class PlanSession(TypedDict):
-    enter: str                        # как сессия входит в режим планирования
-    capture: str                      # откуда комплект забирает план: событие хука или файл
-
-
-class PlanHeadless(TypedDict):
-    args: list[str]                   # аргументы CLI режима планирования
-    capture: str                      # откуда комплект забирает план: транскрипт или файл
-
-
-class PlanCapability(TypedDict):
-    session: NotRequired[PlanSession]
-    headless: NotRequired[PlanHeadless]
-
-
 class DirsCapability(TypedDict):
     native: str                       # родной каталог агента
     skills: str                       # каталог скиллов
@@ -44,7 +29,6 @@ class FormatsCapability(TypedDict):
 
 # module.json: "capabilities": "Capabilities". Поля hooks и skillPrefix объявляет движок
 class Capabilities(AgentCapabilities):
-    plan: NotRequired[PlanCapability]
     parallel: bool                    # хуки или транскрипт отличают вызовы субагента
     dirs: DirsCapability
     formats: FormatsCapability
@@ -63,14 +47,6 @@ class PermissionsIn(TypedDict):
 class PermissionsOut(TypedDict):
     args: list[str]                   # аргументы CLI
     files: dict[str, str]             # путь вне git -> содержимое
-
-
-class CapturePlanIn(TypedDict):
-    session: str
-
-
-class CapturePlanOut(TypedDict):
-    plan: str                         # текст плана для отчета шага plan
 
 
 class CommandFinished(TypedDict):
@@ -95,9 +71,3 @@ class Agent(Protocol):
     def run(self, i: RunIn, /) -> ActionResult[RunOut]: ...
     def transcript(self, i: TranscriptIn, /) -> ActionResult[TranscriptOut]: ...
     def permissions(self, i: PermissionsIn, /) -> ActionResult[PermissionsOut]: ...
-
-
-# у codex нет родного режима плана
-class PlanCapture(Protocol):
-    """Optional action of agents.* extensions with the plan capability."""
-    def capture_plan(self, i: CapturePlanIn, /) -> ActionResult[CapturePlanOut]: ...

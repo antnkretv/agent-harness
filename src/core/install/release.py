@@ -22,6 +22,7 @@ from ..lib.refusal import INVALID, UNAVAILABLE, Refusal, damaged
 from ..messages import msg
 
 _SUM_FILE = "agent-harness.sha256"
+_FILES_SUM = ".files.sha256"
 _VERSION = r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?"
 _TIMEOUT = 60
 
@@ -94,9 +95,9 @@ def usable(release: Path) -> None:
 
 
 def install(version: str, expected: str) -> Path:
-    """Puts a release into the cache unless it is there with the expected checksum."""
+    """Puts a release into the cache unless it is there intact."""
     release = cached(version)
-    if release.is_dir() and checksum(release) == expected:
+    if _intact(release, expected):
         return release
     release.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=release.parent, prefix=".download-") as temp:
@@ -115,6 +116,7 @@ def install(version: str, expected: str) -> Path:
         except (tarfile.TarError, OSError, EOFError) as error:
             raise Refusal(UNAVAILABLE, msg("archive_unpack", name, error)) from None
         (tree / ".sha256").write_text(expected, encoding="utf-8")
+        (tree / _FILES_SUM).write_text(_files_sum(tree), encoding="utf-8")
         usable(tree)
         try:
             if release.exists():
@@ -122,7 +124,7 @@ def install(version: str, expected: str) -> Path:
             os.rename(tree, release)
         except OSError:
             # Тот же выпуск успел поставить соседний процесс, например сборка с общим кешем.
-            if checksum(release) != expected:
+            if not _intact(release, expected):
                 raise
     return release
 
@@ -161,6 +163,14 @@ def _source() -> str:
     return mirror.rstrip("/") if isinstance(mirror, str) and mirror else default
 
 
+def _intact(release: Path, expected: str) -> bool:
+    """Tells whether a cached release has the expected archive checksum and the files it was installed with."""
+    try:
+        return checksum(release) == expected and _files_sum(release) == (release / _FILES_SUM).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return False
+
+
 # Ссылки и пути вне каталога - отказ.
 def _unpack(archive: Path, target: Path) -> None:
     """Unpacks files of the single top directory."""
@@ -179,3 +189,14 @@ def _unpack(archive: Path, target: Path) -> None:
             assert source is not None
             with source, inner.open("wb") as out:
                 shutil.copyfileobj(source, out)
+
+
+def _files_sum(release: Path) -> str:
+    """Returns the checksum of the release files."""
+    digest = hashlib.sha256()
+    for path in sorted(release.rglob("*")):
+        # Байткод Python пишет в кеш сам.
+        if path.is_file() and path.parent.name != "__pycache__" and path.name not in (".sha256", _FILES_SUM):
+            digest.update(f"{path.relative_to(release).as_posix()}\0".encode())
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()

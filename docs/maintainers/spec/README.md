@@ -64,7 +64,6 @@ Workflow: issue-dev, release, diagnose, reply.
 - Все YAML и JSON разбираются, mypy по всем `.py` чистый.
 - `kit.json`, `module.json`, `extension.json`, `workflow.yaml`, `stage.yaml`, конфиги и `lock.json` проходят схемы ядра и движка.
 - Каждый `uses: <модуль>.<действие>` есть в `module.json`. Каждое действие `by: extension` перечислено у расширений, кроме необязательных:
-  - `capture-plan` у codex: нет родного режима плана;
   - `init` у superpowers;
   - у источников observability `alerts` или `query` по виду сигнала.
 - Каждый шаг `agent` ссылается полем `report` на существующий `contracts/<шаг>.md`, у шага есть `acceptance`. Шапка контракта разбирается и содержит только `id` и `report`.
