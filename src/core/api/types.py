@@ -83,7 +83,7 @@ GateFormat = Literal["exit-code", "lines", "pattern", "sarif", "junit"]
 
 class _GateBase(TypedDict):
     gate: str                        # id гейта
-    output: NotRequired[TextRef]     # вывод инструмента, ставит тот, кто пишет журнал
+    output: NotRequired[TextRef]     # весь вывод команды гейта, если вызвавший его хранит
 
 
 class GatePassed(_GateBase):

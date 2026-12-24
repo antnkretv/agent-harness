@@ -77,7 +77,8 @@ class DatabaseStorage(Storage):
                 if _format(connection) != FORMAT:
                     self._prepare(connection)
                 yield connection
-        except sqlite3.Error as error:
+        # Половину суррогатной пары не записать в UTF-8.
+        except (sqlite3.Error, UnicodeEncodeError) as error:
             raise StorageError(f"{self._file}: {error}") from None
 
     # База другого формата сначала уходит в копию.

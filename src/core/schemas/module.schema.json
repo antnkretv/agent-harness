@@ -178,6 +178,9 @@
       "dependentRequired": {
         "env": [
           "secret"
+        ],
+        "secret": [
+          "env"
         ]
       }
     },
@@ -310,7 +313,7 @@
         },
         "params": {
           "type": "object",
-          "description": "JSON Schema of the gate parameters"
+          "description": "Gate parameters by name with type and default"
         }
       }
     },

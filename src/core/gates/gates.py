@@ -1,11 +1,11 @@
 """Selection and runs of gates."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ..api.types import ApiError, GateFormat, GateInput, GateResult
+from ..api.types import ApiError, GateFormat, GateInput, GateResult, TextRef
 from ..config.effective import Config
 from ..context import git, masks
 from ..lib.mask import mask
@@ -112,14 +112,18 @@ def commands(config: Config, gate: Gate) -> list[tuple[str, Path]]:
 
 
 # context - поля, которые вызвавшая часть добавляет ко входу гейта на Python; его params сильнее записи checks.
+# keep получает весь вывод команды гейта и возвращает ссылку на него. Гейт с off не идет, даже если назван.
 def run(config: Config, ids: Iterable[str] | None = None, *, on: str | None = None, files: Iterable[str] | None = None,
-        base: str | None = None, context: Mapping[str, Any] | None = None) -> list[GateResult]:
+        base: str | None = None, context: Mapping[str, Any] | None = None,
+        keep: Callable[[str], TextRef] | None = None) -> list[GateResult]:
     """Runs gates by id, or the enabled ones whose paths cover the changed files."""
     if ids is None:
         gates = _enabled(config)
     else:
         gates = []
         for name in ids:
+            if config.checks().get(name) == "off":
+                continue
             gate = find(config, name)
             if gate is None:
                 raise Refusal(INVALID, msg("gate_unknown", name))
@@ -139,7 +143,7 @@ def run(config: Config, ids: Iterable[str] | None = None, *, on: str | None = No
         scope = gate._scope(known)
         if ids is None and gate.paths is not None and not scope:
             continue
-        results.append(_run_python(gate, scope, point, context or {}) if gate.is_python else _run_command(config, gate))
+        results.append(_run_python(gate, scope, point, context or {}) if gate.is_python else _run_command(config, gate, keep))
     return results
 
 
@@ -164,21 +168,30 @@ def _run_python(gate: Gate, files: list[str], base: str, context: Mapping[str, A
     return {"gate": gate.id, "status": "error", "cause": msg("gate_result_invalid", wrong)} if wrong else result
 
 
-def _run_command(config: Config, gate: Gate) -> GateResult:
+def _run_command(config: Config, gate: Gate, keep: Callable[[str], TextRef] | None) -> GateResult:
     format_: GateFormat = gate.spec["format"]
     found = commands(config, gate)
     if not found:
         name = gate.spec["run"].removeprefix("settings.")
         return {"gate": gate.id, "status": "error", "cause": msg("gate_command_unset", name)}
-    results = []
+    results, outputs = [], []
     for command, directory in found:
         done = execute(command, cwd=str(directory))
         # До разбора: находка хранит только хвост вывода, и обрезанное значение маска не узнает.
         output = mask(done.output, config.secret_values())
+        outputs.append(output)
         results.append(parse(gate.id, format_, output, done.code, gate.spec.get("pattern"),
                              root=config.project.workdir, directory=directory))
+    whole = _joined(gate.id, results)
+    if keep:
+        whole["output"] = keep("".join(outputs))
+    return whole
+
+
+def _joined(gate: str, results: list[GateResult]) -> GateResult:
+    """Returns one result of a gate for the runs of its command."""
     errored = next((result for result in results if result["status"] == "error"), None)
     if errored:
         return errored
     findings = [finding for result in results if result["status"] == "failure" for finding in result["findings"]]
-    return {"gate": gate.id, "status": "failure", "findings": findings} if findings else results[0]
+    return {"gate": gate, "status": "failure", "findings": findings} if findings else results[0]

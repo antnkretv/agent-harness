@@ -605,7 +605,7 @@ ah workflow run issue-dev --issue 3 --base feat/1 --merge agent --skip accept --
 
 Схема конфига - [config.schema.json](../../../src/core/schemas/config.schema.json), итог `ah init` для GitHub и GitLab - [github/.ah/config.yaml](../spec/project/github/.ah/config.yaml) и [gitlab/.ah/config.yaml](../spec/project/gitlab/.ah/config.yaml).
 
-Ключ раздела модуля - имя модуля, значение - расширение, `{use: <расширение>, <настройки>}` или список. Разделы ядра и движка (`roles`, `workflows`, `engine`) - свойства схемы конфига, настройки модуля - раздел `settings` его `module.json`. Строки `triggers` и агент CI - настройки модуля `cicd`. `base` - ветка разработки, как `git.baseBranch` в 1.1.0, без записи - ветка по умолчанию. Это настройка ядра: от базы считается дифф гейтов.
+Ключ раздела модуля - имя модуля, значение - расширение, `{use: <расширение>, <настройки>}` или список. Разделы ядра и движка (`roles`, `workflows`, `engine`) - свойства схемы конфига, настройки модуля - раздел `settings` его `module.json`. Строки `triggers` и агент CI - настройки модуля `cicd`. `base` - ветка разработки, как `git.baseBranch` в 1.1.0, без записи - ветка по умолчанию origin, ее записывает `ah init`. Копия git, которая эту ветку не знает, дает отказ с кодом 3 и находку doctor `core/base`. Это настройка ядра: от базы считается дифф гейтов.
 
 Раздел `stack` называет приложения и их стеки, стек без расширения проверяют записи `project/<имя>`. Окружение задают расширение доступа `use`, хост, `deploy` для этапа `deploy` workflow `release`, защищенное окружение CI/CD-системы `protection` и адрес стенда `url` для видов тестирования. Строки `triggers` - в разделе "Модель доверия".
 
