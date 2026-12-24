@@ -22,8 +22,12 @@ REFERENCE, REFERENCE_PLACE = "docs/reference", ".harness/reference"
 REFERENCE_LINK = re.compile(r"(\]\(<?)([^)\s>#]+)")
 
 
+def folder_files(folder: Path) -> set[str]:
+    return {path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()}
+
+
 def reference_files() -> list[str]:
-    return sorted(path.relative_to(KIT).as_posix() for path in (KIT / REFERENCE).rglob("*") if path.is_file())
+    return sorted(f"{REFERENCE}/{path}" for path in folder_files(KIT / REFERENCE))
 
 
 def reference_text(path: str, text: str, kit: dict) -> str:
@@ -53,8 +57,7 @@ def local_docs(path: str) -> str:
 
 def shipped_manifest(kit: dict, folder: Path) -> dict:
     """Состав собранного комплекта: digest - по файлам, какими они легли в архив."""
-    tree = {path.relative_to(folder).as_posix(): sha256(path.read_bytes())
-            for path in sorted(folder.rglob("*")) if path.is_file() and path.relative_to(folder).as_posix() != KIT_MANIFEST}
+    tree = {path: sha256((folder / path).read_bytes()) for path in sorted(folder_files(folder) - {KIT_MANIFEST}, key=Path)}
     shipped = {key: value for key, value in kit.items() if key not in ("files", *SOURCE_KEYS)}
     shipped["files"] = dict(sorted(kit["files"].items()))
     shipped["digest"] = sha256(json_text({"manifest": shipped, "tree": tree}).encode("utf-8"))
@@ -84,10 +87,6 @@ def stage(kit: dict, out: Path) -> Path:
     return folder
 
 
-def folder_files(folder: Path) -> set[str]:
-    return {path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()}
-
-
 def build(args: argparse.Namespace) -> int:
     kit = manifest()
     problems = composition(kit)
@@ -103,8 +102,9 @@ def build(args: argparse.Namespace) -> int:
         with tempfile.TemporaryDirectory() as folder:
             full = stage(kit, Path(folder))
             shipped = folder_files(full)
-            packed = pack_kit(full, Path(args.config).resolve(), out)
-        dropped = shipped - folder_files(packed.with_name(packed.name.removesuffix(".tar.gz")))
+            decided = pack_kit(full, Path(args.config).resolve(), out)
+        dropped = shipped - folder_files(decided)
+        packed = archive(decided)
         print(msg("kit_packed", packed, sha256(packed.read_bytes()), len(dropped), len(shipped)))
         return 0
     folder = stage(kit, out)
