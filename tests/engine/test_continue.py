@@ -339,3 +339,13 @@ def test_place_that_waits_may_be_skipped_by_a_new_flag(accepting):
     assert changes(accepting)[-1] == {"skip": {"value": ["draft-ask"], "was": [], "source": "shell"}}
     assert accepting.data("engine/stage.skipped")[-1]["by"] == "flag"
     assert accepting.events("engine/run.finished")
+
+
+def test_value_that_ends_the_present_place_is_not_late(flow):
+    flow.workflow("t-hold", {"main": [{"id": "hold", "uses": "wait", "with": {"event": "engine/human.reply"}}], "last": echo("done")},
+                  [{"id": "main", "optional": True, "if": '${{ .inputs.ask == "yes" }}'}, {"id": "last"}],
+                  inputs={"ask": {"type": "string", "default": "yes"}})
+    flow.start("t-hold")
+    result = flow.ah("workflow", "run", "t-hold", "--ask", "no")
+    assert (result.code, result.err) == (0, "")
+    assert flow.events("engine/run.finished")
