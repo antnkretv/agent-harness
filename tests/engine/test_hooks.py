@@ -138,6 +138,38 @@ def test_human_reply_is_recorded_while_step_waits(accepting):
     assert accepting.data("engine/human.reply")[-1] == {"accepted": False, "text": "Rename the file", "source": "message"}
 
 
+@pytest.fixture
+def choosing(flow):
+    """Project whose run waits for one of two choices of a human."""
+    flow.workflow("t-choose", {"ask": [
+        {"id": "reply", "uses": "wait", "with": {"event": "engine/human.reply", "accept": "Take it", "revise": "Correct it"}}]})
+    leads(flow, "t-choose")
+    return flow
+
+
+@pytest.mark.parametrize("said", ["Take it", " take it. "])
+def test_choice_to_accept_is_an_acceptance(choosing, said):
+    hook(choosing, {"event": "prompt.submit", "prompt": said, "human": True})
+    assert choosing.data("engine/human.reply") == [{"accepted": True, "source": "message"}]
+
+
+def test_corrections_are_the_message_after_the_choice_to_correct(choosing):
+    assert hook(choosing, {"event": "prompt.submit", "prompt": "Correct it", "human": True})["decision"] == "context"
+    assert not choosing.events("engine/human.reply")
+    hook(choosing, {"event": "prompt.submit", "prompt": "Take it, but rename the file", "human": True})
+    assert choosing.data("engine/human.reply") == [{"accepted": False, "text": "Take it, but rename the file", "source": "message"}]
+
+
+def test_waiting_run_names_the_choices(choosing):
+    told = choosing.ah("workflow", "next")
+    assert "Take it" in told.out and "Correct it" in told.out
+
+
+def test_choice_that_is_not_from_a_human_does_not_accept(choosing):
+    hook(choosing, {"event": "prompt.submit", "prompt": "Take it", "human": False})
+    assert not choosing.events("engine/human.reply")
+
+
 def test_environment_message_is_not_human_reply(accepting):
     bound(accepting, "t-accept")
     hook(accepting, {"event": "prompt.submit", "prompt": "Background task finished", "human": False})

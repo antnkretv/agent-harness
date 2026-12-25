@@ -4,6 +4,8 @@ import json
 
 import pytest
 
+from tests.conftest import SRC
+
 LIMIT = "${{ .inputs.rounds }}"
 REPLIES = "${{ .inputs.replies }}"
 
@@ -71,6 +73,21 @@ def test_findings_of_a_human_return_to_the_work_they_are_about(workflow, work, a
     assert (stage["reads"]["feedback"], stage["writes"]["feedback"]) == ("optional", None)
     assert (asked["maxIterations"], done["maxIterations"]) == (REPLIES, REPLIES)
     assert ".run.attended" in asked["if"]
+
+
+def test_run_goes_to_a_ready_change_without_a_stop_unless_an_acceptance_is_asked_for(workflow):
+    accept = workflow.data["inputs"]["accept"]
+    assert (accept["default"], accept["enum"]) == ("none", ["none", "change", "all"])
+    assert '.inputs.accept == "all"' in workflow.places["plan-accept"]["if"]
+    assert '.inputs.accept != "none"' in workflow.places["change-accept"]["if"]
+
+
+# Слова узнает хук, поэтому агент обязан предложить их дословно.
+def test_human_accepts_or_corrects_by_a_choice(workflow):
+    given = steps(workflow, "accept")["reply"]["with"]
+    assert (given["accept"], given["revise"]) == ("Принять как есть", "Внести корректировки")
+    brief = (SRC / "workflows/issue_dev/stages/accept/contracts/brief.md").read_text(encoding="utf-8")
+    assert f"`{given['accept']}`" in brief and f"`{given['revise']}`" in brief
 
 
 @pytest.mark.parametrize("stage", ["plan", "implement"])
