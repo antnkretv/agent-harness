@@ -10,7 +10,7 @@ from ..run.gates import agent_of, skill_prefix
 
 
 def rule(event: HookIn, run: RunView | None) -> HookOut | None:
-    if event["event"] != "prompt.submit":
+    if event["event"] != "prompt.submit" or event.get("asked"):
         return None
     config = current.valid()
     try:
