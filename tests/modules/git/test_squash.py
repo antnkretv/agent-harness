@@ -70,8 +70,5 @@ def test_base_and_release_branches_are_not_squashed(two, branch):
     assert two.refuses("squash", branch=branch, base="main", message=SQUASH, push=False)
     assert two.sha(branch) == before
     two.git("switch", "-q", BRANCH)
-    if branch != "main":
-        two.git("branch", "-qD", branch)
-    else:
-        two.git("branch", "-qf", "main", "origin/main")
+    two.git("branch", "-qf", branch, "origin/main")
     assert squash(two)["head"] != before

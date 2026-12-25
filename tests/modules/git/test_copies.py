@@ -4,25 +4,31 @@ import json
 
 import pytest
 
-from tests.modules.git.conftest import BRANCH
+from tests.modules.git.conftest import BRANCH, COMMIT
 
 
 @pytest.fixture
 def apart(repo):
     """Task in its own working copy with one commit that origin has."""
-    started = repo.done("start", issue="7", type="feat", summary="Notes", base="", worktree=True)
+    started = repo.start(worktree=True)
     tree = repo.root / started["tree"]
     (tree / "notes.txt").write_text("note\n", encoding="utf-8")
-    repo.done("commit", cwd=tree, branch=BRANCH, issue="7", message={"type": "feat", "summary": "Add notes"})
+    repo.done("commit", cwd=tree, branch=BRANCH, issue="7", message=COMMIT)
     repo.done("push", cwd=tree, branch=BRANCH)
     return repo, tree
+
+
+def pushed_task(repo, base=""):
+    """Task in the main clone with one commit that origin has."""
+    repo.start(base=base)
+    repo.work()
+    repo.done("push", branch=BRANCH)
 
 
 def merge(repo, base="main", squash=True):
     """Merges the branch into its base at origin the way the hosting does."""
     copy = repo.colleague
-    repo.git_in(copy, "fetch", "-q", "origin")
-    repo.git_in(copy, "checkout", "-q", "-B", base, f"origin/{base}")
+    repo.colleague_at(base)
     repo.git_in(copy, "merge", "-q", *(["--squash"] if squash else ["--no-ff", "--no-edit"]), f"origin/{BRANCH}")
     if squash:
         repo.git_in(copy, "commit", "-q", "-m", "feat: 7 Add notes (#12)")
@@ -64,17 +70,13 @@ def test_merged_task_is_removed_and_a_repeat_succeeds(apart, squash):
 
 def test_part_merged_into_the_branch_of_its_parent_is_removed(repo):
     repo.git("branch", "feature/1-parent")
-    repo.done("start", issue="7", type="feat", summary="Notes", base="feature/1-parent", worktree=False)
-    repo.work()
-    repo.done("push", branch=BRANCH)
+    pushed_task(repo, "feature/1-parent")
     merge(repo, "feature/1-parent")
     assert repo.done("cleanup", merged=[BRANCH])["removed"] == [BRANCH]
 
 
 def test_main_clone_leaves_only_the_removed_branch(repo):
-    repo.done("start", issue="7", type="feat", summary="Notes", base="", worktree=False)
-    repo.work()
-    repo.done("push", branch=BRANCH)
+    pushed_task(repo)
     merge(repo)
     repo.git("switch", "-qc", "own")
     assert repo.done("cleanup", merged=["feature/9-none"]) and repo.here() == "own"
@@ -95,9 +97,7 @@ def test_head_that_the_base_does_not_hold_is_kept(apart):
 
 def test_copy_of_a_person_is_left(repo):
     copy = repo.root.parent / "own-copy"
-    repo.done("start", issue="7", type="feat", summary="Notes", base="", worktree=False)
-    repo.work()
-    repo.done("push", branch=BRANCH)
+    pushed_task(repo)
     merge(repo)
     repo.git("switch", "-q", "main")
     repo.git("worktree", "add", "-q", str(copy), BRANCH)

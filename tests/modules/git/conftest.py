@@ -1,7 +1,6 @@
 """Fixtures of the git module: a project with a local origin whose actions other modules call through ah call."""
 
 import json
-import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +10,7 @@ from tests.conftest import SRC, Project, Result
 
 BRANCH = "feature/7-notes"
 COMMIT = {"type": "feat", "summary": "Add notes"}
+START = {"issue": "7", "type": "feat", "summary": "Notes", "base": "", "worktree": False}
 CALLER = "agents.fake"
 OWN = [f"git.{name}" for name, action in json.loads((SRC / "modules/git/module.json").read_text(encoding="utf-8"))["actions"].items()
        if action["by"] == "module"]
@@ -37,8 +37,7 @@ class GitProject(Project):
         return self.call(action, **given).code != 0
 
     def git_in(self, directory: Path, *args: str) -> str:
-        return subprocess.run(["git", *args], cwd=directory, check=True, text=True, capture_output=True,
-                              env=self.machine.env()).stdout.strip()
+        return Project(directory, self.machine).git(*args).strip()
 
     def sha(self, ref: str = "HEAD") -> str:
         return self.git("rev-parse", ref).strip()
@@ -55,16 +54,24 @@ class GitProject(Project):
         """Branch that stands in a working copy, empty for a detached one."""
         return self.git_in(directory or self.root, "branch", "--show-current")
 
+    def start(self, **given: Any) -> dict[str, Any]:
+        """Starts the task of BRANCH with git.start."""
+        return self.done("start", **{**START, **given})
+
     def work(self, path: str = "notes.txt", text: str = "note\n", branch: str = BRANCH, **message: Any) -> str:
         """Writes a file and commits it with git.commit."""
         self.write(path, text)
         sha: str = self.done("commit", branch=branch, issue="7", message={**COMMIT, **message})["commit"]
         return sha
 
-    def pushed_by_colleague(self, branch: str, path: str, text: str = "theirs\n", message: str = "chore: Their change") -> str:
-        """Commits a file on top of a branch of origin in the clone of the colleague and pushes it."""
+    def colleague_at(self, branch: str) -> None:
+        """Puts the clone of the colleague on a branch as origin has it."""
         self.git_in(self.colleague, "fetch", "-q", "origin")
         self.git_in(self.colleague, "checkout", "-q", "-B", branch, f"origin/{branch}")
+
+    def pushed_by_colleague(self, branch: str, path: str, text: str = "theirs\n", message: str = "chore: Their change") -> str:
+        """Commits a file on top of a branch of origin in the clone of the colleague and pushes it."""
+        self.colleague_at(branch)
         (self.colleague / path).write_text(text, encoding="utf-8")
         self.git_in(self.colleague, "add", "-A")
         self.git_in(self.colleague, "commit", "-q", "-m", message)

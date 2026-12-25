@@ -35,9 +35,9 @@ def test_templates_and_lists_come_from_the_settings(repo):
     assert parse(repo, "commit-title", "feat: Notes")["errors"]
 
 
-@pytest.mark.parametrize("template, text", [
-    ("commit-title", "Add notes"), ("commit-title", "feature: Add notes"), ("branch-name", "notes"), ("branch-name", "task/notes"),
+@pytest.mark.parametrize("kind, text", [
+    ("commit-title", "Add notes"), ("commit-title", "feature: Add notes"), ("branch", "notes"), ("branch", "task/notes"),
 ])
-def test_name_outside_the_template_or_the_lists_has_errors(repo, template, text):
-    found = repo.done("parse-ref", kind="commit-title" if template == "commit-title" else "branch", text=text)
+def test_name_outside_the_template_or_the_lists_has_errors(repo, kind, text):
+    found = repo.done("parse-ref", kind=kind, text=text)
     assert found["valid"] is False and found["errors"]

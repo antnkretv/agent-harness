@@ -2,11 +2,7 @@
 
 import pytest
 
-from tests.modules.git.conftest import BRANCH
-
-
-def start(repo, **given):
-    return repo.done("start", **{"issue": "7", "type": "feat", "summary": "Notes", "base": "", "worktree": False, **given})
+from tests.modules.git.conftest import BRANCH, START
 
 
 @pytest.mark.parametrize("given, branch", [
@@ -23,44 +19,44 @@ def test_branch_is_named_by_the_task_and_starts_at_the_base(repo, given, branch)
 
 
 def test_repeat_takes_the_branch_of_the_issue_and_moves_it_only_without_own_commits(repo):
-    assert start(repo)["branch"] == BRANCH
+    assert repo.start()["branch"] == BRANCH
     base = repo.pushed_by_colleague("main", "theirs.txt")
-    start(repo)
+    repo.start()
     assert repo.sha() == base
     own = repo.work()
     repo.pushed_by_colleague("main", "more.txt")
-    assert start(repo, summary="Renamed issue", type="fix")["branch"] == BRANCH
+    assert repo.start(summary="Renamed issue", type="fix")["branch"] == BRANCH
     assert repo.sha() == own
 
 
 def test_worktree_leaves_the_main_clone_on_the_base(repo):
-    started = start(repo, worktree=True)
+    started = repo.start(worktree=True)
     tree = repo.root / started["tree"]
     assert (repo.here(tree), repo.here()) == (BRANCH, "main")
     assert not repo.git("status", "--porcelain")
-    assert start(repo, worktree=True) == started
+    assert repo.start(worktree=True) == started
 
 
 def test_worktree_takes_the_branch_that_exists(repo):
-    start(repo)
+    repo.start()
     own = repo.work()
-    tree = repo.root / start(repo, worktree=True)["tree"]
+    tree = repo.root / repo.start(worktree=True)["tree"]
     assert (repo.here(tree), repo.git_in(tree, "rev-parse", "HEAD"), repo.here()) == (BRANCH, own, "main")
 
 
 def test_base_that_origin_lacks_is_pushed(repo):
     repo.git("branch", "feature/1-parent")
-    assert start(repo, base="feature/1-parent")["base"] == "feature/1-parent"
+    assert repo.start(base="feature/1-parent")["base"] == "feature/1-parent"
     assert repo.at_origin("feature/1-parent") == repo.sha("feature/1-parent")
 
 
 def test_branch_pushed_from_another_machine_is_found(repo):
-    start(repo)
+    repo.start()
     own = repo.work()
     repo.done("push", branch=BRANCH)
     repo.git("switch", "-q", "main")
     repo.git("branch", "-qD", BRANCH)
-    start(repo, summary="Renamed issue")
+    repo.start(summary="Renamed issue")
     assert (repo.here(), repo.sha()) == (BRANCH, own)
 
 
@@ -69,6 +65,6 @@ def test_branch_of_another_author_is_refused(repo):
     repo.write("own.txt", "own\n")
     repo.commit("Own work")
     repo.git("switch", "-q", "main")
-    assert repo.refuses("start", issue="7", type="feat", summary="Notes", base="", worktree=False)
+    assert repo.refuses("start", **START)
     assert (repo.here(), repo.titles()) == ("main", ["Own work"])
-    assert start(repo, issue="8")["branch"] == "feature/8-notes"
+    assert repo.start(issue="8")["branch"] == "feature/8-notes"
