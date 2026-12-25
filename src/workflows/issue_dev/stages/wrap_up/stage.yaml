@@ -5,12 +5,10 @@ reads:
   branch:  required
   base:    required
   issue:   optional
-  link:    required
   message: required
   squash:  required
   since:   optional      # нет - человек изменение не правил
 writes:
-  change:  ${{ .steps.open.output.number }}
   message: '${{ .data.since != null ? .steps.wrap-up.output.message : .data.message }}'
 steps:
   - id: wrap-up          # упрощение и самопроверка один раз по диффу правок, слоты PR и поля коммита - по всей ветке
@@ -18,10 +16,10 @@ steps:
     uses: agent
     with:
       role: developer
-      prompt: issue-dev.publish/wrap-up
+      prompt: issue-dev.wrap-up/wrap-up
       since: "${{ .data.since }}"
       reviewers: [reuse, simplification, efficiency, edit-level, tests, self-check]
-    report: issue-dev.publish/wrap-up
+    report: issue-dev.wrap-up/wrap-up
     acceptance: [agents/evidence-read, checks]
   - id: commit
     if: ${{ .data.since != null }}
@@ -36,17 +34,3 @@ steps:
       base: "${{ .data.base }}"
       message: "${{ .data.since != null ? .steps.wrap-up.output.squash : .data.squash }}"
       push: "${{ .inputs.push }}"
-  - id: open             # push ветки, черновой PR, метка ah, связь с задачей
-    uses: git.open-change
-    with:
-      branch: "${{ .data.branch }}"
-      base: "${{ .data.base }}"
-      title: "${{ .data.since != null ? .steps.wrap-up.output.message.title : .data.message.title }}"
-      slots: "${{ .data.since != null ? .steps.wrap-up.output.message.slots : .data.message.slots }}"
-      draft: true
-      issue: "${{ .data.issue }}"
-      link: "${{ len(.run.deferred) > 0 ? \"Refs\" : .data.link }}"
-  - id: link-issue
-    if: ${{ .settings.tracker != null && .data.issue != null }}
-    uses: tracker.link-change
-    with: {key: "${{ .data.issue }}", changeUrl: "${{ .steps.open.output.url }}"}

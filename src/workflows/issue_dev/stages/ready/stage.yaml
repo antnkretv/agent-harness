@@ -1,18 +1,25 @@
 inputs:
   checks: {type: string, default: local, enum: [local, ci, none]}
 reads:
-  change:    required
+  change:    optional    # нет - этап открывает PR сам
   branch:    required
+  base:      optional
   issue:     optional
+  link:      optional
+  message:   optional    # текст PR, который открывает этап
   findings:  optional    # круг одобрил PR, поэтому это советы
   conflicts: optional
 writes:
+  change:    '${{ .steps.open != null ? .steps.open.output.number : .data.change }}'
   head:      ${{ .steps.push.output.head }}
   conflicts: null        # разобраны
 gates:
-  findings-in-pr:  {run: gates/findings_in_pr.py, format: sarif}   # находки вне задачи - по настройке findings, фраз отсрочки в PR нет
-  accepted-advice: {run: gates/accepted_advice.py, format: sarif}   # принятые советы ревью закрыты в PR
+  findings-in-pr:  {run: gates/findings_in_pr.py, format: sarif}   # находки вне задачи - по настройке findings, фраз отсрочки нет ни в PR, ни в тексте для него
+  accepted-advice: {run: gates/accepted_advice.py, format: sarif}   # принятые советы ревью закрыты в ветке
 steps:
+  - id: given            # без PR и без текста для него этапу нечего готовить
+    switch:
+      - {if: "${{ .data.change == null && .data.message == null }}", next: fail}
   - id: ready            # итоговый шаг: checks - все включенные гейты
     uses: agent
     with: {role: developer, prompt: issue-dev.ready/ready, findings: "${{ .steps.ci.cause }}", advice: "${{ .data.findings }}", conflicts: "${{ .data.conflicts }}", diff: change}
@@ -27,6 +34,21 @@ steps:
   - id: push
     uses: git.push
     with: {branch: "${{ .data.branch }}"}
+  - id: open             # все проверено - черновой PR с меткой ah и связь с задачей
+    if: ${{ .data.change == null }}
+    uses: git.open-change
+    with:
+      branch: "${{ .data.branch }}"
+      base: "${{ .data.base }}"
+      title: "${{ .data.message.title }}"
+      slots: "${{ .data.message.slots }}"
+      draft: true
+      issue: "${{ .data.issue }}"
+      link: "${{ len(.run.deferred) > 0 ? \"Refs\" : .data.link }}"
+  - id: link-issue
+    if: ${{ .settings.tracker != null && .data.issue != null && .data.change == null }}
+    uses: tracker.link-change
+    with: {key: "${{ .data.issue }}", changeUrl: "${{ .steps.open.output.url }}"}
   - id: wait-ci          # каждый ah workflow next спрашивает CI; заданий на голове еще нет - ждет дальше
     if: ${{ .run.attended && .settings.cicd != null && .inputs.checks != "none" }}
     uses: wait
@@ -39,7 +61,7 @@ steps:
     onFailure: ci-red
   - id: mark-ready
     uses: git.mark-ready
-    with: {number: "${{ .data.change }}"}
+    with: {number: "${{ .data.change != null ? .data.change : .steps.open.output.number }}"}
     onFailure: ready
     next: end
   - id: ci-red           # одна попытка починить; снова красный, чья бы ошибка ни была, - blocked, вливает человек
