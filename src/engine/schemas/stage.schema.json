@@ -527,6 +527,16 @@
         "deadline": {
           "$ref": "#/$defs/duration",
           "description": "Limit of the wait"
+        },
+        "accept": {
+          "type": "string",
+          "pattern": "^(?!.*\\$\\{\\{).*\\S",
+          "description": "Answer of a human that accepts"
+        },
+        "revise": {
+          "type": "string",
+          "pattern": "^(?!.*\\$\\{\\{).*\\S",
+          "description": "Answer of a human who will send corrections"
         }
       },
       "oneOf": [
@@ -545,7 +555,26 @@
       "dependentRequired": {
         "input": [
           "action"
+        ],
+        "accept": [
+          "event",
+          "revise"
+        ],
+        "revise": [
+          "accept"
         ]
+      },
+      "if": {
+        "required": [
+          "accept"
+        ]
+      },
+      "then": {
+        "properties": {
+          "event": {
+            "const": "engine/human.reply"
+          }
+        }
       }
     }
   }
