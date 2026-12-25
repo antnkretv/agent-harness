@@ -351,6 +351,7 @@ class Run:
     # --- агент и человек ---
 
     def _agent_task_assigned(self, data: dict[str, Any], record: Record) -> None:
+        self.continues = 0   # о новом задании хук stop напоминает снова
         if self.step:
             self.step.attempt, self.step.mode, self.step.head = data["attempt"], data["mode"], self.step.head or data["head"]
             self.step.text = data["text"]
