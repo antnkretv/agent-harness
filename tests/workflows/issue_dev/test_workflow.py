@@ -248,14 +248,15 @@ def test_change_closed_without_a_merge_ends_the_run(workflow):
     assert [name for name in finish if name in ("merge-human", "change-closed", "merge-agent")] == ["merge-human", "change-closed", "merge-agent"]
 
 
-# Шаг ожидания отключил проект или пропустил человек, а PR открыт: закрывать задачу и убирать ветку рано.
+# Шаг мержа отключил проект или пропустил человек: прочитанное в начале этапа устарело, PR спрашивают заново.
 def test_issue_and_branch_stay_until_the_change_is_merged(workflow):
     finish = steps(workflow, "finish")
-    state = '.steps.merge-human.outcome == "success" ? .steps.merge-human.output.state : .steps.opened.output.state'
+    assert (finish["current"]["uses"], finish["current"]["with"]) == ("git.get-change", {"number": "${{ .data.change }}"})
+    assert finish["current"]["if"] == '${{ .steps.merge-human.outcome != "success" && .steps.merge-agent.outcome != "success" }}'
     assert finish["not-merged"]["switch"] == [
-        {"if": f'${{{{ .steps.merge-agent.outcome != "success" && ({state}) != "merged" }}}}', "next": "end"}]
+        {"if": '${{ .steps.current != null && .steps.current.output.state != "merged" }}', "next": "end"}]
     order = list(finish)
-    assert order.index("merge-agent") < order.index("not-merged") < order.index("after-merge") < order.index("cleanup")
+    assert order.index("merge-agent") < order.index("current") < order.index("not-merged") < order.index("after-merge") < order.index("cleanup")
 
 
 def test_agent_that_could_not_merge_goes_on_without_a_human(workflow):

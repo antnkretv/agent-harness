@@ -1,5 +1,7 @@
 """Which run ah workflow run and the commands inside a run take."""
 
+import zipfile
+
 import pytest
 
 from tests.engine.conftest import ASK, agent, begun, echo, said
@@ -309,9 +311,17 @@ def test_run_of_one_stage_keeps_what_the_human_has_deferred(flow):
     found = [{"id": number, "text": "Add a file", "quote": "add a file", "status": "open"} for number in (1, 2)]
     assert flow.report(flow.start("t-later"), data={"requirements": found}).code == 0
     assert flow.ah("workflow", "requirement", "defer", "1", "--reason", "next PR").code == 0
-    for args in ((), (), ("--word", "flag")):   # второй берет решение у первого, флаг данных прошлое не берет
-        assert flow.ah("workflow", "run", "t-later", "--stage", "close", *args).code == 0
-    assert (flow.root / "seen.txt").read_text(encoding="utf-8").split()[-3:] == ["given-1", "given-1", "flag-0"]
+    close = ("workflow", "run", "t-later", "--stage", "close")
+    for _ in range(2):   # второй берет решение у первого
+        assert flow.ah(*close).code == 0
+    # Секрет объявили позже: в прошлом запуске он открыт, в новый попадает закрытым.
+    secret = {"AH_FAKE_TOKEN": "add a file"}
+    assert flow.ah(*close, env=secret).code == 0
+    kept = zipfile.ZipFile(flow.root / flow.ah("workflow", "log", "export", env=secret).out.split()[-1])
+    [requirements] = [kept.read(name).decode() for name in kept.namelist() if name.endswith("requirements/1.json")]
+    assert "***" in requirements and "add a file" not in requirements
+    assert flow.ah(*close, "--word", "flag").code == 0   # флаг данных прошлое не берет
+    assert (flow.root / "seen.txt").read_text(encoding="utf-8").split()[-4:] == ["given-1"] * 3 + ["flag-0"]
 
 
 def test_place_whose_condition_no_longer_holds_is_skipped(flow):
