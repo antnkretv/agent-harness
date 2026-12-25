@@ -11,6 +11,9 @@ reads:
 writes:
   conflicts: ${{ .steps.sync-base.output.conflicts }}
 steps:
+  - id: opened           # PR мог открыть или влить не этот запуск
+    uses: git.get-change
+    with: {number: "${{ .data.change }}"}
   - id: link             # связь PR до мержа: Refs, если так велит флаг или человек отложил требование
     if: ${{ .data.issue != null && .run.change != null }}
     uses: git.open-change
