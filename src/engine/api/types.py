@@ -480,8 +480,8 @@ class StepSkipped(TypedDict):
     reason: str               # причина из команды
 
 
-# Сообщение человека, пока запуск ждет engine/human.reply, или ah workflow accept. Сообщение, равное accept шага wait, - согласие,
-# равное revise - обещание замечаний: события нет, замечания - следующее сообщение.
+# Сообщение человека, пока запуск ждет engine/human.reply, или ah workflow accept. Сообщение, равное accept шага wait, или 1 -
+# согласие, равное revise или 2 - обещание замечаний: события нет, замечания - следующее сообщение.
 
 class HumanAccepted(TypedDict):
     accepted: Literal[True]   # ah workflow accept без --changes или ответ, равный accept шага
@@ -617,8 +617,10 @@ class SessionHookIn(_HookInBase):
 
 class PromptHookIn(_HookInBase):
     event: Literal["prompt.submit"]
-    prompt: str                            # сообщение или ответ человека на вопрос с вариантами, который задал агент
+    prompt: str                            # сообщение или ответ человека на вопрос с вариантами
     human: bool                            # сообщение от человека, а не от другой сессии или среды
+    asked: NotRequired[bool]               # ответ на вопрос агента: слова варианта выбрал агент, поэтому командой и запуском он не
+                                           # становится; берется из результата инструмента, а не из его входа
 
 
 class ToolBeforeHookIn(_HookInBase):

@@ -525,12 +525,12 @@
         },
         "accept": {
           "type": "string",
-          "minLength": 1,
+          "pattern": "^(?!.*\\$\\{\\{).*\\S",
           "description": "Answer of a human that accepts"
         },
         "revise": {
           "type": "string",
-          "minLength": 1,
+          "pattern": "^(?!.*\\$\\{\\{).*\\S",
           "description": "Answer of a human who will send corrections"
         }
       },
@@ -558,6 +558,18 @@
         "revise": [
           "accept"
         ]
+      },
+      "if": {
+        "required": [
+          "accept"
+        ]
+      },
+      "then": {
+        "properties": {
+          "event": {
+            "const": "engine/human.reply"
+          }
+        }
       }
     }
   }
