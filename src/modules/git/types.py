@@ -263,7 +263,9 @@ GetChangeIn: TypeAlias = GetChangeByNumber | GetChangeByBranch | Empty
 
 
 # open-change: у ветки уже есть открытый PR - обновляет его заголовок, тело, базу и связь
+# number - обновить только этот PR: он уже влит или закрыт - success без правок: ветка не пушится, новый PR не открывается
 class OpenChangeIn(TypedDict):
+    number: NotRequired[int]
     branch: str
     base: str
     title: str                        # заголовок по шаблону commit-title
@@ -276,7 +278,8 @@ class OpenChangeIn(TypedDict):
 class OpenChangeOut(TypedDict):
     number: int
     url: str
-    created: bool                     # False - найден уже открытый PR (идемпотентность)
+    created: bool                     # False - PR уже был (идемпотентность)
+    state: NotRequired[Literal["open", "closed", "merged"]]   # нет - PR открыт
     link: Literal["Closes", "Refs", ""]   # связь с задачей; пусто - без трекера
 
 
@@ -286,7 +289,7 @@ class CloseChangeIn(TypedDict):
 
 
 # merge вливает в базу PR, она бывает и не базой проекта. failure: конфликт, база ушла вперед, голова уже другая;
-# error: нет прав или одобрения, которое требует защита ветки. PR уже влит, кто бы ни влил, - success с его коммитом
+# error: PR закрыт без мержа, нет прав или одобрения, которое требует защита ветки. PR уже влит, кто бы ни влил, - success с его коммитом
 class MergeIn(TypedDict):
     number: int
     headSha: str                      # ожидаемая голова
