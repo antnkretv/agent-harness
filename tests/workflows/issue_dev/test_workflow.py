@@ -190,9 +190,8 @@ def test_link_to_the_issue_is_what_the_flag_and_the_human_say_until_the_end(work
 def test_change_closed_without_a_merge_ends_the_run(workflow):
     finish = steps(workflow, "finish")
     assert finish["merge-human"]["with"]["if"] == '${{ .last.output.state != "open" }}'
-    [way] = finish["change-closed"]["switch"]
-    assert way["next"] == "fail"
-    assert all(part in way["if"] for part in (".steps.merge-human.output.state", ".steps.opened.output.state", '== "closed"'))
+    state = '.steps.merge-human.outcome == "success" ? .steps.merge-human.output.state : .steps.opened.output.state'
+    assert finish["change-closed"]["switch"] == [{"if": f'${{{{ ({state}) == "closed" }}}}', "next": "fail"}]
     assert [name for name in finish if name in ("merge-human", "change-closed", "merge-agent")] == ["merge-human", "change-closed", "merge-agent"]
 
 
