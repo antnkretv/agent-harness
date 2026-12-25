@@ -263,7 +263,7 @@ GetChangeIn: TypeAlias = GetChangeByNumber | GetChangeByBranch | Empty
 
 
 # open-change: у ветки уже есть открытый PR - обновляет его заголовок, тело, базу и связь
-# number - обновить только этот PR: он уже влит или закрыт - success без правок, новый PR не открывается
+# number - обновить только этот PR: он уже влит или закрыт - success без правок: ветка не пушится, новый PR не открывается
 class OpenChangeIn(TypedDict):
     number: NotRequired[int]
     branch: str
@@ -278,7 +278,8 @@ class OpenChangeIn(TypedDict):
 class OpenChangeOut(TypedDict):
     number: int
     url: str
-    created: bool                     # False - найден уже открытый PR (идемпотентность)
+    created: bool                     # False - PR уже был (идемпотентность)
+    state: NotRequired[Literal["open", "closed", "merged"]]   # нет - PR открыт
     link: Literal["Closes", "Refs", ""]   # связь с задачей; пусто - без трекера
 
 
