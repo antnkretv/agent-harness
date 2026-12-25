@@ -218,7 +218,7 @@ class RunData(TypedDict):
     attended: bool                        # рядом есть человек; False - запуск через engine.api.workflows.start(attended=False), все роли в режиме headless (ADR 0008)
     deferred: list[int]                   # вывод: номера требований, которые человек отложил ah workflow requirement defer; производное от requirements для выражений без фильтра списка
     requirements: list[Requirement]       # текущие требования запуска, с уточнениями приемки
-    change: NotRequired[int]              # вывод: .run.change - номер открытого PR ветки рабочей копии задачи
+    change: NotRequired[int]              # вывод: .run.change - номер открытого PR по последнему действию запуска, которое открыло или прочитало PR
 
 
 class _ExprContext(TypedDict):
@@ -351,7 +351,7 @@ class RunResumed(TypedDict):
 
 
 class RunBlocked(TypedDict):
-    cause: Literal["maxIterations", "sameFinding", "error", "stopContinues", "sameDenial"]  # какой лимит сработал
+    cause: Literal["maxIterations", "sameFinding", "error", "sameDenial"]  # какой лимит сработал
     reason: str   # причина на английском
     resume: str   # команда продолжения
 

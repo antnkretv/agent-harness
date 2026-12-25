@@ -71,8 +71,8 @@
             "stopContinues": {
               "type": "integer",
               "minimum": 1,
-              "default": 3,
-              "description": "Continues of the stop hook in a row"
+              "default": 1,
+              "description": "Reminders of the stop hook in a row"
             },
             "sameDenial": {
               "type": "integer",
