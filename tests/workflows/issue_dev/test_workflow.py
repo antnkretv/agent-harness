@@ -181,7 +181,8 @@ def test_link_to_the_issue_is_what_the_flag_and_the_human_say_until_the_end(work
     link = '${{ len(.run.deferred) > 0 ? "Refs" : .data.link }}'
     finish = steps(workflow, "finish")
     assert steps(workflow, "publish")["open"]["with"]["link"] == finish["link"]["with"]["link"] == link
-    assert next(iter(finish)) == "link" and ".run.change != null" in finish["link"]["if"]
+    assert list(finish)[:2] == ["opened", "link"] and ".run.change != null" in finish["link"]["if"]
+    assert (finish["opened"]["uses"], finish["opened"]["with"]) == ("git.get-change", {"number": "${{ .data.change }}"})
     assert '.data.link == "Closes" && len(.run.deferred) == 0' in finish["after-merge"]["if"]
 
 

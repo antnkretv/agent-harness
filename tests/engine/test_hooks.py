@@ -96,17 +96,25 @@ def test_stop_for_other_session_is_allowed(flow):
     assert not flow.events("engine/hook.continued")
 
 
-def test_stop_continue_limit_blocks_then_releases(flow):
-    flow.config({"engine": {"limits": {"stopContinues": 2}}})
-    flow.commit("limit")
+# Ход мог закончиться вопросом человеку: сессию отпускают, а отчет после ответа принимают.
+def test_stop_reminds_of_a_task_once_and_the_run_waits(flow):
+    attempt = bound(flow)
+    told = [hook(flow, {"event": "stop"}) for _ in range(3)]
+    assert [answer and answer["decision"] for answer in told] == ["continue", "allow", "allow"]
+    assert not flow.events("engine/run.blocked")
+    flow.done()
+    assert flow.report(attempt).code == 0
+    assert flow.events("engine/agent.report.accepted")
+
+
+def test_stop_limit_counts_reminders_of_one_task(flow):
+    flow.config({"engine": {"limits": {"stopContinues": 2, "sameFinding": 9}}})
+    flow.commit("limits")
     bound(flow)
-    hook(flow, {"event": "stop"})
-    hook(flow, {"event": "stop"})
-    hook(flow, {"event": "stop"})
-    assert flow.data("engine/run.blocked")[-1]["cause"] == "stopContinues"
-    released = hook(flow, {"event": "stop"})
-    assert released is not None
-    assert released["decision"] != "continue"
+    for _ in range(3):   # отчет отклонен с той же находкой: прогресса нет, а задание новое
+        told = [hook(flow, {"event": "stop"}) for _ in range(3)]
+        assert [answer and answer["decision"] for answer in told] == ["continue", "continue", "allow"]
+        flow.report(flow.attempt())
 
 
 def test_session_resume_gives_step_task(flow):
