@@ -12,6 +12,7 @@ inputs:   # передает тот, кто запускает: человек, 
   plan:     {type: string, default: agent, description: Author of the plan}
   parallel: {type: string, default: "0", pattern: "^([0-9]+|max)$", layer: project, description: Limit of development subagents}
   skill:    {type: string, default: "", layer: project, description: Project skill from the registry}
+  accept:   {type: string, default: none, enum: [none, change, all], layer: project, description: What a human accepts before the PR}   # all - еще и план
   push:     {type: boolean, default: false, description: Push of the branch before acceptance}
   replies:  {type: string, default: max, pattern: "^([1-9][0-9]*|max)$", layer: project, description: Limit of human replies in one acceptance}
   review:   {type: string, default: local, enum: [ci, local], needs: {ci: cicd}, layer: project, description: Place of the review round}
@@ -69,10 +70,10 @@ stages:
     maxIterations: ${{ .inputs.replies }}
     with: {planner: "${{ .inputs.plan }}"}
 
-  - id: plan-accept      # человек согласует план или возвращает его с замечаниями
+  - id: plan-accept      # по запросу: человек согласует план или возвращает его с замечаниями
     stage: accept
     optional: true
-    if: ${{ .run.attended && .data.plan != null }}
+    if: ${{ .run.attended && .inputs.accept == "all" && .data.plan != null }}
     maxIterations: ${{ .inputs.replies }}
     with: {subject: "${{ .data.plan }}"}
     onFailure: plan
@@ -85,10 +86,10 @@ stages:
       skill: "${{ .inputs.skill }}"
       push: "${{ .inputs.push }}"
 
-  - id: change-accept    # человек согласует изменение по ветке, PR еще нет
+  - id: change-accept    # по запросу: человек согласует изменение по ветке, PR еще нет
     stage: accept
     optional: true
-    if: ${{ .run.attended }}
+    if: ${{ .run.attended && .inputs.accept != "none" }}
     maxIterations: ${{ .inputs.replies }}
     with: {subject: "Change of the branch ${{ .data.branch }}"}
     onFailure: implement

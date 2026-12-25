@@ -35,7 +35,10 @@ def of(live: Live) -> Answer:
     if step and run.visit and step.waiting is not None:
         what = step.input.get("event") or step.input.get("action") or step.uses
         cause = step.waiting.get("cause")
-        text = msg("run_waits", f"{run.visit.place}.{step.step}", what) + (f": {' '.join(cause.split())}" if cause else "")
+        name = f"{run.visit.place}.{step.step}"
+        text = msg("run_waits", name, what) + (f": {' '.join(cause.split())}" if cause else "")
+        if "accept" in step.input:
+            text = msg("run_waits_choice", name, step.input["accept"], step.input["revise"])
         return Answer(_with_proposals(run, text))
     if live.brief and not run.ended:
         return Answer(msg("run_goes_on", run.id, run.id))
