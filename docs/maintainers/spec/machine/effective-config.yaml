@@ -81,6 +81,6 @@ engine:
   limits:
     maxIterations: 2                          # local, строже default 3
     sameFinding: 2                            # default: движок
-    stopContinues: 3                          # default: движок
+    stopContinues: 1                          # default: движок
     sameDenial: 3                             # default: движок
     lockWait: 60                              # default: движок
