@@ -42,6 +42,7 @@ ENGINE_NAMES = {
     **dict.fromkeys(("findings", "message", "format", "context", "accepted", "text", "kind", "version", "title", "checks", "commands"),
                     "a key of a declaration, of an event or of a result"),
     **dict.fromkeys(("agent", "model", "config", "head", "project"), "a field of the journal or of its archive"),
+    "accept": "a command of a human and the choice of a step that waits for one",
     "*": "a mask of paths",
 }
 # Names the engine needs only in one place, with their files.

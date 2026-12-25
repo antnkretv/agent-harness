@@ -40,7 +40,7 @@ def test_inputs_that_name_the_task(workflow):
 
 
 def test_stages_in_the_order_of_the_work(workflow):
-    assert list(workflow.places) == ["start", "plan", "plan-accept", "implement", "change-accept", "publish",
+    assert list(workflow.places) == ["start", "plan", "plan-accept", "implement", "change-accept", "wrap-up",
                                      "review", "fix", "verify", "ready", "finish"]
 
 
@@ -71,6 +71,18 @@ def test_findings_of_a_human_return_to_the_work_they_are_about(workflow, work, a
     assert (stage["reads"]["feedback"], stage["writes"]["feedback"]) == ("optional", None)
     assert (asked["maxIterations"], done["maxIterations"]) == (REPLIES, REPLIES)
     assert ".run.attended" in asked["if"]
+
+
+def test_run_goes_to_a_ready_change_without_a_stop_unless_an_acceptance_is_asked_for(workflow):
+    accept = workflow.data["inputs"]["accept"]
+    assert (accept["default"], accept["enum"]) == ("none", ["none", "change", "all"])
+    assert workflow.places["plan-accept"]["if"] == '${{ .run.attended && .inputs.accept == "all" && .data.plan != null }}'
+    assert workflow.places["change-accept"]["if"] == '${{ .run.attended && .inputs.accept != "none" }}'
+
+
+def test_human_accepts_or_corrects_by_a_choice(workflow):
+    given = steps(workflow, "accept")["reply"]["with"]
+    assert (given["accept"], given["revise"]) == ("Принять как есть", "Внести корректировки")
 
 
 @pytest.mark.parametrize("stage", ["plan", "implement"])
@@ -147,13 +159,52 @@ def test_review_on_its_own_finds_the_issue_and_reads_it(workflow):
 def test_place_of_the_round_is_chosen_by_one_step(workflow):
     review = steps(workflow, "review")
     assert [name for name, step in review.items() if ".inputs.review" in json.dumps(step)] == ["where"]
-    assert [way["next"] for way in review["where"]["switch"]] == ["last-review", "clear-request", "round"]
-    assert ".steps.wait-ci == null" in review["where"]["switch"][1]["if"]
+    assert [way["next"] for way in review["where"]["switch"]] == ["open", "last-review", "clear-request", "round"]
+    assert ".steps.wait-ci == null" in review["where"]["switch"][2]["if"]
     assert review["wait-ci"]["onFailure"] == "where"
 
 
 def test_review_looks_at_the_change_from_the_base_of_its_own(workflow):
-    assert steps(workflow, "review")["round"]["with"]["base"] == "${{ .steps.prepare.output.base }}"
+    assert steps(workflow, "review")["round"]["with"]["base"] == \
+        "${{ .steps.prepare != null ? .steps.prepare.output.base : .data.base }}"
+
+
+# PR видит вся команда: до конца работы его открывает только круг в CI.
+def test_change_is_opened_when_all_is_done_or_the_round_in_ci_needs_it(workflow):
+    assert {f"{stage}.{step['id']}" for stage, step in workflow.steps() if step.get("uses") == "git.open-change"} == {
+        "review.open", "ready.open", "finish.link"}
+    assert workflow.writers("change") == {"review", "ready"}
+    assert workflow.stages["review"]["writes"]["change"] == "${{ .steps.prepare != null ? .steps.prepare.output.number : .data.change }}"
+    review, ready = steps(workflow, "review"), steps(workflow, "ready")
+    assert review["where"]["switch"][0] == {"if": '${{ .inputs.review == "ci" && .steps.prepare == null }}', "next": "open"}
+    assert review["open"]["next"] == "prepare"   # у open нет условия: переход пропущенного шага не действует
+    assert "if" not in review["open"]
+    order = list(ready)
+    assert order.index("ready") < order.index("push") < order.index("open") < order.index("mark-ready")
+
+
+# CI чинят внутри этапа, а PR за это время могут влить: без номера открылся бы второй.
+def test_repeated_ready_keeps_the_change_it_has_opened(workflow):
+    ready, number = steps(workflow, "ready"), "${{ .steps.open != null ? .steps.open.output.number : .data.change }}"
+    assert ready["open"]["with"]["number"] == ready["mark-ready"]["with"]["number"] == number
+    assert workflow.stages["ready"]["writes"]["change"] == number
+
+
+def test_review_on_its_own_looks_for_the_change_of_its_branch(workflow):
+    prepare = steps(workflow, "review")["prepare"]
+    assert ".data.message == null" in prepare["if"]
+    assert prepare["with"]["branch"] == "${{ .steps.open == null && .data.change == null ? .data.branch : null }}"
+
+
+def test_corrections_of_a_human_are_pushed_without_a_squash_too(workflow):
+    assert steps(workflow, "wrap-up")["push"]["if"] == "${{ .inputs.push && .data.since != null && .steps.squash == null }}"
+
+
+def test_verdict_of_a_local_round_leaves_the_session_nowhere(workflow):
+    review, fix = steps(workflow, "review"), steps(workflow, "fix")
+    assert all("!.run.attended && .steps.prepare != null" in review[name]["if"] for name in ("publish", "notify"))
+    assert fix["reply"]["if"] == "${{ .data.change != null }}"
+    assert fix["push"]["if"] == "${{ .data.change != null || .inputs.push }}"
 
 
 # Апрув стоит до мержа: исправленная задача ведет назад через start, но мимо ревью.
@@ -177,13 +228,15 @@ def test_merge_is_chosen_by_the_step_itself(workflow):
 
 # Флаг не перекрывает ни один этап: он действует, пока задача не закрыта. Отложенное требование задачу не закрывает.
 def test_link_to_the_issue_is_what_the_flag_and_the_human_say_until_the_end(workflow):
-    assert (workflow.writers("link"), workflow.readers("link")) == (set(), {"publish": "required", "finish": "required"})
+    assert (workflow.writers("link"), workflow.readers("link")) == (
+        set(), {"review": "optional", "ready": "optional", "finish": "required"})
     link = '${{ len(.run.deferred) > 0 ? "Refs" : .data.link }}'
     finish = steps(workflow, "finish")
-    assert steps(workflow, "publish")["open"]["with"]["link"] == finish["link"]["with"]["link"] == link
+    opened = [steps(workflow, stage)["open"]["with"] for stage in ("review", "ready")]
+    assert opened[0] == {name: value for name, value in opened[1].items() if name != "number"} and opened[0]["link"] == finish["link"]["with"]["link"] == link
     assert list(finish)[:2] == ["opened", "link"] and ".run.change != null" in finish["link"]["if"]
     assert (finish["opened"]["uses"], finish["opened"]["with"]) == ("git.get-change", {"number": "${{ .data.change }}"})
-    assert finish["link"]["with"]["number"] == "${{ .data.change }}" and "number" not in steps(workflow, "publish")["open"]["with"]
+    assert finish["link"]["with"]["number"] == "${{ .data.change }}" and "number" not in opened[0]
     assert '.data.link == "Closes" && len(.run.deferred) == 0' in finish["after-merge"]["if"]
 
 
@@ -207,7 +260,7 @@ def test_agent_that_could_not_merge_goes_on_without_a_human(workflow):
 def test_base_of_the_run_is_the_base_of_its_change(workflow):
     assert workflow.data["data"]["base"]["kind"] == "base"
     assert {steps(workflow, stage)[name]["with"]["base"] for stage, name in (
-        ("implement", "sync-base"), ("publish", "squash"), ("publish", "open"), ("finish", "sync-base"))} == {"${{ .data.base }}"}
+        ("implement", "sync-base"), ("wrap-up", "squash"), ("review", "open"), ("ready", "open"), ("finish", "sync-base"))} == {"${{ .data.base }}"}
 
 
 def test_advice_of_the_review_reaches_the_step_that_makes_the_change_ready(workflow):
@@ -217,7 +270,7 @@ def test_advice_of_the_review_reaches_the_step_that_makes_the_change_ready(workf
 
 def test_steps_of_the_tracker_need_both_the_tracker_and_the_issue(workflow):
     used = {f"{stage}.{step['id']}": step.get("if", "") for stage, step in workflow.steps() if step.get("uses", "").startswith("tracker.")}
-    assert set(used) == {"start.issue", "publish.link-issue", "review.issue", "verify.issue", "finish.after-merge"}
+    assert set(used) == {"start.issue", "review.issue", "review.link-issue", "verify.issue", "ready.link-issue", "finish.after-merge"}
     assert all(".settings.tracker != null" in condition and "issue != null" in condition for condition in used.values())
 
 
@@ -251,7 +304,7 @@ def test_run_without_a_task_is_refused_before_the_first_step(project):
 
 def test_places_pass_only_parameters_of_the_run_and_the_subject_of_an_acceptance(workflow):
     assert workflow.carried() == {
-        "plan-accept.subject", "change-accept.subject", "publish.accepted"}
+        "plan-accept.subject", "change-accept.subject", "wrap-up.accepted"}
 
 
 # Код 3 - входы и данные приняты, отказывает уже исполнитель этапов.

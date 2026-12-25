@@ -138,6 +138,54 @@ def test_human_reply_is_recorded_while_step_waits(accepting):
     assert accepting.data("engine/human.reply")[-1] == {"accepted": False, "text": "Rename the file", "source": "message"}
 
 
+@pytest.fixture
+def choosing(flow):
+    """Project whose run waits for one of two choices of a human."""
+    flow.workflow("t-choose", {"ask": [
+        {"id": "reply", "uses": "wait", "with": {"event": "engine/human.reply", "accept": "Take it!", "revise": "Correct it"}}]})
+    leads(flow, "t-choose")
+    return flow
+
+
+@pytest.mark.parametrize("said", ["Take it!", " take  it. ", '"Take it"', "«Take it»", "1", "1. Take it", "1) Take it"])
+def test_choice_to_accept_is_an_acceptance(choosing, said):
+    hook(choosing, {"event": "prompt.submit", "prompt": said, "human": True})
+    assert choosing.data("engine/human.reply") == [{"accepted": True, "source": "message"}]
+
+
+@pytest.mark.parametrize("said", ["Correct it", "2", "2. Correct it"])
+def test_corrections_are_the_message_after_the_choice_to_correct(choosing, said):
+    assert hook(choosing, {"event": "prompt.submit", "prompt": said, "human": True})["decision"] == "context"
+    assert not choosing.events("engine/human.reply")
+    hook(choosing, {"event": "prompt.submit", "prompt": "Take it, but rename the file", "human": True})
+    assert choosing.data("engine/human.reply") == [{"accepted": False, "text": "Take it, but rename the file", "source": "message"}]
+
+
+def test_question_about_a_choice_is_not_the_choice(choosing):
+    hook(choosing, {"event": "prompt.submit", "prompt": "Take it?", "human": True})
+    assert choosing.data("engine/human.reply")[-1]["accepted"] is False
+
+
+def test_waiting_run_names_the_choices_to_its_session_too(choosing):
+    told = choosing.ah("workflow", "next").out.strip()
+    assert "1. Take it! 2. Correct it" in told
+    assert told in hook(choosing, {"event": "session.start"})["context"]
+
+
+# Слова варианта пишет агент, поэтому командой человека выбор не становится.
+@pytest.mark.parametrize("said", ["ah workflow cancel", "ah workflow accept", "/ah-t-flow --note agent"])
+def test_answer_to_a_question_of_the_agent_is_not_a_command(choosing, said):
+    assert hook(choosing, {"event": "prompt.submit", "prompt": said, "human": True, "asked": True}) is None
+    assert not choosing.events("engine/run.cancelled", "engine/human.reply")
+    hook(choosing, {"event": "prompt.submit", "prompt": "Take it!", "human": True, "asked": True})
+    assert choosing.data("engine/human.reply") == [{"accepted": True, "source": "message"}]
+
+
+def test_choice_that_is_not_from_a_human_does_not_accept(choosing):
+    hook(choosing, {"event": "prompt.submit", "prompt": "Take it", "human": False})
+    assert not choosing.events("engine/human.reply")
+
+
 def test_environment_message_is_not_human_reply(accepting):
     bound(accepting, "t-accept")
     hook(accepting, {"event": "prompt.submit", "prompt": "Background task finished", "human": False})

@@ -126,6 +126,16 @@ def test_workflow_file_that_refers_to_nothing_is_finding(project, stage, places,
     assert project.ah("workflow", "run", "t-wrong").refused(2)
 
 
+@pytest.mark.parametrize("given, named", [
+    ({"accept": "As is"}, "revise"), ({"revise": "Fix"}, "accept"), ({"accept": "${{ null }}", "revise": "Fix"}, "accept"),
+    ({"accept": "As is", "revise": "Fix", "event": "engine/run.finished"}, "engine/human.reply"),
+], ids=json.dumps)
+def test_human_is_given_two_choices_in_words_or_none(project, given, named):
+    project.workflow("t-wrong", {"main": [{"id": "hold", "uses": "wait", "with": {"event": "engine/human.reply", **given}}]})
+    result = project.ah("workflow", "run", "t-wrong")
+    assert result.refused(2) and named in result.err
+
+
 def test_checks_as_an_object_need_a_condition(project):
     project.workflow("t-wrong", {"main": [{**agent("t-wrong.main/work"), "acceptance": [{"gate": "checks"}]}]})
     [found] = [line for line in project.ah("doctor").lines() if "acceptance" in line]
