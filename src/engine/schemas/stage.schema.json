@@ -522,6 +522,16 @@
         "deadline": {
           "$ref": "#/$defs/duration",
           "description": "Limit of the wait"
+        },
+        "accept": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Answer of a human that accepts"
+        },
+        "revise": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Answer of a human who will send corrections"
         }
       },
       "oneOf": [
@@ -540,6 +550,13 @@
       "dependentRequired": {
         "input": [
           "action"
+        ],
+        "accept": [
+          "event",
+          "revise"
+        ],
+        "revise": [
+          "accept"
         ]
       }
     }
