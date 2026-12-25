@@ -7,7 +7,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from installer.archive import archive, pack_kit
+from installer.archive import archive, fresh_folder, pack_kit
 from installer.catalog import SOURCE_KEYS
 from installer.documents import json_text
 from installer.resources import DOCS_TOKEN, DOCS_URL_TOKEN, KIT_MANIFEST, Refusal, docs_url, kit_paths, sha256, tracked_meta
@@ -61,20 +61,11 @@ def shipped_manifest(kit: dict, folder: Path) -> dict:
     return shipped
 
 
-def refuse_foreign(folder: Path) -> None:
-    """Прошлой сборкой считается любой каталог с манифестом комплекта: содержимое манифеста не сверяется."""
-    if not (folder / KIT_MANIFEST).is_file() and (not folder.is_dir() or any(folder.iterdir())):
-        raise Refusal(msg("kit_build_foreign", folder))
-
-
 def stage(kit: dict, out: Path) -> Path:
     """Каталог полного комплекта."""
     name = f"{kit['name']}-{kit['version']}"
     folder = out / name
-    if folder.exists():
-        refuse_foreign(folder)
-        shutil.rmtree(folder)
-    folder.mkdir(parents=True)
+    fresh_folder(folder)
     docs, stable = docs_url(kit), docs_url(kit, True)
     for item in SHIPPED:
         ship(item, folder, docs, docs)
@@ -106,10 +97,7 @@ def build(args: argparse.Namespace) -> int:
     if args.config:
         # Архив под решения собирается тем же pack, что и у владельца: из каталога полного комплекта.
         with tempfile.TemporaryDirectory() as folder:
-            try:
-                packed = pack_kit(stage(kit, Path(folder)), Path(args.config).resolve(), out)
-            except NotADirectoryError as error:
-                raise Refusal(msg("kit_out_blocked", args.out, error.filename)) from None
+            packed = pack_kit(stage(kit, Path(folder)), Path(args.config).resolve(), out)
         print(msg("kit_packed", packed, sha256(packed.read_bytes())))
         return 0
     folder = stage(kit, out)
