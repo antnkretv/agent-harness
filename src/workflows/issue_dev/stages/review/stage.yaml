@@ -23,10 +23,16 @@ gates:
 events:
   verdict: {version: 1, data: {change: int, head: string, verdict: "enum[approve, changes, blocked]", reviewers: "map[string, string]"}}
 steps:
-  - id: prepare          # PR не нужен - смотрят ветку запуска
-    if: ${{ .steps.open != null || .data.change != null || .data.branch == null }}
+  - id: prepare          # в запуске задачи PR еще нет - смотрят его ветку; отдельный запуск ищет PR по ветке
+    if: ${{ .steps.open != null || .data.change != null || .data.message == null }}
     uses: git.get-change
-    with: {number: "${{ .steps.open != null ? .steps.open.output.number : .data.change }}"}
+    with:
+      number: "${{ .steps.open != null ? .steps.open.output.number : .data.change }}"
+      branch: "${{ .steps.open == null && .data.change == null ? .data.branch : null }}"
+  - id: link-issue       # PR открыл этот этап
+    if: ${{ .steps.open != null && .settings.tracker != null && .data.issue != null }}
+    uses: tracker.link-change
+    with: {key: "${{ .data.issue }}", changeUrl: "${{ .steps.open.output.url }}"}
   - id: issue            # отдельный запуск этапа: текст задачи никто не передал
     if: ${{ .data.task == null && .settings.tracker != null && (.data.issue != null || .steps.prepare.output.issue != null) }}
     uses: tracker.get-issue
@@ -47,10 +53,6 @@ steps:
       draft: true
       issue: "${{ .data.issue }}"
       link: "${{ len(.run.deferred) > 0 ? \"Refs\" : .data.link }}"
-  - id: link-issue
-    if: ${{ .settings.tracker != null && .data.issue != null }}
-    uses: tracker.link-change
-    with: {key: "${{ .data.issue }}", changeUrl: "${{ .steps.open.output.url }}"}
     next: prepare
   - id: clear-request    # повторная установка метки события не дает
     uses: git.label

@@ -17,9 +17,9 @@ gates:
   findings-in-pr:  {run: gates/findings_in_pr.py, format: sarif}   # находки вне задачи - по настройке findings, фраз отсрочки нет ни в PR, ни в тексте для него
   accepted-advice: {run: gates/accepted_advice.py, format: sarif}   # принятые советы ревью закрыты в ветке
 steps:
-  - id: given            # без PR и без текста для него этапу нечего готовить
+  - id: given            # без PR и без текста и базы для него этапу нечего готовить
     switch:
-      - {if: "${{ .data.change == null && .data.message == null }}", next: fail}
+      - {if: "${{ .data.change == null && (.data.message == null || .data.base == null) }}", next: fail}
   - id: ready            # итоговый шаг: checks - все включенные гейты
     uses: agent
     with: {role: developer, prompt: issue-dev.ready/ready, findings: "${{ .steps.ci.cause }}", advice: "${{ .data.findings }}", conflicts: "${{ .data.conflicts }}", diff: change}
@@ -34,10 +34,11 @@ steps:
   - id: push
     uses: git.push
     with: {branch: "${{ .data.branch }}"}
-  - id: open             # все проверено - черновой PR с меткой ah и связь с задачей
-    if: ${{ .data.change == null }}
+  - id: open             # все проверено - черновой PR с меткой ah и связь с задачей; PR уже есть - его текст
+    if: ${{ .data.message != null && .data.base != null }}
     uses: git.open-change
-    with:
+    with:                # с номером новый PR не открывается, даже если прежний за время починки CI влили
+      number: "${{ .steps.open != null ? .steps.open.output.number : .data.change }}"
       branch: "${{ .data.branch }}"
       base: "${{ .data.base }}"
       title: "${{ .data.message.title }}"
@@ -61,7 +62,7 @@ steps:
     onFailure: ci-red
   - id: mark-ready
     uses: git.mark-ready
-    with: {number: "${{ .data.change != null ? .data.change : .steps.open.output.number }}"}
+    with: {number: "${{ .steps.open != null ? .steps.open.output.number : .data.change }}"}
     onFailure: ready
     next: end
   - id: ci-red           # одна попытка починить; снова красный, чья бы ошибка ни была, - blocked, вливает человек

@@ -34,3 +34,7 @@ steps:
       base: "${{ .data.base }}"
       message: "${{ .data.since != null ? .steps.wrap-up.output.squash : .data.squash }}"
       push: "${{ .inputs.push }}"
+  - id: push             # squash пушит сам
+    if: ${{ .inputs.push && .data.since != null && .steps.squash == null }}
+    uses: git.push
+    with: {branch: "${{ .data.branch }}"}
