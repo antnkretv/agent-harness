@@ -18,7 +18,7 @@
       "sessionField": "session_id",
       "events": {
         "session.start":  ["SessionStart"],
-        "prompt.submit":  ["UserPromptSubmit"],
+        "prompt.submit":  ["UserPromptSubmit", "PostToolUse"],
         "tool.before":    ["PreToolUse"],
         "tool.after":     ["PostToolUse"],
         "file.read":      ["PostToolUse"],
