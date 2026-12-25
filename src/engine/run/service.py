@@ -103,7 +103,7 @@ class Service:
                       "task": mask_json(select.key_of(workflow, started["inputs"], started["sources"], started.get("data", {}) if call.stage else {}), secrets)}
             written = self.journal.append(group, shared, [Draft("engine/run.started", started, marks={
                 "attended": call.attended, "agent": call.agent, "flagged": launch["flagged"], "past": launch["past"],
-                "hidden": [path for path, text in texts.items() if mask(text, secrets) != text]})])
+                "requirements": launch["requirements"], "hidden": [path for path, text in texts.items() if mask(text, secrets) != text]})])
         delivered(self.config, self.journal, written, lambda group: shared, self._warn)
         taken = next((run for run in runs if run.branch == branch and run.moved), None)
         if taken and branch:
@@ -211,8 +211,8 @@ class Service:
     def _started(self, workflow: Owner, call: Call, branch: str) -> dict[str, Any]:
         """Checks a new run and returns the data of its first event with its texts."""
         config, places = self.config, list(stages(self.config, workflow))
-        last = self._last(workflow, call.stage, call.flags, branch) if call.stage else {}
-        launch = check(config, workflow, call.flags, stage=call.stage, skip=call.skip or (), last=last)
+        last = self._last(workflow, call.stage, call.flags, branch) if call.stage else None
+        launch = check(config, workflow, call.flags, stage=call.stage, skip=call.skip or (), last=last.data if last else {})
         check_code(config, workflow, launch.skip, call.stage)
         check_steps(config, workflow, launch, stage=call.stage, attended=call.attended, source=call.source,
                     agent=call.agent)
@@ -230,27 +230,27 @@ class Service:
             **({"stage": call.stage} if call.stage else {}), **({"skip": skip} if skip else {}),
             **({"data": launch.data} if launch.data else {})}
         owners = (owner for place, owner in places if call.stage in (None, place["id"]))
-        return {"data": started, "flagged": launch.flagged, "past": launch.past,
+        return {"data": started, "flagged": launch.flagged, "past": launch.past, "requirements": last.requirements if last else [],
                 "texts": {path: file.read_text(encoding="utf-8") for path, file in files(workflow, owners).items()},
                 "files": contents(data.declared(config, workflow), launch.data, config.project.workdir)}
 
     # Не назвали задачу - ее говорит ветка. Вызов назвал хоть одни данные - прошлые не нужны.
-    def _last(self, workflow: Owner, place: str, flags: Mapping[str, object], branch: str) -> Mapping[str, Any]:
-        """Returns the data of the last run of the task a call names, or of the branch."""
+    def _last(self, workflow: Owner, place: str, flags: Mapping[str, object], branch: str) -> Run | None:
+        """Returns the last run of the task a call names, or of the branch, that has data."""
         inputs, flagged = place_flags(self.config, workflow, place, flags)
         secrets = self.config.secret_values()
         task = mask_json(select.task_of(workflow, inputs), secrets)
         if flagged:
-            return {}
+            return None
         with self.journal.reading() as group:
             if group is None:
-                return {}
+                return None
             for name in reversed(select.started(group, workflow, None if task else branch)):
                 run = Run(name, records_in(group, name))
                 same = select.of_task(run, workflow, task, lambda value: mask_json(value, secrets)) if task else run.branch == branch
                 if run.data and same:
-                    return run.data
-        return {}
+                    return run
+        return None
 
 
 # Шаг называют вместе с местом: одно имя бывает у шагов разных мест.

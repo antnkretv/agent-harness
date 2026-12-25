@@ -217,6 +217,7 @@ class Run:
         self.skip = [name for name in data.get("skip", []) if self.config.get(off.format(name), {}).get("value") is not False]
         self._written(data | {"versions": dict.fromkeys(data.get("data", {}), 1)})
         self.given = set(data.get("data", {}))
+        self.requirements = record.marks.get("requirements", [])   # с решениями человека, из того же запуска, что и past
 
     def _run_resumed(self, data: dict[str, Any], record: Record) -> None:
         for name, change in data.get("inputs", {}).items():
