@@ -18,6 +18,7 @@ steps:
     if: ${{ .data.issue != null && .run.change != null }}
     uses: git.open-change
     with:
+      number: "${{ .data.change }}"   # PR влили, пока этап ждал, - второй не откроется
       branch: "${{ .data.branch }}"
       base: "${{ .data.base }}"
       title: "${{ .data.message.title }}"
@@ -28,7 +29,10 @@ steps:
   - id: merge-human      # каждый ah workflow next спрашивает хостинг
     if: ${{ .inputs.merge == "human" }}
     uses: wait
-    with: {action: git.get-change, input: {number: "${{ .data.change }}"}, if: "${{ .last.output.state == \"merged\" }}", deadline: 14d}
+    with: {action: git.get-change, input: {number: "${{ .data.change }}"}, if: "${{ .last.output.state != \"open\" }}", deadline: 14d}
+  - id: change-closed    # PR закрыли без мержа: задача не сделана
+    switch:
+      - {if: "${{ (.steps.merge-human.outcome == \"success\" ? .steps.merge-human.output.state : .steps.opened.output.state) == \"closed\" }}", next: fail}
   - id: merge-agent
     if: ${{ .inputs.merge == "agent" }}
     uses: git.merge
