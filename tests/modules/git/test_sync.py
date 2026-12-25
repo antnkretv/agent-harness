@@ -8,9 +8,11 @@ def test_sync_brings_commits_of_the_branch_from_origin_and_of_the_base(task):
     task.done("push", branch=BRANCH)
     task.pushed_by_colleague(BRANCH, "part.txt")
     task.pushed_by_colleague("main", "base.txt")
+    task.write("README.md", "edited\n")
     synced = task.done("sync-base", branch=BRANCH, base="main")
     assert synced == {"head": task.sha(), "conflicts": []}
     assert all((task.root / name).is_file() for name in ("notes.txt", "part.txt", "base.txt"))
+    assert (task.root / "README.md").read_text(encoding="utf-8") == "edited\n"
     assert task.done("sync-base", branch=BRANCH, base="main") == synced
 
 

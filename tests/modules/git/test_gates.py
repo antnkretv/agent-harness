@@ -5,7 +5,6 @@ import json
 import pytest
 
 from tests.engine.conftest import EngineProject, agent
-
 from tests.modules.git.conftest import BRANCH
 
 
