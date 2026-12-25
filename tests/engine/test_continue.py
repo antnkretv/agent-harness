@@ -345,7 +345,7 @@ def test_value_that_ends_the_present_place_is_not_late(flow):
     flow.workflow("t-hold", {"main": [{"id": "hold", "uses": "wait", "with": {"event": "engine/human.reply"}}], "last": echo("done")},
                   [{"id": "main", "optional": True, "if": '${{ .inputs.ask == "yes" }}'}, {"id": "last"}],
                   inputs={"ask": {"type": "string", "default": "yes"}})
-    flow.start("t-hold")
+    assert flow.ah("workflow", "run", "t-hold").code == 0
     result = flow.ah("workflow", "run", "t-hold", "--ask", "no")
     assert (result.code, result.err) == (0, "")
     assert flow.events("engine/run.finished")
