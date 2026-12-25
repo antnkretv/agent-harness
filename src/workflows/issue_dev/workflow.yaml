@@ -1,0 +1,127 @@
+# Задача трекера или текст поручения до PR, готового к мержу; с merge: agent - до мержа.
+# Файл знает этапы, их порядок и общие данные. Что делает этап - в stages/<этап>/stage.yaml.
+name: issue-dev
+version: 1
+description: Takes a task to a merge-ready PR
+
+inputs:   # передает тот, кто запускает: человек, агент или строка triggers; умолчание проекта - workflows.issue-dev.inputs
+  issue:    {type: string, default: "", task: true, expects: {"": {text: ".+"}}, description: Key of the tracker issue}   # пусто - задача текстом из входа text
+  text:     {type: string, default: "", description: Task text}
+  base:     {type: string, default: "", layer: project, description: Base branch of the task}   # пусто - настройка base
+  worktree: {type: boolean, default: false, description: Separate working copy}
+  plan:     {type: string, default: agent, description: Author of the plan}
+  parallel: {type: string, default: "0", pattern: "^([0-9]+|max)$", layer: project, description: Limit of development subagents}
+  skill:    {type: string, default: "", layer: project, description: Project skill from the registry}
+  push:     {type: boolean, default: false, description: Push of the branch before acceptance}
+  replies:  {type: string, default: max, pattern: "^([1-9][0-9]*|max)$", layer: project, description: Limit of human replies in one acceptance}
+  review:   {type: string, default: local, enum: [ci, local], needs: {ci: cicd}, layer: project, description: Place of the review round}
+  rounds:   {type: string, default: "5", pattern: "^([1-9][0-9]*|max)$", layer: project, description: Limit of review rounds}
+  tests:    {type: string, default: "", layer: project, description: Test kinds to run}
+  checks:   {type: string, default: local, enum: [local, ci, none], needs: {ci: cicd}, layer: project, description: Place of the final gates}
+  merge:    {type: string, default: human, enum: [human, agent], layer: project, description: Who merges the PR}
+  link:     {type: string, default: Closes, enum: [Closes, Refs], description: Link between the PR and the issue}   # Refs - задача остается открытой
+
+outputs:
+  change: ${{ .data.change }}
+
+settings:
+  findings:    {type: "enum[same-pr, separate-pr, report, ignore]", default: same-pr, layer: project, description: Policy for findings outside the task}
+  mergeMethod: {type: "enum[squash, merge]", default: squash}
+  tests:       {type: map, default: {}, layer: project, description: Test kinds by name}
+
+data:     # общие данные этапов в хранилище проекта: кто их пишет и читает, говорят writes и reads этапов
+  task:          {type: string, kind: task, input: text}   # текст поручения, при ключе - задача трекера
+  issue:         {type: string, input: issue}
+  branch:        {type: string, kind: branch}
+  base:          {type: string, kind: base}   # от нее дифф и гейты запуска, в нее PR
+  plan:          {type: string, file: true}
+  feedback:      {type: string}   # разобраны или человек согласен - значения нет
+  message:       {type: ChangeText}
+  squash:        {type: map}   # поля одного коммита принятого изменения
+  built:         {type: string}   # голова первой реализации, без правок по замечаниям человека
+  since:         {type: string}   # она же, если человек изменение правил
+  change:        {type: int}
+  findings:      {type: "list[Finding]"}   # последний круг ревью; он одобрил - это советы, fix разобрал - значения нет
+  verdicts:      {type: "map[string, string]"}   # последний вердикт каждого проверяющего; одобрили все - значения нет
+  approved:      {type: bool}   # ревью одобрило PR: апрув стоит до мержа, что бы ни меняли после него
+  head:          {type: string}   # голова, готовая к мержу
+  conflicts:     {type: "list[string]"}   # файлы с конфликтом базы и ветки, слияние не закончено
+  link:          {type: string, input: link}   # Refs - задача остается открытой
+  task-edit:     {type: "enum[human, kit]"}   # кто исправил задачу во время запуска
+
+gates:    # общие для нескольких этапов; гейт одного этапа лежит у этапа
+  requirements-traced:   {run: gates/requirements_traced.py, format: sarif}   # у каждого неснятого и неотложенного требования цитата дословно из задачи или ответа человека
+  requirements-covered:  {run: gates/requirements_covered.py, format: sarif}   # каждая строка задачи - в цитате требования или в context
+  requirements-reported: {run: gates/requirements_reported.py, format: sarif}   # у каждого требования в области шага есть статус и свидетельство
+  feedback-resolved:     {run: gates/feedback_resolved.py, format: sarif}   # у каждого замечания человека есть вид и разбор
+  conflicts-traced:      {run: gates/conflicts_traced.py, format: sarif}   # цитаты дословно из базовой ветки, маски правил покрывают затронутые файлы
+
+hooks:
+  edit-outside-task: {event: tool.before}
+  edit-before-code:  {event: tool.before}   # на шаге с процедурой молчит
+
+stages:
+  - id: start            # задача и ветка
+    with: {base: "${{ .inputs.base }}", worktree: "${{ .inputs.worktree }}"}
+
+  - id: plan             # требования и план; повторный заход - замечания человека к плану
+    optional: true
+    maxIterations: ${{ .inputs.replies }}
+    with: {planner: "${{ .inputs.plan }}"}
+
+  - id: plan-accept      # человек согласует план или возвращает его с замечаниями
+    stage: accept
+    optional: true
+    if: ${{ .run.attended && .data.plan != null }}
+    maxIterations: ${{ .inputs.replies }}
+    with: {subject: "${{ .data.plan }}"}
+    onFailure: plan
+
+  - id: implement        # код, упрощение и коммиты; повторный заход - замечания человека к изменению
+    maxIterations: ${{ .inputs.replies }}
+    with:
+      planner: "${{ .inputs.plan }}"
+      parallel: "${{ .inputs.parallel }}"
+      skill: "${{ .inputs.skill }}"
+      push: "${{ .inputs.push }}"
+
+  - id: change-accept    # человек согласует изменение до PR
+    stage: accept
+    optional: true
+    if: ${{ .run.attended }}
+    maxIterations: ${{ .inputs.replies }}
+    with: {subject: "Change of the branch ${{ .data.branch }}"}
+    onFailure: implement
+
+  - id: publish          # один коммит разработки после приемки, черновой PR, связь с задачей
+    with: {accepted: "${{ .stages.change-accept.outcome == \"success\" }}", push: "${{ .inputs.push }}"}
+
+  - id: review           # вердикт "изменить" - failure, срыв круга - blocked; отдельный запуск условие не спрашивает
+    optional: true
+    if: ${{ .data.approved == null || !.data.approved }}
+    maxIterations: ${{ .inputs.rounds }}
+    with: {review: "${{ .inputs.review }}"}
+    onFailure: fix
+    next: verify
+
+  - id: fix              # идет только по вердикту ревью
+    maxIterations: ${{ .inputs.rounds }}
+    with: {parallel: "${{ .inputs.parallel }}"}
+    next: review
+
+  - id: verify           # итог требований и виды тестирования
+    maxIterations: 10    # исправленная задача возвращает сюда через start
+    with: {tests: "${{ .inputs.tests }}"}
+    onFailure:           # задачу исправили во время запуска - снова с начала; другое падение кончает запуск
+      - {if: "${{ .data.task-edit == \"human\" }}", next: start, resetIterations: true}
+      - {if: "${{ .data.task-edit == \"kit\" }}", next: start}
+
+  - id: ready            # все гейты checks по полному диффу, PR из черновика
+    maxIterations: 10    # база уходит вперед с каждым PR, который в нее влили рядом
+    with: {checks: "${{ .inputs.checks }}"}
+
+  - id: finish           # мерж, закрытие задачи, уборка
+    maxIterations: 10
+    with: {merge: "${{ .inputs.merge }}"}
+    onFailure:           # агент не влил открытый PR - ready с новой базой
+      - {if: "${{ .inputs.merge == \"agent\" && .run.change != null }}", next: ready}

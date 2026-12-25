@@ -1,0 +1,74 @@
+# Релиз и хотфикс по gitflow, предвыпуск vX.Y.Z-rc.N и откат. Другая стратегия релиза - свой workflow.yaml.
+name: release
+version: 1
+description: "Ships, deploys and rolls back versions"
+
+inputs:
+  version:     {type: string, default: "", task: true, pattern: "^([0-9]+\\.[0-9]+\\.[0-9]+(-rc\\.[0-9]+)?)?$", description: Version to ship or to roll back to}   # пусто - подсчет
+  kind:
+    type: string
+    default: release
+    task: true
+    enum: [release, hotfix, rollback]
+    description: Kind of the release
+    expects:         # отказ до первого шага
+      release:  {version: "^([0-9]+\\.[0-9]+\\.[0-9]+)?$"}
+      hotfix:   {version: "^([0-9]+\\.[0-9]+\\.[0-9]+)?$"}
+      rollback: {version: ".+", environment: ".+"}
+  rc:          {type: boolean, default: false, task: true, description: Prerelease of the current release branch}
+  environment: {type: string, default: "", description: Environment to deploy to}   # пусто - без деплоя; откату нужно
+
+data:     # общие данные этапов в хранилище проекта: кто их пишет и читает, говорят writes и reads этапов
+  version: {type: string, input: version}   # из флага, после cut и prerelease - действующая
+  tag:     {type: string}   # у отката нет
+  branch:  {type: string}
+  change:  {type: int}   # у предвыпуска нет
+  head:    {type: string}   # голова ветки выпуска с зелеными проверками
+  ref:     {type: string}   # коммит версии
+  failure: {type: StageFailure, kind: failure}
+
+settings:
+  main:         {type: string, default: main, description: Main branch of gitflow}
+  versionFile:  {type: string, default: "", ask: true, description: File that holds the version}   # пусто - версия только в тегах
+  versionField: {type: string, default: version, ask: true, description: Field that holds the version}
+  mergeMethods: {type: map, default: {task: squash, release: merge, back-merge: merge}, description: Merge method by branch role}
+
+events:
+  release.finished: {version: 1, data: {version: string, tag: string, prerelease: bool, change: int}}
+  release.failed:   {version: 1, data: {version: string, step: string, reason: string}}
+
+stages:
+  - id: cut              # версия, ветка выпуска и PR
+    if: ${{ !.inputs.rc && .inputs.kind != "rollback" }}
+    with: {kind: "${{ .inputs.kind }}"}
+
+  - id: prerelease       # тег rc на голове ветки выпуска
+    if: ${{ .inputs.rc && .inputs.kind != "rollback" }}
+
+  - id: checks           # зеленые проверки PR выпуска, правка - отдельным запуском по событию
+    if: ${{ .stages.cut.outcome == "success" }}
+    onFailure: failed
+
+  - id: merge
+    if: ${{ .stages.cut.outcome == "success" }}
+    onFailure: failed
+
+  - id: deploy           # версия есть всегда: ее дает cut, prerelease или флаг при откате
+    if: ${{ .data.version != null && .inputs.environment != "" }}
+    with:
+      environment: "${{ .inputs.environment }}"
+      mode: "${{ .inputs.kind == \"rollback\" ? \"rollback\" : .inputs.rc ? \"prerelease\" : \"release\" }}"
+    onFailure: failed
+
+  - id: back-merge       # тег после деплоя и обратное слияние
+    if: ${{ .stages.cut.outcome == "success" }}
+    onFailure: failed
+
+  - id: finished         # у отката тега нет, о нем сообщает deploy
+    if: ${{ .data.tag != null }}
+    with: {prerelease: "${{ .inputs.rc }}"}
+    next: end
+
+  - id: failed
+    if: ${{ .inputs.kind != "rollback" }}
+    next: fail

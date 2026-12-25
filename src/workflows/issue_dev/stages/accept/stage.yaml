@@ -1,0 +1,20 @@
+# Останавливает агента и ждет человека. Что принимают и кто исправит замечания, этап не знает.
+inputs:
+  subject: {type: string}
+writes:
+  feedback: ${{ .steps.reply.output.text }}   # после согласия - null: замечания не придут снова
+gates:
+  criteria-listed: {run: gates/criteria_listed.py, format: sarif}   # у каждого открытого требования есть проверка для человека
+steps:
+  - id: brief            # что принимают и что проверить по каждому открытому требованию
+    uses: agent
+    with: {role: developer, prompt: issue-dev.accept/brief, subject: "${{ .inputs.subject }}"}
+    report: issue-dev.accept/brief
+    acceptance: [issue-dev.accept/criteria-listed]
+  - id: reply            # сообщение в сессии или ah workflow accept; срока нет
+    uses: wait
+    with: {event: engine/human.reply}
+  - id: verdict
+    switch:
+      - {if: "${{ .steps.reply.output.accepted }}", next: end}
+      - {next: fail}

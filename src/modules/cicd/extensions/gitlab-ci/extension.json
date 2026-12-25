@@ -1,0 +1,18 @@
+{
+  "id": "cicd.gitlab-ci",
+  "implements": "cicd",
+  "detect": {"files": [".gitlab-ci.yml"]},
+  "settings": {
+    "image":    {"type": "string", "description": "Image of the kit jobs"},
+    "schedule": {"type": "string", "default": "*/10 * * * *", "description": "Cron of schedule triggers"}
+  },
+  "actions": ["init", "sync", "context", "annotate", "get-checks", "run-job", "dispatch", "logs"],
+  "files": [
+    {"path": ".gitlab-ci.yml", "by": "init", "when": "project has no CI of its own"},
+    {"path": ".gitlab/ci/ah-run.yml", "by": "sync", "when": "config.cicd.triggers"}
+  ],
+  "gates": {
+    "ci-shell": {"run": "cicd_gitlab_ci/gates/ci_shell.py", "format": "sarif", "presets": ["recommended"]},
+    "ci-names": {"run": "cicd_gitlab_ci/gates/ci_names.py", "format": "sarif"}
+  }
+}

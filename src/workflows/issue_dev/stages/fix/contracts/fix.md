@@ -1,0 +1,24 @@
+---
+# Общая часть задания - src/engine/prompts/, общие поля отчета - step-report.schema.json.
+id: issue-dev.fix/fix
+report:
+  common: [requirements, conflicts, commit]
+  findings: {type: list, items: {id: string, resolution: "enum[fixed, rejected]", reason: string, evidence: "list[Evidence]", thread: string, body: string}, description: Ответ на каждую находку}   # вывод: поля thread и body
+---
+
+## Цель
+
+Закрыть находки вердикта по PR.
+
+В `thread` и `body` - id треда и текст ответа в него, у находки без треда они пусты.
+
+## Входы
+
+- `findings` - находки вердикта и тредов PR
+- `diff` - разница с прошлой проверенной головой
+- `parallel` - при значении больше 0 сессия координирует субагентов
+- `rules` - правила проекта по путям диффа
+
+## Как закончить
+
+Агент не коммитит и git на запись не трогает: правки остаются в рабочей копии задачи, коммит по полю `commit` отчета делает комплект. Затем `ah workflow report <attempt>`. Ответы в треды из полей `thread` и `body` публикует комплект.

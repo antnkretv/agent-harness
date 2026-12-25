@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-harness:schema:config",
+  "title": "agent-harness config",
+  "$comment": "x-layer names the layers that may set a key in project mode: any, project (.ah/config.yaml only), machine (machine file only), stricter (other layers may only tighten it).",
+  "type": "object",
+  "propertyNames": {
+    "pattern": "^[a-z][a-z0-9-]*$"
+  },
+  "properties": {
+    "schema": {
+      "const": 2
+    },
+    "language": {
+      "type": "string",
+      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]+)*$",
+      "description": "Language the agent uses with people",
+      "x-layer": "any"
+    },
+    "mirror": {
+      "type": "string",
+      "format": "uri",
+      "description": "Download mirror for releases and tools",
+      "x-layer": "machine"
+    },
+    "base": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Development branch",
+      "x-layer": "project"
+    },
+    "secrets": {
+      "$ref": "#/$defs/secrets"
+    },
+    "checks": {
+      "type": "object",
+      "description": "Enabled gates by id",
+      "x-layer": "stricter",
+      "patternProperties": {
+        "^project/[a-z0-9][a-z0-9-]*$": {
+          "$ref": "#/$defs/projectCheck"
+        },
+        "^(?!project/)[a-z][a-z0-9.-]*/[a-z0-9][a-z0-9-]*$": {
+          "$ref": "#/$defs/gateEntry"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": {
+    "$ref": "#/$defs/moduleSection"
+  },
+  "$defs": {
+    "extName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "extObject": {
+      "type": "object",
+      "description": "Extension with its settings",
+      "properties": {
+        "use": {
+          "$ref": "#/$defs/extName"
+        },
+        "path": {
+          "type": "string",
+          "description": "Directory of a custom extension"
+        }
+      }
+    },
+    "moduleSection": {
+      "description": "Extensions of the module with their settings",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/extName"
+        },
+        {
+          "type": "object"
+        },
+        {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/extName"
+              },
+              {
+                "$ref": "#/$defs/extObject"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "secrets": {
+      "type": "object",
+      "description": "Secret values by environment variable name",
+      "x-layer": "machine",
+      "patternProperties": {
+        "^[A-Z][A-Z0-9_]*$": {
+          "type": "string"
+        }
+      },
+      "properties": {
+        "projects": {
+          "type": "object",
+          "description": "Secrets of single projects by repository root",
+          "additionalProperties": {
+            "type": "object",
+            "patternProperties": {
+              "^[A-Z][A-Z0-9_]*$": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "labels": {
+      "description": "Labels at which the gate runs",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "gateEntry": {
+      "oneOf": [
+        {
+          "const": "off"
+        },
+        {
+          "type": "object",
+          "not": {
+            "required": [
+              "run"
+            ]
+          },
+          "properties": {
+            "on": {
+              "$ref": "#/$defs/labels"
+            },
+            "baseline": {
+              "type": "boolean",
+              "default": false,
+              "description": "Comparison with failures of the base branch"
+            },
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "projectCheck": {
+      "type": "object",
+      "required": [
+        "run",
+        "format"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "type": "string"
+        },
+        "format": {
+          "enum": [
+            "exit-code",
+            "lines",
+            "pattern",
+            "sarif",
+            "junit"
+          ]
+        },
+        "pattern": {
+          "type": "string",
+          "description": "Regular expression for output lines"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "on": {
+          "$ref": "#/$defs/labels"
+        },
+        "baseline": {
+          "type": "boolean",
+          "default": false,
+          "description": "Comparison with failures of the base branch"
+        }
+      },
+      "if": {
+        "properties": {
+          "format": {
+            "const": "pattern"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "required": [
+          "pattern"
+        ]
+      }
+    }
+  }
+}

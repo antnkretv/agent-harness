@@ -1,0 +1,36 @@
+# Разбор сработавшего алерта: отбор, диагноз по телеметрии, запись в задачу. Код не правит: нужна правка - событие.
+name: diagnose
+version: 1
+description: Finds the cause of a fired alert
+
+inputs:
+  environment: {type: string, task: true, description: Environment of the alert}
+  alert:       {type: string, default: "", task: true, description: Key of the alert}   # пусто - отбор алертов и задание CI на каждый
+  pause:       {type: string, default: 24h, pattern: "^[0-9]+(s|m|h|d)$", description: Pause between diagnoses of one key}
+  limit:       {type: integer, default: 3, description: Diagnosis limit per key}   # дальше - ручной перезапуск
+
+data:     # общие данные этапов в хранилище проекта: кто их пишет и читает, говорят writes и reads этапов
+  alerts: {type: list}
+  issue:  {type: string}
+  count:  {type: int}   # прошлые разборы ключа
+  due:    {type: bool}   # ни предел, ни пауза не запрещают разбор
+  report: {type: map}
+
+stages:
+  - id: select           # без ключа раздает алерты заданиям CI, и запуск кончается
+    with: {environment: "${{ .inputs.environment }}", alert: "${{ .inputs.alert }}"}
+
+  - id: triage           # задача алерта, предел и пауза разборов
+    if: ${{ .inputs.alert != "" }}
+    with:
+      environment: "${{ .inputs.environment }}"
+      alert: "${{ .inputs.alert }}"
+      pause: "${{ .inputs.pause }}"
+      limit: "${{ .inputs.limit }}"
+
+  - id: diagnose
+    if: ${{ .data.due }}
+
+  - id: record           # комментарий, счетчик, события
+    if: ${{ .data.due }}
+    with: {alert: "${{ .inputs.alert }}"}

@@ -1,0 +1,106 @@
+{
+  "title": "Core commands",
+
+  "exitCodes": {
+    "0": "Success, no violations",
+    "1": "Findings or a substantive refusal",
+    "2": "Invalid invocation or configuration",
+    "3": "Cannot check now: no tool, baseline, release or result, unsupported system"
+  },
+
+  "output": {
+    "success": "One line or nothing",
+    "refusal": "One stderr line with the problem and the fix command",
+    "doctor": "One line per finding, or ok; a finding of the level note or none is advice and keeps the exit code"
+  },
+
+  "commands": {
+    "version": {
+      "usage": "ah version",
+      "description": "Print the launcher and pinned release versions",
+      "runner": "launcher",
+      "exit": [0, 2]
+    },
+
+    "install": {
+      "usage": "ah install",
+      "description": "Install the pinned release and its tools",
+      "runner": "launcher",
+      "exit": [0, 2, 3]
+    },
+
+    "init": {
+      "usage": "ah init [--answer <question>=<answer>]...",
+      "description": "Set up the project",
+      "runner": "latest",
+      "questions": {
+        "mode":     {"text": "Install mode", "options": ["local", "project"], "default": "local"},
+        "language": {"text": "Language the agent uses with people", "default": "en"},
+        "preset":   {"text": "Gate preset", "options": ["recommended", "minimal"], "default": "recommended"}
+      },
+      "exit": [0, 1, 2, 3]
+    },
+
+    "upgrade": {
+      "usage": "ah upgrade",
+      "description": "Move the project to a new release",
+      "runner": "latest",
+      "exit": [0, 1, 2, 3]
+    },
+
+    "sync": {
+      "usage": "ah sync [--remove]",
+      "description": "Write files of modules outside .ah/",
+      "runner": "lock",
+      "exit": [0, 1, 2, 3]
+    },
+
+    "doctor": {
+      "usage": "ah doctor",
+      "description": "Check the project setup",
+      "runner": "lock",
+      "exit": [0, 1, 2, 3]
+    },
+
+    "gate": {
+      "usage": "ah gate [<id>]",
+      "description": "Run gates",
+      "runner": "lock",
+      "exit": [0, 1, 2, 3]
+    },
+
+    "call": {
+      "usage": "ah call <module>.<action> [--file <input.json>]",
+      "description": "Run an action of another module",
+      "runner": "lock",
+      "exit": [0, 1, 2, 3]
+    },
+
+    "show": {
+      "usage": "ah show <kind> [<id>]",
+      "description": "Print an effective text or the config",
+      "runner": "lock",
+      "args": {
+        "kind": {"values": ["prompt", "template", "config"]}
+      },
+      "exit": [0, 2, 3]
+    },
+
+    "eject": {
+      "usage": "ah eject <kind> <id>",
+      "description": "Copy a kit text into the project",
+      "runner": "lock",
+      "args": {
+        "kind": {"values": ["prompt", "template"]}
+      },
+      "exit": [0, 2, 3]
+    },
+
+    "config set": {
+      "usage": "ah config set <key> [<value>] [--machine]",
+      "description": "Write a setting",
+      "runner": "lock",
+      "exit": [0, 2, 3]
+    }
+  }
+}

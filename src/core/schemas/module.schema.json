@@ -1,0 +1,339 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-harness:schema:module",
+  "title": "module.json",
+  "type": "object",
+  "required": [
+    "id",
+    "extensions"
+  ],
+  "$comment": "Keys outside the list belong to parts of the kit; the part that knows them all closes the object with additionalProperties.",
+  "properties": {
+    "id": {
+      "$ref": "#/$defs/name"
+    },
+    "required": {
+      "type": "boolean",
+      "default": false,
+      "description": "The project always needs an extension"
+    },
+    "extensions": {
+      "type": "object",
+      "required": [
+        "min"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "layers": {
+          "enum": [
+            "replace",
+            "merge"
+          ],
+          "default": "replace",
+          "description": "How config layers combine the extensions"
+        }
+      }
+    },
+    "ask": {
+      "type": "string",
+      "description": "Question of ah init about the extension"
+    },
+    "labels": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/name"
+      },
+      "uniqueItems": true,
+      "description": "Labels for the field on of checks"
+    },
+    "layer": {
+      "enum": [
+        "any",
+        "project"
+      ],
+      "default": "any",
+      "description": "Config layers that may set the section"
+    },
+    "modes": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "local",
+          "project"
+        ]
+      },
+      "uniqueItems": true,
+      "default": [
+        "local",
+        "project"
+      ],
+      "description": "Install modes the module works in"
+    },
+    "since": {
+      "type": "string",
+      "description": "First release with the module"
+    },
+    "types": {
+      "type": "string"
+    },
+    "capabilities": {
+      "type": "string",
+      "description": "Type of the capabilities of extensions"
+    },
+    "requires": {
+      "$ref": "#/$defs/requires"
+    },
+    "settings": {
+      "$ref": "#/$defs/settings"
+    },
+    "actions": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/action"
+      }
+    },
+    "commands": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/command"
+      }
+    },
+    "events": {
+      "$ref": "#/$defs/events"
+    },
+    "gates": {
+      "$ref": "#/$defs/gates"
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "settingType": {
+      "type": "string",
+      "pattern": "^(string|int|bool|list\\[string\\]|map|enum\\[[a-z0-9_.-]+(, ?[a-z0-9_.-]+)*\\])$"
+    },
+    "setting": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/settingType"
+        },
+        "description": {
+          "type": "string"
+        },
+        "default": {},
+        "ask": {
+          "type": "boolean",
+          "default": false,
+          "description": "ah init asks for the value"
+        },
+        "required": {
+          "type": "boolean",
+          "default": false
+        },
+        "secret": {
+          "type": "boolean",
+          "default": false
+        },
+        "env": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$"
+        },
+        "layer": {
+          "enum": [
+            "any",
+            "project"
+          ],
+          "default": "any",
+          "description": "Config layers that may set the value"
+        },
+        "schema": {
+          "type": "string",
+          "description": "Type of the entries of a map"
+        }
+      },
+      "dependentRequired": {
+        "env": [
+          "secret"
+        ],
+        "secret": [
+          "env"
+        ]
+      }
+    },
+    "settings": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^([a-z][A-Za-z0-9-]*|\\*)$",
+        "$comment": "* declares a map section whose keys the project sets."
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/setting"
+      }
+    },
+    "action": {
+      "type": "object",
+      "required": [
+        "in",
+        "out",
+        "by"
+      ],
+      "properties": {
+        "in": {
+          "type": "string"
+        },
+        "out": {
+          "type": "string",
+          "description": "Type of the output"
+        },
+        "by": {
+          "enum": [
+            "extension",
+            "module"
+          ],
+          "description": "Who implements the action"
+        }
+      }
+    },
+    "command": {
+      "type": "object",
+      "required": [
+        "usage",
+        "description"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "usage": {
+          "type": "string",
+          "pattern": "^[a-z]",
+          "description": "Command line without ah and the module"
+        },
+        "silent": {
+          "type": "boolean",
+          "default": false,
+          "description": "The command never reports a refusal"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "events": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "version",
+          "data"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "data": {
+            "type": [
+              "string",
+              "object"
+            ],
+            "description": "Type of the data or its fields"
+          }
+        }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "required": [
+        "run",
+        "format"
+      ],
+      "$comment": "Keys outside the list belong to parts of the kit; the part that knows them all closes the object with additionalProperties.",
+      "properties": {
+        "run": {
+          "type": "string",
+          "description": "Gate file or command"
+        },
+        "format": {
+          "enum": [
+            "exit-code",
+            "lines",
+            "pattern",
+            "sarif",
+            "junit"
+          ]
+        },
+        "pattern": {
+          "type": "string",
+          "description": "Regular expression for output lines"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cwd": {
+          "type": "string",
+          "pattern": "^settings\\.",
+          "description": "Setting with the directory of the command"
+        },
+        "presets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Presets of ah init with the gate"
+        },
+        "params": {
+          "type": "object",
+          "description": "Gate parameters by name with type and default"
+        }
+      }
+    },
+    "gates": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/gate"
+      }
+    },
+    "requires": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$"
+      },
+      "uniqueItems": true,
+      "description": "Actions of other modules the code calls"
+    }
+  }
+}

@@ -1,0 +1,30 @@
+# Имена веток и заголовки дает git.render-ref по настройкам модуля git.
+inputs:
+  kind: {type: string, default: release, enum: [release, hotfix]}
+reads:
+  version: optional      # версия из флага, нет - подсчет
+writes:
+  version: ${{ .steps.version.output.version }}
+  tag:     ${{ .steps.version.output.tag }}
+  branch:  ${{ .steps.branch.output.name }}
+  change:  ${{ .steps.open.output.number }}
+steps:
+  - id: version          # занятый тег отклоняется
+    uses: git.next-version
+    with: {kind: "${{ .inputs.kind }}", version: "${{ .data.version }}", versionFile: "${{ .workflow.settings.versionFile }}", versionField: "${{ .workflow.settings.versionField }}"}
+  - id: branch
+    uses: git.render-ref
+    with: {kind: "${{ .inputs.kind }}-branch", vars: {Version: "${{ .steps.version.output.version }}"}}
+  - id: title
+    uses: git.render-ref
+    with: {kind: commit-title, vars: {Type: chore, Scope: release, Summary: "${{ .steps.version.output.version }}"}}
+  - id: cut              # ветку прошлого запуска находит
+    uses: git.create-branch
+    with: {name: "${{ .steps.branch.output.name }}", sha: "${{ .steps.version.output.fromSha }}"}
+  - id: bump
+    if: ${{ .workflow.settings.versionFile != "" }}
+    uses: git.write-file
+    with: {branch: "${{ .steps.branch.output.name }}", path: "${{ .workflow.settings.versionFile }}", content: "${{ .steps.version.output.content }}", message: "${{ .steps.title.output.name }}"}
+  - id: open
+    uses: git.open-change
+    with: {branch: "${{ .steps.branch.output.name }}", base: "${{ .workflow.settings.main }}", title: "${{ .steps.title.output.name }}", slots: {}, draft: true}

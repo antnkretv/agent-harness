@@ -1,0 +1,141 @@
+{
+  "title": "Workflow runs",
+
+  "output": {
+    "run": "First line of ah workflow run is always Correlation ID: <run id>, untranslated; the agent repeats it to the human before anything else",
+    "command": "First line of ah workflow resume, skip and cancel is the same Correlation ID line",
+    "task": "Step task only: contract, context files, requirements, report form, attempt",
+    "waiting": "One line with what the step waits for and the last error of its action",
+    "blocked": "One line with the reason and the resume command",
+    "busy": "One stderr line: the task is busy, retry later",
+    "log show": "Lines of events.jsonl of the archive byte for byte, runs one after another, nothing else",
+    "log export": "One line with the path of the archive",
+    "log prune": "One line with the number of deleted and kept runs and the freed space, then unfinished runs, each with ah workflow cancel --id"
+  },
+
+  "commands": {
+    "workflow run": {
+      "usage": "ah workflow run <workflow> [--issue <key>] [--stage <stage>] [--skip <stages>] [--<input> <value>]...",
+      "description": "Start or continue a run",
+      "runner": "lock",
+      "taskLock": true,
+      "exit": [0, 1, 2, 3]
+    },
+
+    "workflow next": {
+      "usage": "ah workflow next [--id <id>]",
+      "description": "Print the next agent task",
+      "runner": "lock",
+      "taskLock": true,
+      "exit": [0, 1, 2, 3]
+    },
+
+    "workflow report": {
+      "usage": "ah workflow report <attempt> [--file <path>]",
+      "description": "Hand in the report of an agent",
+      "runner": "lock",
+      "taskLock": true,
+      "exit": [0, 1, 2, 3]
+    },
+
+    "workflow resume": {
+      "usage": "ah workflow resume [--id <id>]",
+      "description": "Resume a blocked run",
+      "runner": "lock",
+      "taskLock": true,
+      "human": true,
+      "starter": true,
+      "exit": [0, 1, 2, 3]
+    },
+
+    "workflow skip": {
+      "usage": "ah workflow skip <stage>[.<step>] --reason <text> [--id <id>]",
+      "description": "Skip a stage or a step",
+      "runner": "lock",
+      "taskLock": true,
+      "human": true,
+      "starter": true,
+      "exit": [0, 1, 2, 3]
+    },
+
+    "workflow cancel": {
+      "usage": "ah workflow cancel [--reason <text>] [--id <id>]",
+      "description": "Cancel a run",
+      "runner": "lock",
+      "taskLock": true,
+      "human": true,
+      "starter": true,
+      "exit": [0, 2, 3]
+    },
+
+    "workflow accept": {
+      "usage": "ah workflow accept [--changes <text>] [--id <id>]",
+      "description": "Answer a step that waits for a human",
+      "runner": "lock",
+      "taskLock": true,
+      "human": true,
+      "exit": [0, 1, 2, 3]
+    },
+
+    "workflow requirement defer": {
+      "usage": "ah workflow requirement defer <number> [--reason <text>] [--id <id>]",
+      "description": "Defer a requirement to the next PR",
+      "runner": "lock",
+      "taskLock": true,
+      "human": true,
+      "exit": [0, 1, 2, 3]
+    },
+
+    "workflow requirement drop": {
+      "usage": "ah workflow requirement drop <number> --reason <text> [--id <id>]",
+      "description": "Drop a requirement",
+      "runner": "lock",
+      "taskLock": true,
+      "human": true,
+      "exit": [0, 1, 2, 3]
+    },
+
+    "workflow log show": {
+      "usage": "ah workflow log show [--id <id> | --take <number>]",
+      "description": "Print journal records of runs",
+      "runner": "lock",
+      "exit": [0, 2, 3]
+    },
+
+    "workflow log export": {
+      "usage": "ah workflow log export [--id <id> | --take <number>]",
+      "description": "Pack runs into an archive",
+      "runner": "lock",
+      "exit": [0, 2, 3]
+    },
+
+    "workflow log prune": {
+      "usage": "ah workflow log prune [--skip <number>]",
+      "description": "Delete finished runs",
+      "runner": "lock",
+      "human": true,
+      "exit": [0, 2, 3]
+    },
+
+    "workflow show": {
+      "usage": "ah workflow show <workflow>",
+      "description": "Print the effective workflow",
+      "runner": "lock",
+      "exit": [0, 2, 3]
+    },
+
+    "workflow rules": {
+      "usage": "ah workflow rules",
+      "description": "Print the project rules",
+      "runner": "lock",
+      "exit": [0, 2, 3]
+    },
+
+    "workflow eject": {
+      "usage": "ah workflow eject <workflow>",
+      "description": "Copy a kit workflow into the project",
+      "runner": "lock",
+      "exit": [0, 2, 3]
+    }
+  }
+}
