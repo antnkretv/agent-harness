@@ -118,13 +118,18 @@ def test_section_outside_the_workflow_is_finding_and_run_refusal(project, data, 
     ([{**EXTRA, "if": '${{ .run.id != "none(1)" && length(.run.deferred) > 0 }}'}], None, "length"),
     ([EXTRA], [{"id": "main", "if": "${{ length(.run.deferred) == 0 }}"}], "length"),
     ([{"id": "hold", "uses": "wait", "with": {"event": "engine/human.reply"}, "retry": 1}], None, "retry"),
-    ([{"id": "hold", "uses": "wait", "with": {"event": "engine/human.reply", "accept": "As is"}}], None, "revise"),
 ])
 def test_workflow_file_that_refers_to_nothing_is_finding(project, stage, places, named):
     project.workflow("t-wrong", {"main": stage}, places)
     found = [line for line in project.ah("doctor").lines() if "engine/config" in line]
     assert found and named in found[0]
     assert project.ah("workflow", "run", "t-wrong").refused(2)
+
+
+def test_human_is_given_both_choices_or_none(project):
+    project.workflow("t-wrong", {"main": [{"id": "hold", "uses": "wait", "with": {"event": "engine/human.reply", "accept": "As is"}}]})
+    result = project.ah("workflow", "run", "t-wrong")
+    assert result.refused(2) and "revise" in result.err
 
 
 def test_checks_as_an_object_need_a_condition(project):
