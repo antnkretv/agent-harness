@@ -11,9 +11,9 @@ steps:
     with: {role: developer, prompt: issue-dev.accept/brief, subject: "${{ .inputs.subject }}"}
     report: issue-dev.accept/brief
     acceptance: [issue-dev.accept/criteria-listed]
-  - id: reply            # сообщение в сессии или ah workflow accept; срока нет
+  - id: reply            # выбор варианта, сообщение в сессии или ah workflow accept; срока нет
     uses: wait
-    with: {event: engine/human.reply}
+    with: {event: engine/human.reply, accept: Принять как есть, revise: Внести корректировки}
   - id: verdict
     switch:
       - {if: "${{ .steps.reply.output.accepted }}", next: end}

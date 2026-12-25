@@ -28,4 +28,7 @@ def start(
     skip: Sequence[str] = (),
 ) -> RunState:
     """Starts a run, or a run of one stage, or resumes the unfinished run of the task."""
-    raise NotImplementedError
+    from ..run.service import from_code
+
+    return from_code(workflow, inputs, inputs_source=inputs_source, source=source, attended=attended, agent=agent,
+                     stage=stage, skip=skip)

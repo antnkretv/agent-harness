@@ -1,0 +1,154 @@
+"""Runs of the issue-dev workflow from the issue to the end on stubs of the modules."""
+
+import pytest
+
+from tests.workflows.issue_dev.conftest import BUILT, ISSUE, PUSHED, SQUASH
+
+CODE = ("plan", "implement", "simplify")
+RUN = ("run", "issue-dev", "--issue", "7")
+FINDING = {"ruleId": "review/code", "message": {"text": "Notes are lost"}}
+REVIEW = {"id": "1", "body": "", "findings": []}
+
+
+def test_task_reaches_the_merge_by_a_human_without_a_stop(issue):
+    issue.tell(*RUN)
+    issue.work(*CODE, "round", "verify", "ready")
+    assert issue.waited() == ["finish.merge-human"]
+    issue.tell("next")
+    assert not issue.went("tracker.set-status", "git.cleanup")
+    issue.change(state="merged")
+    issue.tell("next")
+    assert issue.went("round", "verify", "ready", "git.open-change", "git.mark-ready", "tracker.set-status", "git.cleanup") == [
+        "round", "verify", "ready", "git.open-change", "git.mark-ready", "git.open-change", "tracker.set-status", "git.cleanup"]
+    assert [change["number"] for change in issue.given("git.open-change")] == [None, 12]
+    assert issue.given("tracker.set-status") == [{"key": "7", "status": "closed"}]
+    assert issue.data("engine/run.finished") == [{"output": {"change": 12}}]
+
+
+def test_plan_goes_on_only_after_a_human_accepts_it(issue):
+    issue.tell(*RUN, "--accept", "all")
+    issue.work("plan", "brief")
+    assert issue.waited() == ["plan-accept.reply"]
+    issue.tell("accept", "--changes", "Name the file")
+    issue.work("plan", plan="Write notes.txt")
+    issue.work("brief")
+    issue.tell("accept")
+    assert issue.went("plan", "brief", "reply", "implement") == ["plan", "brief", "reply", "plan", "brief", "reply", "implement"]
+    assert [plan["feedback"] for plan in issue.given("plan")] == [None, "Name the file"]
+    assert issue.given("implement")[0]["plan"] == "Write notes.txt"
+
+
+def test_corrections_of_a_human_become_one_commit_with_the_change(issue):
+    issue.tell(*RUN, "--accept", "change")
+    issue.work(*CODE, "brief")
+    issue.tell("accept", "--changes", "Sort the notes")
+    issue.work("revise", "brief")
+    issue.tell("accept")
+    issue.work("wrap-up")
+    assert issue.went(*CODE, "reply", "revise", "wrap-up", "git.squash", "round") == [
+        *CODE, "reply", "revise", "reply", "wrap-up", "git.squash", "round"]
+    assert issue.given("revise")[0]["feedback"] == "Sort the notes"
+    assert issue.given("wrap-up")[0]["since"] == BUILT
+    assert issue.given("git.squash")[0]["message"] == SQUASH
+
+
+def test_findings_are_fixed_and_the_approval_outlives_new_commits(issue):
+    verdicts = {"code": "changes", "requirements": "approve"}
+    issue.reply("issue-dev.review", "verdict-approved", {"status": "failure", "findings": [FINDING]})
+    issue.tell(*RUN)
+    issue.work(*CODE, "round", verdict="changes", verdicts=verdicts, findings=[FINDING])
+    issue.reply("issue-dev.review", "verdict-approved", {"status": "success"})
+    issue.reply("tracker.fake", "get-issue", {"status": "success", "data": {**ISSUE, "body": "Keep notes sorted", "editedByHuman": True}})
+    issue.work("fix", "round", *CODE, "verify", "ready")
+    assert issue.went(*CODE, "round", "fix", "verify", "ready", "git.open-change") == [
+        *CODE, "round", "fix", "round", *CODE, "verify", "ready", "git.open-change", "git.open-change"]
+    assert issue.given("fix")[0]["findings"] == [FINDING]
+    assert [review["verdicts"] for review in issue.given("round")] == [None, verdicts]
+    assert "Keep notes sorted" in issue.given("plan")[1]["task"]
+
+
+def test_verdict_of_the_round_in_ci_leads_the_run(issue_ci):
+    issue_ci.tell(*RUN, "--review", "ci", "--checks", "none")
+    issue_ci.work(*CODE)
+    assert issue_ci.waited() == ["review.wait-ci"]
+    issue_ci.reply("issue-dev.review", "verdict-approved", {"status": "failure", "findings": [FINDING]})
+    issue_ci.reply("git.fake", "get-review", {"status": "success", "data": {**REVIEW, "verdict": "changes", "findings": [FINDING]}})
+    issue_ci.tell("next")
+    issue_ci.reply("issue-dev.review", "verdict-approved", {"status": "success"})
+    issue_ci.reply("git.fake", "get-review", {"status": "success", "data": {**REVIEW, "verdict": "approve"}})
+    issue_ci.work("fix", "verify", "ready")
+    assert issue_ci.went("git.open-change", "round", "wait-ci", "fix", "git.reply-thread", "verify", "ready") == [
+        "git.open-change", "wait-ci", "fix", "git.reply-thread", "wait-ci", "verify", "ready", "git.open-change", "git.open-change"]
+    assert [label["add"] for label in issue_ci.given("git.label")] == [[], ["run-review"]] * 2
+    assert issue_ci.given("fix")[0]["findings"] == [FINDING]
+    assert [change.get("number") for change in issue_ci.given("git.open-change")] == [None, 12, 12]
+
+
+def test_findings_without_end_stop_the_run_until_a_human_resumes_it(issue):
+    issue.reply("issue-dev.review", "verdict-approved", {"status": "failure", "findings": [FINDING]})
+    issue.tell(*RUN, "--rounds", "2")
+    issue.work(*CODE, "round", "fix", "round")
+    issue.work("fix", code=1)
+    [blocked] = issue.events("engine/run.blocked")
+    assert (blocked["stage"], blocked["data"]["cause"]) == ("review", "maxIterations")
+    issue.tell("next", code=1)
+    assert issue.went("round", "fix", "verify") == ["round", "fix", "round", "fix"]
+    issue.tell("resume")
+    assert issue.went("round", "fix", "verify") == ["round", "fix", "round", "fix", "round"]
+
+
+def test_review_on_its_own_takes_the_task_and_the_base_from_the_change(issue):
+    issue.git("branch", "release/1")
+    issue.change(base="release/1", issue="7")
+    issue.reply("issue-dev.review", "verdict-approved", {"status": "failure", "findings": [FINDING]})
+    issue.tell("run", "issue-dev", "--stage", "review")
+    issue.work("round", code=1)
+    [review] = issue.given("round")
+    assert (review["base"], review["task"]) == ("release/1", "Notes\n\nKeep notes in a file")
+    assert [stage["stage"] for stage in issue.events("engine/stage.started")] == ["review"]
+    assert not issue.went("git.open-change", "git.label")
+    assert issue.events("engine/run.failed")
+
+
+@pytest.mark.parametrize("args, deferred, links", [
+    (("--link", "Refs"), None, ["Refs", "Refs"]),
+    ((), "ready", ["Closes", "Closes", "Refs"]),
+], ids=["flag", "deferred"])
+def test_change_that_leaves_something_for_later_keeps_the_issue_open(issue, args, deferred, links):
+    issue.tell(*RUN, "--skip", "review", *args)
+    for step in (*CODE, "verify", "ready"):
+        issue.work(step)
+        if step == deferred:
+            issue.tell("requirement", "defer", "1", "--reason", "next PR")
+    issue.change(state="merged")
+    issue.tell("next")
+    assert [change["link"] for change in issue.given("git.open-change")] == links
+    assert issue.went("tracker.set-status", "git.cleanup") == ["git.cleanup"]
+    assert issue.events("engine/run.finished")
+
+
+def test_change_closed_without_a_merge_fails_the_run(issue):
+    issue.tell(*RUN, "--skip", "review")
+    issue.work(*CODE, "verify", "ready")
+    issue.change(state="closed")
+    issue.tell("next", code=1)
+    assert issue.events("engine/run.failed")
+    assert not issue.went("tracker.set-status", "git.cleanup")
+
+
+def test_agent_merges_itself_and_after_a_refusal_makes_the_change_ready_again(issue):
+    issue.tell(*RUN, "--merge", "agent")
+    issue.work(*CODE, "round", "verify")
+    issue.reply("git.fake", "merge", {"status": "failure", "findings": [FINDING]})
+    issue.reply("git", "sync-base", {"data": {"head": BUILT, "conflicts": ["notes.py"]}})
+    issue.work("ready")
+    issue.reply("git.fake", "merge", {"status": "success", "data": {"sha": "e" * 40}})
+    issue.reply("git", "push", {"data": {"head": "f" * 40}})
+    issue.work("ready")
+    assert not issue.waited()
+    assert issue.went("round", "ready", "git.merge", "git.cleanup") == ["round", "ready", "git.merge", "ready", "git.merge", "git.cleanup"]
+    assert [ready["conflicts"] for ready in issue.given("ready")] == [None, ["notes.py"]]
+    assert [change["number"] for change in issue.given("git.open-change")] == [None, 12, 12, 12]
+    assert [merge["headSha"] for merge in issue.given("git.merge")] == [PUSHED, "f" * 40]
+    assert issue.given("tracker.set-status") == [{"key": "7", "status": "closed"}]
+    assert issue.events("engine/run.finished")

@@ -1,6 +1,6 @@
 ---
 # Общая часть задания - src/engine/prompts/, общие поля отчета - step-report.schema.json.
-id: issue-dev.publish/wrap-up
+id: issue-dev.wrap-up/wrap-up
 report:
   common: [commit]
   answers: {type: "map[string, list]", items: {finding: string, resolution: "enum[fixed, rejected]", reason: string}, description: Ответы на отчеты проверяющих}
