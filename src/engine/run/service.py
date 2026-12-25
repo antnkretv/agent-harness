@@ -341,7 +341,7 @@ def renew(live: Live, by: By, call: Call = _SAME, first: Sequence[Draft] = ()) -
             "by": by, "kit": machine.kit()["version"], **({"inputs": inputs} if inputs else {}), **live.versioned(given)},
             marks={"flagged": list(new.flagged), "past": list(new.past)}))
         _return(live, before, puts)
-    _tell_late(live, list(changes))
+    _tell_late(live, before.visit.place if before.visit else position(live)[0], list(changes))
 
 
 def decide(live: Live, number: int, decision: Literal["deferred", "dropped"], reason: str) -> None:
@@ -449,10 +449,9 @@ def _return(live: Live, before: Run, changes: Mapping[str, Change]) -> None:
         live.emit(found)
 
 
-def _tell_late(live: Live, names: Sequence[str]) -> None:
+def _tell_late(live: Live, here: str | None, names: Sequence[str]) -> None:
     """Names new values that only the places behind would take."""
     ids = live.scope.ids
-    here = position(live)[0]
     ahead = ids[ids.index(here):] if here in ids else []
     for name in names:
         users = [place for place in ids if live.scope.uses_input(place, name)]

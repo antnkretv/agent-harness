@@ -21,18 +21,29 @@ def rule(event: HookIn, run: RunView | None) -> HookOut | None:
     skill = f"{skill_prefix(agent_of(here.config, event['agent']))}ah-"
     if not text or is_command(text) or text.startswith(("/", skill)) or run["state"] != "waiting" or not waits_for_human(here.run):
         return None
-    accepted = _same(text, here.run.step, "accept")
-    if _same(text, here.run.step, "revise"):
+    choice = _choice(text, here.run.step)
+    if choice == "revise":
         return {"decision": "context", "context": msg("reply_expected")}
     service = Service(current.valid(), answer.warn)
     try:
-        told = answer.of(service.lead(run["run"], lambda live: reply(live, None if accepted else text, "message"), wait=0, brief=True))
+        told = answer.of(service.lead(run["run"], lambda live: reply(live, None if choice == "accept" else text, "message"), wait=0, brief=True))
     except Refusal as refusal:
         return {"decision": "deny", "reason": str(refusal)}
     return {"decision": "context", "context": msg("reply_taken", (told.text or "").strip())}
 
 
-def _same(text: str, step: StepRun | None, choice: str) -> bool:
-    """Tells whether a message is a choice of the step."""
-    given = step.input.get(choice) if step else None
-    return given is not None and text.rstrip(".!").casefold() == given.casefold()
+# Вопросительный знак остается: "Принять как есть?" - вопрос, а не согласие.
+def _choice(text: str, step: StepRun | None) -> str | None:
+    """Returns the choice of the step a message names by its words or number."""
+    if step is None or "accept" not in step.input:
+        return None
+    for number, choice in enumerate(("accept", "revise"), 1):
+        words = _plain(step.input[choice])
+        if _plain(text) in (str(number), words, f"{number}. {words}", f"{number}) {words}"):
+            return choice
+    return None
+
+
+def _plain(text: str) -> str:
+    """Returns a text without case, quotes around it, the last mark and extra spaces."""
+    return " ".join(text.strip("\"'`«»“”*.!, \n\t").split()).casefold()

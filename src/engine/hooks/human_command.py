@@ -18,7 +18,7 @@ from ..run.service import Service
 
 # Ждать блокировку и шаги хук не может: агент ограничивает его время.
 def rule(event: HookIn, run: RunView | None) -> HookOut | None:
-    if event["event"] != "prompt.submit" or not event["human"] or not is_command(event["prompt"]):
+    if event["event"] != "prompt.submit" or not event["human"] or event.get("asked") or not is_command(event["prompt"]):
         return None
     try:
         lines = _executed(event["prompt"], run["run"] if run else None)

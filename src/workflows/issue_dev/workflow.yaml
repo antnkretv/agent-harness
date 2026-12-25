@@ -13,7 +13,7 @@ inputs:   # передает тот, кто запускает: человек, 
   parallel: {type: string, default: "0", pattern: "^([0-9]+|max)$", layer: project, description: Limit of development subagents}
   skill:    {type: string, default: "", layer: project, description: Project skill from the registry}
   accept:   {type: string, default: none, enum: [none, change, all], layer: project, description: What a human accepts before the PR}   # all - еще и план
-  push:     {type: boolean, default: false, description: Push of the branch before acceptance}
+  push:     {type: boolean, default: false, description: Push of the branch before the PR}
   replies:  {type: string, default: max, pattern: "^([1-9][0-9]*|max)$", layer: project, description: Limit of human replies in one acceptance}
   review:   {type: string, default: local, enum: [ci, local], needs: {ci: cicd}, layer: project, description: Place of the review round}
   rounds:   {type: string, default: "5", pattern: "^([1-9][0-9]*|max)$", layer: project, description: Limit of review rounds}
