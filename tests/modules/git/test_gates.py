@@ -31,10 +31,10 @@ def test_commit_outside_the_format_is_a_finding(task, message, count):
     assert len(findings(task, "commit-format")) == count
 
 
-@pytest.mark.parametrize("limits, count", [({}, 0), ({"files": 2}, 1), ({"lines": 6}, 1)])
+@pytest.mark.parametrize("limits, count", [({}, 0), ({"files": 3}, 0), ({"files": 2}, 1), ({"lines": 30}, 1)])
 def test_diff_over_a_limit_is_a_finding(task, limits, count):
     task.work("a.txt", "1\n2\n3\n")
-    task.write("b.txt", "1\n2\n3\n")
+    task.write("b.txt", "1\n" * 40)
     assert len(findings(task, "pr-size", **limits)) == count
 
 

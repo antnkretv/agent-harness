@@ -75,15 +75,14 @@ def test_part_merged_into_the_branch_of_its_parent_is_removed(repo):
     assert repo.done("cleanup", merged=[BRANCH])["removed"] == [BRANCH]
 
 
-def test_main_clone_leaves_only_the_removed_branch(repo):
+@pytest.mark.parametrize("branch, after", [(BRANCH, "main"), ("own", "own")])
+def test_main_clone_leaves_only_the_removed_branch(repo, branch, after):
+    repo.git("branch", "own")
     pushed_task(repo)
     merge(repo)
-    repo.git("switch", "-qc", "own")
-    assert repo.done("cleanup", merged=["feature/9-none"]) and repo.here() == "own"
-    repo.git("switch", "-q", BRANCH)
-    repo.git("branch", "-qD", "own")
+    repo.git("switch", "-q", branch)
     assert repo.done("cleanup", merged=[BRANCH])["removed"] == [BRANCH]
-    assert repo.here() == "main"
+    assert repo.here() == after
 
 
 def test_head_that_the_base_does_not_hold_is_kept(apart):
