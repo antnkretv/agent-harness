@@ -26,7 +26,7 @@ steps:
       draft: false
       issue: "${{ .data.issue }}"
       link: "${{ len(.run.deferred) > 0 ? \"Refs\" : .data.link }}"
-  - id: merge-human      # каждый ah workflow next спрашивает хостинг
+  - id: merge-human      # каждый ah workflow next спрашивает хостинг; успех - PR больше не открыт, влит он или закрыт
     if: ${{ .inputs.merge == "human" }}
     uses: wait
     with: {action: git.get-change, input: {number: "${{ .data.change }}"}, if: "${{ .last.output.state != \"open\" }}", deadline: 14d}
