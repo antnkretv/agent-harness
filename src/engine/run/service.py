@@ -103,7 +103,7 @@ class Service:
                       "task": mask_json(select.key_of(workflow, started["inputs"], started["sources"], started.get("data", {}) if call.stage else {}), secrets)}
             written = self.journal.append(group, shared, [Draft("engine/run.started", started, marks={
                 "attended": call.attended, "agent": call.agent, "flagged": launch["flagged"], "past": launch["past"],
-                "requirements": launch["requirements"], "hidden": [path for path, text in texts.items() if mask(text, secrets) != text]})])
+                "requirements": mask_json(launch["requirements"], secrets), "hidden": [path for path, text in texts.items() if mask(text, secrets) != text]})])
         delivered(self.config, self.journal, written, lambda group: shared, self._warn)
         taken = next((run for run in runs if run.branch == branch and run.moved), None)
         if taken and branch:

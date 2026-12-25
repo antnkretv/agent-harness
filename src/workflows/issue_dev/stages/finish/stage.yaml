@@ -38,9 +38,13 @@ steps:
     uses: git.merge
     with: {number: "${{ .data.change }}", headSha: "${{ .data.head }}", method: "${{ .workflow.settings.mergeMethod }}"}
     onFailure: sync-base
-  - id: not-merged       # ожидание мержа отключили или пропустили, PR открыт: задача и ветка остаются
+  - id: current          # шаг мержа отключили или пропустили, а PR за это время могли влить
+    if: ${{ .steps.merge-human.outcome != "success" && .steps.merge-agent.outcome != "success" }}
+    uses: git.get-change
+    with: {number: "${{ .data.change }}"}
+  - id: not-merged       # PR не влит: задача и ветка остаются
     switch:
-      - {if: "${{ .steps.merge-agent.outcome != \"success\" && (.steps.merge-human.outcome == \"success\" ? .steps.merge-human.output.state : .steps.opened.output.state) != \"merged\" }}", next: end}
+      - {if: "${{ .steps.current != null && .steps.current.output.state != \"merged\" }}", next: end}
   - id: after-merge      # хостинг закрывает задачу, только когда PR влит в ветку по умолчанию
     if: ${{ .settings.tracker != null && .data.issue != null && .data.link == "Closes" && len(.run.deferred) == 0 }}
     uses: tracker.set-status
