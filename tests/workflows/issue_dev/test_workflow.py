@@ -177,10 +177,27 @@ def test_change_is_opened_when_all_is_done_or_the_round_in_ci_needs_it(workflow)
     assert workflow.stages["review"]["writes"]["change"] == "${{ .steps.prepare != null ? .steps.prepare.output.number : .data.change }}"
     review, ready = steps(workflow, "review"), steps(workflow, "ready")
     assert review["where"]["switch"][0] == {"if": '${{ .inputs.review == "ci" && .steps.prepare == null }}', "next": "open"}
-    assert review["link-issue"]["next"] == "prepare"
-    assert ready["open"]["if"] == "${{ .data.change == null }}"
+    assert review["open"]["next"] == "prepare"   # у open нет условия: переход пропущенного шага не действует
+    assert "if" not in review["open"]
     order = list(ready)
     assert order.index("ready") < order.index("push") < order.index("open") < order.index("mark-ready")
+
+
+# CI чинят внутри этапа, а PR за это время могут влить: без номера открылся бы второй.
+def test_repeated_ready_keeps_the_change_it_has_opened(workflow):
+    ready, number = steps(workflow, "ready"), "${{ .steps.open != null ? .steps.open.output.number : .data.change }}"
+    assert ready["open"]["with"]["number"] == ready["mark-ready"]["with"]["number"] == number
+    assert workflow.stages["ready"]["writes"]["change"] == number
+
+
+def test_review_on_its_own_looks_for_the_change_of_its_branch(workflow):
+    prepare = steps(workflow, "review")["prepare"]
+    assert ".data.message == null" in prepare["if"]
+    assert prepare["with"]["branch"] == "${{ .steps.open == null && .data.change == null ? .data.branch : null }}"
+
+
+def test_corrections_of_a_human_are_pushed_without_a_squash_too(workflow):
+    assert steps(workflow, "wrap-up")["push"]["if"] == "${{ .inputs.push && .data.since != null && .steps.squash == null }}"
 
 
 def test_verdict_of_a_local_round_leaves_the_session_nowhere(workflow):
@@ -216,7 +233,7 @@ def test_link_to_the_issue_is_what_the_flag_and_the_human_say_until_the_end(work
     link = '${{ len(.run.deferred) > 0 ? "Refs" : .data.link }}'
     finish = steps(workflow, "finish")
     opened = [steps(workflow, stage)["open"]["with"] for stage in ("review", "ready")]
-    assert opened[0] == opened[1] and opened[0]["link"] == finish["link"]["with"]["link"] == link
+    assert opened[0] == {name: value for name, value in opened[1].items() if name != "number"} and opened[0]["link"] == finish["link"]["with"]["link"] == link
     assert list(finish)[:2] == ["opened", "link"] and ".run.change != null" in finish["link"]["if"]
     assert (finish["opened"]["uses"], finish["opened"]["with"]) == ("git.get-change", {"number": "${{ .data.change }}"})
     assert finish["link"]["with"]["number"] == "${{ .data.change }}" and "number" not in opened[0]
