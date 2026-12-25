@@ -183,7 +183,16 @@ def test_link_to_the_issue_is_what_the_flag_and_the_human_say_until_the_end(work
     assert steps(workflow, "publish")["open"]["with"]["link"] == finish["link"]["with"]["link"] == link
     assert list(finish)[:2] == ["opened", "link"] and ".run.change != null" in finish["link"]["if"]
     assert (finish["opened"]["uses"], finish["opened"]["with"]) == ("git.get-change", {"number": "${{ .data.change }}"})
+    assert finish["link"]["with"]["number"] == "${{ .data.change }}" and "number" not in steps(workflow, "publish")["open"]["with"]
     assert '.data.link == "Closes" && len(.run.deferred) == 0' in finish["after-merge"]["if"]
+
+
+def test_change_closed_without_a_merge_ends_the_run(workflow):
+    finish = steps(workflow, "finish")
+    assert finish["merge-human"]["with"]["if"] == '${{ .last.output.state != "open" }}'
+    state = '.steps.merge-human.outcome == "success" ? .steps.merge-human.output.state : .steps.opened.output.state'
+    assert finish["change-closed"]["switch"] == [{"if": f'${{{{ ({state}) == "closed" }}}}', "next": "fail"}]
+    assert [name for name in finish if name in ("merge-human", "change-closed", "merge-agent")] == ["merge-human", "change-closed", "merge-agent"]
 
 
 def test_agent_that_could_not_merge_goes_on_without_a_human(workflow):
