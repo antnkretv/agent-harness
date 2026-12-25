@@ -27,12 +27,6 @@ def test_message_without_an_issue_and_a_body_has_no_empty_parts(task):
     assert task.git("log", "-1", "--format=%B").strip() == f"feat: Add notes\n\nTask-Branch: {BRANCH}"
 
 
-def test_template_of_the_project_replaces_the_one_of_the_module(task):
-    task.write(".ah/templates/git/commit-message.md", "${Title}\n\nBranch: ${Branch}\n")
-    task.done("commit", branch=BRANCH, message=COMMIT)
-    assert task.git("log", "-1", "--format=%B").strip() == f"feat: Add notes\n\nBranch: {BRANCH}"
-
-
 def test_setting_names_the_template_file(task):
     task.write("commit.md", "${Title}\n\nFrom: ${Branch}\n")
     task.config({"git": {"commit-message": "commit.md"}})

@@ -41,11 +41,13 @@ def test_handed_off_branch_is_free_and_is_taken_back(apart):
     assert handed.code == 0, handed.err
     back = json.loads(handed.out)["takeCommand"]
     assert back == f"ah git take {BRANCH}"
+    assert repo.ah("git", "handoff", BRANCH) == handed
     repo.git("switch", "-q", BRANCH)
     repo.git("switch", "-q", "main")
     taken = repo.ah(*back.split()[1:])
     assert taken.code == 0, taken.err
     assert repo.root / json.loads(taken.out)["taskDir"] == tree.parent
+    assert repo.ah(*back.split()[1:]) == taken
     assert repo.here(tree) == BRANCH
 
 
