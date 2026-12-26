@@ -1,12 +1,12 @@
 ---
-name: audit-messages
+name: ah-audit-messages
 description: Разбирает реестры сообщений (messages.env, словари интерфейса) по необходимости и уровню и удаляет шум с вызовами. Использовать при чистке реестра, жалобе на шумные логи или вывод скриптов и по прямой просьбе.
 ---
 
 # Инвентаризация сообщений
 
-Нужна ли строка и какой у нее уровень - [правило журнала](../../rules/log-messages.md);
-место реестра - [реестры текста](https://github.com/antnkretv/agent-harness/blob/master/docs/reference/gates.md#реестры-текста).
+Нужна ли строка и какой у нее уровень - [правило журнала](../../rules/ah-log-messages.md);
+место реестра - [реестры текста]({{harness.docs}}/gates.md#реестры-текста).
 
 ## Порядок
 
@@ -27,8 +27,8 @@ description: Разбирает реестры сообщений (messages.env,
 
    ```bash
    ./.harness/hooks/python.cmd .harness/kit/scripts/check/check-text-registry.py
-   ./.harness/hooks/python.cmd .harness/kit/scripts/check/vale-lint.py
-   ```
+   {{#if module:prose}}./.harness/hooks/python.cmd .harness/kit/scripts/check/vale-lint.py
+   {{/if}}```
 
 PR перечисляет снятые и измененные сообщения по признакам с причиной каждой группы правок.
 

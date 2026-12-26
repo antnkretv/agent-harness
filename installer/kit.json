@@ -1,6 +1,6 @@
 {
   "name": "agent-harness",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "repository": "https://github.com/antnkretv/agent-harness",
   "dependencies": [
     {"name": "python", "need": "required", "minimum": "3.11.4", "probe": ["bash", "{platform}/hooks/python.cmd", "--version"]},
@@ -55,10 +55,12 @@
     ".agents/rules/ah-code-comments.md": {"role": "managed", "extend": ".agents/rules/code-comments.md"},
     ".agents/rules/ah-doc-adr.md": {"role": "managed", "render": true},
     ".agents/rules/ah-doc-structure.md": {"role": "managed", "render": true, "extend": ".agents/rules/doc-structure.md"},
+    ".agents/rules/ah-log-messages.md": {"role": "managed", "extend": ".agents/rules/log-messages.md"},
     ".agents/rules/ah-pr-scope.md": {"role": "managed", "render": true},
     ".agents/rules/ah-spec-artifacts.md": {"module": "plan/speckit", "role": "managed", "render": true},
     ".agents/rules/ah-test-usefulness.md": {"role": "managed", "extend": ".agents/rules/test-usefulness.md"},
     ".agents/rules/ah-text-style.md": {"role": "managed", "render": true, "extend": ".agents/rules/text-style.md"},
+    ".agents/skills/ah-audit-messages/SKILL.md": {"render": true},
     ".agents/skills/ah-develop-issue/SKILL.md": {"render": true},
     ".agents/skills/ah-release-version/SKILL.md": {"module": "release/gitflow"},
     ".agents/skills/ah-research-market/SKILL.md": {"module": "plan/speckit", "render": true},
