@@ -1,17 +1,23 @@
-# agent-harness: доверенные запуски строк triggers. Шаблон: ah sync пишет файл, только если в конфиге есть triggers.
-# Подключается строкой include в .gitlab-ci.yml проекта. Запуск - pipeline на защищенной ветке:
-# переменные токенов Protected есть только там, .ah/ и lock.json берутся из нее, код MR не исполняется.
-# Плейсхолдеры:
-#   {{image}}       - настройка image
-#   {{#rows}}...{{/rows}} - блок повторяется на каждую строку triggers, кроме diagnose
-#   {{row}}         - имя строки; workflow, этап и пропуски задает сама строка
-#   {{source}}      - CI_PIPELINE_SOURCE события: label, mention, review -> trigger (вебхук, TRIGGER_PAYLOAD; review - вывод); schedule -> schedule;
-#                     manual -> web; event -> api (вывод); release -> push тега
-#   {{protection}}  - поле protection окружения строки; у строк без окружения ключ environment не пишется
-#   {{unset}}       - у строки этапа review "env -u <переменные токенов записи> ", у остальных пусто: переменные проекта GitLab видны
-#                     всем заданиям, поэтому процесс этого задания получает из секретов git только commentToken (вывод)
+#: Шаблон: ah sync пишет файл, только если в конфиге есть triggers. Строки с #: в файл проекта не идут.
+#: Подключается строкой include в .gitlab-ci.yml проекта.
+#: Плейсхолдеры:
+#:   {{image}}       - настройка image
+#:   {{form}}        - поля формы запуска строк manual; у проекта без таких строк ключ не пишется
+#:   {{#rows}}...{{/rows}} - блок повторяется на каждую строку triggers
+#:   {{row}}         - имя строки; workflow, этап и пропуски задает сама строка
+#:   {{source}}      - условие события строки по CI_PIPELINE_SOURCE: label, mention -> trigger (вебхук, TRIGGER_PAYLOAD);
+#:                     schedule -> schedule и manual -> web, строку называет AH_ROW; release -> push тега;
+#:                     у строк с on: event своего события нет, их начинает только dispatch
+#:   {{protection}}  - поле protection окружения строки; у строк без окружения ключ environment не пишется
+#:   {{unset}}       - у строки этапа review "env -u <переменные токенов записи> ", у остальных пусто: переменные проекта GitLab видны
+#:                     всем заданиям, поэтому процесс этого задания получает из секретов git только commentToken
+#: Задание dispatch - pipeline через API с переменными AH_ROW и AH_INPUTS: он запускает только строку AH_ROW.
+# agent-harness: доверенные запуски строк triggers. Пишет ah sync, руками не правь.
+# Запуск - pipeline на защищенной ветке: переменные токенов Protected есть только там, .ah/ и lock.json берутся из нее,
+# код MR не исполняется.
+variables: {{form}}
 .ah-run:
-  image: {{image}}
+  image: {{image}}   # настройка cicd.image; ah install нужны в образе программы стеков проекта и npm для CLI агентов
   variables:
     GIT_DEPTH: 0
   before_script:
@@ -19,39 +25,20 @@
     - uv tool install agent-harness
     - ah install
   after_script:
+    - export PATH="$HOME/.local/bin:$PATH"
     - ah workflow log show            # журнал запуска в лог задания
   artifacts:
     when: always
     paths: [.ah/state/]               # каталог целиком: что в нем лежит, знает только хранилище
+#: {{#rows}}
 
-# {{#rows}}
 ah-{{row}}:
   extends: .ah-run
   rules:
-    - if: $CI_PIPELINE_SOURCE == "{{source}}" && $CI_COMMIT_REF_PROTECTED == "true"
-  resource_group: ah-{{row}}          # вывод: один запуск строки за раз
+    - if: {{source}} && $CI_COMMIT_REF_PROTECTED == "true"
+    - if: $CI_PIPELINE_SOURCE == "api" && $AH_ROW == "{{row}}" && $CI_COMMIT_REF_PROTECTED == "true"
+  resource_group: ah-{{row}}          # один запуск строки за раз
   environment: {name: {{protection}}}
   script:
     - {{unset}}ah cicd ci {{row}}     # исполняет строку, если событие ей подходит и у MR есть метка ah
-# {{/rows}}
-
-# Строка diagnose: отбор алертов по расписанию пишет дочерний pipeline с заданием на каждую задачу алерта.
-# вывод: файл ah-diagnose.yml и его запись командой ah cicd ci diagnose
-ah-diagnose-select:
-  extends: .ah-run
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_REF_PROTECTED == "true"
-  script:
-    - ah cicd ci diagnose
-  artifacts:
-    when: always
-    paths: [ah-diagnose.yml, .ah/state/]
-ah-diagnose:
-  needs: [ah-diagnose-select]
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_REF_PROTECTED == "true"
-  trigger:
-    include:
-      - artifact: ah-diagnose.yml
-        job: ah-diagnose-select
-    strategy: depend
+#: {{/rows}}
