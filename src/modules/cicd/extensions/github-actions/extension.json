@@ -4,9 +4,10 @@
   "detect": {"files": [".github/workflows/*.yml", ".github/workflows/*.yaml"]},
   "settings": {
     "runsOn":   {"type": "string", "default": "ubuntu-latest", "description": "Runner of the kit jobs"},
-    "schedule": {"type": "string", "default": "*/10 * * * *", "description": "Default cron of schedule triggers"}
+    "schedule": {"type": "string", "default": "*/10 * * * *", "description": "Default cron of schedule triggers"},
+    "token":    {"type": "string", "secret": true, "env": "GH_TOKEN"}
   },
-  "actions": ["init", "sync", "context", "annotate", "get-checks", "run-job", "get-job", "dispatch", "logs"],
+  "actions": ["init", "sync", "context", "annotate", "get-checks", "run-job", "get-job", "dispatch", "logs", "get-secrets"],
   "files": [
     {"path": ".github/workflows/ah-check.yml", "by": "init", "when": "project has no CI of its own"},
     {"path": ".github/workflows/ah-run.yml", "by": "sync", "when": "config.cicd.triggers"}
