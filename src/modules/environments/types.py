@@ -4,8 +4,8 @@ from typing import Literal, NotRequired, Protocol, TypeAlias, TypedDict
 from core.api.types import ActionResult
 
 
-# serve (вход EnvRef) - общий код модуля: сервер MCP окружения только на чтение, по одному на окружение; имена отдает действие servers,
-# вызывает прокси сервера. telemetry_read зовет observability.query; без observability инструмент отдает error
+# Команда serve <name> - сервер MCP окружения только на чтение, по одному на окружение; имена отдает действие servers,
+# запускает прокси сервера. telemetry_read зовет observability.query; без observability инструмент отдает error
 class EnvRef(TypedDict):
     name: str                         # ключ раздела environments
 
@@ -46,6 +46,8 @@ class Environment(TypedDict):
 
 # Задание CI: cicd.run-job со входами mode, version, sha и slug, ответ - сразу после запуска.
 # Команда: переменные окружения AH_MODE, AH_VERSION, AH_REF, AH_SHA и AH_SLUG, ответ - после конца, код не 0 - failure.
+# Повтор запускает деплой снова, даже если коммит уже стоит: прошлый деплой мог упасть после его смены.
+# Одновременные деплои одного окружения исключает задание или команда проекта.
 class DeployIn(EnvRef):
     mode: DeployMode
     ref: str                          # ветка или тег на origin
