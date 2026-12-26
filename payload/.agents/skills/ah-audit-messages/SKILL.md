@@ -10,7 +10,7 @@ description: Разбирает реестры сообщений (messages.env,
 
 ## Порядок
 
-1. Выгрузи корень и получи счет групп и признаков. Без `--path` - все реестры дерева.
+1. Выгрузи корень и получи счет групп и признаков. Без `--path` - все реестры дерева, строки `.harness/kit` пропусти: их ведет комплект.
 
    ```bash
    ./.harness/hooks/python.cmd .harness/kit/scripts/text/message-inventory.py --path <корень> --summary
