@@ -18,9 +18,9 @@
 | `.ah/state/.gitignore`, `.ah/export/.gitignore` | вне git | вне git | вне git | движок: прячет каталог целиком, и себя тоже |
 | строка `.ah/` в `.git/info/exclude` | да | нет | нет | `ah init` |
 | файлы `ah-*` в каталогах агента | вне git | вне git | вне git | `ah sync`, сам вписывает их в `.git/info/exclude` |
-| `.github/workflows/ah-check.yml` | - | git, если своего CI нет | - | действие `init` расширения `cicd.github-actions` при `ah init` |
+| `.github/workflows/ah-check.yml` | - | git, если своего CI нет и выбран `github-actions` | - | действие `init` расширения `cicd.github-actions` при `ah init` |
 | `.github/workflows/ah-run.yml` | - | git, только при `triggers` | - | действие `sync` расширения `cicd.github-actions` при `ah sync` и `ah upgrade` |
-| `.gitlab-ci.yml` | - | - | git, если своего CI нет | действие `init` расширения `cicd.gitlab-ci` при `ah init` |
+| `.gitlab-ci.yml` | - | - | git, если своего CI нет и выбран `gitlab-ci` | действие `init` расширения `cicd.gitlab-ci` при `ah init` |
 | `.gitlab/ci/ah-run.yml` | - | - | git, только при `triggers` | действие `sync` расширения `cicd.gitlab-ci` при `ah sync` и `ah upgrade` |
 | шаг `ah cicd check` в CI проекта | - | файл CI проекта | `.gitlab-ci.yml` проекта | агент, который вызвал `ah init`, или человек по находке `init`; код комплекта чужой файл не правит |
 | строка `include` файла `.gitlab/ci/ah-run.yml` | - | - | `.gitlab-ci.yml` проекта | агент или человек по находке `init`, если `.gitlab-ci.yml` свой |
