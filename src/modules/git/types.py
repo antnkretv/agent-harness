@@ -20,7 +20,7 @@ class ChangeRef(TypedDict):
 
 # --- общий код модуля ---
 
-# start: чужая ветка или PR из форка - отказ; тип коммита без записи в type-flows дает flow chore
+# start: чужая ветка - отказ; тип коммита без записи в type-flows дает flow chore
 # Ветка задачи уже есть - берет ее: без своих коммитов ставит на base, с ними не двигает; worktree действует в обоих случаях
 class StartIn(TypedDict):
     issue: NotRequired[str]           # ключ задачи; без трекера - нет, ветка без ключа по шаблону branch-name
@@ -151,6 +151,9 @@ class HeadOut(TypedDict):
 # push - с lease на голову origin, которую последней запушил комплект; чужой push в ветку - error
 # У ветки открытый PR, ее коммиты держит другая ветка, или в ветку на origin влили PR - история остается, squash ничего не пушит,
 # выход - голова ветки
+# При push: false история ветки, которая уже есть на origin, тоже остается. Чужой push - error, пока его коммитов нет
+# в локальной ветке, после вливания история остается
+# При открытом PR и коммитах дочерней ветки история остается и при чужом push. Локальная ветка отстала от origin - error
 class SquashIn(TypedDict):
     branch: str
     issue: NotRequired[str]           # ключ задачи в заголовке, как у CommitIn
@@ -174,7 +177,7 @@ class NextVersionIn(TypedDict):
 class NextVersionOut(TypedDict):
     version: str                      # X.Y.Z или X.Y.Z-rc.N
     tag: str                          # vX.Y.Z...
-    fromSha: str                      # голова базы или выпускной ветки, от которой режется ветка или тег
+    fromSha: str                      # коммит для ветки или тега: голова базы, у hotfix - старший выпущенный тег vX.Y.Z без rc, у prerelease - голова ветки выпуска
     content: NotRequired[str]         # файл версии с новой версией - вход write-file; нет без versionFile  # вывод
 
 
@@ -211,7 +214,7 @@ class CleanupIn(TypedDict):
 
 class CleanupOut(TypedDict):
     removed: list[str]
-    kept: list[str]                   # голова не сохранена в базе PR
+    kept: list[str]                   # голова не сохранена в базе PR, в копии есть незакоммиченные правки, копия чужая или заперта
 
 
 # --- git-хостинг ---
@@ -248,7 +251,7 @@ class Change(TypedDict):
     issue: NotRequired[str]           # ключ задачи, с которой связан PR; нет - связи нет
 
 
-# Поиск PR: по номеру, по ветке или без них - PR ветки задачи.
+# Поиск PR: по номеру, по ветке или без них - PR ветки задачи. У ветки нет PR - failure, хостинг не ответил - error.
 
 class GetChangeByNumber(TypedDict):
     number: int
