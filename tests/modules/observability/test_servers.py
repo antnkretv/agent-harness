@@ -92,3 +92,10 @@ def test_failed_source_gives_a_tool_error_and_the_server_goes_on(telemetry):
                                       ("tools/call", {"name": "alerts", "arguments": {}}))
     assert failed["result"]["isError"] and "source is down" in failed["result"]["content"][0]["text"]
     assert json.loads(answered["result"]["content"][0]["text"]) == {"alerts": []}
+
+
+def test_query_goes_to_the_source_of_its_signal(telemetry):
+    telemetry.source("logs", "query", capabilities={"signal": "logs"})
+    telemetry.enable("metrics", "logs")
+    telemetry.talk(("tools/call", {"name": "query", "arguments": {**QUERY, "signal": "logs"}}))
+    assert [len(telemetry.requests(f"observability.{name}", "query")) for name in ("metrics", "logs")] == [0, 1]
