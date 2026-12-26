@@ -10,7 +10,6 @@
     "mcp-add":    {"in": "McpAddIn", "out": "McpAddOut", "by": "module"},
     "mcp-remove": {"in": "McpRemoveIn", "out": "McpRemoveOut", "by": "module"},
     "mcp-list":   {"in": "Empty"   , "out": "McpListOut", "by": "module"},
-    "mcp-serve":  {"in": "McpServeIn", "out": "Empty", "by": "module"},
     "servers":      {"in": "Empty", "out": "map[string, Server]", "by": "extension"},
     "role-servers": {"in": "RoleServersIn", "out": "map[string, Server]", "by": "module"}
   },
