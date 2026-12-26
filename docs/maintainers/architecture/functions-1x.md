@@ -307,7 +307,8 @@
 | Ключ `alertname/<component>[/<group>]`, одна задача на ключ | Действие `tracker.find-or-create` по ключу | Переносится |
 | Состояние разбора в HTML-маркерах тела и комментариев задачи | Действие контракта `tracker` "данные задачи": расширение хранит их своим способом. Привязка к GitHub Issues и GitLab Issues уходит | Меняется |
 | Комментарий на эпизод, пауза 24 часа, предел 3 разбора, ручной перезапуск | Этап `triage` и входные параметры workflow `diagnose`, счетчики в данных задачи | Переносится |
-| Сессия разбора 110 минут с инструментом телеметрии только на чтение: `prom`, `loki`, `traces`, `trace`, `metrics`, `labels`, `alerts` | Шаг агента workflow `diagnose`. Инструмент - сервер модуля `observability`, запросы исполняют `observability.prometheus`, `observability.loki`, `observability.tempo`. `release --at` места в 2.0 пока не имеет | Переносится |
+| Сессия разбора 110 минут с инструментом телеметрии только на чтение: `prom`, `loki`, `traces`, `trace`, `metrics`, `labels`, `alerts` | Шаг агента workflow `diagnose`. Инструмент - сервер модуля `observability`, запросы исполняют `observability.prometheus`, `observability.loki`, `observability.tempo` | Переносится |
+| `release --at` в инструменте телеметрии | - | Не переносится. В контракте модуля `observability` для нее нет действия |
 | Пути источников из Python-файла проекта, разбор через AST | Адреса источников в разделе `observability` конфига | Меняется |
 | Комментарий с диагнозом | Действие `tracker.comment`, текст - шаблон `diagnose.record/report` | Переносится |
 | Draft PR с `Refs` и метками | Этап `record` workflow `diagnose` бросает событие `fix.requested` с задачей и связью `Refs`, строка таблицы запусков с `on: event` начинает `issue-dev` | Меняется. Без строки правку начинает человек |
