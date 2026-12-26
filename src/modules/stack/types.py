@@ -20,7 +20,7 @@ class FindAppsOut(TypedDict):
 
 class PrepareIn(TypedDict):
     app: App
-    ci: bool                          # True - задание CI, False - облачная сессия
+    ci: bool                          # False - зависимости можно ставить без сверки с lock-файлом
 
 
 class PrepareOut(TypedDict):
@@ -40,7 +40,7 @@ class Facts(TypedDict):
 
 # module.json: "capabilities": "StackCapabilities"
 class StackCapabilities(TypedDict):
-    servers: dict[str, Any]           # языковые серверы по имени, их отдает действие servers; форму сверяет тот, кто их собирает
+    servers: NotRequired[dict[str, Any]]  # языковые серверы по имени, их отдает действие servers; форму сверяет тот, кто их собирает
 
 
 class Stack(Protocol):
