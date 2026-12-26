@@ -5,6 +5,7 @@ import json
 import pytest
 
 from tests.engine.conftest import agent
+from tests.engine.test_hooks import bound
 
 PATTERN = r"(?P<file>[^:]+):(?P<line>\d+): (?P<message>.+)"
 FAIL = "python3 -c \"import sys; sys.exit(1)\""
@@ -49,6 +50,28 @@ def test_baseline_failure_present_on_base_is_pre_existing(flow):
     assert all(f["baselineState"] == "unchanged" for f in findings)
 
 
+def test_advice_of_a_gate_holds_neither_a_report_nor_a_step(flow):
+    advice = {"ruleId": "t/one", "level": "note", "message": {"text": "could be shorter"}}
+    flow.write("advice.json", json.dumps({"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "t"}}, "results": [advice]}]}))
+    flow.config({"checks": {"project/advice": {"run": "cat advice.json", "format": "sarif", "on": "make"}}})
+    flow.workflow("t-advice", {"main": [{"id": "a", "uses": "shell", "with": {"run": "cat advice.json", "format": "sarif"}}]})
+    flow.done()
+    assert flow.report(flow.start()).code == 0
+    assert advice in [found for gate in flow.data("engine/gate.finished") for found in gate.get("findings", [])]
+    assert flow.ah("workflow", "run", "t-advice").code == 0
+
+
+def test_rework_names_the_place_of_a_finding(flow):
+    found = "python3 -c \"import sys; print('a.py:7: No type'); sys.exit(1)\""
+    flow.config({"checks": {"project/types": {"run": found, "format": "pattern", "pattern": PATTERN, "on": "make"}}})
+    flow.commit("types")
+    attempt = flow.start()
+    flow.done()
+    rejected = flow.report(attempt)
+    assert rejected.code == 1
+    assert "a.py:7: No type" in rejected.out
+
+
 def test_gate_requiring_missing_hook_events_is_skipped(reads_gate):
     assert reads_gate.report(reads_gate.start("t-reads")).code == 0
     skipped = reads_gate.data("engine/gate.skipped")[-1]
@@ -76,3 +99,13 @@ def test_gate_of_a_wrapped_step_gets_the_report_and_the_diff(wrapped):
     given = json.loads((wrapped.root / ".fake" / "given.json").read_text(encoding="utf-8"))
     assert (given["stage"], given["step"], given["report"]["attempt"]) == ("main", "work", attempt)
     assert given["files"] == ["app.py"]
+
+
+# Сессию называет хук. Агент, открытый до ah sync, хуков не шлет, и следов его работы в журнале не будет.
+def test_gate_on_hook_events_is_skipped_until_a_hook_tells_the_session(reads_gate):
+    reads_gate.manifest("agents.fake", capabilities={"hooks": {"events": {"file.read": ["file.read"]}}})
+    assert reads_gate.report(reads_gate.start("t-reads")).code == 0
+    [skipped] = reads_gate.data("engine/gate.skipped")
+    assert (skipped["gate"], skipped["missing"]) == ("t-reads.main/reads", ["file.read"])
+    assert reads_gate.report(bound(reads_gate, "t-reads")).code == 0
+    assert [gate["gate"] for gate in reads_gate.data("engine/gate.finished")] == ["t-reads.main/reads"]

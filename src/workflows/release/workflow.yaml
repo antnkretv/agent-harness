@@ -16,14 +16,21 @@ inputs:
       release:  {version: "^([0-9]+\\.[0-9]+\\.[0-9]+)?$"}
       hotfix:   {version: "^([0-9]+\\.[0-9]+\\.[0-9]+)?$"}
       rollback: {version: ".+", environment: ".+"}
-  rc:          {type: boolean, default: false, task: true, description: Prerelease of the current release branch}
+  rc:
+    type: boolean
+    default: false
+    task: true
+    description: Prerelease of a release branch
+    expects: {"false": {branch: "^$"}}   # без rc ветка ничего бы не значила, а выпуск пошел бы
+  branch:      {type: string, default: "", task: true, description: Release branch of a prerelease}   # пусто - текущая; у задания CI - из формы
   environment: {type: string, default: "", alias: e, description: Environment to deploy to}   # пусто - без деплоя; откату нужно
 
 data:     # общие данные этапов в хранилище проекта: кто их пишет и читает, говорят writes и reads этапов
   version: {type: string, input: version}   # из флага, после cut и prerelease - действующая
   tag:     {type: string}   # у отката нет
-  branch:  {type: string}
+  branch:  {type: string, input: branch}
   change:  {type: int}   # у предвыпуска нет
+  back-merge: {type: int}   # PR обратного слияния
   head:    {type: string}   # голова ветки выпуска с зелеными проверками
   ref:     {type: string}   # коммит версии
   failure: {type: StageFailure, kind: failure}
@@ -41,35 +48,48 @@ events:
 stages:
   - id: cut              # версия, ветка выпуска и PR
     if: ${{ !.inputs.rc && .inputs.kind != "rollback" }}
-    with: {kind: "${{ .inputs.kind }}"}
+    with: {kind: "${{ .inputs.kind }}", environment: "${{ .inputs.environment }}"}
 
   - id: prerelease       # тег rc на голове ветки выпуска
     if: ${{ .inputs.rc && .inputs.kind != "rollback" }}
+    with: {environment: "${{ .inputs.environment }}"}
 
   - id: checks           # зеленые проверки PR выпуска, правка - отдельным запуском по событию
     if: ${{ .stages.cut.outcome == "success" }}
-    onFailure: failed
+    onFailure: merge-failed
 
   - id: merge
     if: ${{ .stages.cut.outcome == "success" }}
-    onFailure: failed
+    onFailure: merge-failed
 
   - id: deploy           # версия есть всегда: ее дает cut, prerelease или флаг при откате
     if: ${{ .data.version != null && .inputs.environment != "" }}
+    maxIterations: 1     # выпуск упал - событие и blocked: причину чинит человек, повторяет ah workflow resume
     with:
       environment: "${{ .inputs.environment }}"
       mode: "${{ .inputs.kind == \"rollback\" ? \"rollback\" : .inputs.rc ? \"prerelease\" : \"release\" }}"
-    onFailure: failed
+    onFailure:
+      - {if: "${{ .inputs.kind == \"rollback\" }}", next: fail}
+      - {next: deploy-failed}
 
-  - id: back-merge       # тег после деплоя и обратное слияние
+  - id: back-merge       # тег после деплоя и обратное слияние; упало - blocked, как у deploy
     if: ${{ .stages.cut.outcome == "success" }}
-    onFailure: failed
+    maxIterations: 1
+    onFailure: back-merge-failed
 
   - id: finished         # у отката тега нет, о нем сообщает deploy
     if: ${{ .data.tag != null }}
     with: {prerelease: "${{ .inputs.rc }}"}
     next: end
 
-  - id: failed
-    if: ${{ .inputs.kind != "rollback" }}
+  - id: merge-failed
+    stage: failed
     next: fail
+
+  - id: deploy-failed
+    stage: failed
+    next: deploy
+
+  - id: back-merge-failed
+    stage: failed
+    next: back-merge

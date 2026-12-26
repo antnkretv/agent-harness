@@ -1,5 +1,5 @@
 """Action types and git hosting extension interface of the git module."""
-from typing import Literal, NotRequired, Protocol, TypeAlias, TypedDict
+from typing import Any, Literal, NotRequired, Protocol, TypeAlias, TypedDict
 
 from core.api.types import ActionResult, Empty, Finding, InitIn, InitOut, Slots
 
@@ -109,12 +109,12 @@ class CommitFields(TypedDict):
 class CommitIn(TypedDict):
     branch: str                       # ветка задачи; HEAD рабочей копии должен быть на ней, иначе error
     issue: NotRequired[str]           # ключ задачи, переменная IssueKey; без трекера - нет
-    message: CommitFields             # из отчета шага: .steps.<шаг>.output.commit
+    message: NotRequired[dict[str, Any]]   # CommitFields из отчета шага: .steps.<шаг>.output.commit; коммитить нечего - любые или нет
 
 
 class CommitOut(TypedDict):
     commit: str                       # sha; пусто - диффа нет, коммита нет  # вывод
-    title: str                        # заголовок по шаблону commit-title
+    title: str                        # заголовок по шаблону commit-title; коммита нет - пусто
     files: list[str]                  # файлы коммита
 
 
@@ -169,6 +169,7 @@ class NextVersionIn(TypedDict):
     versionField: NotRequired[str]    # путь через точки в .json, иначе regex с одной группой
     kind: Literal["release", "hotfix", "prerelease"]
     version: NotRequired[str]         # ручная версия, флаг --version
+    branch: NotRequired[str]          # ветка выпуска для prerelease; нет - текущая
 
 
 class NextVersionOut(TypedDict):
@@ -347,11 +348,15 @@ class GetReviewIn(TypedDict):
     beforeLabel: NotRequired[str]     # метка: считаются отзывы до ее последней установки по истории PR; пусто или ее не ставили - любой
 
 
+class ReviewFinding(Finding):
+    thread: NotRequired[str]          # id треда замечания для reply-thread
+
+
 class GetReviewOut(TypedDict):
     id: str                           # пусто - отзыва нет
     verdict: Verdict | Literal[""]    # пусто - отзыва нет
     body: str
-    findings: list[Finding]           # построчные замечания отзыва
+    findings: list[ReviewFinding]     # построчные замечания отзыва
 
 
 class ThreadAnswer(TypedDict):
