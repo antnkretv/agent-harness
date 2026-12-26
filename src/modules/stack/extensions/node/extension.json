@@ -1,7 +1,7 @@
 {
   "id": "stack.node",
   "implements": "stack",
-  "detect": {"files": ["package.json"]},
+  "detect": {"files": ["**/package.json"]},
   "settings": {
     "build":        {"type": "string", "default": "npm run build", "description": "Build command"},
     "test":         {"type": "string", "default": "npm test", "description": "Test command"},
@@ -13,7 +13,7 @@
   "actions": ["find-apps", "init", "prepare", "facts"],
   "gates": {
     "build":                {"run": "settings.build", "cwd": "settings.dir", "format": "exit-code", "presets": ["recommended", "minimal"]},
-    "test":                 {"run": "settings.test", "cwd": "settings.dir", "format": "junit", "presets": ["recommended"]},
+    "test":                 {"run": "settings.test", "cwd": "settings.dir", "format": "exit-code", "presets": ["recommended"]},
     "lint":                 {"run": "settings.lint", "cwd": "settings.dir", "format": "exit-code"},
     "format":               {"run": "settings.format", "cwd": "settings.dir", "format": "exit-code"},
     "analyze":              {"run": "settings.analyze", "cwd": "settings.dir", "format": "exit-code"},
@@ -30,6 +30,6 @@
     }
   },
   "tools": {
-    "typescript-language-server": {"version": "6.0.2"}
+    "typescript-language-server": {"version": "6.0.2", "install": "npm install --global --no-audit --no-fund --prefix . typescript-language-server@{version} typescript@6.0.3"}
   }
 }

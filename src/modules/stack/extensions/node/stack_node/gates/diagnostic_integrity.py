@@ -1,0 +1,187 @@
+"""Gate stack.node/diagnostic-integrity: a change does not switch diagnostics off."""
+
+import re
+from collections.abc import Iterator
+from itertools import combinations
+from pathlib import PurePosixPath
+from typing import NamedTuple
+
+from core.api import Finding, GateResult, context, process
+from core.api.types import ApiError, GateInput
+
+from ..messages import msg
+from ..repo.files import GENERATED, SUFFIXES, folder, listed, marked, root, text, within
+from .result import finding, result
+
+_SOURCES = (*SUFFIXES, ".astro", ".vue", ".svelte")
+_DIRECTIVE = re.compile(r"(?://|/\*+|<!--|^\s*\*)\s*(?:eslint-disable(?:-next-line|-line)?\b|@ts-(?:ignore|nocheck|expect-error)\b)"
+                        r"|/\*+\s*eslint(?=\s)", re.MULTILINE)
+_STRING = re.compile(r"""(["'`])(?:\\.|(?!\1)[^\\\n])*\1""")
+_COMMENT = re.compile(r"""(["'`])(?:\\.|(?!\1).)*\1|//[^\n]*|/\*.*?\*/""", re.DOTALL)
+_RULE = re.compile(r"""["']([@\w/-]+)["']\s*:\s*(?:\[\s*)?["']?(off|warn|error|0|1|2)["']?(?=[\s,\]}])""")
+_QUOTED = r"""(?:"[^"]*"|'[^']*'|`[^`]*`)"""
+_LIST = rf"""\[(?:[^\[\]"'`]|{_QUOTED}|\[(?:[^\[\]"'`]|{_QUOTED})*\])*\]"""
+_ITEM = re.compile(rf"{_QUOTED}|(?:\.\.\.)?[\w$.]+")
+_FILES, _IGNORES = (re.compile(rf"\b{name}\s*:\s*({_LIST}[^,}}\n]*|[^,}}\n]+)") for name in ("files", "ignores"))
+_RULES = re.compile(r"\brules[\"']?\s*:\s*$")
+_LEVELS = {"off": 0, "warn": 1, "error": 2, "0": 0, "1": 1, "2": 2}
+
+
+class _Entry(NamedTuple):
+    """Entry of a rule in the config, no files for all of them."""
+
+    rule: str
+    level: int
+    files: list[str]
+    ignores: list[str]
+    placed: bool   # в rules объекта конфига, а не в переменной
+
+
+def gate(input: GateInput) -> GateResult:
+    here = set(listed("**"))
+    return result(input["gate"], (found for path in input["files"] if path in here
+                                  for found in _findings(input["gate"], path, input["base"])))
+
+
+def _findings(gate: str, path: str, base: str) -> Iterator[Finding]:
+    if path.endswith(_SOURCES):
+        code = _STRING.sub("''", text(path))
+        lines = [code.count("\n", 0, match.end()) + 1 for match in _DIRECTIVE.finditer(code)]
+        if lines and not context.matching([path], GENERATED) and not marked(path, base):
+            yield from (finding(gate, msg("node_directive"), path, line) for line in lines)
+    if path.rpartition("/")[2].startswith("eslint") and path.endswith(SUFFIXES):
+        yield from (finding(gate, msg("node_rule_weaker", rule), path) for rule in _weaker(text(path), _before(path, base), folder(path)))
+
+
+def _weaker(text: str, before: str, directory: str) -> list[str]:
+    """Returns rules with a lower level than at the base for some files."""
+    old, new = _entries(before), _entries(text)
+    names = {entry.rule for entry in new}
+    known, unknown = _places([*old, *new], directory)
+    weaker = {entry.rule for entry in new if not entry.placed and _spread(entry, old, new)}
+    for name in names:
+        former = _former(name, {entry.rule for entry in old}, names)
+        for place in _around(known, unknown, [*(entry for entry in old if entry.rule == former), *(entry for entry in new if entry.rule == name)]):
+            was, now = _level(old, former, place), _level(new, name, place)
+            if now is not None and now < (1 if was is None else was):
+                weaker.add(name)
+    return sorted(weaker)
+
+
+def _before(path: str, base: str) -> str:
+    """Returns the text of a file at the base, nothing for a new file."""
+    done = process.run(["git", "show", f"{base}:./{path}"], cwd=str(root()))
+    return done["output"] if done["exitCode"] == 0 else ""
+
+
+def _entries(text: str) -> list[_Entry]:
+    code = _COMMENT.sub(lambda found: found[0] if found[1] else " " * len(found[0]), text)
+    found = []
+    for match in _RULE.finditer(code):
+        block = _object(code, match.start())
+        found.append(_Entry(match[1], _LEVELS[match[2]], _masks(_FILES, block), _masks(_IGNORES, block),
+                            bool(_RULES.search(code[:max(_opening(code, match.start()), 0)]))))
+    return found
+
+
+# Файлы с одним набором масок для правил одинаковы. Маска, под которую файлов пока нет, - тоже место.
+def _places(entries: list[_Entry], directory: str) -> tuple[set[frozenset[str]], set[str]]:
+    """Returns the sets of masks that files of the config match, and the masks whose files are unknown."""
+    files = [PurePosixPath(path).relative_to(directory).as_posix() for path in listed(within(directory, "**"))]
+    named = {mask for entry in entries for mask in (*entry.files, *entry.ignores)}
+    matched = {mask: set(found) for mask in named if (found := _matching(files, mask)) is not None}
+    known = {frozenset(), *(frozenset(mask for mask in matched if file in matched[mask]) for file in files),
+             *(frozenset(other for other in matched if _inside(mask, other)) for mask in matched)}
+    return known, named - matched.keys()
+
+
+# Где применяется переменная, по тексту не узнать, поэтому новая запись в ней ослабляет правило, если оно не было так же
+# ослаблено везде.
+def _spread(entry: _Entry, old: list[_Entry], new: list[_Entry]) -> bool:
+    """Tells whether an entry of a variable makes a rule weaker than at the base."""
+    former = _former(entry.rule, {item.rule for item in old}, {item.rule for item in new})
+    were, are = ([item for item in entries if item.rule == name] for entries, name in ((old, former), (new, entry.rule)))
+    known, given = (sum(not item.placed and item.level <= entry.level for item in entries) for entries in (were, are))
+    everywhere = any(item.placed and item.level <= entry.level and not item.files and not item.ignores for item in were)
+    stricter = any(item.level > entry.level for item in were)
+    return given > known and (stricter or entry.level == 0 and not everywhere)
+
+
+# Плагин могли подключить под другим именем: такое правило - прежнее, если его старого имени больше нет.
+def _former(name: str, old: set[str], new: set[str]) -> str:
+    """Returns the name of a rule at the base."""
+    if name in old:
+        return name
+    return next((rule for rule in sorted(old - new) if rule.rpartition("/")[2] == name.rpartition("/")[2]), name)
+
+
+# Файлы переменной и маски, которую ядро не разбирает, могут лежать в любом месте, поэтому берутся все сочетания таких масок,
+# кроме масок из разных каталогов.
+# У одного правила их единицы. Когда больше десяти, полный перебор не закончится: берутся сочетания до трех и все сразу.
+def _around(known: set[frozenset[str]], unknown: set[str], entries: list[_Entry]) -> set[frozenset[str]]:
+    """Returns the sets of masks that may decide the level of one rule."""
+    masks = {mask for entry in entries for mask in (*entry.files, *entry.ignores)}
+    around = [frozenset(other for other in masks if _inside(mask, other)) for mask in sorted(masks & unknown)]
+    sizes = range(len(around) + 1) if len(around) <= 10 else (0, 1, 2, 3, len(around))
+    extras = {frozenset[str]().union(*extra) for size in sizes for extra in combinations(around, size)}
+    found = {place | extra for place in {place & masks for place in known} for extra in extras}
+    return {place for place in found if not any(_apart(*pair) for pair in combinations(place, 2))}
+
+
+# В ESLint действует последняя подходящая запись.
+def _level(entries: list[_Entry], rule: str, place: frozenset[str]) -> int | None:
+    """Returns the level of a rule for files that match these masks, nothing without an entry."""
+    return next((entry.level for entry in reversed(entries) if entry.rule == rule and entry.placed
+                 and (not entry.files or place.intersection(entry.files)) and not place.intersection(entry.ignores)), None)
+
+
+def _object(code: str, position: int) -> str:
+    """Returns the config object around a rule."""
+    start = _opening(code, _opening(code, position))
+    if start < 0:
+        return ""
+    depth, end = 0, start
+    for end in range(start, len(code)):
+        depth += (code[end] == "{") - (code[end] == "}")
+        if depth == 0:
+            break
+    return code[start:end]
+
+
+# Переменную, выражение и шаблон с подстановкой по тексту не вычислить: знак = впереди отличает их от маски.
+def _masks(key: re.Pattern[str], block: str) -> list[str]:
+    """Returns file masks under a key of a config object."""
+    return [item.strip("\"'`") if item[0] in "\"'`" and "${" not in item else f"={item}" for value in key.findall(block)
+            for item in (_ITEM.findall(value) if value[0] in "[\"'`" else [value.strip()])]
+
+
+def _opening(code: str, position: int) -> int:
+    """Returns the brace that opens the object around a position."""
+    depth = 0
+    for index in range(position - 1, -1, -1):
+        depth += (code[index] == "}") - (code[index] == "{")
+        if depth < 0:
+            return index
+    return -1
+
+
+def _matching(files: list[str], mask: str) -> list[str] | None:
+    """Returns files of a mask, nothing when the text does not tell them."""
+    try:
+        return None if mask.startswith("=") else context.matching(files, [mask])
+    except ApiError:
+        return None
+
+
+def _inside(mask: str, old: str) -> bool:
+    """Tells whether a mask is the old one or names a part of its directory."""
+    directory, deep, rest = old.partition("**")
+    return mask == old or bool(deep) and mask.startswith(directory) and (rest in ("", "/*") or mask.endswith(rest))
+
+
+def _apart(one: str, other: str) -> bool:
+    """Tells whether masks name different directories, which the text of a variable does not tell."""
+    if one.startswith("=") or other.startswith("="):
+        return False
+    starts = [re.split(r"[*?\[{(!\\]", mask.removeprefix("./"), maxsplit=1)[0] for mask in (one, other)]
+    return not (starts[0].startswith(starts[1]) or starts[1].startswith(starts[0]))
