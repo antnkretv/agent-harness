@@ -49,6 +49,17 @@ def test_baseline_failure_present_on_base_is_pre_existing(flow):
     assert all(f["baselineState"] == "unchanged" for f in findings)
 
 
+def test_rework_names_the_place_of_a_finding(flow):
+    found = "python3 -c \"import sys; print('a.py:7: No type'); sys.exit(1)\""
+    flow.config({"checks": {"project/types": {"run": found, "format": "pattern", "pattern": PATTERN, "on": "make"}}})
+    flow.commit("types")
+    attempt = flow.start()
+    flow.done()
+    rejected = flow.report(attempt)
+    assert rejected.code == 1
+    assert "a.py:7: No type" in rejected.out
+
+
 def test_gate_requiring_missing_hook_events_is_skipped(reads_gate):
     assert reads_gate.report(reads_gate.start("t-reads")).code == 0
     skipped = reads_gate.data("engine/gate.skipped")[-1]
