@@ -5,7 +5,7 @@
 schema: 2
 language: ru
 base: develop                                        # ветка разработки gitflow, от нее считается дифф гейтов
-git: github                                          # repo - умолчание из origin, ah init его не пишет
+git: github                                          # url - умолчание https://github.com, свой сервер называет человек; repo - умолчание из origin, ah init его не пишет
 tracker: github-issues
 agents: [claude-code]                                # один агент - он же агент CI, cicd.agent не пишется
 cicd:
