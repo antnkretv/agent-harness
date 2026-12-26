@@ -1,7 +1,8 @@
 inputs:
   parallel: {type: string, default: "0"}
+  push:     {type: boolean, default: false}
 reads:
-  change:   required
+  change:   optional     # нет - PR еще не открыт
   branch:   required
   issue:    optional
   findings: required
@@ -19,8 +20,10 @@ steps:
     uses: git.commit
     with: {branch: "${{ .data.branch }}", issue: "${{ .data.issue }}", message: "${{ .steps.fix.output.commit }}"}
   - id: reply            # ответы в тредах замечаний
+    if: ${{ .data.change != null }}
     uses: git.reply-thread
     with: {number: "${{ .data.change }}", answers: "${{ pick(.steps.fix.output.findings, \"thread\", \"body\") }}"}
   - id: push
+    if: ${{ .data.change != null || .inputs.push }}
     uses: git.push
     with: {branch: "${{ .data.branch }}"}
