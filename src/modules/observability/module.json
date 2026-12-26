@@ -4,7 +4,7 @@
   "extensions": {"min": 0, "max": null},
   "types": "types.py",
   "capabilities": "SourceCapabilities",
-  "optional": ["observability.query"],
+  "optional": ["observability.alerts", "observability.query"],
   "settings": {},
   "actions": {
     "alerts": {"in": "AlertsIn", "out": "AlertsOut", "by": "extension"},

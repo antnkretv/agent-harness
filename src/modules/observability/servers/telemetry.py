@@ -1,19 +1,19 @@
 """Read-only MCP server of telemetry: replies to JSON-RPC messages."""
 
 import json
-from collections.abc import Callable, Mapping
-from typing import Any, TypeAlias, get_args
+from collections.abc import Mapping
+from typing import Any, get_args
 
 from core.api import ActionResult, call, config
+from core.api.types import ConfigError
 
 from ..messages import msg
 from ..types import Signal
 
-_Alerts: TypeAlias = Callable[[Mapping[str, Any]], ActionResult[Any]]
-
 _VERSIONS = ("2025-06-18", "2024-11-05")
 _METHOD_NOT_FOUND = -32601
 _INVALID_PARAMS = -32602
+_INTERNAL_ERROR = -32603
 _TEXT = {"type": "string"}
 _TIME = {"type": "string", "format": "date-time"}
 _TOOLS: dict[str, dict[str, Any]] = {
@@ -47,14 +47,18 @@ _TOOLS: dict[str, dict[str, Any]] = {
 }
 
 
-def reply(message: Mapping[str, Any], alerts: _Alerts) -> dict[str, Any] | None:
+def reply(message: Mapping[str, Any]) -> dict[str, Any] | None:
     """Returns the reply to a message, nothing for a notification."""
     if "id" not in message:
         return None
-    return {"jsonrpc": "2.0", "id": message["id"], **_answer(message["method"], message.get("params", {}), alerts)}
+    try:
+        answer = _answer(message["method"], message.get("params", {}))
+    except ConfigError as error:
+        answer = {"error": {"code": _INTERNAL_ERROR, "message": str(error)}}
+    return {"jsonrpc": "2.0", "id": message["id"], **answer}
 
 
-def _answer(method: str, params: Mapping[str, Any], alerts: _Alerts) -> dict[str, Any]:
+def _answer(method: str, params: Mapping[str, Any]) -> dict[str, Any]:
     if method == "initialize":
         asked = params["protocolVersion"]
         return {"result": {"protocolVersion": asked if asked in _VERSIONS else _VERSIONS[0], "capabilities": {"tools": {}},
@@ -68,7 +72,7 @@ def _answer(method: str, params: Mapping[str, Any], alerts: _Alerts) -> dict[str
     if params["name"] not in _available():
         return {"error": {"code": _INVALID_PARAMS, "message": params["name"]}}
     arguments = params.get("arguments", {})
-    result = _query(arguments) if params["name"] == "query" else alerts(arguments)
+    result = _query(arguments) if params["name"] == "query" else call("observability.alerts", arguments)
     answer = result["data"] if result["status"] == "success" else result
     return {"result": {"content": [{"type": "text", "text": json.dumps(answer, ensure_ascii=False)}],
                        "isError": result["status"] != "success"}}
