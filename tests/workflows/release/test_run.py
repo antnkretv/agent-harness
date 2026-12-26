@@ -1,0 +1,118 @@
+"""Runs of the release workflow on stubs of the modules: a release, a prerelease, a hotfix and a rollback."""
+
+from typing import Any
+
+import pytest
+
+from tests.conftest import Project
+from tests.workflows.conftest import WorkflowProject
+
+HEAD, FIXED = "a" * 40, "b" * 40
+CHANGE = {"number": 5, "url": "https://x/5", "state": "open", "draft": True, "labels": [], "base": "main", "head": "release/1.3.0",
+          "headSha": HEAD, "files": [], "body": "", "comments": [], "reviews": [], "threads": []}
+FINDING = {"ruleId": "ci/build", "message": {"text": "Build is broken"}}
+ORDER = ("git.create-branch", "git.mark-ready", "git.merge", "environments.deploy", "git.create-tag")
+
+
+class ReleaseProject(WorkflowProject):
+    """Project with a stand prod whose versions the release workflow ships."""
+
+    def version(self, version: str, sha: str, **fields: Any) -> None:
+        """Sets the next version."""
+        self.reply("git", "next-version", {"data": {"version": version, "tag": f"v{version}", "fromSha": sha, **fields}})
+
+
+@pytest.fixture
+def shipped(project: Project) -> ReleaseProject:
+    """Project whose commit has the lock of the kit, with green checks and a stand that takes every version."""
+    found = ReleaseProject(project.root, project.machine)
+    found.stub("git", {"next-version": {}, "render-ref": {"name": "release/1.3.0"}})
+    found.stub("environments", {"deploy": {"url": "https://prod.x", "job": "77"}, "get-deploy": {"state": "success"}})
+    found.hosting({
+        "get-change": CHANGE, "open-change": {"number": 5, "url": "https://x/5", "created": True, "link": ""},
+        "create-branch": {}, "create-tag": {}, "mark-ready": {}, "merge": {"sha": found.git("rev-parse", "HEAD").strip()}})
+    found.config({
+        "tracker": found.connect("tracker", {"find-or-create": {"issue": {"key": "8"}, "created": True, "reopened": False}}),
+        "cicd": found.connect("cicd", {"get-checks": {"state": "success", "jobs": [{"name": "build", "state": "success", "url": "https://x/job"}]}}),
+        "environments": {"prod": {"use": "web"}}})
+    found.commit("modules")
+    found.version("1.3.0", HEAD)
+    return found
+
+
+@pytest.mark.parametrize("kind", ["release", "hotfix"])
+def test_version_is_merged_deployed_tagged_and_merged_back(shipped, kind):
+    merged = shipped.git("rev-parse", "HEAD~1").strip()
+    shipped.reply("git.fake", "merge", {"status": "success", "data": {"sha": merged}})
+    shipped.tell("run", "release", "--kind", kind, "--environment", "prod")
+    assert shipped.went(*ORDER) == ["git.create-branch", "git.mark-ready", "git.merge", "environments.deploy", "git.create-tag",
+                                    "git.create-branch", "git.merge"]
+    assert shipped.given("git.next-version")[0]["kind"] == kind
+    assert [ref["kind"] for ref in shipped.given("git.render-ref")] == [f"{kind}-branch", "commit-title", "back-merge-branch", "commit-title"]
+    assert shipped.given("environments.deploy") == [{"name": "prod", "mode": "release", "ref": "main", "sha": merged, "version": "1.3.0"}]
+    assert shipped.given("git.create-tag") == [{"name": "v1.3.0", "sha": merged}]
+    assert [change["base"] for change in shipped.given("git.open-change")] == ["main", "main"]
+    assert shipped.data("release/release.finished") == [{"version": "1.3.0", "tag": "v1.3.0", "prerelease": False, "change": 5}]
+    assert shipped.events("engine/run.finished")
+
+
+def test_prerelease_is_a_tag_on_the_release_branch(shipped):
+    commit = shipped.git("rev-parse", "HEAD").strip()
+    shipped.version("1.3.0-rc.1", commit)
+    shipped.tell("run", "release", "--rc", "--environment", "prod")
+    assert shipped.went(*ORDER) == ["git.create-tag", "environments.deploy"]
+    assert shipped.given("environments.deploy")[0].items() >= {"mode": "prerelease", "ref": "v1.3.0-rc.1", "sha": commit}.items()
+    assert shipped.data("release/release.finished") == [{"version": "1.3.0-rc.1", "tag": "v1.3.0-rc.1", "prerelease": True, "change": 0}]
+
+
+def test_red_checks_ask_for_a_fix_and_wait_for_a_new_head(shipped):
+    shipped.reply("cicd.fake", "get-checks", {"status": "failure", "findings": [FINDING]})
+    shipped.tell("run", "release")
+    assert shipped.waited()[-1] == "checks.fixed"
+    assert shipped.data("release.checks/fix.requested") == [{"issue": "8", "base": "release/1.3.0", "version": "1.3.0"}]
+    shipped.reply("cicd.fake", "get-checks", {"status": "success", "data": {"state": "success", "jobs": [
+        {"name": "build", "state": "success", "url": "https://x/job"}]}})
+    shipped.reply("git.fake", "get-change", {"status": "success", "data": {**CHANGE, "headSha": FIXED}})
+    shipped.tell("next")
+    assert shipped.given("git.merge")[0]["headSha"] == FIXED
+    assert shipped.data("release/release.finished")
+
+
+def test_failed_deploy_leaves_the_version_without_a_tag(shipped):
+    shipped.reply("environments", "deploy", {"status": "failure", "findings": [FINDING]})
+    shipped.tell("run", "release", "--environment", "prod", code=1)
+    assert not shipped.went("git.create-tag")
+    [failed] = shipped.data("release/release.failed")
+    assert (failed["version"], failed["step"]) == ("1.3.0", "deploy.deploy") and "Build is broken" in failed["reason"]
+
+
+ROLLBACK = ("run", "release", "--kind", "rollback", "--version", "1.2.0", "--environment", "prod")
+
+
+# Тега старой версии в клоне может не быть: его ставят на хостинге.
+@pytest.mark.parametrize("remote", [False, True], ids=["local tag", "tag of origin"])
+def test_rollback_deploys_the_tag(shipped, remote, tmp_path):
+    shipped.git("tag", "v1.2.0")
+    if remote:
+        shipped.git("init", "-q", "--bare", str(tmp_path / "origin.git"))
+        shipped.git("remote", "add", "origin", str(tmp_path / "origin.git"))
+        shipped.git("push", "-q", "origin", "main", "v1.2.0")
+        shipped.git("tag", "-d", "v1.2.0")
+    shipped.tell(*ROLLBACK)
+    assert shipped.went(*ORDER) == ["environments.deploy"]
+    assert shipped.given("environments.deploy")[0].items() >= {"mode": "rollback", "ref": "v1.2.0", "version": "1.2.0"}.items()
+    assert shipped.data("release.deploy/rollback.finished") == [{"environment": "prod", "version": "1.2.0"}]
+    assert not shipped.events("release/release.finished")
+
+
+def test_version_older_than_the_kit_is_not_rolled_back_to(shipped):
+    shipped.git("tag", "v1.2.0", shipped.git("rev-list", "--max-parents=0", "HEAD").strip())
+    shipped.tell(*ROLLBACK, code=1)
+    assert not shipped.went("environments.deploy")
+    [failed] = shipped.data("release.deploy/rollback.failed")
+    assert failed["version"] == "1.2.0" and ".ah/lock.json" in failed["reason"]
+
+
+def test_version_the_project_does_not_have_stops_the_rollback(shipped):
+    shipped.tell(*ROLLBACK, code=3)
+    assert "v1.2.0" in shipped.data("engine/run.blocked")[0]["reason"]

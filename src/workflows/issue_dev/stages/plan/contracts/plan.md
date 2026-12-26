@@ -2,9 +2,9 @@
 # Общая часть задания - src/engine/prompts/, общие поля отчета - step-report.schema.json.
 id: issue-dev.plan/plan
 report:
+  common: [paths]
   requirements: {type: "list[Requirement]", description: Требования задачи}
   context:      {type: "list[string]", description: Дословные строки контекста из задачи}
-  paths:        {type: "list[string]", description: Маски затронутых путей}
   review:       {type: "map[string, string]", description: Строка сверки на каждого проверяющего}
   tests:        {type: "list[string]", description: Совет по видам тестирования}
   plan:         {type: string, description: Текст плана}
