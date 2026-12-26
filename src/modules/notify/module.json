@@ -3,6 +3,7 @@
   "required": false,
   "extensions": {"min": 0, "max": null},
   "types": "types.py",
+  "optional": ["notify.send"],
   "settings": {
     "*": {"type": "list[string]", "default": {"engine/run.blocked": ["change-comment"]}, "description": "Extensions that deliver the event"}
   },
