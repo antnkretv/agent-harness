@@ -8,4 +8,4 @@ ah-check:
     GIT_DEPTH: 0
   script:
     - export PATH="$HOME/.local/bin:$PATH"
-    - uv tool install agent-harness && ah install && ah cicd check
+    - uv tool install ah-harness && ah install && ah cicd check

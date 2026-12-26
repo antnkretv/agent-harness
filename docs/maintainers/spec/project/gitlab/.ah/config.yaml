@@ -21,8 +21,8 @@ checks:
   git/pr-size: {on: [ci]}
   stack.node/build: {on: [ci]}
   stack.node/test: {on: [ci]}
-  stack.node/diagnostic-integrity: {on: [implement, ci]}
-  security.gitleaks/secrets: {on: [implement, ci]}
+  stack.node/diagnostic-integrity: {on: [ci]}
+  security.gitleaks/secrets: {on: [ci]}
   cicd.gitlab-ci/ci-shell: {on: [ci]}
 workflows:
   release:
