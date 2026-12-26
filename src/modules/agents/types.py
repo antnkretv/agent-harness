@@ -27,11 +27,17 @@ class FormatsCapability(TypedDict):
     skill: FileFormat                 # SKILL.md
 
 
+class McpCapability(TypedDict):
+    file: str                         # файл агента с серверами MCP пользователя, .json или .toml
+    key: str                          # раздел серверов в нем
+
+
 # module.json: "capabilities": "Capabilities". Поля hooks и skillPrefix объявляет движок
 class Capabilities(AgentCapabilities):
     parallel: bool                    # хуки или транскрипт отличают вызовы субагента
     dirs: DirsCapability
     formats: FormatsCapability
+    mcp: NotRequired[McpCapability]   # сюда модуль tools пишет серверы
     cli: str                          # имя CLI режима headless
     mention: str                      # обращение в задаче или комментарии, например @name
 
