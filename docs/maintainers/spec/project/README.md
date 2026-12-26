@@ -15,7 +15,8 @@
 | `.ah/worktrees/<ветка>/` (`context/`, `tree/`) | вне git | вне git | вне git | движок при `ah workflow run` |
 | `.ah/state/` | вне git | вне git | вне git | движок: журнал всех запусков проекта; удаляет только человек командой `ah workflow log prune` |
 | `.ah/export/` | вне git | вне git | вне git | `ah workflow log export`: архивы запусков; удаляет их человек |
-| `.ah/state/.gitignore`, `.ah/export/.gitignore` | вне git | вне git | вне git | движок: прячет каталог целиком, и себя тоже |
+| `.ah/locks/<id>` | вне git | вне git | вне git | движок: блокировка запуска, пока его ведет процесс |
+| `.ah/state/.gitignore`, `.ah/export/.gitignore`, `.ah/locks/.gitignore` | вне git | вне git | вне git | движок: прячет каталог целиком, и себя тоже |
 | строка `.ah/` в `.git/info/exclude` | да | нет | нет | `ah init` |
 | файлы `ah-*` в каталогах агента | вне git | вне git | вне git | `ah sync`, сам вписывает их в `.git/info/exclude` |
 | `.github/workflows/ah-check.yml` | - | git, если своего CI нет | - | действие `init` расширения `cicd.github-actions` при `ah init` |

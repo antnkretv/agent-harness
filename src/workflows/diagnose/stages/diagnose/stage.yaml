@@ -6,9 +6,12 @@ writes:
 gates:
   queries-traced: {run: gates/queries_traced.py, format: sarif}   # каждое свидетельство - вызов сервера телеметрии в журнале ah tools mcp serve
 steps:
+  - id: issue
+    uses: tracker.get-issue
+    with: {key: "${{ .data.issue }}"}
   - id: diagnose         # роль reviewer - права только на чтение
     uses: agent
-    with: {role: reviewer, prompt: diagnose.diagnose/diagnose, alert: "${{ .data.alerts }}", issue: "${{ .data.issue }}"}
+    with: {role: reviewer, prompt: diagnose.diagnose/diagnose, alert: "${{ .data.alerts }}", issue: "${{ .steps.issue.output }}"}
     report: diagnose.diagnose/diagnose
     acceptance: [diagnose.diagnose/queries-traced]
     timeout: 110m

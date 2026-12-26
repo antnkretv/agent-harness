@@ -82,6 +82,11 @@ def test_language_setting_reaches_context(flow, in_project):
     assert context.current()["language"] == "ru"
 
 
+def test_form_of_a_report_names_the_types_of_the_commit_fields(flow):
+    started = flow.ah("workflow", "run", "t-flow")
+    assert '"summary": "str"' in started.out and '"breaking": "bool, optional"' in started.out
+
+
 def test_current_outside_run_raises_no_run(flow, in_project):
     with pytest.raises(NoRun):
         context.current()

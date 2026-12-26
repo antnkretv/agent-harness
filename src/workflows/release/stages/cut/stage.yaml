@@ -27,4 +27,4 @@ steps:
     with: {branch: "${{ .steps.branch.output.name }}", path: "${{ .workflow.settings.versionFile }}", content: "${{ .steps.version.output.content }}", message: "${{ .steps.title.output.name }}"}
   - id: open
     uses: git.open-change
-    with: {branch: "${{ .steps.branch.output.name }}", base: "${{ .workflow.settings.main }}", title: "${{ .steps.title.output.name }}", slots: {}, draft: true}
+    with: {branch: "${{ .steps.branch.output.name }}", base: "${{ .workflow.settings.main }}", title: "${{ .steps.title.output.name }}", slots: {Body: "Release ${{ .steps.version.output.version }}"}, draft: true}
