@@ -11,6 +11,12 @@
     "init":   {"in": "InitIn", "out": "InitOut", "by": "extension"}
   },
   "gates": {
-    "requirements-registry": {"run": "gates/requirements_registry.py", "format": "sarif"}
+    "requirements-registry": {
+      "run": "gates/requirements_registry.py",
+      "format": "sarif",
+      "params": {
+        "registry": {"type": "string", "default": "docs/platform/requirements/registry.md"}
+      }
+    }
   }
 }
