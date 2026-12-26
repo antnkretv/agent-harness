@@ -61,9 +61,9 @@ Trigger: TypeAlias = LabelTrigger | ScheduleTrigger | PlainTrigger | EventTrigge
 """Entry of the triggers setting."""
 
 
-# check: PR без метки ah пропускается, коды выхода ядра 0-3
+# check: context, stack.prepare, если есть гейты с меткой ci, сами гейты и annotate; PR без метки git.label пропускается, коды выхода ядра 0-3
 class CheckOut(TypedDict):
-    skipped: bool                     # PR без метки ah
+    skipped: bool                     # PR без метки git.label
     findings: list[Finding]
 
 
@@ -72,7 +72,8 @@ class CheckOut(TypedDict):
 # - label: номер PR - вход change, задача PR - вход issue;
 # - mention: номер PR - вход change, задача - вход issue, комментарий - вход comment;
 # - manual: значения формы - одноименные входы;
-# - event: строка с типом события начинает задание действием dispatch, поля данных события - одноименные входы.
+# - dispatch: задание своей строки, которое начало действие dispatch, его inputs - одноименные входы.
+# Строку с on: event начинает только dispatch: действие event зовет его с полями данных события.
 # Доходят только входы workflow строки, а у строки со stage - входы этапа и данные, которые он читает;
 # with строки сильнее одноименных.
 class CiIn(TypedDict):
@@ -80,8 +81,7 @@ class CiIn(TypedDict):
 
 
 class CiOut(TypedDict):
-    skipped: bool                     # событие не подходит строке или у PR нет метки ah
-    run: NotRequired[str]             # id запуска в журнале задания
+    skipped: bool                     # событие не подходит строке или у PR нет метки git.label
 
 
 # Событие задания CI; вариант задает on.
@@ -98,6 +98,11 @@ _MentionEvent = TypedDict("_MentionEvent", {
     "comment": str,                   # id комментария с обращением
 })
 _ManualEvent = TypedDict("_ManualEvent", {"on": Literal["manual"], "inputs": dict[str, str]})
+_DispatchEvent = TypedDict("_DispatchEvent", {
+    "on": Literal["dispatch"],
+    "row": str,                       # строка triggers, другим строкам событие не подходит
+    "inputs": dict[str, str],
+})
 _PlainEvent = TypedDict("_PlainEvent", {"on": Literal["schedule", "release"]})
 
 
@@ -113,11 +118,16 @@ class ManualTriggerEvent(_TriggerEventBase, _ManualEvent):
     pass
 
 
+class DispatchTriggerEvent(_TriggerEventBase, _DispatchEvent):
+    pass
+
+
 class PlainTriggerEvent(_TriggerEventBase, _PlainEvent):
     pass
 
 
-TriggerEvent: TypeAlias = LabelTriggerEvent | MentionTriggerEvent | ManualTriggerEvent | PlainTriggerEvent
+TriggerEvent: TypeAlias = (
+    LabelTriggerEvent | MentionTriggerEvent | ManualTriggerEvent | DispatchTriggerEvent | PlainTriggerEvent)
 """Event that started the CI job."""
 
 
@@ -126,7 +136,7 @@ class JobContext(TypedDict):
     trusted: bool                     # задание с секретами, код PR не исполняет
     event: NotRequired[TriggerEvent]  # нет у ah cicd check
     change: NotRequired[int]          # номер PR
-    labels: list[str]                 # метки PR; без метки ah - ah cicd check и ah cicd ci пропускают
+    labels: list[str]                 # метки PR; без метки git.label - ah cicd check и ah cicd ci пропускают
     base: str
     headSha: NotRequired[str]
 
@@ -177,15 +187,18 @@ class GetJobOut(TypedDict):
 
 
 class DispatchIn(TypedDict):
-    workflow: str                     # имя workflow для каждого задания
-    stage: NotRequired[str]           # одно место этапа
-    skip: NotRequired[list[str]]      # места или этапы, которые запуск пропускает
+    workflow: str                     # workflow строки row; не совпал с ней - error
+    row: NotRequired[str]             # строка triggers, этап и пропуски задает она; нет - строка текущего задания, вне задания - error
     items: list[dict[str, Any]]       # элементы списка, например алерты; каждое задание получает один
     inputs: dict[str, str]            # общие входы workflow или этапа; числа и булевы - текстом
 
 
 class DispatchOut(TypedDict):
     jobs: list[str]                   # адреса запущенных заданий
+
+
+class GetSecretsOut(TypedDict):
+    names: list[str]                  # имена секретов, заведенных в CI; значений нет
 
 
 class Cicd(Protocol):
@@ -202,3 +215,4 @@ class Cicd(Protocol):
     def dispatch(self, i: DispatchIn, /) -> ActionResult[DispatchOut]: ...
     # скачивает каталоги состояния из артефактов заданий, их содержимое не читает; его зовут ah workflow log show и export
     def logs(self, i: "LogsIn", /) -> "ActionResult[LogsOut]": ...
+    def get_secrets(self, i: Empty, /) -> ActionResult[GetSecretsOut]: ...
