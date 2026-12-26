@@ -1,0 +1,53 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./.harness/hooks/agent.cmd --fetch session-start codex",
+            "timeout": 900
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./.harness/hooks/agent.cmd agent-gate codex prompt",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./.harness/hooks/agent.cmd agent-deny codex",
+            "timeout": 60
+          },
+          {
+            "type": "command",
+            "command": "./.harness/hooks/agent.cmd agent-gate codex tool",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./.harness/hooks/agent.cmd agent-gate codex stop",
+            "timeout": 180
+          }
+        ]
+      }
+    ]
+  }
+}
