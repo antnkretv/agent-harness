@@ -1,0 +1,118 @@
+{
+  "project": {
+    "name": "agent-harness"
+  },
+  "git": {
+    "settings": {
+      "baseBranch": "v2",
+      "releaseBranch": "master"
+    },
+    "extensions": {
+      "github": {
+        "settings": {
+          "token": {
+            "secret": "GH_TOKEN"
+          },
+          "repo": "antnkretv/agent-harness",
+          "url": "https://github.com"
+        }
+      }
+    }
+  },
+  "docs": {},
+  "ignored": [],
+  "modules": {
+    "tracker": {
+      "enabled": true,
+      "extensions": {
+        "github-issues": {
+          "enabled": true
+        }
+      }
+    },
+    "agents": {
+      "enabled": true,
+      "settings": {
+        "findings": "same-pr",
+        "rounds": 5
+      },
+      "extensions": {
+        "claude-code": {
+          "enabled": true
+        },
+        "codex": {
+          "enabled": true
+        },
+        "cursor": {
+          "enabled": true
+        }
+      }
+    },
+    "plan": {
+      "enabled": true,
+      "extensions": {
+        "speckit": {
+          "enabled": true
+        }
+      }
+    },
+    "prose": {
+      "enabled": true,
+      "settings": {
+        "glossaryLevel": "suggestion",
+        "glossaryValueExceptions": [],
+        "localeDictionaries": [
+          "ru.json"
+        ]
+      }
+    },
+    "secret-scan": {
+      "enabled": true
+    }
+  },
+  "rules": {
+    "diagnostic-integrity": {
+      "enabled": true
+    },
+    "commit-format": {
+      "enabled": false
+    },
+    "findings-in-pr": {
+      "enabled": true
+    },
+    "agent-signature": {
+      "enabled": true
+    },
+    "comment-layer": {
+      "enabled": false
+    },
+    "text-registry": {
+      "enabled": true
+    },
+    "adr-reference": {
+      "enabled": true
+    },
+    "tool-pins": {
+      "enabled": false
+    },
+    "docs-structure": {
+      "enabled": false
+    },
+    "agent-files": {
+      "enabled": true
+    },
+    "doc-symbols": {
+      "enabled": true
+    },
+    "test-usefulness": {
+      "enabled": true
+    },
+    "pr-size": {
+      "enabled": true,
+      "settings": {
+        "files": 50,
+        "lines": 1500
+      }
+    }
+  }
+}
