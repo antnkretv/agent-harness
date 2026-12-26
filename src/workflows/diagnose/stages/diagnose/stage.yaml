@@ -1,0 +1,14 @@
+reads:
+  alerts: required
+  issue:  required
+writes:
+  report: ${{ .steps.diagnose.output }}
+gates:
+  queries-traced: {run: gates/queries_traced.py, format: sarif}   # каждое свидетельство - вызов сервера телеметрии в журнале ah tools mcp serve
+steps:
+  - id: diagnose         # роль reviewer - права только на чтение
+    uses: agent
+    with: {role: reviewer, prompt: diagnose.diagnose/diagnose, alert: "${{ .data.alerts }}", issue: "${{ .data.issue }}"}
+    report: diagnose.diagnose/diagnose
+    acceptance: [diagnose.diagnose/queries-traced]
+    timeout: 110m

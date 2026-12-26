@@ -1,0 +1,37 @@
+# Упавшие проверки чинит не этот workflow: этап заводит задачу, бросает событие и ждет новой головы ветки.
+reads:
+  change:  required
+  branch:  required      # база правки
+  version: required
+writes:
+  head: ${{ .steps.head.output.headSha }}
+events:
+  fix.requested: {version: 1, data: {issue: string, base: string, version: string}}
+steps:
+  - id: head
+    uses: git.get-change
+    with: {number: "${{ .data.change }}"}
+  - id: checks
+    uses: cicd.get-checks
+    with: {headSha: "${{ .steps.head.output.headSha }}", wait: 2700}
+    onFailure: fix-issue
+  - id: ready            # ревью не нужно: в ветке коммит версии и слитые в нее PR
+    uses: git.mark-ready
+    with: {number: "${{ .data.change }}"}
+    next: end
+  - id: fix-issue        # одна задача на версию; без трекера чинит человек
+    if: ${{ .settings.tracker != null }}
+    uses: tracker.find-or-create
+    with: {dedupKey: "release-fix/${{ .data.version }}", create: {title: {Summary: "Fix checks of ${{ .data.branch }}", Type: Bug}, body: "Checks failed on ${{ .steps.head.output.url }}"}}
+  - id: request-fix
+    if: ${{ .settings.tracker != null }}
+    uses: emit
+    with: {type: release.checks/fix.requested, data: {issue: "${{ .steps.fix-issue.output.issue.key }}", base: "${{ .data.branch }}", version: "${{ .data.version }}"}}
+  - id: attended         # задание CI правку не ждет: после мержа правки релиз запускают снова
+    switch:
+      - {if: "${{ .run.attended }}", next: fixed}
+      - {next: fail}
+  - id: fixed            # правка влита - голова ветки выпуска новая
+    uses: wait
+    with: {action: git.get-change, input: {number: "${{ .data.change }}"}, if: "${{ .last.output.headSha != .steps.head.output.headSha }}", deadline: 3d}
+    next: head

@@ -1,0 +1,19 @@
+{
+  "id": "cicd.github-actions",
+  "implements": "cicd",
+  "detect": {"files": [".github/workflows/*.yml", ".github/workflows/*.yaml"]},
+  "settings": {
+    "runsOn":   {"type": "string", "default": "ubuntu-latest", "description": "Runner of the kit jobs"},
+    "schedule": {"type": "string", "default": "*/10 * * * *", "description": "Default cron of schedule triggers"}
+  },
+  "actions": ["init", "sync", "context", "annotate", "get-checks", "run-job", "get-job", "dispatch", "logs"],
+  "files": [
+    {"path": ".github/workflows/ah-check.yml", "by": "init", "when": "project has no CI of its own"},
+    {"path": ".github/workflows/ah-run.yml", "by": "sync", "when": "config.cicd.triggers"}
+  ],
+  "gates": {
+    "ci-shell": {"run": "cicd_github_actions/gates/ci_shell.py", "format": "sarif", "presets": ["recommended"]},
+    "ci-names": {"run": "cicd_github_actions/gates/ci_names.py", "format": "sarif"},
+    "action-pins":    {"run": "cicd_github_actions/gates/action_pins.py", "format": "sarif", "presets": ["recommended"]}
+  }
+}

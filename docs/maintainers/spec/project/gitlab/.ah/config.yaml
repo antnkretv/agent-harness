@@ -1,0 +1,29 @@
+# Итог ah init для типичного ответа: GitLab, режим project, агент claude-code, трекер GitLab Issues,
+# язык ru, файл версии package.json, пресет recommended, методология - никакой, приложение Node в корне, своего CI нет.
+# ah init пишет только отличия от умолчаний владельцев и записи checks пресета.
+schema: 2
+language: ru
+base: develop
+git: gitlab                                          # url - умолчание https://gitlab.com; project - умолчание из origin, ah init его не пишет
+tracker: gitlab-issues
+agents: [claude-code]
+cicd:
+  use: gitlab-ci
+  triggers:                                          # вывод: строки команда добавила после ah init; по ним ah sync пишет .gitlab/ci/ah-run.yml
+    review:                                          # задание ah-review - один этап ревью по метке run-review на MR
+      {on: label, label: run-review, workflow: issue-dev, stage: review}
+    issue-dev: {on: mention}                         # задание ah-issue-dev - упоминание агента в задаче или комментарии
+security: gitleaks                                   # вывод: ah init включает расширение гейта пресета recommended
+stack:
+  - {dir: ., use: node}
+checks:
+  git/commit-format: {on: [ci]}                      # коммиты не git.commit - на ready и в ah cicd check
+  git/pr-size: {on: [ci]}
+  stack.node/build: {on: [ci]}
+  stack.node/test: {on: [ci]}
+  stack.node/diagnostic-integrity: {on: [implement, ci]}
+  security.gitleaks/secrets: {on: [implement, ci]}
+  cicd.gitlab-ci/ci-shell: {on: [ci]}
+workflows:
+  release:
+    settings: {versionFile: package.json}            # вывод: настройки workflow в конфиге

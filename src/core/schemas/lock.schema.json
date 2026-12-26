@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-harness:schema:lock",
+  "title": ".ah/lock.json",
+  "type": "object",
+  "required": ["kit", "sha256", "schema"],
+  "additionalProperties": false,
+  "properties": {
+    "kit": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Checksum of the release archive"},
+    "schema": {"type": "integer", "minimum": 2, "description": "Version of the config schema"}
+  }
+}

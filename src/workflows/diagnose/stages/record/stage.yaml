@@ -1,0 +1,24 @@
+# Кто исправит причину, этап не знает: событие fix.requested слушает тот, кого назвал конфиг.
+inputs:
+  alert: {type: string}
+reads:
+  issue:  required
+  count:  required
+  report: required
+events:
+  finished:      {version: 1, data: {alert: string, issue: string, fix: bool}}
+  fix.requested: {version: 1, data: {alert: string, issue: string, link: string}}
+steps:
+  - id: report           # комментарий на эпизод
+    uses: tracker.comment
+    with: {key: "${{ .data.issue }}", template: diagnose.record/report, slots: "${{ .data.report }}"}
+  - id: count
+    uses: tracker.set-data
+    with: {key: "${{ .data.issue }}", data: {count: "${{ .data.count + 1 }}", lastAt: "${{ now() }}"}}
+  - id: request-fix      # Refs: задача алерта остается открытой
+    if: ${{ .data.report.fix }}
+    uses: emit
+    with: {type: diagnose.record/fix.requested, data: {alert: "${{ .inputs.alert }}", issue: "${{ .data.issue }}", link: Refs}}
+  - id: finished
+    uses: emit
+    with: {type: diagnose.record/finished, data: {alert: "${{ .inputs.alert }}", issue: "${{ .data.issue }}", fix: "${{ .data.report.fix }}"}}

@@ -1,0 +1,10 @@
+{
+  "id": "observability.loki",
+  "implements": "observability",
+  "settings": {
+    "url":   {"type": "string", "required": true, "description": "Address of the API or Grafana proxy"},
+    "token": {"type": "string", "secret": true, "env": "OBSERVABILITY_TOKEN"}
+  },
+  "actions": ["query"],
+  "capabilities": {"signal": "logs"}
+}

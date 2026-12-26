@@ -1,0 +1,35 @@
+{
+  "id": "stack.node",
+  "implements": "stack",
+  "detect": {"files": ["package.json"]},
+  "settings": {
+    "build":        {"type": "string", "default": "npm run build", "description": "Build command"},
+    "test":         {"type": "string", "default": "npm test", "description": "Test command"},
+    "lint":         {"type": "string", "default": "npm run lint", "description": "Linter command"},
+    "format":       {"type": "string", "description": "Format check command"},
+    "analyze":      {"type": "string", "description": "Static analysis command"},
+    "architecture": {"type": "string", "description": "Layer boundary command"}
+  },
+  "actions": ["find-apps", "init", "prepare", "facts"],
+  "gates": {
+    "build":                {"run": "settings.build", "cwd": "settings.dir", "format": "exit-code", "presets": ["recommended", "minimal"]},
+    "test":                 {"run": "settings.test", "cwd": "settings.dir", "format": "junit", "presets": ["recommended"]},
+    "lint":                 {"run": "settings.lint", "cwd": "settings.dir", "format": "exit-code"},
+    "format":               {"run": "settings.format", "cwd": "settings.dir", "format": "exit-code"},
+    "analyze":              {"run": "settings.analyze", "cwd": "settings.dir", "format": "exit-code"},
+    "architecture":         {"run": "stack_node/gates/boundaries.py", "format": "sarif"},
+    "diagnostic-integrity": {"run": "stack_node/gates/diagnostic_integrity.py", "format": "sarif", "presets": ["recommended"]},
+    "tool-pins":            {"run": "stack_node/gates/tool_pins.py", "format": "sarif"}
+  },
+  "hooks": {
+    "eslint-file": {"event": "tool.after"}
+  },
+  "capabilities": {
+    "servers": {
+      "typescript-language-server": {"kind": "lsp", "run": "typescript-language-server --stdio", "paths": ["**/*.ts", "**/*.tsx", "**/*.js"]}
+    }
+  },
+  "tools": {
+    "typescript-language-server": {"version": "6.0.2"}
+  }
+}

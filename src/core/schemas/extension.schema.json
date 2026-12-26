@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-harness:schema:extension",
+  "title": "extension.json",
+  "type": "object",
+  "required": [
+    "id",
+    "implements"
+  ],
+  "$comment": "Keys outside the list belong to parts of the kit; the part that knows them all closes the object with additionalProperties.",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$"
+    },
+    "implements": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "detect": {
+      "$ref": "#/$defs/detect"
+    },
+    "run": {
+      "type": "string",
+      "description": "Executable of a custom extension"
+    },
+    "requires": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/requires"
+    },
+    "optional": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/requires"
+    },
+    "versions": {
+      "type": "string",
+      "description": "Supported product versions"
+    },
+    "settings": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/settings"
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*$"
+      },
+      "uniqueItems": true
+    },
+    "events": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/events"
+    },
+    "gates": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/gates"
+    },
+    "tools": {
+      "type": "object",
+      "description": "External programs the extension needs",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "description": "Files the extension writes",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "by"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "by": {
+            "enum": [
+              "init",
+              "sync"
+            ]
+          },
+          "when": {
+            "type": "string",
+            "description": "Condition over the config"
+          }
+        }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "description": "What the extension offers others"
+    },
+    "presets": {
+      "type": "object",
+      "description": "Gates by preset of ah init",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "detect": {
+      "type": "object",
+      "description": "Signs of the product",
+      "properties": {
+        "remote": {
+          "type": "string",
+          "description": "Host in the origin URL"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Globs of files of the product"
+        }
+      }
+    }
+  }
+}

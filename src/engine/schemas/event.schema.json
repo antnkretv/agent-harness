@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-harness:schema:event",
+  "title": "Journal event",
+  "type": "object",
+  "required": ["time", "run", "type", "version", "source", "data"],
+  "additionalProperties": false,
+  "properties": {
+    "time": {"type": "string", "format": "date-time", "description": "UTC time with milliseconds"},
+    "run": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+    "workflow": {"type": "string"},
+    "stage": {"type": "string", "description": "Place of the stage in the workflow"},
+    "step": {"type": "string"},
+    "branch": {"type": "string"},
+    "task": {"type": "object", "description": "Inputs that name the task"},
+    "type": {"type": "string", "pattern": "^[a-z0-9.-]+/[a-z0-9.-]+$"},
+    "version": {"type": "integer", "minimum": 1},
+    "source": {"type": "string", "pattern": "^(local|[a-z][a-z0-9-]*:.+)$"},
+    "agent": {"type": "string"},
+    "model": {"type": "string"},
+    "data": {"type": "object"}
+  },
+  "$defs": {
+    "textRef": {
+      "type": "object",
+      "required": ["sha256", "tail"],
+      "additionalProperties": false,
+      "description": "Tail of a long text with its hash",
+      "properties": {
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "tail": {"type": "string"},
+        "file": {"type": "string", "description": "Path in the archive of the run"}
+      }
+    }
+  }
+}

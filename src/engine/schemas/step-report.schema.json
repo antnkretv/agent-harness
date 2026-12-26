@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-harness:schema:step-report",
+  "title": "Agent step report",
+  "type": "object",
+  "required": ["attempt"],
+  "additionalProperties": false,
+  "properties": {
+    "attempt": {"type": "string", "description": "Id of the task attempt"},
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "status", "evidence"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "integer", "minimum": 1, "description": "Number of the requirement"},
+          "status": {"enum": ["done", "partial", "none"]},
+          "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}},
+          "propose": {
+            "type": "object",
+            "required": ["action", "reason"],
+            "additionalProperties": false,
+            "description": "Proposal for a human",
+            "properties": {
+              "action": {"enum": ["defer", "drop"]},
+              "reason": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "added": {
+      "type": "array",
+      "description": "Requirements from a human reply",
+      "items": {
+        "type": "object",
+        "required": ["text", "quote"],
+        "additionalProperties": false,
+        "properties": {
+          "text": {"type": "string", "minLength": 1},
+          "quote": {"type": "string", "minLength": 1, "description": "Verbatim quote of the reply"}
+        }
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "description": "Conflicts of project rules",
+      "items": {
+        "type": "object",
+        "required": ["rule", "other"],
+        "additionalProperties": false,
+        "properties": {
+          "rule": {"$ref": "#/$defs/quote", "description": "Rule that applies"},
+          "other": {"$ref": "#/$defs/quote", "description": "Rule or contract against it"}
+        }
+      }
+    },
+    "paths": {"type": "array", "items": {"type": "string"}, "description": "Globs of the files the task touches"},
+    "commit": {"type": "object", "description": "Fields of the commit"},
+    "data": {"type": "object", "description": "Own fields of the step"}
+  },
+  "$defs": {
+    "quote": {
+      "type": "object",
+      "required": ["path", "quote"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "description": "Base branch file or contract:<workflow>/<step>"},
+        "quote": {"type": "string", "minLength": 1}
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"enum": ["file", "command", "read", "quote"]},
+        "path": {"type": "string"},
+        "command": {"type": "string"},
+        "exitCode": {"type": "integer"},
+        "quote": {"type": "string"}
+      },
+      "allOf": [
+        {"if": {"properties": {"kind": {"enum": ["file", "read"]}}, "required": ["kind"]}, "then": {"required": ["path"]}},
+        {"if": {"properties": {"kind": {"const": "command"}}, "required": ["kind"]}, "then": {"required": ["command", "exitCode"]}},
+        {"if": {"properties": {"kind": {"const": "quote"}}, "required": ["kind"]}, "then": {"required": ["quote"]}}
+      ]
+    }
+  }
+}

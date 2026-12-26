@@ -1,0 +1,16 @@
+{
+  "id": "docs.vale",
+  "implements": "docs",
+  "settings": {
+    "packs":    {"type": "list[string]", "default": ["ru"], "description": "Language style packs"},
+    "glossary": {"type": "string", "description": "Project term table"}
+  },
+  "actions": [],
+  "gates": {
+    "prose": {"run": "docs_vale/gates/prose.py", "format": "sarif", "paths": ["**/*.md"]}
+  },
+  "tools": {
+    "vale": {"version": "3.13.0"}
+  },
+  "presets": {}
+}

@@ -1,0 +1,15 @@
+{
+  "id": "environments.linux",
+  "implements": "environments",
+  "detect": {},
+  "settings": {
+    "host": {"type": "string", "required": true},
+    "user": {"type": "string", "required": true, "description": "SSH account"},
+    "port": {"type": "int", "default": 22, "description": "SSH port"},
+    "key":  {"type": "string", "secret": true, "env": "AH_SSH_KEY", "description": "SSH private key"}
+  },
+  "actions": ["exec"],
+  "capabilities": {
+    "server": "ssh-${name}"
+  }
+}

@@ -1,0 +1,7 @@
+reads:
+  version: required
+  failure: required
+steps:
+  - id: emit
+    uses: emit
+    with: {type: release/release.failed, data: {version: "${{ .data.version }}", step: "${{ .data.failure.place + \".\" + .data.failure.step }}", reason: "${{ .data.failure.reason }}"}}

@@ -1,0 +1,42 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "hooks": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/hooks"
+    },
+    "procedures": {
+      "type": "object",
+      "description": "Processes the extension wraps for a step",
+      "propertyNames": {
+        "$ref": "urn:agent-harness:schema:module#/$defs/name"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "prompt": {
+            "type": "string"
+          },
+          "requires": {
+            "$ref": "urn:agent-harness:schema:module#/$defs/name",
+            "description": "Procedure the run has to use first"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "detect": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "const": "detect",
+          "description": "Action that detects the product"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "notify",
+  "required": false,
+  "extensions": {"min": 0, "max": null},
+  "types": "types.py",
+  "settings": {
+    "*": {"type": "list[string]", "default": {"engine/run.blocked": ["change-comment"]}, "description": "Extensions that deliver the event"}
+  },
+  "actions": {
+    "event": {"in": "EventIn", "out": "Empty", "by": "module"},
+    "send":  {"in": "EventIn", "out": "SendOut", "by": "extension"}
+  },
+  "events": {
+    "notify.sent":   {"version": 1, "data": "NotifySent"},
+    "notify.failed": {"version": 1, "data": "NotifyFailed"}
+  }
+}

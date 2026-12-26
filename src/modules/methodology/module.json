@@ -1,0 +1,16 @@
+{
+  "id": "methodology",
+  "required": false,
+  "extensions": {"min": 0, "max": null, "layers": "merge"},
+  "ask": "Methodology extension",
+  "types": "types.py",
+  "capabilities": "MethodologyCapabilities",
+  "settings": {},
+  "actions": {
+    "detect": {"in": "DetectIn", "out": "DetectOut", "by": "extension"},
+    "init":   {"in": "InitIn", "out": "InitOut", "by": "extension"}
+  },
+  "gates": {
+    "requirements-registry": {"run": "gates/requirements_registry.py", "format": "sarif"}
+  }
+}
