@@ -161,6 +161,13 @@ class ProcessResult(TypedDict):
     timedOut: bool    # группа завершена по таймауту
 
 
+class HttpResponse(TypedDict):
+    """Answer of a server."""
+    status: int
+    headers: dict[str, str]           # имена строчными буквами
+    body: bytes
+
+
 # --- protocol ---
 
 # Встроенное расширение получает вход и выход действий объектами, свое расширение с кодом -
