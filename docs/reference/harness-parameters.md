@@ -410,10 +410,10 @@ methodology с настройкой `tools` расширения `ci/issue` ил
 скиллы и хуки в каталоге агента: их видит один агент.
 
 Правила комплекта называются с префиксом `ah-`, как его скиллы: `ah-text-style.md`,
-`ah-code-comments.md`, `ah-test-usefulness.md`, `ah-doc-structure.md`, `ah-doc-adr.md`, `ah-pr-scope.md` и
-`ah-spec-artifacts.md`. Они обновляются вместе с комплектом, и проект их не правит: гейт `harness-files` отклоняет
-правку. Дополнение проекта к норме - свое правило рядом с тем же именем без префикса (`text-style.md`,
-`code-comments.md`, `test-usefulness.md`, `doc-structure.md`) и теми же матчерами: агент читает оба правила.
+`ah-code-comments.md`, `ah-log-messages.md`, `ah-test-usefulness.md`, `ah-doc-structure.md`, `ah-doc-adr.md`,
+`ah-pr-scope.md` и `ah-spec-artifacts.md`. Они обновляются вместе с комплектом, и проект их не правит:
+гейт `harness-files` отклоняет правку. Дополнение проекта к норме - свое правило рядом с тем же именем без префикса (`text-style.md`,
+`code-comments.md`, `log-messages.md`, `test-usefulness.md`, `doc-structure.md`) и теми же матчерами: агент читает оба правила.
 Глоссарий `text-glossary.md` ведет проект: из него гейт `prose` берет термины.
 
 В каталогах агентов правила лежат только ссылками `.claude/rules/<подкаталог>/<имя>.md` и
@@ -739,7 +739,7 @@ GitHub и CI GitLab; программу выключенного модуля о
 Гейты стеков `build-diagnostics` и `node-adapter` - поле `gate` ролей приложения, а не записи `rules` ([точки входа](#точки-входа-приложения)).
 `build-diagnostics` подключает `.harness/kit/dotnet/Harness.Build.targets` к сборке роли `analyze` свойством `CustomAfterMicrosoftCommonTargets`, файлов в проекте не ставит.
 
-Скилл `ah-simplify-code` (субагент шага `simplify`) - часть ядра и ставится всегда.
+Скилл `ah-simplify-code` (субагент шага `simplify`) и скиллы его углов `ah-audit-types` и `ah-audit-messages` - часть ядра и ставятся всегда.
 
 ### Настройки правил
 

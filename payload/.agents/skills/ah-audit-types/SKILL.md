@@ -1,5 +1,5 @@
 ---
-name: audit-types
+name: ah-audit-types
 description: Проводит строгий архитектурный аудит спроектированных типов и контрактов до бизнес-логики, устраняя оверинжиниринг, лишние поля, размытые необязательные состояния и циклическую связанность. Язык определяет по проверяемым файлам, есть справки для Python (dataclass, Pydantic, TypedDict, Protocol), C# (record, nullable, EF Core, interface) и TypeScript (discriminated union, Zod, readonly). Использовать перед началом реализации модуля или при ревью спроектированных моделей данных.
 ---
 
