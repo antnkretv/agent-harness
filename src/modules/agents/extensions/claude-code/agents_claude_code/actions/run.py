@@ -1,0 +1,82 @@
+"""agents.run: runs Claude Code without a window."""
+
+import json
+import shlex
+import tempfile
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from core.api import ActionResult, config, process
+from engine.api import context
+from engine.api.types import RunIn, RunOut, Usage
+from modules.agents.secrets import environment
+
+from ..messages import msg
+from .permissions import arguments
+from .transcript import total
+
+_TAIL = 2000
+"""Characters of the output that tell why the program has ended without a result."""
+
+
+# Настройки копии PR прав не дают, действуют только ее запреты. Настройки пользователя нужны: в них хуки комплекта.
+def run(i: RunIn) -> ActionResult[RunOut]:
+    settings, workdir = config.settings("agents.claude-code"), context.current()["workdir"]
+    servers = {name: {"command": "ah", "args": ["tools", "mcp", "serve", name]} for name in i["servers"]}
+    command = ["claude", "-p", "--output-format", "stream-json", "--verbose", "--setting-sources", "user",
+               "--strict-mcp-config", "--mcp-config", json.dumps({"mcpServers": servers}),
+               *(["--model", settings["model"]] if settings.get("model") else []),
+               *arguments(settings["permissions"][i["role"]]["allow"], _denied(Path(workdir)), i["servers"])]
+    env = environment.without_git_secrets()
+    # Незаданный секрет CI дает пустой строкой, и пустой ключ был бы сильнее токена подписки.
+    env = {name: value for name, value in env.items() if name not in ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN")}
+    if key := settings.get("apiKey"):
+        env["ANTHROPIC_API_KEY"] = key
+    elif token := settings.get("oauthToken"):
+        env["CLAUDE_CODE_OAUTH_TOKEN"] = token
+    with tempfile.TemporaryDirectory(prefix="ah-") as directory:
+        prompt = Path(directory) / "prompt.md"
+        prompt.write_text(i["prompt"], encoding="utf-8")
+        done = process.run(f"{shlex.join(command)} < {shlex.quote(str(prompt))}", cwd=workdir, env=env)
+    result = _result(done["output"])
+    if done["exitCode"] or result is None or result["is_error"] or result["subtype"] != "success":
+        text = (result or {}).get("result") or done["output"].strip()[-_TAIL:]
+        return {"status": "error", "cause": msg("claude_failed", done["exitCode"], text)}
+    out: RunOut = {"exitCode": 0, "session": result["session_id"]}
+    spent: Mapping[str, Any] = result.get("modelUsage", {})
+    if not spent:
+        return {"status": "success", "data": out}
+    usage = _usage(spent, result["total_cost_usd"])
+    out |= {"model": max(spent, key=lambda name: float(spent[name]["costUSD"])), "usage": usage}
+    return {"status": "success", "data": out, "events": [{"type": "agents/usage", "data": dict(usage)}]}
+
+
+def _denied(workdir: Path) -> list[str]:
+    """Returns what the settings of the working copy deny."""
+    try:
+        found = json.loads((workdir / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
+    except (OSError, ValueError, LookupError, TypeError):
+        return []
+    return [entry for entry in found if isinstance(entry, str)] if isinstance(found, list) else []
+
+
+# splitlines здесь не годится: внутри строки JSON бывает U+2028.
+def _result(output: str) -> dict[str, Any] | None:
+    """Returns the last event of the stream that tells the result."""
+    for line in reversed(output.split("\n")):
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict) and event.get("type") == "result":
+            return event
+    return None
+
+
+# Поле usage результата не считает субагентов.
+def _usage(spent: Mapping[str, Any], cost: float) -> Usage:
+    """Returns the usage of all models of a session."""
+    models = spent.values()
+    return {"inputTokens": total(models, "inputTokens"), "outputTokens": total(models, "outputTokens"),
+            "cacheTokens": total(models, "cacheReadInputTokens", "cacheCreationInputTokens"), "cost": cost}
