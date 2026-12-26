@@ -109,7 +109,7 @@
 
 | Модуль | Что закрывает | Расширений в проекте | В 2.0.0 | После 2.0.0 |
 | --- | --- | --- | --- | --- |
-| `cicd` | Где workflow исполняются без человека: поиск CI проекта действием `init`, `ah-run.yml`, контекст задания, доверенное ли оно, журнал артефактом и его выгрузка действием `logs` для `ah workflow log show` и `ah workflow log export`, аннотации находок, вызов задания проекта. Только в режиме `project` | одно или ни одного | `github-actions`, `gitlab-ci` | `jenkins`, `teamcity` |
+| `cicd` | Где workflow исполняются без человека: поиск CI проекта действием `init`, `ah-run.yml`, контекст задания, доверенное ли оно, журнал артефактом и его выгрузка действием `logs` для `ah workflow log show` и `ah workflow log export`, аннотации находок, вызов задания проекта, имена секретов, заведенных в CI. Только в режиме `project` | одно или ни одного | `github-actions`, `gitlab-ci` | `jenkins`, `teamcity` |
 | `notify` | Доставка уведомлений о событиях | любое число | `change-comment`, `slack` | `telegram`, `teams`, `webhook` |
 | `tools` | Серверы MCP и мост LSP у агента: `ah tools mcp add`, прокси `ah tools mcp serve` | любое число | `lsp` | нет |
 | `methodology` | Процесс разработки вендора: действие `detect` и процедуры `plan` и `implement` | любое число, можно ни одного | `speckit`, в 1.x - `plan/speckit`; `superpowers` | `openspec` |
