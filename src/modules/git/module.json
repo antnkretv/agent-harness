@@ -4,6 +4,7 @@
   "extensions": {"min": 1, "max": 1},
   "layer": "project",
   "types": "types.py",
+  "requires": ["git.get-change"],
 
   "settings": {
     "commitTitleMax":    {"type": "int", "default": 72},
