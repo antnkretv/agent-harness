@@ -1,7 +1,7 @@
 {
   "id": "stack.dotnet",
   "implements": "stack",
-  "detect": {"files": ["*.sln", "*.slnx"]},
+  "detect": {"files": ["**/*.sln", "**/*.slnx"]},
   "settings": {
     "build":        {"type": "string", "default": "dotnet build", "description": "Build command"},
     "test":         {"type": "string", "default": "dotnet test", "description": "Test command"},
@@ -12,8 +12,8 @@
   },
   "actions": ["find-apps", "init", "prepare", "facts"],
   "gates": {
-    "build":                {"run": "settings.build", "cwd": "settings.dir", "format": "sarif", "presets": ["recommended", "minimal"]},
-    "test":                 {"run": "settings.test", "cwd": "settings.dir", "format": "junit", "presets": ["recommended"]},
+    "build":                {"run": "stack_dotnet/gates/build.py", "format": "sarif", "presets": ["recommended", "minimal"]},
+    "test":                 {"run": "settings.test", "cwd": "settings.dir", "format": "exit-code", "presets": ["recommended"]},
     "format":               {"run": "settings.format", "cwd": "settings.dir", "format": "exit-code"},
     "lint":                 {"run": "settings.lint", "cwd": "settings.dir", "format": "sarif"},
     "analyze":              {"run": "settings.analyze", "cwd": "settings.dir", "format": "sarif"},
@@ -27,6 +27,6 @@
     }
   },
   "tools": {
-    "csharp-ls": {"version": "0.28.0"}
+    "csharp-ls": {"version": "0.28.0", "install": "dotnet tool install csharp-ls --version {version} --tool-path . || (echo csharp-ls {version} needs .NET SDK 10 or newer && exit 1)", "usedBy": "tools.lsp"}
   }
 }
