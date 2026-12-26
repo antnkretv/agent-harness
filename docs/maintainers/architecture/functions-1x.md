@@ -293,7 +293,7 @@
 | `agent-run.py`, режимы `review`, `agent`, `reply` | Действие `agents.run` в режиме `headless` | Переносится |
 | Сборка команды CLI для Claude Code, Codex и Cursor | Действие `run` расширений `agents.claude-code`, `agents.codex`, `agents.cursor` | Переносится |
 | Установка CLI агента: `ensure-agent-cli.sh` | Раздел `tools` расширения `agents.*`, ставит `ah install` | Переносится |
-| Сводка журнала сессии и сверка субагентов, включая фоновых, по транскрипту | Действие `agents.transcript`: расширение отдает вызовы инструментов и субагентов в общем виде, их читают гейты `agents/evidence-commands` и `agents/evidence-read` | Переносится |
+| Сводка журнала сессии и сверка субагентов, включая фоновых, по транскрипту | Действие `agents.transcript`: расширение отдает вызовы инструментов и субагентов в общем виде, их читают гейты `agents/evidence-commands`, `agents/evidence-read` и `agents/parallel` | Переносится |
 | Затраты сессии | Запись `usage` в журнале запуска | Переносится |
 | Заметка о сбое агента в PR или задаче: причина из журнала сессии или нехватка входа CLI в CI | Заметку в PR пишет `notify.change-comment` по `run.blocked`, запуск без PR пропускается, заметки в задачу нет | Меняется |
 
