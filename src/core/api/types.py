@@ -161,6 +161,13 @@ class ProcessResult(TypedDict):
     timedOut: bool    # группа завершена по таймауту
 
 
+class HttpResponse(TypedDict):
+    """Answer of a server."""
+    status: int
+    headers: dict[str, str]           # имена строчными буквами
+    body: bytes
+
+
 # --- protocol ---
 
 # Встроенное расширение получает вход и выход действий объектами, свое расширение с кодом -
@@ -274,6 +281,7 @@ SyncRecord: TypeAlias = SyncFile | SyncEntry
 class SyncIn(TypedDict):
     remove: bool                  # ah sync --remove: убрать записанное
     previous: list[SyncRecord]    # что записал прошлый sync
+    others: NotRequired[list[SyncRecord]]  # что записано в других проектах машины с .ah/config.yaml; их записи в общем файле остаются
 
 
 class SyncOut(TypedDict):
