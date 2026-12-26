@@ -82,6 +82,20 @@ def test_language_setting_reaches_context(flow, in_project):
     assert context.current()["language"] == "ru"
 
 
+def test_form_of_a_report_names_the_types_of_the_commit_fields(flow):
+    started = flow.ah("workflow", "run", "t-flow")
+    assert '"summary": "str"' in started.out and '"breaking": "bool, optional"' in started.out
+
+
+def test_form_of_a_report_names_the_fields_of_its_types(flow):
+    flow.contract("t-flow.make/work", "  common: [requirements]\n  found: {type: \"list[Requirement]\", description: What to do}")
+    flow.commit("form")
+    form = flow.ah("workflow", "run", "t-flow").out.partition("## Как сдать отчет")[2]
+    found = next(line for line in form.splitlines() if '"found"' in line)
+    assert all(word in found for word in ("What to do", "text: str", "quote: str", "open | done | deferred | dropped"))
+    assert "propose" in form and "defer | drop" in form
+
+
 def test_current_outside_run_raises_no_run(flow, in_project):
     with pytest.raises(NoRun):
         context.current()

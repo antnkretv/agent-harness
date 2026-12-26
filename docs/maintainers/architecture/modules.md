@@ -68,7 +68,7 @@
 | Ядро | Только механизм: вид гейта, запуск, разбор вывода. Своих гейтов нет | команда `ah gate` |
 | Движок | Только механизм: приемка шага, лимит итераций и обнаружение зацикливания. Своих гейтов нет, качество работы он не проверяет | приемка шага |
 | Workflow и его этапы | Порядок этапов, шаги, их контракты, промпты проверяющих и гейты приемки своих шагов | `issue-dev`: `issue-dev/requirements-traced`, `issue-dev/conflicts-traced`, `issue-dev.verify/definition-of-done`, `issue-dev.fix/findings-resolved` |
-| Модуль | Гейты поверх своего контракта. Гейты подключенных расширений модуль знает через общий контракт и запускает по вызову ядра | `git`: `git/evidence-diff`, `git/commit-format`, `git/pr-size`; `agents`: `agents/evidence-commands`, `agents/evidence-read`, `agents/parallel`; `methodology`: `methodology/requirements-registry` |
+| Модуль | Гейты поверх своего контракта. Гейты подключенных расширений модуль знает через общий контракт и запускает по вызову ядра | `git`: `git/evidence-diff`, `git/commit-fields`, `git/commit-format`, `git/pr-size`; `agents`: `agents/evidence-commands`, `agents/evidence-read`, `agents/parallel`; `methodology`: `methodology/requirements-registry` |
 | Расширение `stack.*` | Возможности и факты стека, одинаковые в любом проекте: сборка, тесты, линтер, формат, анализ, архитектурные тесты, покрытие, разбор их вывода; что считать комментарием, тестом, подавлением и порожденным файлом; скиллы работы с инструментом | `stack.node`: команда тестов и признак тестового файла |
 | Расширение `methodology.*` | Процесс разработки вендора: действие `detect` и процедуры шагов `plan` и `implement`. Правил проекту не навязывает | `methodology.speckit`: процедуры Spec Kit |
 | Конфиг проекта | Последнее слово: раздел `checks` включает, выключает и настраивает каждую проверку | `git/pr-size: off` |
@@ -199,8 +199,9 @@ ah                                     лаунчер в PATH, его стави
 | --- | --- | --- |
 | Контракт шага: цель, входные данные, форма отчета | этап | `src/workflows/<workflow>/stages/<этап>/contracts/<шаг>.md` |
 | Общая часть контракта: вход в workflow, сдача отчета, вопрос человеку, сообщение о доработке и о блокировке | движок | `src/engine/prompts/`, схема отчета - `src/engine/schemas/` |
+| Слова отсрочки, которые не пропускает гейт `issue-dev.ready/findings-in-pr`, по одной фразе на строке | этап | `src/workflows/issue_dev/stages/ready/templates/deferral.md` |
 | Промпты проверяющих | этап, общие - workflow | `src/workflows/issue_dev/stages/review/prompts/`, `src/workflows/issue_dev/prompts/` |
-| Вердикт ревью, итоговый отчет | этап, workflow | `src/workflows/issue_dev/stages/review/templates/`, `src/workflows/issue_dev/templates/` |
+| Итог задачи | workflow | `src/workflows/issue_dev/templates/summary.md` |
 | Шаблоны сообщения коммита, тела PR и закрытия PR без мержа; имя ветки и заголовок коммита - строки настроек `git.branch-name` и `git.commit-title` | модуль `git`, путь шаблона - его настройка | `src/modules/git/templates/`: `commit-message.md`, `change-body.md`, `close-change.md` |
 | Текст заметки о выпуске | тот, кто объявил событие | `src/workflows/release/templates/notes.md` |
 | Процедуры `plan` и `implement` | расширение `methodology.*` | `src/modules/methodology/extensions/speckit/` |
