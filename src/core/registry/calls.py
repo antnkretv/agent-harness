@@ -84,7 +84,8 @@ def invoke(config: Config, owner: Owner, action: str, data: Mapping[str, Any], *
     return checked
 
 
-def call(config: Config, who: str | None, action: str, data: Mapping[str, Any]) -> ActionResult[Any]:
+def call(config: Config, who: str | None, action: str, data: Mapping[str, Any],
+         extension: str | None = None) -> ActionResult[Any]:
     """Calls an action of another module on behalf of an owner that declares it."""
     name, _, short_action = action.partition(".")
     entry = config.entry(who) if who else None
@@ -98,9 +99,10 @@ def call(config: Config, who: str | None, action: str, data: Mapping[str, Any]) 
         return _error(msg("module_not_enabled", name))
     if short_action not in module.actions:
         return _error(msg("module_no_action", name, short_action))
-    implementer = provider(config, module, short_action)
+    found = _providers(config, module, short_action)
+    implementer = next((owner for owner in found if extension in (None, owner.id)), None)
     if implementer is None:
-        return _error(msg("action_no_provider", name, short_action))
+        return _error(msg("action_no_provider", extension or name, short_action))
     result: ActionResult[Any] = mask_json(invoke(config, implementer, short_action, data), config.secret_values())
     return result
 
