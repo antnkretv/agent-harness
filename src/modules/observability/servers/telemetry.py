@@ -4,11 +4,12 @@ import json
 from collections.abc import Callable, Mapping
 from typing import Any, TypeAlias, get_args
 
-from core.api import ActionResult, config
+from core.api import ActionResult, call, config
 
+from ..messages import msg
 from ..types import Signal
 
-_Call: TypeAlias = Callable[[str, Mapping[str, Any]], ActionResult[Any]]
+_Alerts: TypeAlias = Callable[[Mapping[str, Any]], ActionResult[Any]]
 
 _VERSIONS = ("2025-06-18", "2024-11-05")
 _METHOD_NOT_FOUND = -32601
@@ -46,14 +47,14 @@ _TOOLS: dict[str, dict[str, Any]] = {
 }
 
 
-def reply(message: Mapping[str, Any], call: _Call) -> dict[str, Any] | None:
+def reply(message: Mapping[str, Any], alerts: _Alerts) -> dict[str, Any] | None:
     """Returns the reply to a message, nothing for a notification."""
     if "id" not in message:
         return None
-    return {"jsonrpc": "2.0", "id": message["id"], **_answer(message["method"], message.get("params", {}), call)}
+    return {"jsonrpc": "2.0", "id": message["id"], **_answer(message["method"], message.get("params", {}), alerts)}
 
 
-def _answer(method: str, params: Mapping[str, Any], call: _Call) -> dict[str, Any]:
+def _answer(method: str, params: Mapping[str, Any], alerts: _Alerts) -> dict[str, Any]:
     if method == "initialize":
         asked = params["protocolVersion"]
         return {"result": {"protocolVersion": asked if asked in _VERSIONS else _VERSIONS[0], "capabilities": {"tools": {}},
@@ -66,7 +67,8 @@ def _answer(method: str, params: Mapping[str, Any], call: _Call) -> dict[str, An
         return {"error": {"code": _METHOD_NOT_FOUND, "message": method}}
     if params["name"] not in _available():
         return {"error": {"code": _INVALID_PARAMS, "message": params["name"]}}
-    result = call(params["name"], params.get("arguments", {}))
+    arguments = params.get("arguments", {})
+    result = _query(arguments) if params["name"] == "query" else alerts(arguments)
     answer = result["data"] if result["status"] == "success" else result
     return {"result": {"content": [{"type": "text", "text": json.dumps(answer, ensure_ascii=False)}],
                        "isError": result["status"] != "success"}}
@@ -76,3 +78,13 @@ def _available() -> list[str]:
     """Returns the tools the enabled sources implement."""
     actions = {action for source in config.extensions("observability").values() for action in source["actions"]}
     return [name for name in _TOOLS if name in actions]
+
+
+def _query(input: Mapping[str, Any]) -> ActionResult[Any]:
+    """Queries the source of the requested signal."""
+    signal = input.get("signal")
+    source = next((name for name, data in config.extensions("observability").items()
+                   if data.get("capabilities", {}).get("signal") == signal), None)
+    if source is None:
+        return {"status": "error", "cause": msg("signal_no_source", signal)}
+    return call("observability.query", input, source)

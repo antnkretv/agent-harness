@@ -13,15 +13,15 @@ from ..servers import telemetry
 def run(command: cli.Command) -> int:
     cli.parse(command)
     for line in sys.stdin:
-        reply = telemetry.reply(json.loads(line), _call)
+        reply = telemetry.reply(json.loads(line), _alerts)
         if reply is not None:
             cli.write(reply)
             sys.stdout.flush()
     return 0
 
 
-def _call(action: str, input: Mapping[str, Any]) -> ActionResult[Any]:
+def _alerts(input: Mapping[str, Any]) -> ActionResult[Any]:
     try:
-        return cli.invoke(action, input)
+        return cli.invoke("alerts", input)
     except cli.Refusal as refusal:
         return {"status": "error", "cause": str(refusal)}

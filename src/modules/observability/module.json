@@ -4,10 +4,14 @@
   "extensions": {"min": 0, "max": null},
   "types": "types.py",
   "capabilities": "SourceCapabilities",
+  "optional": ["observability.query"],
   "settings": {},
   "actions": {
     "alerts": {"in": "AlertsIn", "out": "AlertsOut", "by": "extension"},
     "query":  {"in": "QueryIn", "out": "QueryOut", "by": "extension"},
     "servers": {"in": "Empty", "out": "map", "by": "module"}
+  },
+  "commands": {
+    "serve": {"usage": "serve", "description": "Serve telemetry to the agent"}
   }
 }
