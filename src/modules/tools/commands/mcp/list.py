@@ -4,4 +4,4 @@ from core.api import cli
 
 
 def run(command: cli.Command) -> int:
-    raise NotImplementedError
+    return cli.finish(cli.invoke("mcp-list", cli.parse(command)))
