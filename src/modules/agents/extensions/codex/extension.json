@@ -16,6 +16,7 @@
     "hooks": {
       "userFile": "~/.codex/hooks.json",
       "sessionField": "session_id",
+      "entry": {"hooks": [{"type": "command", "command": "${Command}"}]},
       "events": {
         "session.start": ["SessionStart"],
         "prompt.submit": ["UserPromptSubmit"],
@@ -38,6 +39,7 @@
       "rule":  {"file": "AGENTS.md", "frontMatter": []},
       "skill": {"file": "SKILL.md", "frontMatter": ["name", "description"]}
     },
+    "mcp": {"file": "~/.codex/config.toml", "key": "mcp_servers"},
     "cli": "codex",
     "mention": "@codex",
     "skillPrefix": "$"
