@@ -1,0 +1,78 @@
+"""Read-only MCP server of telemetry: replies to JSON-RPC messages."""
+
+import json
+from collections.abc import Callable, Mapping
+from typing import Any, TypeAlias, get_args
+
+from core.api import ActionResult, config
+
+from ..types import Signal
+
+_Call: TypeAlias = Callable[[str, Mapping[str, Any]], ActionResult[Any]]
+
+_VERSIONS = ("2025-06-18", "2024-11-05")
+_METHOD_NOT_FOUND = -32601
+_INVALID_PARAMS = -32602
+_TEXT = {"type": "string"}
+_TIME = {"type": "string", "format": "date-time"}
+_TOOLS: dict[str, dict[str, Any]] = {
+    "alerts": {
+        "description": "Alerts of the project",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "environment": _TEXT,
+                "alert": {**_TEXT, "description": "Key of one alert"},
+                "matchers": {"type": "array", "items": _TEXT, "description": "Filters like name=\"value\""},
+            },
+        },
+    },
+    "query": {
+        "description": "Query of metrics, logs or traces",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "op": {"enum": ["query", "labels", "trace"]},
+                "signal": {"enum": list(get_args(Signal))},
+                "start": _TIME,
+                "end": _TIME,
+                "limit": {"type": "integer"},
+                "expr": {**_TEXT, "description": "PromQL, LogQL or TraceQL of op query"},
+                "traceId": {**_TEXT, "description": "Trace of op trace"},
+            },
+            "required": ["op", "signal", "start", "end"],
+        },
+    },
+}
+
+
+def reply(message: Mapping[str, Any], call: _Call) -> dict[str, Any] | None:
+    """Returns the reply to a message, nothing for a notification."""
+    if "id" not in message:
+        return None
+    return {"jsonrpc": "2.0", "id": message["id"], **_answer(message["method"], message.get("params", {}), call)}
+
+
+def _answer(method: str, params: Mapping[str, Any], call: _Call) -> dict[str, Any]:
+    if method == "initialize":
+        asked = params["protocolVersion"]
+        return {"result": {"protocolVersion": asked if asked in _VERSIONS else _VERSIONS[0], "capabilities": {"tools": {}},
+                           "serverInfo": {"name": "observability", "version": "1"}}}
+    if method == "ping":
+        return {"result": {}}
+    if method == "tools/list":
+        return {"result": {"tools": [{"name": name, **_TOOLS[name]} for name in _available()]}}
+    if method != "tools/call":
+        return {"error": {"code": _METHOD_NOT_FOUND, "message": method}}
+    if params["name"] not in _available():
+        return {"error": {"code": _INVALID_PARAMS, "message": params["name"]}}
+    result = call(params["name"], params.get("arguments", {}))
+    answer = result["data"] if result["status"] == "success" else result
+    return {"result": {"content": [{"type": "text", "text": json.dumps(answer, ensure_ascii=False)}],
+                       "isError": result["status"] != "success"}}
+
+
+def _available() -> list[str]:
+    """Returns the tools the enabled sources implement."""
+    actions = {action for source in config.extensions("observability").values() for action in source["actions"]}
+    return [name for name in _TOOLS if name in actions]
