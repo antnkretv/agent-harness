@@ -2,8 +2,10 @@
   "id": "git",
   "required": true,
   "extensions": {"min": 1, "max": 1},
+  "ask": "Git hosting extension",
   "layer": "project",
   "types": "types.py",
+  "requires": ["git.get-change"],
 
   "settings": {
     "commitTitleMax":    {"type": "int", "default": 72},
