@@ -3,6 +3,7 @@ from typing import Any, Literal, NotRequired, Protocol, TypedDict
 
 from core.api.types import ActionResult, Empty, InitIn, InitOut, Slots
 
+# reopened - команда переоткрыть; без такого статуса у трекера задача после нее читается и ищется как open
 Status = Literal["open", "in-progress", "closed", "reopened"]
 
 
@@ -24,7 +25,7 @@ class Issue(TypedDict):
     title: str
     body: str                         # текст людей: данных комплекта и связи с PR в нем нет
     status: Status
-    type: NotRequired[str]            # переменная Type заголовка
+    type: NotRequired[str]            # переменная Type заголовка: поле трекера или метка, bug - Bug, enhancement и feature - Feature
     priority: NotRequired[str]        # переменная Priority
     area: NotRequired[str]            # переменная Area: компонент или метка области
     labels: list[str]
@@ -50,6 +51,7 @@ class TitleVars(TypedDict):
     Area: NotRequired[str]
 
 
+# повтор возвращает открытую задачу владельца токена с тем же заголовком и текстом, если поиск трекера ее уже показывает
 class CreateIn(TypedDict):
     title: TitleVars                  # заголовок собирает расширение по настройке title
     body: str
@@ -60,7 +62,7 @@ class UpdateIn(TypedDict):
     key: str
     title: NotRequired[TitleVars]
     body: NotRequired[str]
-    labels: NotRequired[list[str]]
+    labels: NotRequired[list[str]]    # добавляются, прежние метки остаются
 
 
 class FindOrCreateIn(TypedDict):
@@ -74,9 +76,10 @@ class FindOrCreateOut(TypedDict):
     reopened: bool
 
 
+# без маркера повтор возвращает последний комментарий задачи, если его с тем же текстом написал комплект
 class CommentIn(TypedDict):
     key: str
-    marker: NotRequired[str]          # обновить комментарий с этим маркером
+    marker: NotRequired[str]          # короткий идентификатор, его прячет расширение; свой комментарий с ним обновляется
     template: str                     # id шаблона <владелец>/<имя>
     slots: Slots
 
