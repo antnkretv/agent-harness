@@ -248,12 +248,11 @@ class Config:
         raise Refusal(INVALID, msg("owner_not_enabled", owner))
 
     def missing(self, owner: Owner, prefix: _Path | None = None) -> list[str]:
-        """Returns names of required settings without a value, by default in the first section of the owner."""
-        if prefix is None:
-            entry = self.entry(owner.id)
-            prefix = entry.prefix if entry else (owner.id,)
+        """Returns names of required settings without a value, by default in any section of the owner."""
+        sections = [prefix] if prefix is not None else [
+            entry.prefix for entry in self.entries if owner in (entry.extension, entry.extension.module)] or [(owner.id,)]
         return [name for name, setting in owner.settings.items()
-                if setting.get("required") and self.values.at((*prefix, name)) is None]
+                if setting.get("required") and any(self.values.at((*section, name)) is None for section in sections)]
 
     # Ключ без значения дает null, секрет скрыт.
     def sourced(self, key: str) -> Sourced:

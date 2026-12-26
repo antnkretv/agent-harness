@@ -1,5 +1,7 @@
 """Action protocol of code extensions, core.api.call, module and extension loading."""
 
+import json
+
 import pytest
 
 from core.api import call, call_each
@@ -36,6 +38,17 @@ def test_call_reaches_the_named_extension_of_several(in_project):
         assert call("bots.parts", {}, "bots.other") == {"status": "success", "data": {"parts": ["bots.other"]}}
         assert call("bots.parts", {})["data"] == {"parts": ["bots.fake"]}
         assert call("bots.parts", {}, "bots.absent")["status"] == "error"
+
+
+@pytest.mark.parametrize(("dirs", "status"), [(["a", "b"], "success"), (["a", None], "error")])
+def test_required_setting_of_a_module_is_looked_up_at_each_extension(in_project, second_hub, cached, dirs, status):
+    path = cached / "modules/hub/module.json"
+    module = json.loads(path.read_text(encoding="utf-8"))
+    module |= {"extensions": {"min": 1}, "settings": {"dir": {"type": "string", "required": True}}}
+    path.write_text(json.dumps(module), encoding="utf-8")
+    paths = [in_project.fake("hub.fake"), second_hub]
+    in_project.config({"hub": [{"path": str(path), **({"dir": name} if name else {})} for path, name in zip(paths, dirs, strict=True)]})
+    assert call_each("parts", {})["hub"]["status"] == status
 
 
 def test_requires_on_missing_module_is_doctor_finding(project):

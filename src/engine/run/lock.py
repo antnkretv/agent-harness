@@ -61,11 +61,12 @@ def held(project: Project, run: str, wait: float) -> Iterator[None]:
             _free(file)
 
 
-# Файл законченного запуска больше никому не нужен.
+# Файлы законченного запуска больше никому не нужны.
 def forget(project: Project, run: str) -> None:
-    """Removes the lock file of a run."""
+    """Removes the lock files of a run."""
     try:
-        (_directory(project) / run).unlink(missing_ok=True)
+        for file in _directory(project).glob(f"{run}*"):
+            file.unlink(missing_ok=True)
     except OSError:   # Windows не удаляет открытый файл
         return
 

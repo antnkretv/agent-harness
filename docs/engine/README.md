@@ -308,6 +308,8 @@ workflows:
 | Функция `engine.api` | Что делает | Есть в этом выпуске |
 | --- | --- | --- |
 | `workflows.start(workflow, inputs, ...)` | Начинает или продолжает запуск из кода модуля | Да |
+| `workflows.declared()` | Объявления workflow проекта по имени | Да |
+| `workflows.inputs(workflow, stage=None)` | Имена входов, которые принимает workflow или одно место этапа | Да |
 | `context.current()` | Контекст текущего шага | Да |
 | `context.registered()` | Пути из `.ah/registry.yaml` | Да |
 | `data.read(name)`, `data.write(name, value)` | Читает и пишет данные этапов, имя - из `reads` и `writes` этапа шага | Да |

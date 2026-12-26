@@ -1,10 +1,39 @@
 """Starting a workflow from module code."""
 
 from collections.abc import Mapping, Sequence
+from typing import Any
+
+from core.api.types import ConfigError
 
 from .types import InputsSource, RunState
 
 # Движок тот же, что у ah workflow run.
+
+
+# ключ - полное имя: workflow комплекта и свои из .ah/workflows/
+def declared() -> dict[str, Mapping[str, Any]]:
+    """Returns declarations of workflows of the project."""
+    from core.config import current
+    from core.lib.refusal import raised_as
+
+    from ..definition.places import workflows
+
+    with raised_as(ConfigError):
+        return {name: workflow.data for name, workflow in workflows(current.valid().owners).items()}
+
+
+# со stage - входы этапа и данные, которые он читает
+def inputs(workflow: str, stage: str | None = None) -> set[str]:
+    """Returns names of the inputs a call may give to a workflow or to one place of it."""
+    from core.config import current
+    from core.lib.refusal import raised_as
+
+    from ..definition.places import workflow_named
+    from ..run.launch import accepted
+
+    with raised_as(ConfigError):
+        config = current.valid()
+        return accepted(config, workflow_named(config.owners, workflow), stage)
 
 
 # inputs_source - источник входов для журнала; source - откуда запуск: local или <место>:<задание>;

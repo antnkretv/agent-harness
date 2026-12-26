@@ -625,14 +625,14 @@ class PromptHookIn(_HookInBase):
 
 class ToolBeforeHookIn(_HookInBase):
     event: Literal["tool.before"]
-    tool: str                              # инструмент
+    tool: str                              # edit у правки файла, путь - в input.path; у остальных - имя агента
     input: dict[str, Any]                  # вход инструмента
     subagent: NotRequired[str]             # идентификатор субагента
 
 
 class ToolAfterHookIn(_HookInBase):
     event: Literal["tool.after"]
-    tool: str                              # инструмент
+    tool: str                              # как у tool.before
     input: dict[str, Any]                  # вход инструмента
     exitCode: NotRequired[int]             # код выхода, только у команды оболочки
     output: NotRequired[str]               # вывод команды оболочки; агент его не отдает - поля нет
@@ -709,6 +709,8 @@ class HooksCapability(TypedDict):
     decisions: dict[HookEvent, list[Decision]]   # решения, которые агент исполняет
     userFile: str                                  # файл хуков пользователя, сюда пишет ah sync
     sessionField: str                              # поле входа хука с идентификатором сессии
+    entry: NotRequired[dict[str, Any]]             # запись события в userFile, ${Command} - команда хука
+    head: NotRequired[dict[str, Any]]              # другие обязательные поля userFile
 
 
 class AgentCapabilities(TypedDict):
@@ -765,7 +767,7 @@ class TranscriptIn(TypedDict):
 
 
 class ToolCall(TypedDict):
-    tool: str
+    tool: str                         # как у хука tool.before
     input: dict[str, Any]
     exitCode: NotRequired[int]
     subagent: NotRequired[str]        # идентификатор субагента; нет - основная сессия

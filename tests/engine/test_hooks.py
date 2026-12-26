@@ -1,9 +1,11 @@
 """Hook rules of engine/hooks.json and extension hook rules through ah agents hook with the fake agent."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+from tests.conftest import AGENTS_FAKE, write_extension
 from tests.engine.conftest import DONE_GATE, agent, begun, echo
 
 
@@ -103,6 +105,31 @@ def test_subagents_are_recorded_with_attempt(flow):
     hook(flow, {"event": "subagent.stop", "subagent": "sub-1"})
     assert flow.data("engine/agent.subagent.started")[-1] == {"attempt": attempt, "subagent": "sub-1"}
     assert flow.data("engine/agent.subagent.finished")[-1] == {"attempt": attempt, "subagent": "sub-1"}
+
+
+ONE_AT_WORK = """\
+import time
+
+from engine.api import journal
+
+
+def rule(event, run):
+    busy = any(journal.read(types=["engine/agent.subagent.started"]))
+    time.sleep(0.5)
+    return {"decision": "deny", "reason": "one is at work"} if busy else None
+"""
+
+
+# Координатор запускает субагентов пачкой, а хук каждого - отдельный процесс.
+def test_rule_sees_the_subagents_started_at_the_same_time(flow):
+    path = flow.root / ".fake-ext" / "agents.fake"
+    write_extension(path, {**AGENTS_FAKE, "hooks": {"one-at-work": {"event": "subagent.start"}}})
+    (path / "hooks").mkdir()
+    (path / "hooks" / "one_at_work.py").write_text(ONE_AT_WORK, encoding="utf-8")
+    bound(flow)
+    with ThreadPoolExecutor() as pool:
+        answers = list(pool.map(lambda name: hook(flow, {"event": "subagent.start", "subagent": name}), ["a", "b", "c"]))
+    assert sum(bool(answer) and answer["decision"] == "deny" for answer in answers) == 2
 
 
 def test_human_reply_is_recorded_while_step_waits(accepting):

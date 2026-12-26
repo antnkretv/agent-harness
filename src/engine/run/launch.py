@@ -108,6 +108,14 @@ def check_code(config: Config, workflow: Owner, skip: Collection[str], stage: st
                     raise Refusal(UNAVAILABLE, msg("gate_no_code", running().dir.name, gate.id))
 
 
+def accepted(config: Config, workflow: Owner, place: str | None) -> set[str]:
+    """Returns names of the values a call may give to a workflow or to one place."""
+    if place is None:
+        return set(workflow.data.get("inputs", {}))
+    stage = _one_place(list(stages(config, workflow)), place)[1].data
+    return {*stage.get("inputs", {}), *(stage.get("reads", {}).keys() & data.declared(config, workflow).keys())}
+
+
 def check_release() -> None:
     """Refuses a release whose own declarations are unusable."""
     for name in ("events", "hooks"):

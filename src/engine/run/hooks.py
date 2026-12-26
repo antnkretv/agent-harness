@@ -1,6 +1,7 @@
 """Dispatcher of hook rules of the engine, modules and extensions."""
 
 from collections.abc import Mapping
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -19,10 +20,13 @@ from ..journal.log import Draft, Warn, of_project
 from ..messages import msg
 from .gates import abilities, agent_of
 from .live import Live
+from .lock import held
 from .state import Run
 from .walk import current
 
 _WITHOUT_RUN = {"run-inputs", "human-command", "session-bind"}
+_WAIT = 10
+"""Seconds a start of a subagent waits for the starts before it."""
 
 
 # Расширений агентов бывает несколько, поэтому формат переводит то, которое назвала команда.
@@ -33,7 +37,9 @@ def answer(agent: str, event: str, payload: Mapping[str, Any], warn: Warn) -> tu
     if extension is None or event not in {name for names in abilities(extension)["hooks"]["events"].values() for name in names}:
         return None
     call: HookCall = {"agent": agent, "event": event, "payload": dict(payload)}
-    decision = decide(present, _done(present, extension, "parse-hook", call), warn)
+    common: HookIn = _done(present, extension, "parse-hook", call)
+    with _in_turn(present, common):
+        decision = decide(present, common, warn)
     if decision is None:
         return None
     given: RenderHookIn = {"call": call, "decision": decision}
@@ -84,6 +90,14 @@ def _done(present: Config, extension: Extension, action: str, given: Mapping[str
     if result["status"] != "success":
         raise ApiError(str(result.get("cause", f"{extension.id}: {result['status']}")))
     return result["data"]
+
+
+# Правило модуля считает работающих субагентов, а их старт пишет правило движка: старты одной пачки идут по одному.
+# Блокировка своя: блокировку запуска весь шаг агента без сессии держит процесс, который его ведет.
+def _in_turn(present: Config, event: HookIn) -> AbstractContextManager[None]:
+    """Holds the other starts of subagents of a run."""
+    run = machine.leads(event["session"]) if event["event"] == "subagent.start" else None
+    return held(present.project, f"{run}.subagents", _WAIT) if run else nullcontext()
 
 
 # Сессия ведет запуск, пока его не взяла другая. Без файлов workflow второго значения нет, но запуск у сессии прежний: команда
