@@ -11,8 +11,10 @@ import shutil
 import subprocess
 import sys
 import textwrap
-from collections.abc import Mapping
+import threading
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -333,3 +335,41 @@ def in_project(project: Project, monkeypatch: pytest.MonkeyPatch) -> Project:
         monkeypatch.setenv(key, value)
     monkeypatch.chdir(project.root)
     return project
+
+
+# answer(method, path, headers, body) возвращает код, заголовки и тело; по адресу сервера ходит и ah отдельным процессом.
+@pytest.fixture
+def product(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[..., tuple[str, list[tuple[Any, ...]]]]]:
+    """Starts a server in place of the API of a product, returns its address and the list of requests."""
+    for name in ("no_proxy", "NO_PROXY"):
+        monkeypatch.setenv(name, "*")
+    started = []
+
+    def start(answer: Callable[..., tuple[int, Mapping[str, str], bytes]]) -> tuple[str, list[tuple[Any, ...]]]:
+        requests: list[tuple[Any, ...]] = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def reply(self) -> None:
+                body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                requests.append((self.command, self.path, dict(self.headers), body))
+                status, headers, text = answer(*requests[-1])
+                self.send_response(status)
+                for name, value in {**headers, "Content-Length": str(len(text))}.items():
+                    self.send_header(name, value)
+                self.end_headers()
+                self.wfile.write(text)
+
+            do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = reply
+
+            def log_message(self, *args: Any) -> None:
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        started.append(server)
+        return f"http://127.0.0.1:{server.server_port}", requests
+
+    yield start
+    for server in started:
+        server.shutdown()
+        server.server_close()
