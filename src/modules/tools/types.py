@@ -57,11 +57,6 @@ class McpListOut(TypedDict):
     servers: list[ServerEntry]
 
 
-# mcp-serve: выход Empty, прокси работает, пока агент держит stdio
-class McpServeIn(TypedDict):
-    name: str                         # сервер, который проксировать через stdio
-
-
 class ServerSource(Protocol):
     """Interface of tools.* extensions."""
     def servers(self, i: Empty, /) -> ActionResult[dict[str, Server]]: ...   # серверы по имени
@@ -72,4 +67,4 @@ class McpCalled(TypedDict):
     tool: str                         # инструмент MCP
     role: str                         # роль шага
     allowed: bool                     # false - отказ прокси
-    reason: NotRequired[str]          # причина отказа: вне запуска или роль не разрешена
+    reason: NotRequired[str]          # причина отказа: роль не разрешена, идет не шаг агента или сервера нет в конфиге
