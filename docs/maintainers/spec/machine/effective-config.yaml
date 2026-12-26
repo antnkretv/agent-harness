@@ -37,6 +37,8 @@ cicd:
   triggers:
     review: {on: label, label: run-review, workflow: issue-dev, stage: review}   # project
     issue-dev: {on: mention}                  # project
+notify:
+  engine/run.blocked: [change-comment]        # default: notify
 security: {use: gitleaks}                     # project
 stack:
   - dir: .                                    # project

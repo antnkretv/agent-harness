@@ -73,9 +73,12 @@ def test_run_of_one_place_takes_the_data_it_reads_as_flags(project, args, code, 
 
 @pytest.mark.parametrize("args, code, named", [
     (("--kind", "back"), 2, "--version"), (("--kind", "back", "--version", "1-rc"), 0, ""),
+    (("--issue", ""), 2, "--issue or --text"),
 ])
 def test_input_expects_values_of_other_inputs_before_the_first_step(project, args, code, named):
-    project.workflow("t-expects", {"main": echo("a")}, inputs={"version": {"type": "string", "default": ""}, "kind": {
+    project.workflow("t-expects", {"main": echo("a")}, inputs={
+        "issue": {"type": "string", "default": "1", "expects": {"": {"text": ".+"}}}, "text": {"type": "string", "default": ""},
+        "version": {"type": "string", "default": ""}, "kind": {
         "type": "string", "default": "new", "enum": ["new", "back"], "expects": {"new": {"version": "^[0-9]*$"}, "back": {"version": ".+"}}}})
     result = project.ah("workflow", "run", "t-expects", *args)
     assert answers(result, code)

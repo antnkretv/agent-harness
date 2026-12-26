@@ -1,6 +1,7 @@
 # Имена веток и заголовки дает git.render-ref по настройкам модуля git.
 inputs:
   kind: {type: string, default: release, enum: [release, hotfix]}
+  environment: {type: string, default: ""}
 reads:
   version: optional      # версия из флага, нет - подсчет
 writes:
@@ -9,7 +10,11 @@ writes:
   branch:  ${{ .steps.branch.output.name }}
   change:  ${{ .steps.open.output.number }}
 steps:
-  - id: version          # занятый тег отклоняется
+  - id: stand            # окружения нет или выпуск на него ставить нельзя - отказ до первого изменения
+    if: ${{ .inputs.environment != "" }}
+    uses: environments.describe
+    with: {name: "${{ .inputs.environment }}", mode: release}
+  - id: version          # занятый тег и хотфикс без исправления отклоняются
     uses: git.next-version
     with: {kind: "${{ .inputs.kind }}", version: "${{ .data.version }}", versionFile: "${{ .workflow.settings.versionFile }}", versionField: "${{ .workflow.settings.versionField }}"}
   - id: branch
@@ -27,4 +32,4 @@ steps:
     with: {branch: "${{ .steps.branch.output.name }}", path: "${{ .workflow.settings.versionFile }}", content: "${{ .steps.version.output.content }}", message: "${{ .steps.title.output.name }}"}
   - id: open
     uses: git.open-change
-    with: {branch: "${{ .steps.branch.output.name }}", base: "${{ .workflow.settings.main }}", title: "${{ .steps.title.output.name }}", slots: {}, draft: true}
+    with: {branch: "${{ .steps.branch.output.name }}", base: "${{ .workflow.settings.main }}", title: "${{ .steps.title.output.name }}", slots: {Body: "Release ${{ .steps.version.output.version }}"}, draft: true}

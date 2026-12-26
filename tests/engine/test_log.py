@@ -129,17 +129,22 @@ def test_artifacts_are_the_outputs_of_actions_that_give_them(flow):
 
 def test_runs_of_the_task_in_ci_are_shown_and_exported(flow, tmp_path):
     [remote] = finished(flow, 1)
-    shutil.copytree(flow.root / ".ah" / "state", tmp_path / "remote")
+    kept, loaded = tmp_path / "kept", tmp_path / "remote"
+    shutil.copytree(flow.root / ".ah" / "state", kept)
+    shutil.copytree(kept, loaded)
     assert flow.ah("workflow", "log", "prune").code == 0
     write_extension(flow.fake("cicd.fake"), {
         "id": "cicd.fake", "implements": "cicd", "run": "ext.py", "actions": ["logs"]})
     flow.reply("cicd.fake", "logs", {"status": "success", "data": {
-        "states": [{"source": "ci:1", "path": str(tmp_path / "remote")}]}})
+        "states": [{"source": "ci:1", "path": str(loaded)}]}})
     flow.config({"cicd": {"path": str(flow.fake("cicd.fake"))}})
     flow.commit("ci")
     own = run(flow, "t-loud")
     assert ids(flow) == [own, remote]
+    assert not loaded.exists()
+    shutil.copytree(kept, loaded)
     archive = exported(flow)
+    assert not loaded.exists()
     assert archive.name == f"{own}.zip"
     assert {path.partition("/")[0] for path in files(archive)} == {own, remote}
 

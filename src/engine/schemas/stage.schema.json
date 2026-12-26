@@ -470,13 +470,40 @@
           },
           "description": "Process of an extension"
         },
-        "capability": {
-          "type": "string",
-          "description": "Capability of the agent the step uses"
+        "diff": {
+          "enum": [
+            "step",
+            "change",
+            null
+          ],
+          "default": "step",
+          "description": "Diff the acceptance judges"
         },
         "base": {
           "type": "string",
           "description": "Base of the diff"
+        },
+        "head": {
+          "type": "string",
+          "description": "Head of the diff"
+        },
+        "branch": {
+          "type": "string",
+          "description": "Branch of a change outside the working copy"
+        },
+        "paths": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "$ref": "#/$defs/expr"
+            }
+          ],
+          "description": "Files of such a change"
         }
       },
       "additionalProperties": true,
