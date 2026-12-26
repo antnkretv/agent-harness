@@ -13,7 +13,7 @@ jobs:
   ah-check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@<sha40>        # закрепленный хеш v4, его сверяет cicd.github-actions/action-pins
+      - uses: actions/checkout@<sha40>        # закрепленный хеш, его сверяет cicd.github-actions/action-pins
         with:
           fetch-depth: 0              # дифф PR от точки ветвления
           persist-credentials: false
