@@ -11,10 +11,14 @@ reads:
 writes:
   conflicts: ${{ .steps.sync-base.output.conflicts }}
 steps:
+  - id: opened           # PR мог открыть или влить не этот запуск
+    uses: git.get-change
+    with: {number: "${{ .data.change }}"}
   - id: link             # связь PR до мержа: Refs, если так велит флаг или человек отложил требование
     if: ${{ .data.issue != null && .run.change != null }}
     uses: git.open-change
     with:
+      number: "${{ .data.change }}"   # PR влили, пока этап ждал, - второй не откроется
       branch: "${{ .data.branch }}"
       base: "${{ .data.base }}"
       title: "${{ .data.message.title }}"
@@ -22,15 +26,25 @@ steps:
       draft: false
       issue: "${{ .data.issue }}"
       link: "${{ len(.run.deferred) > 0 ? \"Refs\" : .data.link }}"
-  - id: merge-human      # каждый ah workflow next спрашивает хостинг
+  - id: merge-human      # каждый ah workflow next спрашивает хостинг; успех - PR больше не открыт, влит он или закрыт
     if: ${{ .inputs.merge == "human" }}
     uses: wait
-    with: {action: git.get-change, input: {number: "${{ .data.change }}"}, if: "${{ .last.output.state == \"merged\" }}", deadline: 14d}
+    with: {action: git.get-change, input: {number: "${{ .data.change }}"}, if: "${{ .last.output.state != \"open\" }}", deadline: 14d}
+  - id: change-closed    # PR закрыли без мержа: задача не сделана
+    switch:
+      - {if: "${{ (.steps.merge-human.outcome == \"success\" ? .steps.merge-human.output.state : .steps.opened.output.state) == \"closed\" }}", next: fail}
   - id: merge-agent
     if: ${{ .inputs.merge == "agent" }}
     uses: git.merge
     with: {number: "${{ .data.change }}", headSha: "${{ .data.head }}", method: "${{ .workflow.settings.mergeMethod }}"}
     onFailure: sync-base
+  - id: current          # шаг мержа отключили или пропустили, а PR за это время могли влить
+    if: ${{ .steps.merge-human.outcome != "success" && .steps.merge-agent.outcome != "success" }}
+    uses: git.get-change
+    with: {number: "${{ .data.change }}"}
+  - id: not-merged       # PR не влит: задача и ветка остаются
+    switch:
+      - {if: "${{ .steps.current != null && .steps.current.output.state != \"merged\" }}", next: end}
   - id: after-merge      # хостинг закрывает задачу, только когда PR влит в ветку по умолчанию
     if: ${{ .settings.tracker != null && .data.issue != null && .data.link == "Closes" && len(.run.deferred) == 0 }}
     uses: tracker.set-status

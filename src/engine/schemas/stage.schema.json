@@ -470,9 +470,14 @@
           },
           "description": "Process of an extension"
         },
-        "capability": {
-          "type": "string",
-          "description": "Capability of the agent the step uses"
+        "diff": {
+          "enum": [
+            "step",
+            "change",
+            null
+          ],
+          "default": "step",
+          "description": "Diff the acceptance judges"
         },
         "base": {
           "type": "string",
