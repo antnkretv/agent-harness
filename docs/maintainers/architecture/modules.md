@@ -205,7 +205,7 @@ ah                                     лаунчер в PATH, его стави
 | Процедуры `plan` и `implement` | расширение `methodology.*` | `src/modules/methodology/extensions/speckit/` |
 | Скилл запуска и скилл реестра в общей форме | модуль `agents` | `src/modules/agents/skills/` |
 | Субагенты в общей форме: `ah-reviewer`, `ah-tester`, `ah-developer` | модуль `agents` | `src/modules/agents/agents/` |
-| Запись хуков агента | расширение агента | `src/modules/agents/extensions/cursor/files/` |
+| Запись хуков агента | расширение агента | поля `entry` и `head` возможности `hooks` в `src/modules/agents/extensions/cursor/extension.json` |
 | Документация | та же часть, что в `src/` | `docs/modules/git/extensions/github/README.md` |
 | Тесты | та же часть, что в `src/` | `tests/modules/git/extensions/github/` |
 
