@@ -119,6 +119,12 @@ def test_workflows_start_runs_to_agent_task_and_resumes(flow, in_project):
     assert started[0]["data"]["sources"]["note"] == "caller"
 
 
+def test_module_code_learns_workflows_and_their_inputs(accepting, in_project):
+    assert workflows.declared()["t-accept"]["inputs"] == {"replies": {"type": "string", "default": "max"}}
+    assert workflows.inputs("t-accept") == {"replies"}
+    assert "feedback" in workflows.inputs("t-accept", "draft")
+
+
 def test_workflows_start_in_ci_runs_agent_headless(flow, in_project):
     flow.reply("agents.fake", "run", {"status": "success", "data": {"exitCode": 0, "session": "s1"}})
     workflows.start("t-flow", {}, source="ci:nightly", attended=False)

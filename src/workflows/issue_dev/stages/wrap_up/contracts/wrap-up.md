@@ -1,6 +1,6 @@
 ---
 # Общая часть задания - src/engine/prompts/, общие поля отчета - step-report.schema.json.
-id: issue-dev.publish/wrap-up
+id: issue-dev.wrap-up/wrap-up
 report:
   common: [commit]
   answers: {type: "map[string, list]", items: {finding: string, resolution: "enum[fixed, rejected]", reason: string}, description: Ответы на отчеты проверяющих}
@@ -24,4 +24,4 @@ report:
 
 ## Как закончить
 
-Агент не коммитит и git на запись не трогает: правки остаются в рабочей копии задачи, коммит по полю `commit` отчета делает комплект. Затем `ah workflow report <attempt>`.
+Агент не коммитит и git на запись не трогает: правки остаются в рабочей копии задачи, коммит по полю `commit` отчета делает комплект. Правок и незаконченного слияния нет - поле можно пропустить. Затем `ah workflow report <attempt>`.

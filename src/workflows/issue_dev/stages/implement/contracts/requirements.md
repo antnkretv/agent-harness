@@ -2,9 +2,9 @@
 # Общая часть задания - src/engine/prompts/, общие поля отчета - step-report.schema.json.
 id: issue-dev.implement/requirements
 report:
+  common: [paths]
   requirements: {type: "list[Requirement]", description: Требования задачи}
   context:      {type: "list[string]", description: Дословные строки контекста из задачи}
-  paths:        {type: "list[string]", description: Маски затронутых путей}
 ---
 
 ## Цель
