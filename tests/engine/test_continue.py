@@ -241,6 +241,24 @@ def test_requirement_deferred_late_repeats_only_the_step_that_has_used_it(flow):
     assert flow.events("engine/run.finished")
 
 
+# Иначе отдельный finish закрыл бы задачу, которую отложенное требование оставляет открытой.
+def test_run_of_one_stage_keeps_what_the_human_has_deferred(flow):
+    word = {"word": {"type": "string"}}
+    flow.workflow("t-later", {"plan": {"writes": {"word": '${{ "given" }}'}, "steps": [agent("t-later.plan/plan")]}, "close": {
+        "reads": {"word": "required"}, "steps": echo("${{ .data.word }}-${{ len(.run.deferred) }}")}, "stop": [
+        {"id": "reply", "uses": "wait", "with": {"event": "engine/human.reply"}}]}, data=word, commit=False)
+    flow.contract("t-later.plan/plan", '  requirements: {type: "list[Requirement]", description: List}')
+    flow.commit("later")
+    found = [{"id": number, "text": "Add a file", "quote": "add a file", "status": "open"} for number in (1, 2)]
+    assert flow.report(flow.start("t-later"), data={"requirements": found}).code == 0
+    assert flow.ah("workflow", "requirement", "defer", "1", "--reason", "next PR").code == 0
+    close = ("workflow", "run", "t-later", "--stage", "close")
+    for _ in range(2):   # второй берет решение у первого
+        assert flow.ah(*close).code == 0
+    assert flow.ah(*close, "--word", "flag").code == 0   # флаг данных прошлое не берет
+    assert (flow.root / "seen.txt").read_text(encoding="utf-8").split()[-3:] == ["given-1"] * 2 + ["flag-0"]
+
+
 def test_new_value_that_comes_too_late_is_named(tasked):
     first = working(tasked, "--issue", "A")
     result = run(tasked, "--issue", "A", "--worktree")

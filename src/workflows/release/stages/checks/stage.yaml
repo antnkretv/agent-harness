@@ -11,9 +11,14 @@ steps:
   - id: head
     uses: git.get-change
     with: {number: "${{ .data.change }}"}
-  - id: checks
+  - id: wait-checks      # каждый ah workflow next спрашивает CI; заданий на голове еще нет - ждет дальше
+    if: ${{ .run.attended }}
+    uses: wait
+    with: {action: cicd.get-checks, input: {headSha: "${{ .steps.head.output.headSha }}"}, if: "${{ .last.output.state != \"pending\" && len(.last.output.jobs) > 0 }}", deadline: 45m}
+    onFailure: checks
+  - id: checks           # итог CI на голове; без человека ждет сам. К сроку итога нет - blocked, дальше ведет ah workflow resume
     uses: cicd.get-checks
-    with: {headSha: "${{ .steps.head.output.headSha }}", wait: 2700}
+    with: {headSha: "${{ .steps.head.output.headSha }}", wait: "${{ .run.attended ? 0 : 2700 }}"}
     onFailure: fix-issue
   - id: ready            # ревью не нужно: в ветке коммит версии и слитые в нее PR
     uses: git.mark-ready
