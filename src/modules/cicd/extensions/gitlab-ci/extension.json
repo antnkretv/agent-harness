@@ -3,10 +3,11 @@
   "implements": "cicd",
   "detect": {"files": [".gitlab-ci.yml"]},
   "settings": {
-    "image":    {"type": "string", "description": "Image of the kit jobs"},
-    "schedule": {"type": "string", "default": "*/10 * * * *", "description": "Cron of schedule triggers"}
+    "image":    {"type": "string", "default": "ghcr.io/astral-sh/uv:python3.12-bookworm", "description": "Image of the kit jobs"},
+    "schedule": {"type": "string", "default": "*/10 * * * *", "description": "Cron of schedule triggers"},
+    "token":    {"type": "string", "secret": true, "env": "GITLAB_TOKEN"}
   },
-  "actions": ["init", "sync", "context", "annotate", "get-checks", "run-job", "get-job", "dispatch", "logs"],
+  "actions": ["init", "sync", "context", "annotate", "get-checks", "run-job", "get-job", "dispatch", "logs", "get-secrets"],
   "files": [
     {"path": ".gitlab-ci.yml", "by": "init", "when": "project has no CI of its own"},
     {"path": ".gitlab/ci/ah-run.yml", "by": "sync", "when": "config.cicd.triggers"}
