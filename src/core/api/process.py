@@ -11,10 +11,16 @@ from .types import ProcessResult
 def run(command: str | Sequence[str], *, cwd: str | None = None, env: Mapping[str, str] | None = None,
         timeout: float | None = None) -> ProcessResult:
     """Runs a command."""
-    raise NotImplementedError
+    from ..lib.process import execute
+
+    done = execute(command, cwd=cwd, env=env, timeout=timeout)
+    return {"exitCode": done.code, "output": done.output, "timedOut": done.timed_out}
 
 
 # ищет в PATH и в кеше инструментов; команду, которую не разобрать, не называет; cwd - от корня рабочей копии
 def missing(command: str, *, cwd: str = ".") -> str | None:
     """Returns the program of a shell command when it cannot be started."""
-    raise NotImplementedError
+    from ..config import current, machine
+    from ..lib.process import missing
+
+    return missing(command, current.project().workdir / cwd, machine.tools())

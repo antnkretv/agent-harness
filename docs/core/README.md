@@ -112,6 +112,7 @@ def run(command):
 | --- | --- |
 | `core.api.data.read(path)` | Читает YAML человека по пути от корня рабочей копии, негодный файл - `DataError` |
 | `core.api.data.problem(value, type)` | Сверяет значение с `TypedDict`, возвращает первое расхождение или `None` |
+| `core.api.context.matching(paths, masks)` | Отбирает пути по маскам, в том числе удаленные файлы, которых нет в `files(masks)` |
 | `core.api.context.render(name, values)` | Собирает текст по шаблону `<владелец>/<имя>`: раздел "Слоты шаблона" |
 | `core.api.messages.reader(directory)` | Возвращает функцию текстов из `messages.env` этого каталога |
 | `core.api.process.missing(command)` | Называет программу команды, которой нет на машине |
