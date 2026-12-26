@@ -4,4 +4,4 @@ from core.api import cli
 
 
 def run(command: cli.Command) -> int:
-    raise NotImplementedError
+    return cli.finish(cli.invoke("ci", {"line": cli.parse(command)["row"]}))
