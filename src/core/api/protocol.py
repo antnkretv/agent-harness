@@ -14,16 +14,16 @@ PROTOCOL: int = 1
 # вывод: свое расширение с кодом вызывает чужое действие командой ah call; ядро сверяет его так же.
 
 # действие стоит в requires или optional модуля или расширения, от имени которого идет вызов, иначе status error;
-# ядро берет расширение модуля по конфигу, сверяет вход и выход с типами действия;
+# ядро берет первое расширение модуля по конфигу или названное в extension, сверяет вход и выход с типами действия;
 # модуль не подключен - status error, для requires - находка core/requires
-def call(action: str, input: Mapping[str, Any]) -> ActionResult[Any]:
-    """Calls action <module>.<action> of another module through the core."""
+def call(action: str, input: Mapping[str, Any], extension: str | None = None) -> ActionResult[Any]:
+    """Calls action <module>.<action> through the core, of the named extension if the module has several."""
     from ..config import current
     from ..lib.refusal import Refusal
     from ..registry import calls
 
     try:
-        return calls.call(current.valid(), calls.caller(), action, input)
+        return calls.call(current.valid(), calls.caller(), action, input, extension)
     except Refusal as refusal:
         return {"status": "error", "cause": str(refusal)}
 
