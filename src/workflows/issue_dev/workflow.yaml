@@ -1,25 +1,27 @@
 # Задача трекера или текст поручения до PR, готового к мержу; с merge: agent - до мержа.
 # Файл знает этапы, их порядок и общие данные. Что делает этап - в stages/<этап>/stage.yaml.
 name: issue-dev
+alias: dev
 version: 1
 description: Takes a task to a merge-ready PR
 
 inputs:   # передает тот, кто запускает: человек, агент или строка triggers; умолчание проекта - workflows.issue-dev.inputs
-  issue:    {type: string, default: "", task: true, expects: {"": {text: ".+"}}, description: Key of the tracker issue}   # пусто - задача текстом из входа text
+  issue:    {type: string, default: "", task: true, expects: {"": {text: ".+"}}, alias: i, description: Key of the tracker issue}   # пусто - задача текстом из входа text
   text:     {type: string, default: "", description: Task text}
-  base:     {type: string, default: "", layer: project, description: Base branch of the task}   # пусто - настройка base
-  worktree: {type: boolean, default: false, description: Separate working copy}
-  plan:     {type: string, default: agent, description: Author of the plan}
-  parallel: {type: string, default: "0", pattern: "^([0-9]+|max)$", layer: project, description: Limit of development subagents}
-  skill:    {type: string, default: "", layer: project, description: Project skill from the registry}
+  base:     {type: string, default: "", layer: project, alias: b, description: Base branch of the task}   # пусто - настройка base
+  worktree: {type: boolean, default: false, alias: w, description: Separate working copy}
+  plan:     {type: string, default: agent, alias: p, description: Author of the plan}
+  parallel: {type: string, default: "0", pattern: "^([0-9]+|max)$", layer: project, alias: j, description: Limit of development subagents}
+  skill:    {type: string, default: "", layer: project, alias: s, description: Project skill from the registry}
   push:     {type: boolean, default: false, description: Push of the branch before acceptance}
   replies:  {type: string, default: max, pattern: "^([1-9][0-9]*|max)$", layer: project, description: Limit of human replies in one acceptance}
-  review:   {type: string, default: local, enum: [ci, local], needs: {ci: cicd}, layer: project, description: Place of the review round}
-  rounds:   {type: string, default: "5", pattern: "^([1-9][0-9]*|max)$", layer: project, description: Limit of review rounds}
-  tests:    {type: string, default: "", layer: project, description: Test kinds to run}
-  checks:   {type: string, default: local, enum: [local, ci, none], needs: {ci: cicd}, layer: project, description: Place of the final gates}
-  merge:    {type: string, default: human, enum: [human, agent], layer: project, description: Who merges the PR}
-  link:     {type: string, default: Closes, enum: [Closes, Refs], description: Link between the PR and the issue}   # Refs - задача остается открытой
+  review:   {type: string, default: local, enum: [ci, local], needs: {ci: cicd}, layer: project, alias: r, description: Place of the review round}
+  rounds:   {type: string, default: "5", pattern: "^([1-9][0-9]*|max)$", layer: project, alias: n, description: Limit of review rounds}
+  tests:    {type: string, default: "", layer: project, alias: t, description: Test kinds to run}
+  environment: {type: string, default: "", layer: project, alias: e, description: Environment to deploy the branch to}   # пусто - без деплоя
+  checks:   {type: string, default: local, enum: [local, ci, none], needs: {ci: cicd}, layer: project, alias: c, description: Place of the final gates}
+  merge:    {type: string, default: human, enum: [human, agent], layer: project, alias: m, description: Who merges the PR}
+  link:     {type: string, default: Closes, enum: [Closes, Refs], alias: l, description: Link between the PR and the issue}   # Refs - задача остается открытой
 
 outputs:
   change: ${{ .data.change }}
@@ -38,13 +40,16 @@ data:     # общие данные этапов в хранилище прое�
   feedback:      {type: string}   # разобраны или человек согласен - значения нет
   message:       {type: ChangeText}
   squash:        {type: map}   # поля одного коммита принятого изменения
-  built:         {type: string}   # голова первой реализации, без правок по замечаниям человека
+  built:         {type: string}   # голова до правок по замечаниям человека: первой реализации или та, что стоит на стенде
   since:         {type: string}   # она же, если человек изменение правил
   change:        {type: int}
   findings:      {type: "list[Finding]"}   # последний круг ревью; он одобрил - это советы, fix разобрал - значения нет
   verdicts:      {type: "map[string, string]"}   # последний вердикт каждого проверяющего; одобрили все - значения нет
   approved:      {type: bool}   # ревью одобрило PR: апрув стоит до мержа, что бы ни меняли после него
   head:          {type: string}   # голова, готовая к мержу
+  deployed:      {type: string}   # коммит ветки на стенде
+  stand:         {type: string}   # окружение, на котором она стоит
+  address:       {type: string}   # его адрес, не задан - имя
   conflicts:     {type: "list[string]"}   # файлы с конфликтом базы и ветки, слияние не закончено
   link:          {type: string, input: link}   # Refs - задача остается открытой
   task-edit:     {type: "enum[human, kit]"}   # кто исправил задачу во время запуска
@@ -62,7 +67,7 @@ hooks:
 
 stages:
   - id: start            # задача и ветка
-    with: {base: "${{ .inputs.base }}", worktree: "${{ .inputs.worktree }}"}
+    with: {base: "${{ .inputs.base }}", worktree: "${{ .inputs.worktree }}", environment: "${{ .inputs.environment }}"}
 
   - id: plan             # требования и план; повторный заход - замечания человека к плану
     optional: true
@@ -78,22 +83,23 @@ stages:
     onFailure: plan
 
   - id: implement        # код, упрощение и коммиты; повторный заход - замечания человека к изменению
-    maxIterations: ${{ .inputs.replies }}
+    maxIterations: max
     with:
       planner: "${{ .inputs.plan }}"
       parallel: "${{ .inputs.parallel }}"
       skill: "${{ .inputs.skill }}"
       push: "${{ .inputs.push }}"
 
-  - id: change-accept    # человек согласует изменение до PR
+  - id: change-accept    # человек согласует изменение до PR; правки по замечаниям со стенда он примет на стенде
     stage: accept
     optional: true
-    if: ${{ .run.attended }}
+    if: ${{ .run.attended && .data.deployed == null }}
     maxIterations: ${{ .inputs.replies }}
     with: {subject: "Change of the branch ${{ .data.branch }}"}
     onFailure: implement
 
   - id: publish          # один коммит разработки после приемки, черновой PR, связь с задачей
+    maxIterations: max
     with: {accepted: "${{ .stages.change-accept.outcome == \"success\" }}", push: "${{ .inputs.push }}"}
 
   - id: review           # вердикт "изменить" - failure, срыв круга - blocked; отдельный запуск условие не спрашивает
@@ -102,19 +108,34 @@ stages:
     maxIterations: ${{ .inputs.rounds }}
     with: {review: "${{ .inputs.review }}"}
     onFailure: fix
-    next: verify
+    next: deploy
 
   - id: fix              # идет только по вердикту ревью
     maxIterations: ${{ .inputs.rounds }}
     with: {parallel: "${{ .inputs.parallel }}"}
     next: review
 
+  - id: deploy           # ветка на стенде: на нем идут виды тестирования и приемка
+    if: ${{ .inputs.environment != "" }}
+    maxIterations: max
+    with: {environment: "${{ .inputs.environment }}"}
+
   - id: verify           # итог требований и виды тестирования
-    maxIterations: 10    # исправленная задача возвращает сюда через start
-    with: {tests: "${{ .inputs.tests }}"}
+    maxIterations: max   # предел возвратов сюда держат места приемки и start
+    with: {tests: "${{ .inputs.tests }}", environment: "${{ .data.stand != null ? .data.stand : \"\" }}"}
     onFailure:           # задачу исправили во время запуска - снова с начала; другое падение кончает запуск
       - {if: "${{ .data.task-edit == \"human\" }}", next: start, resetIterations: true}
       - {if: "${{ .data.task-edit == \"kit\" }}", next: start}
+
+  - id: deploy-accept    # человек согласует изменение на стенде
+    stage: accept
+    optional: true
+    if: ${{ .run.attended && .data.deployed != null }}
+    maxIterations: ${{ .inputs.replies }}
+    with: {subject: "Branch ${{ .data.branch }} at ${{ .data.address }}, commit ${{ .data.deployed }}", environment: "${{ .data.stand }}"}
+    onFailure:           # замечаний нет - на стенде уже другой коммит
+      - {if: "${{ .data.feedback != null }}", next: implement}
+      - {next: deploy}
 
   - id: ready            # все гейты checks по полному диффу, PR из черновика
     maxIterations: 10    # база уходит вперед с каждым PR, который в нее влили рядом

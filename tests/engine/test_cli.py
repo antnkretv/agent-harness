@@ -25,6 +25,29 @@ def test_run_refuses_an_input_the_workflow_does_not_take(project, args):
     assert args[0] in result.err
 
 
+def short(project):
+    """Workflow t-short with short names of its own and of its inputs."""
+    project.workflow("t-short", {"main": echo("a")}, alias="ts", inputs={
+        "count": {"type": "integer", "default": 1, "alias": "n"}, "strict": {"type": "boolean", "default": False, "alias": "s"},
+        "word": {"type": "string", "default": "", "alias": "w"}})
+
+
+def test_run_takes_short_names(project):
+    short(project)
+    result = project.ah("workflow", "run", "ts", "-s", "-n", "2", "-w=-n")
+    assert result.code == 0, result.err
+    [started] = project.data("engine/run.started")
+    assert (started["workflow"], started["inputs"]) == ("t-short", {"count": 2, "strict": True, "word": "-n"})
+
+
+@pytest.mark.parametrize("args, named", [(("-x", "1"), "-x"), (("-n", "2", "--count", "3"), "--count")])
+def test_run_refuses_a_short_name_it_does_not_know_or_that_repeats_a_flag(project, args, named):
+    short(project)
+    result = project.ah("workflow", "run", "t-short", *args)
+    assert result.refused(2)
+    assert named in result.err
+
+
 # Код 0 - проверки входов пройдены, запуск дошел до конца.
 def answers(result, code):
     """The run went to its end, or was refused with the code."""

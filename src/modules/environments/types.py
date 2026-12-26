@@ -23,20 +23,56 @@ class CommandDeploy(TypedDict):
 Deploy: TypeAlias = JobDeploy | CommandDeploy
 """Deploy method of an environment."""
 
+# Что ставят: ветку задачи, предвыпуск, выпуск или прежнюю версию.
+DeployMode = Literal["change", "prerelease", "release", "rollback"]
 
+
+# describe с mode и deploy: режима нет в настройке modes или поле deploy не задано - failure.
+class DescribeIn(EnvRef):
+    mode: NotRequired[DeployMode]     # что собираются ставить; нет - окружение не проверяется
+    ref: NotRequired[str]             # ветка или тег для ${Slug}
+
+
+# ${Slug} в url и revision - имя ветки или тега, годное для адреса: строчные латинские буквы, цифры и дефисы, до 63 знаков.
 class Environment(TypedDict):
     name: str
     use: str                          # расширение доступа
-    host: str
     deploy: NotRequired[Deploy]
+    modes: list[str]
     protection: NotRequired[str]
-    url: NotRequired[str]
-    server: str                       # имя сервера MCP окружения из capabilities.server расширения
+    url: str                          # адрес стенда, пусто - не задан
+    server: NotRequired[str]          # имя сервера MCP окружения из capabilities.server расширения
+
+
+# Задание CI: cicd.run-job со входами mode, version, sha и slug, ответ - сразу после запуска.
+# Команда: переменные окружения AH_MODE, AH_VERSION, AH_REF, AH_SHA и AH_SLUG, ответ - после конца, код не 0 - failure.
+class DeployIn(EnvRef):
+    mode: DeployMode
+    ref: str                          # ветка или тег на origin
+    sha: NotRequired[str]             # нет - коммит ref
+    version: NotRequired[str]         # у change нет
+
+
+class DeployOut(TypedDict):
+    job: NotRequired[str]             # id задания CI, у команды нет
+    url: str                          # адрес стенда, пусто - не задан
+
+
+# Задание упало - failure с его адресом. Команда revision напечатала другой коммит - pending.
+class GetDeployIn(EnvRef):
+    ref: str
+    sha: NotRequired[str]             # нет - коммит ref
+    job: NotRequired[str]             # нет - сверяется только revision; не задана и она - success
+    wait: NotRequired[int]            # срок ожидания итога, секунды; к сроку итога нет - error
+
+
+class GetDeployOut(TypedDict):
+    state: Literal["success", "pending"]
 
 
 # module.json: "capabilities": "AccessCapabilities"
 class AccessCapabilities(TypedDict):
-    server: str                       # шаблон имени сервера MCP окружения, ${name} - ключ окружения
+    server: NotRequired[str]          # шаблон имени сервера MCP окружения, ${name} - ключ окружения
 
 
 class ExecIn(TypedDict):

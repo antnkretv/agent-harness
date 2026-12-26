@@ -28,6 +28,7 @@
     "annotate":   {"in": "AnnotateIn", "out": "Empty", "by": "extension"},
     "get-checks": {"in": "GetChecksIn", "out": "GetChecksOut", "by": "extension"},
     "run-job":    {"in": "RunJobIn", "out": "RunJobOut", "by": "extension"},
+    "get-job":    {"in": "GetJobIn", "out": "GetJobOut", "by": "extension"},
     "dispatch":   {"in": "DispatchIn", "out": "DispatchOut", "by": "extension"},
     "logs":       {"in": "LogsIn", "out": "LogsOut", "by": "extension"}
   }

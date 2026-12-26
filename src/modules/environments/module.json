@@ -5,19 +5,22 @@
   "layer": "project",
   "types": "types.py",
   "capabilities": "AccessCapabilities",
-  "requires": ["observability.query"],
+  "optional": ["observability.query", "cicd.run-job", "cicd.get-job"],
 
   "settings": {
-    "host":       {"type": "string", "required": true},
     "deploy":     {"type": "map", "schema": "Deploy", "description": "CI job or command that deploys"},
+    "modes":      {"type": "list[string]", "default": ["release", "prerelease", "rollback"], "description": "What may be deployed"},
+    "revision":   {"type": "string", "description": "Command that prints the deployed commit"},
     "protection": {"type": "string", "description": "Protected environment of the CI system"},
     "url":        {"type": "string", "description": "Address of the stand"}
   },
 
   "actions": {
-    "describe": {"in": "EnvRef", "out": "Environment", "by": "module"},
-    "exec":     {"in": "ExecIn", "out": "ExecOut", "by": "extension"},
-    "serve":    {"in": "EnvRef", "out": "Empty", "by": "module"},
-    "servers":  {"in": "Empty", "out": "map", "by": "module"}
+    "describe":   {"in": "DescribeIn", "out": "Environment", "by": "module"},
+    "deploy":     {"in": "DeployIn", "out": "DeployOut", "by": "module"},
+    "get-deploy": {"in": "GetDeployIn", "out": "GetDeployOut", "by": "module"},
+    "exec":       {"in": "ExecIn", "out": "ExecOut", "by": "extension"},
+    "serve":      {"in": "EnvRef", "out": "Empty", "by": "module"},
+    "servers":    {"in": "Empty", "out": "map", "by": "module"}
   }
 }

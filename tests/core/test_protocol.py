@@ -28,6 +28,11 @@ def test_requires_on_missing_module_is_doctor_finding(project):
     assert "core/requires" in doctor.findings()
 
 
+def test_module_of_an_optional_action_may_be_missing(project):
+    project.manifest("bots.fake", optional=["board.get-item"])
+    assert "core/requires" not in project.ah("doctor").findings()
+
+
 @pytest.mark.parametrize("change", [
     {"implements": None},
     {"implements": "no-such-module"},

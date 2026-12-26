@@ -27,6 +27,9 @@
     "requires": {
       "$ref": "urn:agent-harness:schema:module#/$defs/requires"
     },
+    "optional": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/requires"
+    },
     "versions": {
       "type": "string",
       "description": "Supported product versions"

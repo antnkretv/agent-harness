@@ -16,6 +16,10 @@
         "const": "registry"
       }
     },
+    "alias": {
+      "$ref": "#/properties/name",
+      "description": "Short name for commands and the launch skill"
+    },
     "version": {
       "type": "integer",
       "minimum": 1,
@@ -157,6 +161,11 @@
             "description": {
               "type": "string"
             },
+            "alias": {
+              "type": "string",
+              "pattern": "^[a-z]$",
+              "description": "Letter of the short flag"
+            },
             "layer": {
               "const": "project",
               "description": "Config layer that sets the default"
@@ -227,6 +236,9 @@
             {
               "type": "integer",
               "minimum": 1
+            },
+            {
+              "const": "max"
             },
             {
               "$ref": "urn:agent-harness:schema:stage#/$defs/expr"

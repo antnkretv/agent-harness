@@ -15,7 +15,7 @@ class ChangeText(TypedDict):
 class RunKind(TypedDict):
     run: str                                        # команда, идет тем же механизмом, что гейт
     format: Literal["junit", "sarif", "exit-code"]  # формат ее вывода
-    env: NotRequired[str]                           # ключ раздела environments; адрес стенда приходит переменной окружения
+    env: NotRequired[str]                           # ключ раздела environments; вход environment сильнее, адрес стенда приходит переменной окружения
 
 
 class Scenarios(TypedDict):

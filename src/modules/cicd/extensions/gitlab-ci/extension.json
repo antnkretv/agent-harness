@@ -6,7 +6,7 @@
     "image":    {"type": "string", "description": "Image of the kit jobs"},
     "schedule": {"type": "string", "default": "*/10 * * * *", "description": "Cron of schedule triggers"}
   },
-  "actions": ["init", "sync", "context", "annotate", "get-checks", "run-job", "dispatch", "logs"],
+  "actions": ["init", "sync", "context", "annotate", "get-checks", "run-job", "get-job", "dispatch", "logs"],
   "files": [
     {"path": ".gitlab-ci.yml", "by": "init", "when": "project has no CI of its own"},
     {"path": ".gitlab/ci/ah-run.yml", "by": "sync", "when": "config.cicd.triggers"}

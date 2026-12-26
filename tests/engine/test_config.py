@@ -75,6 +75,13 @@ def test_workflow_file_that_refers_to_nothing_is_finding(project, stage, places,
     assert project.ah("workflow", "run", "t-wrong").refused(2)
 
 
+@pytest.mark.parametrize("fields", [
+    {"inputs": {name: {"type": "string", "default": "", "alias": "a"} for name in ("one", "two")}}, {"alias": "issue-dev"}])
+def test_short_name_taken_twice_is_finding(project, fields):
+    project.workflow("t-twice", {"main": [EXTRA]}, **fields)
+    assert any("t-twice" in line for line in project.ah("doctor").lines() if "engine/config" in line)
+
+
 def data_flow(project, stages, places=None, data=None, config=None, **fields):
     """Doctor lines about t-data, whose data are a word and a number unless the test names others."""
     project.workflow("t-data", stages, places, commit=False,

@@ -1,6 +1,7 @@
 inputs:
   base:     {type: string, default: ""}   # пусто - настройка base
   worktree: {type: boolean, default: false}
+  environment: {type: string, default: ""}
 reads:
   issue: optional
   task:  optional        # текст поручения
@@ -9,7 +10,13 @@ writes:
   branch: ${{ .steps.start.output.branch }}
   base:   ${{ .steps.start.output.base }}
   plan:   null           # задачу исправили - прежний план не о ней
+  deployed: null         # и на стенде не она
+  stand:  null
 steps:
+  - id: stand            # окружения нет или ставить на него ветки нельзя - отказ до работы
+    if: ${{ .inputs.environment != "" }}
+    uses: environments.describe
+    with: {name: "${{ .inputs.environment }}", mode: change}
   - id: issue            # без трекера или ключа задача - текст поручения
     if: ${{ .settings.tracker != null && .data.issue != null }}
     uses: tracker.get-issue

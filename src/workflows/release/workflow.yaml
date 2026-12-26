@@ -4,19 +4,20 @@ version: 1
 description: "Ships, deploys and rolls back versions"
 
 inputs:
-  version:     {type: string, default: "", task: true, pattern: "^([0-9]+\\.[0-9]+\\.[0-9]+(-rc\\.[0-9]+)?)?$", description: Version to ship or to roll back to}   # пусто - подсчет
+  version:     {type: string, default: "", task: true, pattern: "^([0-9]+\\.[0-9]+\\.[0-9]+(-rc\\.[0-9]+)?)?$", alias: v, description: Version to ship or to roll back to}   # пусто - подсчет
   kind:
     type: string
     default: release
     task: true
     enum: [release, hotfix, rollback]
+    alias: k
     description: Kind of the release
     expects:         # отказ до первого шага
       release:  {version: "^([0-9]+\\.[0-9]+\\.[0-9]+)?$"}
       hotfix:   {version: "^([0-9]+\\.[0-9]+\\.[0-9]+)?$"}
       rollback: {version: ".+", environment: ".+"}
   rc:          {type: boolean, default: false, task: true, description: Prerelease of the current release branch}
-  environment: {type: string, default: "", description: Environment to deploy to}   # пусто - без деплоя; откату нужно
+  environment: {type: string, default: "", alias: e, description: Environment to deploy to}   # пусто - без деплоя; откату нужно
 
 data:     # общие данные этапов в хранилище проекта: кто их пишет и читает, говорят writes и reads этапов
   version: {type: string, input: version}   # из флага, после cut и prerelease - действующая

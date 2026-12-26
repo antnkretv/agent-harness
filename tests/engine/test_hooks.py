@@ -139,6 +139,15 @@ def test_last_message_gives_the_flags(flow):
     assert (data["inputs"]["note"], data["sources"]["note"]) == ("changed", "session")
 
 
+@pytest.mark.parametrize("skill", ["ah-ts", "ah-t-short"])
+def test_message_takes_short_names(project, skill):
+    project.workflow("t-short", {"main": echo("a")}, alias="ts", inputs={
+        "strict": {"type": "boolean", "default": False, "alias": "s"}, "word": {"type": "string", "default": "", "alias": "w"}})
+    hook(project, {"event": "prompt.submit", "prompt": f"/{skill} -s -w asked - do it", "human": True})
+    assert project.ah("workflow", "run", "t-short").code == 0
+    assert project.data("engine/run.started")[0]["inputs"] == {"strict": True, "word": "asked"}
+
+
 def test_flags_of_a_message_go_to_one_run(flow):
     run_skill(flow, "--note asked", True)
     for _ in range(2):

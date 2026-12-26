@@ -1,6 +1,10 @@
 # Останавливает агента и ждет человека. Что принимают и кто исправит замечания, этап не знает.
 inputs:
-  subject: {type: string}
+  subject:     {type: string}
+  environment: {type: string, default: ""}   # где стоит предмет приемки
+reads:
+  branch:   optional
+  deployed: optional
 writes:
   feedback: ${{ .steps.reply.output.text }}   # после согласия - null: замечания не придут снова
 gates:
@@ -14,7 +18,11 @@ steps:
   - id: reply            # сообщение в сессии или ah workflow accept; срока нет
     uses: wait
     with: {event: engine/human.reply}
+  - id: current          # общий стенд за время приемки мог занять другой коммит
+    if: ${{ .inputs.environment != "" && .steps.reply.output.accepted }}
+    uses: environments.get-deploy
+    with: {name: "${{ .inputs.environment }}", ref: "${{ .data.branch }}", sha: "${{ .data.deployed }}"}
   - id: verdict
     switch:
-      - {if: "${{ .steps.reply.output.accepted }}", next: end}
+      - {if: "${{ .steps.reply.output.accepted && (.steps.current == null || .steps.current.output.state == \"success\") }}", next: end}
       - {next: fail}

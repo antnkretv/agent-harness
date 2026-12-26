@@ -153,15 +153,26 @@ class GetChecksOut(TypedDict):
     jobs: list[CheckJob]
 
 
+# Запускает задание и ответа от него не ждет: итог дает get-job.
 class RunJobIn(TypedDict):
     job: str                          # задание CI проекта из поля deploy окружения
-    ref: str
-    inputs: dict[str, str]            # версия, режим release, prerelease или rollback
+    ref: str                          # ветка или тег: на коммите GitHub задание не запускает
+    inputs: dict[str, str]            # входы задания
     protection: NotRequired[str]      # защищенное окружение CI/CD-системы
 
 
 class RunJobOut(TypedDict):
-    state: Literal["success", "failure"]
+    id: str
+    url: str
+
+
+class GetJobIn(TypedDict):
+    id: str
+    wait: NotRequired[int]            # срок ожидания итога, секунды; к сроку итога нет - error
+
+
+class GetJobOut(TypedDict):
+    state: Literal["success", "failure", "pending"]
     url: str
 
 
@@ -187,6 +198,7 @@ class Cicd(Protocol):
     def annotate(self, i: AnnotateIn, /) -> ActionResult[Empty]: ...
     def get_checks(self, i: GetChecksIn, /) -> ActionResult[GetChecksOut]: ...
     def run_job(self, i: RunJobIn, /) -> ActionResult[RunJobOut]: ...
+    def get_job(self, i: GetJobIn, /) -> ActionResult[GetJobOut]: ...
     def dispatch(self, i: DispatchIn, /) -> ActionResult[DispatchOut]: ...
     # скачивает каталоги состояния из артефактов заданий, их содержимое не читает; его зовут ah workflow log show и export
     def logs(self, i: "LogsIn", /) -> "ActionResult[LogsOut]": ...

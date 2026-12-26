@@ -42,7 +42,7 @@
 - agents: cursor, claude-code, codex;
 - stack: node, dotnet;
 - cicd: github-actions, gitlab-ci;
-- environments: linux;
+- environments: linux, web;
 - notify: change-comment, slack;
 - tools: lsp;
 - docs: vale;

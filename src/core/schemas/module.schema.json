@@ -94,6 +94,9 @@
     "requires": {
       "$ref": "#/$defs/requires"
     },
+    "optional": {
+      "$ref": "#/$defs/requires"
+    },
     "settings": {
       "$ref": "#/$defs/settings"
     },

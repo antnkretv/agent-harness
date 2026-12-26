@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from engine.api import journal, workflows
 
 URL = {"main": [{"id": "url", "uses": "git.file-url", "with": {"path": "README.md", "line": 1}}]}
@@ -84,10 +86,10 @@ def test_broken_extension_output_is_error(project):
     assert url_run(project).code == 3
 
 
-def ah_call(project, requires):
+def ah_call(project, field=None):
     """agents.fake runs ah call git.file-url while answering the transcript action of step t."""
-    if requires:
-        project.manifest("agents.fake", requires=["git.file-url"])
+    if field:
+        project.manifest("agents.fake", **{field: ["git.file-url"]})
     project.reply("agents.fake", "transcript", {"ah": ["call", "git.file-url"], "input": {"path": "README.md"},
                                                 "result": {"status": "success", "data": {"calls": [], "subagents": []}}})
     project.reply("git.fake", "file-url", {"status": "success", "data": {"url": "https://x/README.md"}})
@@ -96,15 +98,16 @@ def ah_call(project, requires):
     return json.loads((project.root / ".fake" / "agents.fake.ah.json").read_text(encoding="utf-8"))
 
 
-def test_ah_call_runs_action_from_requires(project):
-    result = ah_call(project, requires=True)
+@pytest.mark.parametrize("field", ["requires", "optional"])
+def test_ah_call_runs_a_declared_action(project, field):
+    result = ah_call(project, field)
     assert result["code"] == 0
     assert json.loads(result["out"])["data"] == {"url": "https://x/README.md"}
     assert project.requests("git.fake", "file-url")
 
 
 def test_ah_call_outside_requires_is_refused(project):
-    assert ah_call(project, requires=False)["code"] != 0
+    assert ah_call(project)["code"] != 0
     assert not project.requests("git.fake", "file-url")
 
 
