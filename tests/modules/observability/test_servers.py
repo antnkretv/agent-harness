@@ -58,10 +58,10 @@ def telemetry(project: Project) -> Telemetry:
     return found
 
 
-def test_servers_name_one_mcp_server_with_the_secrets_of_its_sources(telemetry):
+def test_servers_name_one_mcp_server_that_needs_no_environment(telemetry):
     telemetry.enable("alarms", "metrics")
     [server] = telemetry.servers().values()
-    assert (server["kind"], server["env"]) == ("mcp", ["TELEMETRY_TOKEN"])
+    assert server["kind"] == "mcp" and "env" not in server
 
 
 def test_no_server_without_sources(telemetry):
