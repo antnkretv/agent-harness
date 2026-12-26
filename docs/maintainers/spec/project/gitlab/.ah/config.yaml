@@ -4,7 +4,7 @@
 schema: 2
 language: ru
 base: develop
-git: gitlab                                          # url - умолчание https://gitlab.com; project - умолчание из origin, ah init его не пишет
+git: gitlab                                          # url - умолчание https://gitlab.com, адрес своего сервера ah init пишет из origin; project - умолчание из origin, ah init его не пишет
 tracker: gitlab-issues
 agents: [claude-code]
 cicd:
