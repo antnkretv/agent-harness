@@ -26,7 +26,9 @@
 | шаг `ah cicd check` в CI проекта | - | файл CI проекта | `.gitlab-ci.yml` проекта | агент, который вызвал `ah init`, или человек по находке `init`; код комплекта чужой файл не правит |
 | строка `include` файла `.gitlab/ci/ah-run.yml` | - | - | `.gitlab-ci.yml` проекта | агент или человек по находке `init`, если `.gitlab-ci.yml` свой |
 | `.specify/`, `specs/` | по методологии | git | git | сам Spec Kit при `methodology.speckit` |
+| скиллы `speckit-*` в каталогах агентов | по методологии | git | git | сам Spec Kit при `methodology.speckit` |
+| `docs/superpowers/` | по методологии | git | git | скиллы Superpowers при `methodology.superpowers` |
 
 - `sha256` в `lock.json` - контрольная сумма архива выпуска 2.0.0; в пакете стоят нули.
-- В git проекта нет файлов агентов, хуков git, блоков в `.gitignore`, `AGENTS.md` и `README.md`: хуки агента `ah sync` пишет в файл хуков пользователя.
+- Кроме скиллов Spec Kit, в git проекта нет файлов агентов, хуков git, блоков в `.gitignore`, `AGENTS.md` и `README.md`: хуки агента `ah sync` пишет в файл хуков пользователя.
 - `<sha40>` в файлах GitHub Actions - закрепленный хеш действия, его подставляет расширение `cicd.github-actions` и сверяет гейт `action-pins`.
