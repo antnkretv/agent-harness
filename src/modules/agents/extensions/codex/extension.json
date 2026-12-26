@@ -8,9 +8,12 @@
   },
   "actions": ["parse-hook", "render-hook", "run", "transcript", "permissions"],
   "tools": {
-    "codex": {"version": "<pin>"}
+    "codex": {
+      "version": "0.180.0",
+      "install": "npm install --global --prefix . --no-fund --no-audit @openai/codex@{version}"
+    }
   },
-  "versions": "<checked in stage 0>",
+  "versions": ">=0.162.1",
   "capabilities": {
     "parallel": false,
     "hooks": {
@@ -25,8 +28,10 @@
         "stop":          ["Stop"]
       },
       "decisions": {
-        "prompt.submit": ["allow", "deny"],
+        "session.start": ["allow", "context"],
+        "prompt.submit": ["allow", "deny", "context"],
         "tool.before":   ["allow", "deny"],
+        "tool.after":    ["allow", "context"],
         "stop":          ["allow", "continue"]
       }
     },

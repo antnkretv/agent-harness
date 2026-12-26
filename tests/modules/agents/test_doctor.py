@@ -35,3 +35,36 @@ def test_rule_file_outside_the_registry_is_finding(project):
     project.write(".ah/registry.yaml", json.dumps({"schema": 2, "accepted": None, "rules": [rule]}))
     [line] = findings(project, "rules-unregistered")
     assert ".fake-agent/rules/unlisted.md" in line
+
+
+def test_agent_that_does_not_tell_subagents_apart_is_capabilities_finding(project):
+    before = findings(project, "capabilities")
+    project.manifest("agents.fake", capabilities={"parallel": False})
+    [line] = set(findings(project, "capabilities")) - set(before)
+    assert "agents/parallel" in line
+
+
+def test_file_only_other_agents_read_is_unreachable(project):
+    project.write(".cursor/rules/style.mdc", "rule\n")
+    project.write(".cursor/skills/lint/SKILL.md", "skill\n")
+    project.write(".cursor/skills/ah-dev/SKILL.md", "file of the kit\n")
+    project.write(".fake-agent/rules/own.md", "rule\n")
+    found = "\n".join(findings(project, "rules-unreachable"))
+    assert ".cursor/rules/style.mdc" in found and ".cursor/skills/lint/SKILL.md" in found
+    assert len(found.splitlines()) == 2
+    project.write(".fake-agent/rules/style.md", "rule\n")
+    project.write(".fake-agent/skills/lint/SKILL.md", "skill\n")
+    assert not findings(project, "rules-unreachable")
+
+
+def test_files_and_hook_entries_are_as_sync_puts_them(agents):
+    assert findings(agents, "machine")
+    assert agents.ah("sync").code == 0
+    assert not findings(agents, "machine")
+    agents.write(".fake-agent/agents/ah-tester.md", "changed\n")
+    [line] = findings(agents, "machine")
+    assert ".fake-agent/agents/ah-tester.md" in line and "ah sync" in line
+    agents.ah("sync")
+    agents.user_file.write_text("{}", encoding="utf-8")
+    [line] = findings(agents, "machine")
+    assert "~/.fake/hooks.json" in line

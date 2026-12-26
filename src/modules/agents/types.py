@@ -58,7 +58,7 @@ class PermissionsOut(TypedDict):
 class CommandFinished(TypedDict):
     """Data of the agents/agent.command.finished event."""
     command: str
-    exitCode: int
+    exitCode: NotRequired[int]        # поля нет - команду прервали, она ушла в фон или агент код не назвал
     subagent: NotRequired[str]
 
 
