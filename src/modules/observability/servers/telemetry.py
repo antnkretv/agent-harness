@@ -83,6 +83,9 @@ def _available() -> list[str]:
 def _query(input: Mapping[str, Any]) -> ActionResult[Any]:
     """Queries the source of the requested signal."""
     signal = input.get("signal")
+    if signal not in get_args(Signal):
+        # Источника для такого запроса нет: вызов без имени расширения вернет причину из сверки входа с контрактом.
+        return call("observability.query", input)
     source = next((name for name, data in config.extensions("observability").items()
                    if data.get("capabilities", {}).get("signal") == signal), None)
     if source is None:
