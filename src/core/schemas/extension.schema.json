@@ -63,7 +63,47 @@
         "properties": {
           "version": {
             "type": "string"
+          },
+          "archives": {
+            "type": "object",
+            "description": "Archives by platform",
+            "propertyNames": {
+              "pattern": "^(linux|macos|windows)-(x64|arm64)$"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "url",
+                "sha256"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "description": "Address of a tar or zip archive"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            }
+          },
+          "install": {
+            "type": "string",
+            "description": "Command that installs into the current directory"
+          },
+          "usedBy": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$",
+            "description": "Enabled extension the program is installed for"
           }
+        },
+        "not": {
+          "required": [
+            "archives",
+            "install"
+          ]
         }
       }
     },

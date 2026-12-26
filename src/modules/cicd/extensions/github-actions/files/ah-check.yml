@@ -19,6 +19,6 @@ jobs:
           fetch-depth: 0              # дифф PR от точки ветвления
           persist-credentials: false
       - uses: astral-sh/setup-uv@{{sha:astral-sh/setup-uv}}
-      - run: uv tool install agent-harness
+      - run: uv tool install ah-harness
       - run: ah install               # выпуск из .ah/lock.json
       - run: ah cicd check            # гейты с меткой ci по диффу PR; итог - код выхода

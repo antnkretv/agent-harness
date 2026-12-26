@@ -2,4 +2,4 @@
 # Задание делает checkout с fetch-depth: 0. Секреты и токен записи шагу не нужны.
 # Плейсхолдер {{sha:<действие>}} - закрепленный хеш действия.
 - uses: astral-sh/setup-uv@{{sha:astral-sh/setup-uv}}
-- run: uv tool install agent-harness && ah install && ah cicd check
+- run: uv tool install ah-harness && ah install && ah cicd check
