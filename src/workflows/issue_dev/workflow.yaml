@@ -9,11 +9,12 @@ inputs:   # передает тот, кто запускает: человек, 
   issue:    {type: string, default: "", task: true, expects: {"": {text: ".+"}}, alias: i, description: Key of the tracker issue}   # пусто - задача текстом из входа text
   text:     {type: string, default: "", description: Task text}
   base:     {type: string, default: "", layer: project, alias: b, description: Base branch of the task}   # пусто - настройка base
-  worktree: {type: boolean, default: false, alias: w, description: Separate working copy}
+  worktree: {type: boolean, default: false, apart: true, alias: w, description: Separate working copy}
   plan:     {type: string, default: agent, alias: p, description: Author of the plan}
   parallel: {type: string, default: "0", pattern: "^([0-9]+|max)$", layer: project, alias: j, description: Limit of development subagents}
   skill:    {type: string, default: "", layer: project, alias: s, description: Project skill from the registry}
-  push:     {type: boolean, default: false, description: Push of the branch before acceptance}
+  accept:   {type: string, default: none, enum: [none, change, all], layer: project, alias: a, description: What a human accepts before the PR}   # all - еще и план
+  push:     {type: boolean, default: false, description: Push of the branch before the PR}
   replies:  {type: string, default: max, pattern: "^([1-9][0-9]*|max)$", layer: project, description: Limit of human replies in one acceptance}
   review:   {type: string, default: local, enum: [ci, local], needs: {ci: cicd}, layer: project, alias: r, description: Place of the review round}
   rounds:   {type: string, default: "5", pattern: "^([1-9][0-9]*|max)$", layer: project, alias: n, description: Limit of review rounds}
@@ -45,7 +46,7 @@ data:     # общие данные этапов в хранилище прое�
   change:        {type: int}
   findings:      {type: "list[Finding]"}   # последний круг ревью; он одобрил - это советы, fix разобрал - значения нет
   verdicts:      {type: "map[string, string]"}   # последний вердикт каждого проверяющего; одобрили все - значения нет
-  approved:      {type: bool}   # ревью одобрило PR: апрув стоит до мержа, что бы ни меняли после него
+  approved:      {type: bool}   # ревью одобрило изменение: апрув стоит до мержа, что бы ни меняли после него
   head:          {type: string}   # голова, готовая к мержу
   deployed:      {type: string}   # коммит ветки на стенде
   stand:         {type: string}   # окружение, на котором она стоит
@@ -74,10 +75,10 @@ stages:
     maxIterations: ${{ .inputs.replies }}
     with: {planner: "${{ .inputs.plan }}"}
 
-  - id: plan-accept      # человек согласует план или возвращает его с замечаниями
+  - id: plan-accept      # по запросу: человек согласует план или возвращает его с замечаниями
     stage: accept
     optional: true
-    if: ${{ .run.attended && .data.plan != null }}
+    if: ${{ .run.attended && .inputs.accept == "all" && .data.plan != null }}
     maxIterations: ${{ .inputs.replies }}
     with: {subject: "${{ .data.plan }}"}
     onFailure: plan
@@ -90,17 +91,17 @@ stages:
       skill: "${{ .inputs.skill }}"
       push: "${{ .inputs.push }}"
 
-  - id: change-accept    # человек согласует изменение до PR; правки по замечаниям со стенда он примет на стенде
+  - id: change-accept    # по запросу: человек согласует изменение по ветке, PR еще нет; правки по замечаниям со стенда он примет на стенде
     stage: accept
     optional: true
-    if: ${{ .run.attended && .data.deployed == null }}
+    if: ${{ .run.attended && .inputs.accept != "none" && .data.deployed == null }}
     maxIterations: ${{ .inputs.replies }}
     with: {subject: "Change of the branch ${{ .data.branch }}"}
     onFailure: implement
 
-  - id: publish          # один коммит разработки после приемки, черновой PR, связь с задачей
+  - id: wrap-up          # один коммит разработки после приемки; PR откроет ready, а круг в CI - раньше
     maxIterations: max
-    with: {accepted: "${{ .stages.change-accept.outcome == \"success\" }}", push: "${{ .inputs.push }}"}
+    with: {accepted: "${{ .stages.change-accept.outcome == \"success\" }}", push: "${{ .inputs.push || .inputs.environment != \"\" }}"}
 
   - id: review           # вердикт "изменить" - failure, срыв круга - blocked; отдельный запуск условие не спрашивает
     optional: true
@@ -112,7 +113,7 @@ stages:
 
   - id: fix              # идет только по вердикту ревью
     maxIterations: ${{ .inputs.rounds }}
-    with: {parallel: "${{ .inputs.parallel }}"}
+    with: {parallel: "${{ .inputs.parallel }}", push: "${{ .inputs.push }}"}
     next: review
 
   - id: deploy           # ветка на стенде: на нем идут виды тестирования и приемка
@@ -137,7 +138,7 @@ stages:
       - {if: "${{ .data.feedback != null }}", next: implement}
       - {next: deploy}
 
-  - id: ready            # все гейты checks по полному диффу, PR из черновика
+  - id: ready            # все гейты checks по полному диффу, затем PR
     maxIterations: 10    # база уходит вперед с каждым PR, который в нее влили рядом
     with: {checks: "${{ .inputs.checks }}"}
 

@@ -7,7 +7,7 @@ steps:
   - id: alerts
     uses: observability.alerts
     with: {environment: "${{ .inputs.environment }}", alert: "${{ .inputs.alert }}"}
-  - id: dispatch         # задание CI на ключ, у GitLab - дочерний pipeline
+  - id: dispatch         # задание CI на ключ
     if: ${{ .inputs.alert == "" }}
     uses: cicd.dispatch
     with: {workflow: diagnose, items: "${{ .steps.alerts.output.alerts }}", inputs: {environment: "${{ .inputs.environment }}"}}

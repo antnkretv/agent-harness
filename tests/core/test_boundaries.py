@@ -5,6 +5,7 @@
 import ast
 import json
 import re
+import sys
 from collections.abc import Iterator
 from functools import cache
 from pathlib import Path
@@ -178,6 +179,14 @@ def test_workflow_names_no_other_workflow_and_stage_no_other_stage(owner):
     assert not found
 
 
+# Продукт знает только его расширение.
+def test_workflows_name_no_product():
+    products = {name for name in EXTENSIONS if name not in MODULES}
+    found = {path.relative_to(SRC).as_posix(): names for path in files("workflows")
+             if (names := named(path.read_text(encoding="utf-8"), products))}
+    assert not found
+
+
 # Относительный импорт становится абсолютным. Workflow переезжает в проект вместе с пакетом, поэтому свои файлы он
 # берет только относительно: каталог - <own> у относительного импорта и свой путь у абсолютного.
 def imports(path: Path) -> Iterator[str]:
@@ -294,3 +303,9 @@ def test_storage_is_opened_by_services_only_and_its_adapter_is_chosen_once():
     chosen = [name for name, path in outside_the_adapter() if path.suffix == ".py"
               and any(imported.startswith("core.storage.database.") for imported in imports(path))]
     assert chosen == ["core/storage/__init__.py"]
+
+
+def test_third_party_library_is_imported_only_by_its_wrapper():
+    known = {"core", *PARTS, "modules", "<own>", *sys.stdlib_module_names}
+    assert {path.relative_to(SRC).as_posix() for path in SRC.rglob("*.py") for name in imports(path)
+            if name.partition(".")[0] not in known} == {"core/lib/yaml.py"}
