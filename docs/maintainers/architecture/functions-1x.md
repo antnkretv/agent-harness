@@ -157,7 +157,7 @@
 | Функция 1.x | Место в 2.0 | Статус |
 | --- | --- | --- |
 | Мост LSP `lsp-mcp.mjs`: `lsp-mcp-server` 1.1.26 с патчем, `csharp-ls` 0.28.0, `typescript-language-server` 6.0.2 | Расширение `tools.lsp`, агенту его подключает `ah tools mcp add lsp`. Языковой сервер и его версию называет расширение `stack.*` | Меняется |
-| Конфиги MCP агентов в git: `.cursor/mcp.json`, `.mcp.json`, `.codex/config.toml`, их пишет `installer/render.py` | `ah tools mcp add <имя>` пишет запись `ah tools mcp serve <имя>` в пользовательский конфиг агента вне git. Прокси `ah` держит токен сервера и пишет вызовы в журнал запуска | Меняется |
+| Конфиги MCP агентов в git: `.cursor/mcp.json`, `.mcp.json`, `.codex/config.toml`, их пишет `installer/render.py` | `ah tools mcp add <имя>` пишет запись `ah tools mcp serve <имя>` в пользовательский конфиг агента вне git. Прокси `ah` берет токен сервера из своего окружения и пишет вызовы инструментов в журнал запуска | Меняется |
 | Серверы MCP проекта | Раздел `tools` конфига | Переносится |
 
 ## Гейты, стеки, правила
