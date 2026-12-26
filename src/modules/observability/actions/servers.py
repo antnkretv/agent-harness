@@ -7,9 +7,6 @@ from core.api.types import Empty
 
 
 def servers(i: Empty) -> ActionResult[dict[str, Any]]:
-    sources = config.extensions("observability").values()
-    if not sources:
+    if not config.extensions("observability"):
         return {"status": "success", "data": {}}
-    secrets = {setting["env"] for source in sources for setting in source.get("settings", {}).values() if setting.get("secret")}
-    server = {"kind": "mcp", "run": "ah observability serve", "env": sorted(secrets)}
-    return {"status": "success", "data": {"observability": server}}
+    return {"status": "success", "data": {"observability": {"kind": "mcp", "run": "ah observability serve"}}}
