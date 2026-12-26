@@ -1,0 +1,68 @@
+# Круг ревью: проверяющие и вердикт. Вердикт "изменить" - failure этапа с находками, срыв круга - error и blocked.
+# В CI идет отдельным запуском: строка triggers {on: label, label: run-review, workflow: issue-dev, stage: review}.
+inputs:
+  review: {type: string, default: local, enum: [ci, local]}
+reads:                   # в отдельном запуске их нет
+  change:   optional     # нет - PR ветки задачи
+  issue:    optional     # нет - связь из PR
+  task:     optional     # нет - этап читает задачу сам
+  verdicts: optional     # одобривший в следующий круг не идет
+writes:
+  approved: '${{ .steps.verdict.outcome == "success" }}'
+  # одобрили все - пусто: отдельный запуск ревью смотрят все
+  verdicts: '${{ .steps.verdict.outcome == "success" ? null : .steps.round.outcome == "success" ? .steps.round.output.verdicts : .data.verdicts }}'
+  findings: '${{ .steps.wait-ci.outcome == "success" ? .steps.wait-ci.output.findings : .steps.round.output.findings }}'
+gates:
+  verdict-approved: {run: gates/verdict_approved.py, format: sarif}   # последний вердикт каждого проверяющего, на любой голове, - approve; ответил CI - его общий вердикт
+events:
+  verdict: {version: 1, data: {change: int, head: string, verdict: "enum[approve, changes, blocked]", reviewers: "map[string, string]"}}
+steps:
+  - id: prepare
+    uses: git.get-change
+    with: {number: "${{ .data.change }}"}
+  - id: issue            # отдельный запуск этапа: текст задачи никто не передал
+    if: ${{ .data.task == null && .settings.tracker != null && (.data.issue != null || .steps.prepare.output.issue != null) }}
+    uses: tracker.get-issue
+    with: {key: "${{ .data.issue != null ? .data.issue : .steps.prepare.output.issue }}"}
+  - id: where            # срок CI вышел - круг в сессии, как и при local: новое значение его не прерывает
+    switch:
+      - {if: "${{ !.run.attended }}", next: last-review}
+      - {if: "${{ .inputs.review == \"ci\" && .steps.wait-ci == null }}", next: clear-request}
+      - {next: round}
+  - id: clear-request    # повторная установка метки события не дает
+    uses: git.label
+    with: {number: "${{ .steps.prepare.output.number }}", add: [], remove: [run-review]}
+  - id: request
+    uses: git.label
+    with: {number: "${{ .steps.prepare.output.number }}", add: [run-review], remove: []}
+  - id: last-review      # граница круга - установка метки
+    uses: git.get-review
+    with: {number: "${{ .steps.prepare.output.number }}", headSha: "${{ .steps.prepare.output.headSha }}", beforeLabel: run-review}
+  - id: wait-ci          # вердикта нет к сроку - локальный круг
+    if: ${{ .run.attended }}
+    uses: wait
+    with: {action: git.get-review, input: {number: "${{ .steps.prepare.output.number }}", headSha: "${{ .steps.prepare.output.headSha }}", after: "${{ .steps.last-review.output.id }}"}, if: "${{ .last.output.verdict != \"\" }}", deadline: 45m}
+    onFailure: where
+    next: verdict
+  - id: round            # каждого проверяющего ведет отдельный субагент
+    uses: agent
+    with:
+      role: reviewer
+      prompt: issue-dev.review/round
+      reviewers: [code, requirements, architecture, project-rules]
+      budget: {code: 3, requirements: 2, architecture: 1}
+      verdicts: "${{ .data.verdicts }}"
+      base: "${{ .steps.prepare.output.base }}"   # отдельный запуск базы PR не знает
+      task: '${{ .steps.issue != null ? .steps.issue.output.title + "\n\n" + .steps.issue.output.body : .data.task }}'
+    report: issue-dev.review/round
+    acceptance: [agents/evidence-read]
+  - id: publish          # отзыв на PR только из доверенного задания CI
+    if: ${{ !.run.attended && .steps.round.output.verdict != "blocked" }}
+    uses: git.submit-review
+    with: {number: "${{ .steps.prepare.output.number }}", headSha: "${{ .steps.prepare.output.headSha }}", after: "${{ .steps.last-review.output.id }}", verdict: "${{ .steps.round.output.verdict }}", body: "${{ .steps.round.output.body }}", findings: "${{ .steps.round.output.findings }}"}
+  - id: notify
+    uses: emit
+    with: {type: issue-dev.review/verdict, data: {change: "${{ .steps.prepare.output.number }}", head: "${{ .steps.prepare.output.headSha }}", verdict: "${{ .steps.round.output.verdict }}", reviewers: "${{ .steps.round.output.verdicts }}"}}
+  - id: verdict
+    uses: gate
+    with: {id: issue-dev.review/verdict-approved}

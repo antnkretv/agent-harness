@@ -1,0 +1,13 @@
+inputs:
+  environment: {type: string}
+  alert:       {type: string, default: ""}
+writes:
+  alerts: ${{ .steps.alerts.output.alerts }}
+steps:
+  - id: alerts
+    uses: observability.alerts
+    with: {environment: "${{ .inputs.environment }}", alert: "${{ .inputs.alert }}"}
+  - id: dispatch         # задание CI на ключ, у GitLab - дочерний pipeline
+    if: ${{ .inputs.alert == "" }}
+    uses: cicd.dispatch
+    with: {workflow: diagnose, items: "${{ .steps.alerts.output.alerts }}", inputs: {environment: "${{ .inputs.environment }}"}}

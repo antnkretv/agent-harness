@@ -1,0 +1,3 @@
+${diagnosis}
+
+${evidence}

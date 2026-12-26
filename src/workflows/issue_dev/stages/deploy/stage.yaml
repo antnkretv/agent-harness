@@ -1,0 +1,29 @@
+# Ставит ветку на стенд. Кто и что на нем проверит, этап не знает.
+inputs:
+  environment: {type: string}
+reads:
+  branch: required
+writes:
+  deployed: ${{ .steps.push.output.head }}
+  built:    ${{ .steps.push.output.head }}
+  stand:    ${{ .inputs.environment }}
+  address:  '${{ .steps.deploy.output.url != "" ? .steps.deploy.output.url : .inputs.environment }}'
+steps:
+  - id: push
+    uses: git.push
+    with: {branch: "${{ .data.branch }}"}
+  - id: deploy           # деплой упал - blocked: причину чинит человек, повторяет ah workflow resume
+    uses: environments.deploy
+    maxIterations: 1
+    with: {name: "${{ .inputs.environment }}", mode: change, ref: "${{ .data.branch }}", sha: "${{ .steps.push.output.head }}"}
+    onFailure: deploy
+  - id: wait             # каждый ah workflow next спрашивает, кончился ли деплой
+    if: ${{ .run.attended }}
+    uses: wait
+    with: {action: environments.get-deploy, input: {name: "${{ .inputs.environment }}", ref: "${{ .data.branch }}", sha: "${{ .steps.push.output.head }}", job: "${{ .steps.deploy.output.job }}"}, if: "${{ .last.output.state == \"success\" }}", deadline: 1h}
+    onFailure: deploy
+  - id: result           # без человека ждет сам
+    if: ${{ !.run.attended }}
+    uses: environments.get-deploy
+    with: {name: "${{ .inputs.environment }}", ref: "${{ .data.branch }}", sha: "${{ .steps.push.output.head }}", job: "${{ .steps.deploy.output.job }}", wait: 3600}
+    onFailure: deploy

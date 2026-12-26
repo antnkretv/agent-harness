@@ -1,0 +1,17 @@
+{
+  "id": "security.gitleaks",
+  "implements": "security",
+  "settings": {
+    "config": {"type": "string", "description": "gitleaks config of the project"}
+  },
+  "actions": [],
+  "gates": {
+    "secrets": {"run": "security_gitleaks/gates/secrets.py", "format": "sarif"}
+  },
+  "tools": {
+    "gitleaks": {"version": "8.30.1"}
+  },
+  "presets": {
+    "recommended": ["secrets"]
+  }
+}

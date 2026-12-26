@@ -1,0 +1,3 @@
+# agent-harness: строка для .gitlab-ci.yml проекта при triggers. Подключает доверенные запуски.
+include:
+  - local: .gitlab/ci/ah-run.yml

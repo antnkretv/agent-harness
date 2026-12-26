@@ -1,0 +1,12 @@
+{
+  "id": "git.gitlab",
+  "implements": "git",
+  "detect": {"remote": "gitlab"},
+  "settings": {
+    "project":      {"type": "string", "description": "Project as group/name"},
+    "url":          {"type": "string", "default": "https://gitlab.com"},
+    "token":        {"type": "string", "secret": true, "env": "GITLAB_TOKEN"},
+    "commentToken": {"type": "string", "secret": true, "env": "AH_GIT_COMMENT_TOKEN", "description": "Token for reviews and comments"}
+  },
+  "actions": ["get-change", "open-change", "mark-ready", "close-change", "merge", "set-base", "comment", "label", "submit-review", "get-review", "reply-thread", "resolve-thread", "create-branch", "create-tag", "write-file", "file-url", "init"]
+}

@@ -1,0 +1,11 @@
+writes:
+  version: ${{ .steps.version.output.version }}
+  tag:     ${{ .steps.version.output.tag }}
+  ref:     ${{ .steps.version.output.fromSha }}
+steps:
+  - id: version
+    uses: git.next-version
+    with: {kind: prerelease, versionFile: "${{ .workflow.settings.versionFile }}", versionField: "${{ .workflow.settings.versionField }}"}
+  - id: tag
+    uses: git.create-tag
+    with: {name: "${{ .steps.version.output.tag }}", sha: "${{ .steps.version.output.fromSha }}"}

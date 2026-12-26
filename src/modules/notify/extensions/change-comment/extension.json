@@ -1,0 +1,9 @@
+{
+  "id": "notify.change-comment",
+  "implements": "notify",
+  "requires": ["git.comment", "git.get-change"],
+  "settings": {
+    "mode": {"type": "enum[comment, description]", "default": "comment", "description": "Place of the message in the PR"}
+  },
+  "actions": ["send"]
+}

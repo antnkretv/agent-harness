@@ -1,0 +1,19 @@
+# Ответ на обращение к агенту в комментарии PR или задачи, код не правит. Запуск - строка triggers по упоминанию.
+name: reply
+version: 1
+description: Answers a mention in a comment
+
+inputs:   # дает событие упоминания
+  change:  {type: integer, default: 0, task: true, description: PR with the mention}
+  issue:   {type: string, default: "", task: true, description: Issue with the mention}
+  comment: {type: string, task: true, description: Comment with the mention}
+
+data:     # общие данные этапов в хранилище проекта
+  answer: {type: map}
+
+stages:
+  - id: answer
+    with: {change: "${{ .inputs.change }}", issue: "${{ .inputs.issue }}", comment: "${{ .inputs.comment }}"}
+
+  - id: post
+    with: {change: "${{ .inputs.change }}", issue: "${{ .inputs.issue }}"}

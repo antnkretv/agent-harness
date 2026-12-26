@@ -1,0 +1,20 @@
+{
+  "id": "stack",
+  "required": false,
+  "extensions": {"min": 0},
+  "layer": "project",
+  "types": "types.py",
+  "capabilities": "StackCapabilities",
+
+  "settings": {
+    "dir": {"type": "string", "required": true, "description": "App directory"}
+  },
+
+  "actions": {
+    "find-apps": {"in": "FindAppsIn", "out": "FindAppsOut", "by": "extension"},
+    "init":      {"in": "InitIn", "out": "InitOut", "by": "extension"},
+    "prepare":   {"in": "PrepareIn", "out": "PrepareOut", "by": "extension"},
+    "facts":     {"in": "FactsIn", "out": "Facts", "by": "extension"},
+    "servers":   {"in": "Empty", "out": "map", "by": "module"}
+  }
+}

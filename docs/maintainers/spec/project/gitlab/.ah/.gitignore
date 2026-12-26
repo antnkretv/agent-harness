@@ -1,0 +1,3 @@
+# agent-harness: состояние запусков и личный конфиг не уходят в git
+config.local.yaml
+worktrees/

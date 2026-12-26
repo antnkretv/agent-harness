@@ -1,0 +1,10 @@
+# .ah/config.local.yaml - личное для одного проекта, вне git. В режиме project только личное и строже:
+# выключить гейт или этап, сменить хостинг, трекер, CI, triggers, стек, сканы, проверку текстов, rounds или проверяющих здесь нельзя - находка doctor и отказ ah workflow run.
+schema: 2
+agents: [cursor]                     # добавила ah agents add cursor; вывод: список добавляется к агентам проекта
+roles:
+  reviewer: {mode: subagent}         # режим роли - личное; умолчание session
+engine:
+  limits: {maxIterations: 2}         # строже умолчания 3
+checks:
+  stack.node/lint: {on: implement}   # дополнительный гейт подключенного расширения - можно

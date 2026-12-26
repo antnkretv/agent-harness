@@ -1,0 +1,40 @@
+{
+  "run.started":             {"version": 1, "data": "RunStarted"},
+  "session.bound":           {"version": 1, "data": "SessionBound"},
+  "session.called":          {"version": 1, "data": "SessionCalled"},
+  "run.resumed":             {"version": 1, "data": "RunResumed"},
+  "run.blocked":             {"version": 1, "data": "RunBlocked"},
+  "run.unblocked":           {"version": 1, "data": "RunUnblocked"},
+  "run.finished":            {"version": 1, "data": "RunFinished"},
+  "run.failed":              {"version": 1, "data": "RunFailed"},
+  "run.cancelled":           {"version": 1, "data": "RunCancelled"},
+
+  "stage.started":           {"version": 1, "data": "StageStarted"},
+  "stage.finished":          {"version": 1, "data": "StageFinished"},
+  "stage.failed":            {"version": 1, "data": "StageFailed"},
+  "stage.restarted":         {"version": 1, "data": "StageRestarted"},
+  "stage.skipped":           {"version": 1, "data": "StageSkipped"},
+
+  "step.started":            {"version": 1, "data": "StepStarted"},
+  "step.finished":           {"version": 1, "data": "StepFinished"},
+  "step.failed":             {"version": 1, "data": "StepFailed"},
+  "step.retried":            {"version": 1, "data": "StepRetried"},
+  "step.waiting":            {"version": 1, "data": "StepWaiting"},
+  "step.skipped":            {"version": 1, "data": "StepSkipped"},
+  "human.reply":             {"version": 1, "data": "HumanReply"},
+  "requirement.added":       {"version": 1, "data": "RequirementAdded"},
+  "requirement.deferred":    {"version": 1, "data": "RequirementDecided"},
+  "requirement.dropped":     {"version": 1, "data": "RequirementDecided"},
+  "step.branched":           {"version": 1, "data": "StepBranched"},
+  "gate.finished":           {"version": 1, "data": "GateFinished"},
+  "gate.skipped":            {"version": 1, "data": "GateSkipped"},
+
+  "hook.denied":             {"version": 1, "data": "HookDenied"},
+  "hook.continued":          {"version": 1, "data": "HookContinued"},
+
+  "agent.task.assigned":     {"version": 1, "data": "AgentTaskAssigned"},
+  "agent.report.accepted":   {"version": 1, "data": "AgentReportAccepted"},
+  "agent.report.rejected":   {"version": 1, "data": "AgentReportRejected"},
+  "agent.subagent.started":  {"version": 1, "data": "AgentSubagent"},
+  "agent.subagent.finished": {"version": 1, "data": "AgentSubagent"}
+}

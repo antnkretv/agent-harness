@@ -1,0 +1,11 @@
+{
+  "$defs": {
+    "command": {
+      "properties": {
+        "taskLock": {"type": "boolean", "default": false, "description": "The command takes the task lock"},
+        "human": {"type": "boolean", "default": false, "description": "Command of a human"},
+        "starter": {"type": "boolean", "default": false, "description": "Also for the session that started the run"}
+      }
+    }
+  }
+}

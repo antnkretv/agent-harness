@@ -1,0 +1,12 @@
+{
+  "id": "git.github",
+  "implements": "git",
+  "detect": {"remote": "github.com"},
+  "settings": {
+    "repo":         {"type": "string", "description": "Repository as owner/name"},
+    "url":          {"type": "string", "default": "https://github.com"},
+    "token":        {"type": "string", "secret": true, "env": "GH_TOKEN"},
+    "commentToken": {"type": "string", "secret": true, "env": "AH_GIT_COMMENT_TOKEN", "description": "Token for reviews and comments"}
+  },
+  "actions": ["get-change", "open-change", "mark-ready", "close-change", "merge", "set-base", "comment", "label", "submit-review", "get-review", "reply-thread", "resolve-thread", "create-branch", "create-tag", "write-file", "file-url", "init"]
+}

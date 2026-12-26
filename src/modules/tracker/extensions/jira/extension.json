@@ -1,0 +1,12 @@
+{
+  "id": "tracker.jira",
+  "implements": "tracker",
+  "settings": {
+    "url":      {"type": "string", "required": true},
+    "project":  {"type": "string", "required": true, "description": "Project key"},
+    "email":    {"type": "string", "description": "Jira Cloud account"},
+    "token":    {"type": "string", "secret": true, "env": "JIRA_TOKEN", "description": "API token or personal access token"},
+    "statuses": {"type": "map", "description": "Project statuses by contract status"}
+  },
+  "actions": ["get-issue", "find", "create", "update", "find-or-create", "comment", "set-status", "assign", "link-change", "get-data", "set-data", "init"]
+}

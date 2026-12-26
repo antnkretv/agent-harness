@@ -1,0 +1,19 @@
+inputs:
+  environment: {type: string}
+  alert:       {type: string}
+  pause:       {type: string, default: 24h, pattern: "^[0-9]+(s|m|h|d)$"}
+  limit:       {type: integer, default: 3}
+writes:
+  issue: ${{ .steps.issue.output.issue.key }}
+  count: '${{ .steps.data.output.data.count != null ? .steps.data.output.data.count : 0 }}'
+  # Разбора еще не было - в данных задачи нет ни счетчика, ни времени.
+  due: >-
+    ${{ .steps.data.output.data.count == null || .steps.data.output.data.lastAt == null
+    || .steps.data.output.data.count < .inputs.limit && since(.steps.data.output.data.lastAt, .inputs.pause) }}
+steps:
+  - id: issue            # одна задача на ключ, закрытую переоткрывает
+    uses: tracker.find-or-create
+    with: {dedupKey: "${{ .inputs.alert }}", create: {title: {Summary: "${{ .inputs.alert }}", Type: Bug}, body: "Alert ${{ .inputs.alert }} fired in ${{ .inputs.environment }}"}}
+  - id: data             # счетчики разборов - данные задачи
+    uses: tracker.get-data
+    with: {key: "${{ .steps.issue.output.issue.key }}"}

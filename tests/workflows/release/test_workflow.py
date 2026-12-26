@@ -1,0 +1,20 @@
+"""What a run of the release workflow refuses before the first step."""
+
+import pytest
+
+
+@pytest.mark.parametrize("args, named", [
+    (("--kind", "rollback", "--version", "1.2.3"), "--environment"),
+    (("--kind", "rollback", "--environment", "prod"), "--version"),
+    (("--version", "1.2.3-rc.1"), "--version"),
+])
+def test_version_and_environment_are_checked_before_the_first_step(project, args, named):
+    result = project.ah("workflow", "run", "release", *args)
+    assert result.refused(2)
+    assert named in result.err
+
+
+def test_deploy_on_its_own_checks_the_version_before_the_first_step(project):
+    result = project.ah("workflow", "run", "release", "--stage", "deploy", "--environment", "prod", "--mode", "rollback")
+    assert result.refused(2)
+    assert "--version" in result.err

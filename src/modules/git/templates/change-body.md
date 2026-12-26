@@ -1,0 +1,5 @@
+${Body}
+
+${IssueLink} ${IssueKey}
+
+${Signature}

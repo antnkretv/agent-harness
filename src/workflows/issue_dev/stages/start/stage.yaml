@@ -1,0 +1,34 @@
+inputs:
+  base:     {type: string, default: ""}   # пусто - настройка base
+  worktree: {type: boolean, default: false}
+  environment: {type: string, default: ""}
+reads:
+  issue: optional
+  task:  optional        # текст поручения
+writes:
+  task:   '${{ .steps.issue != null ? .steps.issue.output.title + "\n\n" + .steps.issue.output.body : .data.task }}'
+  branch: ${{ .steps.start.output.branch }}
+  base:   ${{ .steps.start.output.base }}
+  plan:   null           # задачу исправили - прежний план не о ней
+  deployed: null         # и на стенде не она
+  stand:  null
+steps:
+  - id: stand            # окружения нет или ставить на него ветки нельзя - отказ до работы
+    if: ${{ .inputs.environment != "" }}
+    uses: environments.describe
+    with: {name: "${{ .inputs.environment }}", mode: change}
+  - id: issue            # без трекера или ключа задача - текст поручения
+    if: ${{ .settings.tracker != null && .data.issue != null }}
+    uses: tracker.get-issue
+    with: {key: "${{ .data.issue }}"}
+  - id: given            # ключ без трекера задачу не дает
+    switch:
+      - {if: "${{ .steps.issue == null && .data.task == null }}", next: fail}
+  - id: start            # находит ветку прошлого запуска
+    uses: git.start
+    with:
+      issue: "${{ .data.issue }}"
+      issueType: "${{ .steps.issue.output.type }}"
+      summary: "${{ .steps.issue != null ? .steps.issue.output.title : .data.task }}"
+      base: "${{ .inputs.base }}"
+      worktree: "${{ .inputs.worktree }}"

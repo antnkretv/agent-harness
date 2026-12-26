@@ -1,0 +1,51 @@
+{
+  "id": "agents.codex",
+  "implements": "agents",
+  "detect": {},
+  "settings": {
+    "apiKey": {"type": "string", "secret": true, "env": "OPENAI_API_KEY", "description": "Agent key for headless runs"},
+    "model":  {"type": "string", "description": "Model of headless runs"}
+  },
+  "actions": ["parse-hook", "render-hook", "run", "transcript", "permissions"],
+  "tools": {
+    "codex": {"version": "<pin>"}
+  },
+  "versions": "<checked in stage 0>",
+  "capabilities": {
+    "parallel": false,
+    "hooks": {
+      "userFile": "~/.codex/hooks.json",
+      "sessionField": "session_id",
+      "events": {
+        "session.start": ["SessionStart"],
+        "prompt.submit": ["UserPromptSubmit"],
+        "tool.before":   ["PreToolUse"],
+        "tool.after":    ["PostToolUse"],
+        "stop":          ["Stop"]
+      },
+      "decisions": {
+        "prompt.submit": ["allow", "deny"],
+        "tool.before":   ["allow", "deny"],
+        "stop":          ["allow", "continue"]
+      }
+    },
+    "dirs": {
+      "native": ".agents/",
+      "skills": ".agents/skills/",
+      "readsAgentsDir": true
+    },
+    "formats": {
+      "rule":  {"file": "AGENTS.md", "frontMatter": []},
+      "skill": {"file": "SKILL.md", "frontMatter": ["name", "description"]}
+    },
+    "cli": "codex",
+    "mention": "@codex",
+    "skillPrefix": "$"
+  },
+  "files": [
+    {"path": "~/.codex/hooks.json", "by": "sync"}
+  ],
+  "hooks": {
+    "no-machine-file": {"event": "tool.before"}
+  }
+}
