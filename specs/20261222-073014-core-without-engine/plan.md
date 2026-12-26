@@ -221,7 +221,7 @@ src/workflows/issue_dev/  # имя workflow - issue-dev, в каталоге д�
 | Workflow | Этапы |
 | --- | --- |
 | `issue-dev` | `start`, `plan`, `accept`, `implement`, `publish`, `review`, `fix`, `verify`, `ready`, `finish` |
-| `release` | `cut`, `prerelease`, `checks`, `merge`, `deploy`, `back-merge`, `finished`, `failed` |
+| `release` | `cut`, `prerelease`, `checks`, `merge`, `deploy`, `tag`, `finished`, `failed` |
 | `diagnose` | `select`, `triage`, `diagnose`, `record` |
 | `reply` | `answer`, `post` |
 

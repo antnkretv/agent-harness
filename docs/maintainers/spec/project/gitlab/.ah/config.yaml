@@ -13,6 +13,7 @@ cicd:
     review:                                          # задание ah-review - один этап ревью по метке run-review на MR
       {on: label, label: run-review, workflow: issue-dev, stage: review}
     issue-dev: {on: mention}                         # задание ah-issue-dev - упоминание агента в задаче или комментарии
+notify: {}                                           # вывод: строку добавила команда; хватает маршрута по умолчанию - комментария в MR о сбое запуска
 security: gitleaks                                   # вывод: ah init включает расширение гейта пресета recommended
 stack:
   - {dir: ., use: node}

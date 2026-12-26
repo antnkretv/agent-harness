@@ -1,11 +1,11 @@
 """Action types and git hosting extension interface of the git module."""
-from typing import Literal, NotRequired, Protocol, TypeAlias, TypedDict
+from typing import Any, Literal, NotRequired, Protocol, TypeAlias, TypedDict
 
 from core.api.types import ActionResult, Empty, Finding, InitIn, InitOut, Slots
 
 Flow = str                            # значение из настройки branch-flows
 CommitType = str                      # значение из настройки commit-types
-RefTemplate = Literal["commit-title", "branch-name", "release-branch", "hotfix-branch", "back-merge-branch"]
+RefTemplate = Literal["commit-title", "branch-name", "release-branch", "hotfix-branch"]
 """Template setting by which parse-ref parses and render-ref builds a name."""
 IssueLink = Literal["Closes", "Refs"]
 MergeMethod = Literal["squash", "merge", "rebase"]
@@ -40,7 +40,7 @@ class StartOut(TypedDict):
 
 # parse-ref зовут start и гейт git/commit-format
 class ParseRefIn(TypedDict):
-    kind: Literal["commit-title", "branch"]   # branch - по шаблонам branch-name, release-branch, hotfix-branch, back-merge-branch
+    kind: Literal["commit-title", "branch"]   # branch - по шаблонам branch-name, release-branch, hotfix-branch
     text: str
 
 
@@ -75,20 +75,14 @@ class VersionBranchRef(TypedDict):
     version: str
 
 
-class BackMergeBranchRef(TypedDict):
-    valid: Literal[True]
-    template: Literal["back-merge-branch"]
-    tag: str
-
-
-ParseRefOut: TypeAlias = InvalidRef | CommitTitleRef | TaskBranchRef | VersionBranchRef | BackMergeBranchRef
+ParseRefOut: TypeAlias = InvalidRef | CommitTitleRef | TaskBranchRef | VersionBranchRef
 """Parsed commit title or branch name."""
 
 
 # render-ref: пустая переменная выпадает вместе со своими скобками и разделителем; им берет имена веток workflow release
 class RenderRefIn(TypedDict):
     kind: RefTemplate
-    vars: dict[str, str]              # переменные шаблона: Type, Scope, Breaking, IssueKey, IssueKeyLower, Summary, Flow, Slug, Version, Tag
+    vars: dict[str, str]              # переменные шаблона: Type, Scope, Breaking, IssueKey, IssueKeyLower, Summary, Flow, Slug, Version
 
 
 class RenderRefOut(TypedDict):
@@ -109,12 +103,12 @@ class CommitFields(TypedDict):
 class CommitIn(TypedDict):
     branch: str                       # ветка задачи; HEAD рабочей копии должен быть на ней, иначе error
     issue: NotRequired[str]           # ключ задачи, переменная IssueKey; без трекера - нет
-    message: CommitFields             # из отчета шага: .steps.<шаг>.output.commit
+    message: NotRequired[dict[str, Any]]   # CommitFields из отчета шага: .steps.<шаг>.output.commit; коммитить нечего - любые или нет
 
 
 class CommitOut(TypedDict):
     commit: str                       # sha; пусто - диффа нет, коммита нет  # вывод
-    title: str                        # заголовок по шаблону commit-title
+    title: str                        # заголовок по шаблону commit-title; коммита нет - пусто
     files: list[str]                  # файлы коммита
 
 
@@ -169,6 +163,7 @@ class NextVersionIn(TypedDict):
     versionField: NotRequired[str]    # путь через точки в .json, иначе regex с одной группой
     kind: Literal["release", "hotfix", "prerelease"]
     version: NotRequired[str]         # ручная версия, флаг --version
+    branch: NotRequired[str]          # ветка выпуска для prerelease; нет - текущая
 
 
 class NextVersionOut(TypedDict):
@@ -347,11 +342,15 @@ class GetReviewIn(TypedDict):
     beforeLabel: NotRequired[str]     # метка: считаются отзывы до ее последней установки по истории PR; пусто или ее не ставили - любой
 
 
+class ReviewFinding(Finding):
+    thread: NotRequired[str]          # id треда замечания для reply-thread
+
+
 class GetReviewOut(TypedDict):
     id: str                           # пусто - отзыва нет
     verdict: Verdict | Literal[""]    # пусто - отзыва нет
     body: str
-    findings: list[Finding]           # построчные замечания отзыва
+    findings: list[ReviewFinding]     # построчные замечания отзыва
 
 
 class ThreadAnswer(TypedDict):

@@ -21,7 +21,6 @@ git:
   type-flows: {feat: feature, fix: bugfix}    # default: git
   release-branch: "release/${Version}"        # default: git
   hotfix-branch: "hotfix/${Version}"          # default: git
-  back-merge-branch: "back-merge/${Tag}"      # default: git
 tracker:
   use: github-issues                          # project
   title: "${Summary}"                         # default: tracker
@@ -37,6 +36,8 @@ cicd:
   triggers:
     review: {on: label, label: run-review, workflow: issue-dev, stage: review}   # project
     issue-dev: {on: mention}                  # project
+notify:
+  engine/run.blocked: [change-comment]        # default: notify
 security: {use: gitleaks}                     # project
 stack:
   - dir: .                                    # project
@@ -76,7 +77,7 @@ workflows:
       versionFile: package.json               # project
       versionField: version                   # default: workflow release
       main: main                              # default: workflow release
-      mergeMethods: {task: squash, release: merge, back-merge: merge}   # default: workflow release
+      mergeMethods: {task: squash, release: merge}   # default: workflow release
 engine:
   limits:
     maxIterations: 2                          # local, строже default 3

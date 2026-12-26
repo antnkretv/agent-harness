@@ -19,8 +19,7 @@
     "branch-flows":      {"type": "list[string]", "default": ["feature", "bugfix", "hotfix", "release", "chore"], "description": "Allowed Flow values of task branches"},
     "type-flows":        {"type": "map", "default": {"feat": "feature", "fix": "bugfix"}, "description": "Branch Flow by commit type"},
     "release-branch":    {"type": "string", "default": "release/${Version}", "description": "Template of a release branch"},
-    "hotfix-branch":     {"type": "string", "default": "hotfix/${Version}", "description": "Template of a hotfix branch"},
-    "back-merge-branch": {"type": "string", "default": "back-merge/${Tag}", "description": "Template of a back-merge branch"}
+    "hotfix-branch":     {"type": "string", "default": "hotfix/${Version}", "description": "Template of a hotfix branch"}
   },
 
   "actions": {
@@ -71,6 +70,11 @@
       "run": "gates/evidence_diff.py",
       "format": "sarif",
       "params": {"scope": {"type": "list[string]"}}
+    },
+    "commit-fields": {
+      "run": "gates/commit_fields.py",
+      "format": "sarif",
+      "params": {"issue": {"type": "string"}}
     },
     "commit-format": {
       "run": "gates/commit_format.py",

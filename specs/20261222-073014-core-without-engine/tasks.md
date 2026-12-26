@@ -129,7 +129,7 @@
 ### Workflow
 
 - [X] T073 ⭐ (L) [US8] `src/workflows/issue_dev/`: `workflow.yaml` из `plan.md`, 10 этапов, контракты шагов по новым id. Контракты `plan/procedure` и `implement/procedure` задают вход, отчет и запрет git на запись, имен методологий, ее шагов и файлов в них нет; поле `registry` уходит из всех контрактов. Каталоги `develop`, `accept`, `plan` и `review` удаляются вместе с записью плана в задачу [FR-036] [FR-039] [FR-043] [FR-044]
-- [X] T074 ⭐ (M) [US8] `src/workflows/release/` с этапами `cut`, `prerelease`, `checks`, `merge`, `deploy`, `back-merge`, `finished`, `failed`; каталог `deploy` удаляется [FR-045] [FR-046]
+- [X] T074 ⭐ (M) [US8] `src/workflows/release/` с этапами `cut`, `prerelease`, `checks`, `merge`, `deploy`, `tag`, `finished`, `failed`; каталог `deploy` удаляется [FR-045] [FR-046]
 - [X] T075 (M) [US8] `src/workflows/diagnose/` и `src/workflows/reply/` из этапов [FR-036] [FR-045]
 - [X] T076 (M) [US8] `src/modules/cicd/`: в `types.py` у строки `triggers` поля `stage` и `skip` и вид `on: event` с полем `event`, в `module.json` общее действие `event`; шаблоны заданий в `extensions/*/files/` запускают этапы; текст события у `src/modules/notify/` без старых имен [FR-042] [FR-045]
 - [X] T077 (S) [US8] `src/modules/methodology/module.json`: описание гейта `requirements-registry`, который сам сверяет строки реестра с диффом [FR-044]
