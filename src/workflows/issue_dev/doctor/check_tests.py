@@ -2,9 +2,52 @@
 
 from collections.abc import Iterator
 
-from core.api import Finding
+from core.api import Finding, config, data, process
+from core.api.types import DataError
+
+from ..gates.kinds import SETTING, scenarios
+from ..messages import msg
+from ..types import AgentKind, RunKind, Scenario, TestKind
 
 
 def check() -> Iterator[Finding]:
     """Names test kinds that cannot run."""
-    raise NotImplementedError
+    for name, kind in (config.get(SETTING) or {}).items():
+        where = f"{SETTING}.{name}"
+        run = isinstance(kind, dict) and "run" in kind
+        text = data.problem(kind, RunKind if run else AgentKind, where)
+        for found in [text] if text else _kind(kind, where):
+            yield {"ruleId": "issue-dev/tests", "message": {"text": found}}
+
+
+def _kind(kind: TestKind, where: str) -> Iterator[str]:
+    names = {"environments": [kind["env"]] if "env" in kind else []}
+    if "run" in kind:
+        program = process.missing(kind["run"])
+        if program:
+            yield msg("kind_program_missing", where, program)
+    else:
+        names["tools"] = kind["agent"].get("tools", [])
+        yield from _scenarios(kind["agent"]["scenarios"], where)
+    for section, used in names.items():
+        known = config.get(section) or {}
+        yield from (msg("name_unknown", where, section, name) for name in used if name not in known)
+
+
+def _scenarios(directory: str, where: str) -> Iterator[str]:
+    files = scenarios(directory)
+    if files is None:
+        return
+    if not files:
+        yield msg("scenarios_missing", where, directory)
+    for name in files:
+        try:
+            scenario = data.read(name)
+        except DataError as error:
+            yield f"{name}: {error}"
+            continue
+        text = data.problem(scenario, Scenario)
+        if text:
+            yield f"{name}: {text}"
+        elif not scenario["steps"]:
+            yield msg("steps_empty", name)

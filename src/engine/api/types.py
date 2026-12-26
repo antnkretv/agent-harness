@@ -161,11 +161,11 @@ class StepContext(TypedDict):
     inputs: dict[str, Any]                # входы этапа
     data: dict[str, Any]                  # данные из reads этапа по имени; значения нет - null
     base: str                             # база диффа: параметр base шага агента, без него данные с kind: base, затем настройка base
-    branch: str                           # ветка запуска
+    branch: str                           # параметр branch шага агента, без него ветка запуска
     workdir: str                          # рабочая копия запуска, в ней стоит его ветка: основной клон или tree/
     session: NotRequired[str]             # сессия агента, привязанная к запуску
     taskDir: str                          # .ah/worktrees/<ветка>/
-    paths: list[str]                      # пути задачи: пока диффа нет - из отчета шага, потом - из диффа
+    paths: list[str]                      # пути задачи: параметр paths шага агента, без него - из диффа, а пока диффа нет - из отчета шага
     prompts: list[str]                    # файлы текста шага: общая часть, контракт, процедура, проверяющие
     rules: list[RuleRef]                  # правила проекта по маскам и роли
     knowledge: NotRequired[list[DocRef]]  # документы раздела knowledge реестра по ссылке
@@ -354,6 +354,7 @@ class RunBlocked(TypedDict):
     cause: Literal["maxIterations", "sameFinding", "error", "sameDenial"]  # какой лимит сработал
     reason: str   # причина на английском
     resume: str   # команда продолжения
+    change: NotRequired[int]   # номер открытого PR запуска, как .run.change
 
 
 class RunUnblocked(TypedDict):
@@ -531,8 +532,8 @@ class _GateSkippedBase(TypedDict):
 class GateSkippedByAgent(_GateSkippedBase):
     by: Literal["agent"]
     gate: str                                     # id гейта
-    agent: str                                    # агент шага
-    missing: list[str]                            # события requires, которых у агента нет
+    agent: str                                    # агент шага; пусто - хук его не назвал
+    missing: list[str]                            # события requires, которых агент не шлет или хуки не передали
     reason: str                                   # нечем сверить по fallback
 
 
@@ -625,14 +626,14 @@ class PromptHookIn(_HookInBase):
 
 class ToolBeforeHookIn(_HookInBase):
     event: Literal["tool.before"]
-    tool: str                              # инструмент
+    tool: str                              # edit у правки файла, путь - в input.path; у остальных - имя агента
     input: dict[str, Any]                  # вход инструмента
     subagent: NotRequired[str]             # идентификатор субагента
 
 
 class ToolAfterHookIn(_HookInBase):
     event: Literal["tool.after"]
-    tool: str                              # инструмент
+    tool: str                              # как у tool.before
     input: dict[str, Any]                  # вход инструмента
     exitCode: NotRequired[int]             # код выхода, только у команды оболочки
     output: NotRequired[str]               # вывод команды оболочки; агент его не отдает - поля нет
@@ -709,6 +710,8 @@ class HooksCapability(TypedDict):
     decisions: dict[HookEvent, list[Decision]]   # решения, которые агент исполняет
     userFile: str                                  # файл хуков пользователя, сюда пишет ah sync
     sessionField: str                              # поле входа хука с идентификатором сессии
+    entry: NotRequired[dict[str, Any]]             # запись события в userFile, ${Command} - команда хука
+    head: NotRequired[dict[str, Any]]              # другие обязательные поля userFile
 
 
 class AgentCapabilities(TypedDict):
@@ -761,11 +764,11 @@ class RunOut(TypedDict):
 
 
 class TranscriptIn(TypedDict):
-    session: str
+    session: str                      # пусто - сессия, которая зовет команду
 
 
 class ToolCall(TypedDict):
-    tool: str
+    tool: str                         # как у хука tool.before
     input: dict[str, Any]
     exitCode: NotRequired[int]
     subagent: NotRequired[str]        # идентификатор субагента; нет - основная сессия

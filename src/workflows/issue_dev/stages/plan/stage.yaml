@@ -7,6 +7,8 @@ reads:
 writes:
   plan:     '${{ .inputs.planner == "agent" ? .steps.plan.output.plan : .steps.procedure.output.plan }}'
   feedback: null         # разобраны
+gates:
+  plan-reviewed: {run: gates/plan_reviewed.py, format: sarif}   # план не пуст, у каждого проверяющего есть ответ
 steps:
   - id: plan             # свое планирование агента с проверяющими постановки
     if: ${{ .inputs.planner == "agent" }}
@@ -19,6 +21,7 @@ steps:
       feedback: "${{ .data.feedback }}"
     report: issue-dev.plan/plan
     acceptance:
+      - issue-dev.plan/plan-reviewed
       - issue-dev/requirements-traced
       - issue-dev/requirements-covered
       - {gate: issue-dev/feedback-resolved, if: "${{ .data.feedback != null }}"}
@@ -33,6 +36,7 @@ steps:
       feedback: "${{ .data.feedback }}"
     report: issue-dev.plan/procedure
     acceptance:
+      - issue-dev.plan/plan-reviewed
       - issue-dev/requirements-traced
       - issue-dev/requirements-covered
       - {gate: issue-dev/feedback-resolved, if: "${{ .data.feedback != null }}"}
