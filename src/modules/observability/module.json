@@ -1,0 +1,13 @@
+{
+  "id": "observability",
+  "required": false,
+  "extensions": {"min": 0, "max": null},
+  "types": "types.py",
+  "capabilities": "SourceCapabilities",
+  "settings": {},
+  "actions": {
+    "alerts": {"in": "AlertsIn", "out": "AlertsOut", "by": "extension"},
+    "query":  {"in": "QueryIn", "out": "QueryOut", "by": "extension"},
+    "servers": {"in": "Empty", "out": "map", "by": "module"}
+  }
+}

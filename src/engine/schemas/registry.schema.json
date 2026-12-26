@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-harness:schema:registry",
+  "title": ".ah/registry.yaml",
+  "type": "object",
+  "required": ["schema"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": 2},
+    "scan": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "commit": {"type": "string", "description": "Head of the base branch"},
+        "date": {"type": "string", "format": "date"}
+      }
+    },
+    "accepted": {"type": ["string", "null"], "description": "PR that accepted the registry"},
+    "rules": {"type": "array", "items": {"$ref": "#/$defs/rule"}},
+    "knowledge": {"type": "array", "items": {"$ref": "#/$defs/doc"}, "description": "Project docs"},
+    "skills": {"type": "array", "items": {"$ref": "#/$defs/skill"}},
+    "overrides": {"type": "array", "items": {"$ref": "#/$defs/override"}, "description": "Human answers to conflicts between rules"}
+  },
+  "$defs": {
+    "entryId": {"type": "string", "pattern": "^[a-z][a-z0-9.-]*$"},
+    "hash": {"type": "string", "pattern": "^[0-9a-f]{12,64}$", "description": "sha256 of the file"},
+    "globs": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "category": {"type": "array", "items": {"type": "string"}},
+    "rule": {
+      "type": "object",
+      "required": ["id", "path", "paths", "hash"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/entryId"},
+        "path": {"type": "string"},
+        "format": {"type": "string", "description": "Format of the file header"},
+        "paths": {"$ref": "#/$defs/globs"},
+        "pathsProposed": {"$ref": "#/$defs/globs", "description": "Globs inferred from the text"},
+        "roles": {"type": "array", "items": {"type": "string"}, "description": "Agent roles that get the rule"},
+        "category": {"$ref": "#/$defs/category"},
+        "hash": {"$ref": "#/$defs/hash"}
+      }
+    },
+    "doc": {
+      "type": "object",
+      "required": ["id", "path"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/entryId"},
+        "path": {"oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]},
+        "paths": {"$ref": "#/$defs/globs"},
+        "category": {"$ref": "#/$defs/category"},
+        "hash": {"$ref": "#/$defs/hash"}
+      }
+    },
+    "skill": {
+      "type": "object",
+      "required": ["id", "path", "hash"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/entryId"},
+        "path": {"type": "string", "description": "Path to SKILL.md"},
+        "hash": {"$ref": "#/$defs/hash"},
+        "step": {"type": "string", "description": "Step the skill runs in"},
+        "as": {"enum": ["reviewer"], "description": "Role of the skill in the step"},
+        "writeScope": {"$ref": "#/$defs/globs", "description": "Files the skill may change"},
+        "proposeWhen": {"$ref": "#/$defs/globs", "description": "Files that call for the skill"},
+        "requiresTools": {"type": "array", "items": {"type": "string"}, "description": "Servers the skill needs"}
+      }
+    },
+    "override": {
+      "type": "object",
+      "required": ["id", "text", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string"},
+        "steps": {"type": "array", "items": {"type": "string"}},
+        "reviewers": {"type": "array", "items": {"type": "string"}},
+        "paths": {"$ref": "#/$defs/globs"},
+        "against": {"type": "array", "items": {"$ref": "#/$defs/entryId"}, "description": "Rules in conflict"},
+        "text": {"type": "string", "description": "Addition to the prompt"},
+        "status": {"enum": ["proposed", "accepted"]}
+      }
+    }
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "id": "git",
+  "required": true,
+  "extensions": {"min": 1, "max": 1},
+  "layer": "project",
+  "types": "types.py",
+
+  "settings": {
+    "commitTitleMax":    {"type": "int", "default": 72},
+    "commitBodyWords":   {"type": "int", "default": 100, "description": "Word limit of a commit body"},
+    "commit-message":    {"type": "string", "default": "templates/commit-message.md", "description": "Template of a commit body and trailers"},
+    "change-body":       {"type": "string", "default": "templates/change-body.md", "description": "Template of a PR body"},
+    "close-change":      {"type": "string", "default": "templates/close-change.md", "description": "Comment on a PR closed without merge"},
+    "label":             {"type": "string", "default": "ah", "description": "Label of kit PRs"},
+    "issueTypes":        {"type": "map", "default": {"Bug": "fix", "Feature": "feat"}, "description": "Commit types by tracker issue type"},
+    "commit-title":      {"type": "string", "default": "${Type}(${Scope})${Breaking}: ${IssueKey} ${Summary}", "description": "Template of commit and PR titles"},
+    "commit-types":      {"type": "list[string]", "default": ["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert"]},
+    "branch-name":       {"type": "string", "default": "${Flow}/${IssueKeyLower}-${Slug}", "description": "Template of a task branch"},
+    "branch-flows":      {"type": "list[string]", "default": ["feature", "bugfix", "hotfix", "release", "chore"], "description": "Allowed Flow values of task branches"},
+    "type-flows":        {"type": "map", "default": {"feat": "feature", "fix": "bugfix"}, "description": "Branch Flow by commit type"},
+    "release-branch":    {"type": "string", "default": "release/${Version}", "description": "Template of a release branch"},
+    "hotfix-branch":     {"type": "string", "default": "hotfix/${Version}", "description": "Template of a hotfix branch"},
+    "back-merge-branch": {"type": "string", "default": "back-merge/${Tag}", "description": "Template of a back-merge branch"}
+  },
+
+  "actions": {
+    "start":          {"in": "StartIn", "out": "StartOut", "by": "module"},
+    "parse-ref":      {"in": "ParseRefIn", "out": "ParseRefOut", "by": "module"},
+    "render-ref":     {"in": "RenderRefIn", "out": "RenderRefOut", "by": "module"},
+    "commit":         {"in": "CommitIn", "out": "CommitOut", "by": "module", "artifact": "commit", "fields": "CommitFields"},
+    "sync-base":      {"in": "SyncBaseIn", "out": "SyncBaseOut", "by": "module"},
+    "push":           {"in": "PushIn", "out": "PushOut", "by": "module"},
+    "head":           {"in": "HeadIn", "out": "HeadOut", "by": "module"},
+    "squash":         {"in": "SquashIn", "out": "SquashOut", "by": "module", "artifact": "commit"},
+    "next-version":   {"in": "NextVersionIn", "out": "NextVersionOut", "by": "module"},
+    "write-version":  {"in": "WriteVersionIn", "out": "WriteVersionOut", "by": "module", "artifact": "commit"},
+    "handoff":        {"in": "HandoffIn", "out": "HandoffOut", "by": "module"},
+    "take":           {"in": "TakeIn", "out": "TakeOut", "by": "module"},
+    "cleanup":        {"in": "CleanupIn", "out": "CleanupOut", "by": "module"},
+    "get-change":     {"in": "GetChangeIn", "out": "Change", "by": "extension", "artifact": "change"},
+    "open-change":    {"in": "OpenChangeIn", "out": "OpenChangeOut", "by": "extension", "artifact": "change"},
+    "mark-ready":     {"in": "ChangeRef", "out": "Empty", "by": "extension"},
+    "close-change":   {"in": "CloseChangeIn", "out": "Empty", "by": "extension"},
+    "merge":          {"in": "MergeIn", "out": "MergeOut", "by": "extension", "artifact": "merge"},
+    "set-base":       {"in": "SetBaseIn", "out": "Empty", "by": "extension"},
+    "comment":        {"in": "CommentIn", "out": "CommentOut", "by": "extension"},
+    "label":          {"in": "LabelIn", "out": "Empty", "by": "extension"},
+    "submit-review":  {"in": "SubmitReviewIn", "out": "SubmitReviewOut", "by": "extension", "artifact": "review"},
+    "get-review":     {"in": "GetReviewIn", "out": "GetReviewOut", "by": "extension", "artifact": "review"},
+    "reply-thread":   {"in": "ReplyThreadIn", "out": "CommentOut", "by": "extension"},
+    "resolve-thread": {"in": "ResolveThreadIn", "out": "Empty", "by": "extension"},
+    "create-branch":  {"in": "CreateBranchIn", "out": "Empty", "by": "extension"},
+    "create-tag":     {"in": "CreateTagIn", "out": "Empty", "by": "extension"},
+    "write-file":     {"in": "WriteFileIn", "out": "WriteFileOut", "by": "extension", "artifact": "commit"},
+    "file-url":       {"in": "FileUrlIn", "out": "FileUrlOut", "by": "extension"},
+    "init":           {"in": "InitIn", "out": "InitOut", "by": "extension"}
+  },
+
+  "commands": {
+    "handoff": {"usage": "handoff [<branch>]", "description": "Hand off the task copy"},
+    "take":    {"usage": "take <branch>", "description": "Take a task copy"}
+  },
+
+  "events": {
+    "change.opened": {"version": 1, "data": "ChangeOpened"},
+    "change.merged": {"version": 1, "data": "ChangeMerged"}
+  },
+
+  "gates": {
+    "evidence-diff": {
+      "run": "gates/evidence_diff.py",
+      "format": "sarif",
+      "params": {"scope": {"type": "list[string]"}}
+    },
+    "commit-format": {
+      "run": "gates/commit_format.py",
+      "format": "sarif",
+      "presets": ["recommended", "minimal"]
+    },
+    "pr-size": {
+      "run": "gates/pr_size.py",
+      "format": "sarif",
+      "presets": ["recommended"],
+      "params": {
+        "files": {"type": "int", "default": 50},
+        "lines": {"type": "int", "default": 1500}
+      }
+    }
+  }
+}

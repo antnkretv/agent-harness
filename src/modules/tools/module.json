@@ -1,0 +1,26 @@
+{
+  "id": "tools",
+  "required": false,
+  "extensions": {"min": 0, "max": null},
+  "types": "types.py",
+  "settings": {
+    "*": {"type": "map", "schema": "Server", "description": "MCP or LSP server"}
+  },
+  "actions": {
+    "mcp-add":    {"in": "McpAddIn", "out": "McpAddOut", "by": "module"},
+    "mcp-remove": {"in": "McpRemoveIn", "out": "McpRemoveOut", "by": "module"},
+    "mcp-list":   {"in": "Empty"   , "out": "McpListOut", "by": "module"},
+    "mcp-serve":  {"in": "McpServeIn", "out": "Empty", "by": "module"},
+    "servers":      {"in": "Empty", "out": "map[string, Server]", "by": "extension"},
+    "role-servers": {"in": "RoleServersIn", "out": "map[string, Server]", "by": "module"}
+  },
+  "commands": {
+    "mcp add":    {"usage": "mcp add <name>", "description": "Register a server with the agent"},
+    "mcp remove": {"usage": "mcp remove <name>", "description": "Remove a server from the agent"},
+    "mcp list":   {"usage": "mcp list", "description": "List servers"},
+    "mcp serve":  {"usage": "mcp serve <name>", "description": "Proxy a server for the agent"}
+  },
+  "events": {
+    "mcp.called": {"version": 1, "data": "McpCalled"}
+  }
+}

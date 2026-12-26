@@ -1,0 +1,291 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-harness:schema:workflow",
+  "title": "workflow.yaml",
+  "type": "object",
+  "required": [
+    "name",
+    "version",
+    "stages"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "$ref": "urn:agent-harness:schema:stage#/$defs/id",
+      "not": {
+        "const": "registry"
+      }
+    },
+    "alias": {
+      "$ref": "#/properties/name",
+      "description": "Short name for commands and the launch skill"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Version of the public contract"
+    },
+    "description": {
+      "type": "string"
+    },
+    "inputs": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "urn:agent-harness:schema:stage#/$defs/id",
+        "not": {
+          "enum": [
+            "stage",
+            "skip"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/input"
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "description": "Result of the run",
+      "propertyNames": {
+        "pattern": "^[a-z][a-zA-Z0-9]*$"
+      },
+      "additionalProperties": {
+        "$ref": "urn:agent-harness:schema:stage#/$defs/expr"
+      }
+    },
+    "settings": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/settings"
+    },
+    "data": {
+      "$ref": "#/$defs/data",
+      "description": "Data the stages share"
+    },
+    "gates": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/gates"
+    },
+    "events": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/events"
+    },
+    "hooks": {
+      "$ref": "urn:agent-harness:schema:module#/$defs/hooks"
+    },
+    "stages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/place"
+      }
+    }
+  },
+  "$defs": {
+    "data": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "urn:agent-harness:schema:stage#/$defs/id",
+        "not": {
+          "enum": [
+            "stage",
+            "skip"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "input": {
+            "$ref": "urn:agent-harness:schema:stage#/$defs/id",
+            "description": "Input that gives the first value"
+          },
+          "kind": {
+            "enum": [
+              "task",
+              "branch",
+              "base",
+              "failure"
+            ],
+            "description": "Meaning of the value for the engine"
+          },
+          "file": {
+            "const": true,
+            "description": "The text may be a file path"
+          }
+        }
+      }
+    },
+    "input": {
+      "oneOf": [
+        {
+          "enum": [
+            "string",
+            "boolean",
+            "integer"
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "enum": [
+                "string",
+                "boolean",
+                "integer"
+              ]
+            },
+            "default": {
+              "type": [
+                "string",
+                "boolean",
+                "integer"
+              ]
+            },
+            "enum": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "pattern": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "alias": {
+              "type": "string",
+              "pattern": "^[a-z]$",
+              "description": "Letter of the short flag"
+            },
+            "layer": {
+              "const": "project",
+              "description": "Config layer that sets the default"
+            },
+            "needs": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Module required by an input value"
+            },
+            "expects": {
+              "$ref": "#/$defs/expects",
+              "description": "Patterns for other inputs by value"
+            },
+            "task": {
+              "const": true,
+              "description": "The input names the task"
+            }
+          }
+        }
+      ]
+    },
+    "expects": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      }
+    },
+    "place": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "description": "Place of a stage in the workflow",
+      "properties": {
+        "id": {
+          "$ref": "urn:agent-harness:schema:stage#/$defs/id",
+          "not": {
+            "enum": [
+              "end",
+              "fail"
+            ]
+          }
+        },
+        "stage": {
+          "$ref": "urn:agent-harness:schema:stage#/$defs/id",
+          "description": "Name of the stage"
+        },
+        "optional": {
+          "type": "boolean",
+          "default": false,
+          "description": "A run may skip the place"
+        },
+        "if": {
+          "$ref": "urn:agent-harness:schema:stage#/$defs/expr"
+        },
+        "with": {
+          "type": "object",
+          "description": "Inputs of the stage"
+        },
+        "maxIterations": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "const": "max"
+            },
+            {
+              "$ref": "urn:agent-harness:schema:stage#/$defs/expr"
+            }
+          ],
+          "description": "Entries to the place in a run"
+        },
+        "onFailure": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "next"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "if": {
+                    "$ref": "urn:agent-harness:schema:stage#/$defs/expr"
+                  },
+                  "next": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  },
+                  "resetIterations": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "The count of entries starts anew"
+                  }
+                }
+              }
+            }
+          ],
+          "description": "Place to go to after a failure"
+        },
+        "next": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "Next place, end or fail"
+        }
+      }
+    }
+  }
+}

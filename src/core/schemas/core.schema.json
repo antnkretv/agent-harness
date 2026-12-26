@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-harness:schema:core",
+  "title": "Declarations of a part",
+  "$defs": {
+    "commands": {
+      "type": "object",
+      "required": ["title", "commands"],
+      "additionalProperties": false,
+      "properties": {
+        "title": {"type": "string", "description": "Heading of the commands in help"},
+        "exitCodes": {"type": "object", "propertyNames": {"pattern": "^[0-9]+$"}, "additionalProperties": {"type": "string"}},
+        "output": {"type": "object", "additionalProperties": {"type": "string"}, "description": "What the CLI prints in each case"},
+        "commands": {
+          "type": "object",
+          "propertyNames": {"pattern": "^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$"},
+          "additionalProperties": {"$ref": "#/$defs/command"}
+        }
+      }
+    },
+    "command": {
+      "type": "object",
+      "required": ["usage", "description", "runner", "exit"],
+      "additionalProperties": false,
+      "properties": {
+        "usage": {"type": "string"},
+        "description": {"type": "string"},
+        "runner": {"enum": ["launcher", "latest", "lock"], "description": "Release that runs the command"},
+        "args": {
+          "type": "object",
+          "propertyNames": {"pattern": "^(--)?([a-z][a-z0-9-]*|<[a-z][a-z0-9-]*>)$"},
+          "additionalProperties": {"$ref": "#/$defs/arg"}
+        },
+        "questions": {
+          "type": "object",
+          "description": "Questions of ah init",
+          "propertyNames": {"pattern": "^[a-z][a-z0-9-]*$"},
+          "additionalProperties": {"$ref": "#/$defs/question"}
+        },
+        "exit": {"type": "array", "items": {"type": "integer", "minimum": 0}, "uniqueItems": true, "minItems": 1, "description": "Exit codes of the command"}
+      }
+    },
+    "question": {
+      "type": "object",
+      "required": ["text"],
+      "additionalProperties": false,
+      "properties": {
+        "text": {"type": "string"},
+        "options": {"type": "array", "items": {"type": "string"}, "minItems": 1, "uniqueItems": true},
+        "default": {"type": "string"}
+      }
+    },
+    "arg": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "values": {"type": "array", "items": {"type": "string"}, "minItems": 1, "uniqueItems": true}
+      }
+    }
+  }
+}

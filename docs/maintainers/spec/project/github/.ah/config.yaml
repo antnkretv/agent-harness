@@ -1,0 +1,31 @@
+# Итог ah init для типичного ответа: GitHub, режим project, агент claude-code, трекер GitHub Issues,
+# язык ru, файл версии package.json, пресет recommended, методология - никакой, приложение Node в корне, своего CI нет.
+# ah init пишет только отличия от умолчаний владельцев и записи checks пресета. Режим установки не ключ конфига:
+# в режиме local строка .ah/ стоит в .git/info/exclude.
+schema: 2
+language: ru
+base: develop                                        # ветка разработки gitflow, от нее считается дифф гейтов
+git: github                                          # repo - умолчание из origin, ah init его не пишет
+tracker: github-issues
+agents: [claude-code]                                # один агент - он же агент CI, cicd.agent не пишется
+cicd:
+  use: github-actions
+  triggers:                                          # вывод: строки команда добавила после ah init; по ним ah sync пишет .github/workflows/ah-run.yml
+    review:                                          # задание review - один этап ревью по метке run-review на PR
+      {on: label, label: run-review, workflow: issue-dev, stage: review}
+    issue-dev: {on: mention}                         # задание issue-dev - упоминание агента в задаче или комментарии
+security: gitleaks                                   # вывод: ah init включает расширение гейта пресета recommended
+stack:
+  - {dir: ., use: node}                              # команды из скриптов package.json совпали с умолчаниями stack.node
+checks:                                              # пресет recommended; своего CI нет, поэтому гейты идут и в ah cicd check
+  git/commit-format: {on: [ci]}                      # коммиты не git.commit - на ready и в ah cicd check
+  git/pr-size: {on: [ci]}
+  stack.node/build: {on: [ci]}                       # метка ci - еще и в ah cicd check; без on - только на итоговом шаге
+  stack.node/test: {on: [ci]}
+  stack.node/diagnostic-integrity: {on: [implement, ci]}
+  security.gitleaks/secrets: {on: [implement, ci]}
+  cicd.github-actions/ci-shell: {on: [ci]}
+  cicd.github-actions/action-pins: {on: [ci]}
+workflows:
+  release:
+    settings: {versionFile: package.json}            # вывод: настройки workflow в конфиге; versionField - умолчание version

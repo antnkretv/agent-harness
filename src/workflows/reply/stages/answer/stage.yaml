@@ -1,0 +1,16 @@
+inputs:
+  change:  {type: integer, default: 0}
+  issue:   {type: string, default: ""}
+  comment: {type: string}
+writes:
+  answer: ${{ .steps.answer.output }}
+gates:
+  answer-text: {run: gates/answer_text.py, format: sarif}   # ответ по комментарию и со свидетельствами, файлы не изменены
+steps:
+  - id: answer           # роль reviewer - права только на чтение
+    uses: agent
+    with: {role: reviewer, prompt: reply.answer/answer, change: "${{ .inputs.change }}", issue: "${{ .inputs.issue }}", comment: "${{ .inputs.comment }}"}
+    report: reply.answer/answer
+    acceptance: [reply.answer/answer-text]
+    timeout: 50m
+    retry: 1

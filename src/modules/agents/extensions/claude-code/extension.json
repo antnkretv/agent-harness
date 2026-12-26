@@ -1,0 +1,58 @@
+{
+  "id": "agents.claude-code",
+  "implements": "agents",
+  "detect": {},
+  "settings": {
+    "apiKey": {"type": "string", "secret": true, "env": "ANTHROPIC_API_KEY", "description": "Agent key for headless runs"},
+    "model":  {"type": "string", "description": "Model of headless runs"}
+  },
+  "actions": ["parse-hook", "render-hook", "run", "transcript", "permissions"],
+  "tools": {
+    "claude": {"version": "<pin>"}
+  },
+  "versions": "<checked in stage 0>",
+  "capabilities": {
+    "parallel": true,
+    "hooks": {
+      "userFile": "~/.claude/settings.json",
+      "sessionField": "session_id",
+      "events": {
+        "session.start":  ["SessionStart"],
+        "prompt.submit":  ["UserPromptSubmit", "PostToolUse"],
+        "tool.before":    ["PreToolUse"],
+        "tool.after":     ["PostToolUse"],
+        "file.read":      ["PostToolUse"],
+        "stop":           ["Stop"],
+        "subagent.start": ["SubagentStart"],
+        "subagent.stop":  ["SubagentStop"]
+      },
+      "decisions": {
+        "prompt.submit": ["allow", "deny", "context"],
+        "tool.before":   ["allow", "deny", "context"],
+        "tool.after":    ["allow", "context"],
+        "stop":          ["allow", "continue"],
+        "subagent.stop": ["allow", "continue"]
+      }
+    },
+    "dirs": {
+      "native": ".claude/",
+      "skills": ".claude/skills/",
+      "subagents": ".claude/agents/",
+      "rules": ".claude/rules/",
+      "readsAgentsDir": false
+    },
+    "formats": {
+      "rule":  {"file": "*.md", "frontMatter": ["paths"]},
+      "skill": {"file": "SKILL.md", "frontMatter": ["name", "description"]}
+    },
+    "cli": "claude",
+    "mention": "@claude",
+    "skillPrefix": "/"
+  },
+  "files": [
+    {"path": "~/.claude/settings.json", "by": "sync"}
+  ],
+  "hooks": {
+    "no-machine-file": {"event": "tool.before"}
+  }
+}

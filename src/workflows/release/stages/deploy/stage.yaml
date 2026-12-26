@@ -1,0 +1,63 @@
+# Ставит версию на окружение по его полю deploy.
+# Отдельно: ah workflow run release --stage deploy --environment <имя> --version <X.Y.Z> --mode rollback или строка triggers.
+inputs:
+  environment: {type: string}
+  mode:
+    type: string
+    default: release
+    enum: [release, prerelease, rollback]
+    expects:             # откат берет любую версию
+      release:    {version: "^[0-9]+\\.[0-9]+\\.[0-9]+$", environment: ".+"}
+      prerelease: {version: "^[0-9]+\\.[0-9]+\\.[0-9]+-rc\\.[0-9]+$", environment: ".+"}
+      rollback:   {version: "^[0-9]+\\.[0-9]+\\.[0-9]+(-rc\\.[0-9]+)?$", environment: ".+"}
+reads:
+  version: required
+  ref:     optional      # нет - тег v<version>, только при откате
+gates:
+  version-installed: {run: gates/version_installed.py, format: sarif}   # в версии есть .ah/lock.json
+events:
+  rollback.finished: {version: 1, data: {environment: string, version: string}}
+  rollback.failed:   {version: 1, data: {environment: string, version: string, reason: string}}
+steps:
+  - id: check-version    # версия старше установки комплекта отклоняется
+    uses: gate
+    with: {id: release.deploy/version-installed}
+    onFailure: failed
+  - id: given
+    switch:
+      - {if: "${{ .data.ref == null && .inputs.mode != \"rollback\" }}", next: fail}
+  - id: deploy           # задание получает правила, апрувы и секреты окружения protection; тега у выпуска еще нет
+    uses: environments.deploy
+    with:
+      name: "${{ .inputs.environment }}"
+      mode: "${{ .inputs.mode }}"
+      ref: "${{ .inputs.mode == \"release\" ? .workflow.settings.main : \"v\" + .data.version }}"
+      sha: "${{ .data.ref }}"
+      version: "${{ .data.version }}"
+    onFailure: failed
+  - id: wait
+    if: ${{ .run.attended }}
+    uses: wait
+    with: {action: environments.get-deploy, input: {name: "${{ .inputs.environment }}", ref: "${{ .inputs.mode == \"release\" ? .workflow.settings.main : \"v\" + .data.version }}", sha: "${{ .data.ref }}", job: "${{ .steps.deploy.output.job }}"}, if: "${{ .last.output.state == \"success\" }}", deadline: 1h}
+    onFailure: failed
+  - id: result           # без человека ждет сам
+    if: ${{ !.run.attended }}
+    uses: environments.get-deploy
+    with: {name: "${{ .inputs.environment }}", ref: "${{ .inputs.mode == \"release\" ? .workflow.settings.main : \"v\" + .data.version }}", sha: "${{ .data.ref }}", job: "${{ .steps.deploy.output.job }}", wait: 3600}
+    onFailure: failed
+  - id: done
+    switch:
+      - {if: "${{ .inputs.mode == \"rollback\" }}", next: rollback-finished}
+      - {next: end}
+  - id: rollback-finished
+    uses: emit
+    with: {type: release.deploy/rollback.finished, data: {environment: "${{ .inputs.environment }}", version: "${{ .data.version }}"}}
+    next: end
+  - id: failed
+    switch:
+      - {if: "${{ .inputs.mode == \"rollback\" }}", next: rollback-failed}
+      - {next: fail}
+  - id: rollback-failed
+    uses: emit
+    with: {type: release.deploy/rollback.failed, data: {environment: "${{ .inputs.environment }}", version: "${{ .data.version }}", reason: "${{ .steps.check-version.cause != null ? .steps.check-version.cause : .steps.deploy.cause != null ? .steps.deploy.cause : .steps.wait.cause != null ? .steps.wait.cause : .steps.result.cause }}"}}
+    next: fail

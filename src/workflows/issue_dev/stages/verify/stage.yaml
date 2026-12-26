@@ -1,0 +1,25 @@
+inputs:
+  tests:       {type: string, default: ""}
+  environment: {type: string, default: ""}   # стенд, где стоит ветка
+reads:
+  task:  required        # текст, по которому шла работа
+  issue: optional
+writes:
+  task-edit: '${{ .steps.issue == null || .steps.issue.output.title + "\n\n" + .steps.issue.output.body == .data.task ? null : .steps.issue.output.editedByHuman ? "human" : "kit" }}'
+gates:
+  definition-of-done: {run: gates/definition_of_done.py, format: sarif}   # у требования принятое свидетельство, или его отложил либо снял человек
+  tests-passed:       {run: gates/tests_passed.py, format: sarif}   # виды из --tests со способом run
+  scenarios-reported: {run: gates/scenarios_reported.py, format: sarif}   # у каждого сценария вида agent есть итог, у упавшего - свидетельство
+steps:
+  - id: issue            # текстовую задачу во время запуска не правят
+    if: ${{ .settings.tracker != null && .data.issue != null }}
+    uses: tracker.get-issue
+    with: {key: "${{ .data.issue }}"}
+  - id: same-task        # задачу исправили во время работы - failure этапа, работа шла по старому тексту
+    switch:
+      - {if: '${{ .steps.issue != null && .steps.issue.output.title + "\n\n" + .steps.issue.output.body != .data.task }}', next: fail}
+  - id: verify           # агентные виды ведет роль tester внутри шага
+    uses: agent
+    with: {role: developer, prompt: issue-dev.verify/verify, tests: "${{ .inputs.tests }}", environment: "${{ .inputs.environment }}"}
+    report: issue-dev.verify/verify
+    acceptance: [issue-dev.verify/definition-of-done, issue-dev.verify/tests-passed, issue-dev.verify/scenarios-reported]

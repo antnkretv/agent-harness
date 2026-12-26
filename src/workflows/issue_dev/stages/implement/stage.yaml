@@ -1,0 +1,97 @@
+inputs:
+  planner:  {type: string, default: agent}
+  parallel: {type: string, default: "0"}
+  skill:    {type: string, default: ""}
+  push:     {type: boolean, default: false}
+reads:
+  task:     required
+  branch:   required
+  base:     required
+  issue:    optional
+  plan:     optional     # нет - плана не строили
+  feedback: optional     # замечания человека к изменению
+  message:  optional     # прошлого захода: на замечаниях упрощения нет
+  squash:   optional
+  built:    optional
+writes:
+  message:  '${{ .data.feedback == null ? .steps.simplify.output.message : .data.message }}'
+  squash:   '${{ .data.feedback == null ? .steps.simplify.output.squash : .data.squash }}'
+  built:    '${{ .data.feedback == null ? .steps.head.output.head : .data.built }}'
+  since:    '${{ .data.feedback == null ? null : .data.built }}'
+  feedback: null         # разобраны
+steps:
+  - id: sync-base
+    if: ${{ .data.feedback == null }}
+    uses: git.sync-base
+    with: {branch: "${{ .data.branch }}", base: "${{ .data.base }}"}
+  - id: requirements     # плана не было: требования собирает этот шаг, по исправленной задаче - заново
+    if: ${{ .data.plan == null && .data.feedback == null }}
+    uses: agent
+    with: {role: developer, prompt: issue-dev.implement/requirements, task: "${{ .data.task }}"}
+    report: issue-dev.implement/requirements
+    acceptance: [issue-dev/requirements-traced, issue-dev/requirements-covered]
+  - id: implement
+    if: ${{ .data.feedback == null && !procedure(.inputs.planner, "implement") }}
+    uses: agent
+    with: {role: developer, prompt: issue-dev.implement/implement, plan: "${{ .data.plan }}", parallel: "${{ .inputs.parallel }}", skill: "${{ .inputs.skill }}"}
+    report: issue-dev.implement/implement
+    acceptance:
+      - issue-dev/requirements-reported
+      - git/evidence-diff
+      - agents/parallel
+      - issue-dev/conflicts-traced
+      - checks
+      - {gate: agents/evidence-read, if: "${{ .inputs.skill != \"\" }}", params: {skill: true}}
+  - id: revise           # пропущенный случай - сначала требование с цитатой ответа, затем правка; вопрос - ответ без правки
+    if: ${{ .data.feedback != null && !procedure(.inputs.planner, "implement") }}
+    uses: agent
+    with: {role: developer, prompt: issue-dev.implement/revise, plan: "${{ .data.plan }}", feedback: "${{ .data.feedback }}"}
+    report: issue-dev.implement/revise
+    acceptance: [issue-dev/feedback-resolved, issue-dev/requirements-traced, issue-dev/requirements-reported, git/evidence-diff, issue-dev/conflicts-traced, checks]
+  - id: procedure        # процесс методологии, которая строила план; ей же идут замечания человека
+    if: ${{ procedure(.inputs.planner, "implement") }}
+    uses: agent
+    with:
+      role: developer
+      prompt: issue-dev.implement/procedure
+      procedure: {from: "${{ .inputs.planner }}", name: implement}
+      task: "${{ .data.task }}"
+      plan: "${{ .data.plan }}"
+      feedback: "${{ .data.feedback }}"
+      skill: "${{ .inputs.skill }}"
+    report: issue-dev.implement/procedure
+    acceptance:
+      - issue-dev/requirements-reported
+      - git/evidence-diff
+      - issue-dev/conflicts-traced
+      - checks
+      - {gate: issue-dev/feedback-resolved, if: "${{ .data.feedback != null }}"}
+      - {gate: issue-dev/requirements-traced, if: "${{ .data.feedback != null }}"}
+      - {gate: agents/evidence-read, if: "${{ .inputs.skill != \"\" }}", params: {skill: true}}
+  - id: commit           # пустой дифф - коммита нет
+    uses: git.commit
+    with:
+      branch: "${{ .data.branch }}"
+      issue: "${{ .data.issue }}"
+      message: "${{ procedure(.inputs.planner, \"implement\") ? .steps.procedure.output.commit : .data.feedback != null ? .steps.revise.output.commit : .steps.implement.output.commit }}"
+  - id: simplify         # один раз на задачу
+    if: ${{ .data.feedback == null }}
+    uses: agent
+    with:
+      role: developer
+      prompt: issue-dev.implement/simplify
+      reviewers: [reuse, simplification, efficiency, edit-level, tests, types, messages, self-check]
+    report: issue-dev.implement/simplify
+    acceptance: [agents/evidence-read, checks]
+  - id: simplify-commit
+    if: ${{ .data.feedback == null }}
+    uses: git.commit
+    with: {branch: "${{ .data.branch }}", issue: "${{ .data.issue }}", message: "${{ .steps.simplify.output.commit }}"}
+  - id: head             # от нее считается дифф правок человека
+    if: ${{ .data.feedback == null }}
+    uses: git.head
+    with: {branch: "${{ .data.branch }}"}
+  - id: push
+    if: ${{ .inputs.push }}
+    uses: git.push
+    with: {branch: "${{ .data.branch }}"}

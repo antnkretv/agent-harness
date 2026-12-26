@@ -1,0 +1,10 @@
+{
+  "id": "notify.slack",
+  "implements": "notify",
+  "settings": {
+    "token":    {"type": "string", "secret": true, "env": "SLACK_BOT_TOKEN", "description": "Bot token"},
+    "channel":  {"type": "string", "required": true, "description": "Default channel"},
+    "channels": {"type": "map", "description": "Channel by event type"}
+  },
+  "actions": ["send"]
+}

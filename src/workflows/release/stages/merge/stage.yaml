@@ -1,0 +1,9 @@
+reads:
+  change: required
+  head:   required
+writes:
+  ref: ${{ .steps.merge.output.sha }}
+steps:
+  - id: merge
+    uses: git.merge
+    with: {number: "${{ .data.change }}", headSha: "${{ .data.head }}", method: "${{ .workflow.settings.mergeMethods.release }}"}
