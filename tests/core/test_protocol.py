@@ -3,6 +3,8 @@
 import pytest
 
 from core.api import call, call_each
+from tests.conftest import write_extension
+from tests.core.conftest import BOTS_FAKE
 
 
 def test_call_without_requires_returns_error(in_project):
@@ -19,6 +21,21 @@ def test_common_action_is_called_at_every_module_that_declares_it(in_project):
     in_project.reply("bots.fake", "parts", {"status": "success", "data": {"unknown": 1}})
     assert {name: result["status"] for name, result in call_each("parts", {}).items()} == {
         "bots.fake": "error", "hub": "success"}
+
+
+def test_call_reaches_the_named_extension_of_several(in_project):
+    from core.registry.calls import acting_as
+
+    other = in_project.fake("bots.other")
+    write_extension(other, {**BOTS_FAKE, "id": "bots.other"})
+    in_project.config({"bots": [{"path": str(in_project.fake("bots.fake"))}, {"path": str(other)}]})
+    in_project.manifest("hub.fake", optional=["bots.parts"])
+    for name in ("bots.fake", "bots.other"):
+        in_project.reply(name, "parts", {"status": "success", "data": {"parts": [name]}})
+    with acting_as("hub.fake"):
+        assert call("bots.parts", {}, "bots.other") == {"status": "success", "data": {"parts": ["bots.other"]}}
+        assert call("bots.parts", {})["data"] == {"parts": ["bots.fake"]}
+        assert call("bots.parts", {}, "bots.absent")["status"] == "error"
 
 
 def test_requires_on_missing_module_is_doctor_finding(project):
