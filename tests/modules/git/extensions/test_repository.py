@@ -1,0 +1,79 @@
+"""Branches, tags, files, setup and doctor checks of the git contract, the same on every hosting."""
+
+import json
+
+from tests.modules.git.extensions.products import HEAD, OTHER
+
+FILE = {"branch": "release/1.2.0", "path": "src/package.json", "content": '{"version": "1.2.0"}\n', "message": "chore(release): 1.2.0"}
+
+
+def test_branch_of_an_earlier_run_is_taken(hosting):
+    hosting.done("create-branch", name="release/1.2.0", sha=OTHER)
+    hosting.done("create-branch", name="release/1.2.0", sha=HEAD)
+    assert hosting.server.branches["release/1.2.0"] == OTHER
+
+
+# Чужой коммит под тегом выпуска ушел бы в деплой.
+def test_tag_stands_on_its_commit_only(hosting):
+    for given in ({"name": "v1.2.0"}, {"name": "v1.3.0", "message": "Release"}):
+        hosting.repeated("create-tag", **given, sha=HEAD)
+        assert not hosting.written("create-tag", **given, sha=HEAD)
+        assert hosting.status("create-tag", **given, sha=OTHER) == "error"
+    assert set(hosting.server.tags) == {"v1.2.0", "v1.3.0"}
+
+
+def test_file_is_created_updated_and_not_committed_twice(hosting):
+    key = FILE["branch"], FILE["path"]
+    commit = hosting.repeated("write-file", **FILE)["commit"]
+    assert (hosting.server.files[key], hosting.server.commits[key]) == (FILE["content"], commit)
+    assert not hosting.written("write-file", **FILE)
+    assert hosting.done("write-file", **{**FILE, "content": "{}"})["commit"] == hosting.server.commits[key] != commit
+
+
+def test_address_of_a_line_needs_no_server(hosting):
+    hosting.server.down = True
+    url = hosting.done("file-url", path="docs/a b.md", ref="release/1.2.0", line=7)["url"]
+    # Готовую страницу Markdown GitHub показывает без строк.
+    plain = {"github": "?plain=1", "gitlab": ""}[hosting.server.settings["use"]]
+    assert url.startswith(f"{hosting.url}/acme/shop/") and url.endswith(f"/blob/release/1.2.0/docs/a%20b.md{plain}#L7")
+    assert hosting.done("file-url", path="README.md")["url"].endswith("/blob/main/README.md")
+
+
+def test_project_is_known_by_origin(hosting):
+    hosting.git("remote", "set-url", "origin", "git@hub.example.com:acme/shop.git")
+    hosting.config({"git": {"path": None, "use": hosting.server.settings["use"], "url": hosting.url}})
+    assert hosting.done("file-url", path="README.md")["url"].startswith(f"{hosting.url}/acme/shop/")
+
+
+def test_setup_creates_the_label_once_and_only_in_the_mode_of_a_team(hosting):
+    given = {"answers": {}, "detected": {}}
+    assert not hosting.written("init", mode="local", **given)
+    assert hosting.written("init", mode="project", **given)
+    assert hosting.server.labels == ["ah"]
+    assert not hosting.written("init", mode="project", **given)
+
+
+def test_setup_goes_on_without_the_hosting(hosting):
+    given = {"mode": "project", "answers": {}, "detected": {}}
+    hosting.server.down = True
+    assert hosting.done("init", **given)["findings"]
+    hosting.tokens = {}
+    assert hosting.done("init", **given)["findings"] == []
+
+
+def test_state_of_branch_protection_is_advice(hosting):
+    states = []
+    for protection in (None, {"ci": True, "approval": False}, {"ci": True, "approval": True}):
+        hosting.server.protection = protection
+        [line] = hosting.finds("branch-protection")
+        states.append(line)
+    assert len(set(states)) == 3 and all("main" in line for line in states)
+
+
+def test_token_that_cannot_write_is_a_finding(hosting):
+    check = {"github": "token-scopes", "gitlab": "token-role"}[hosting.server.settings["use"]]
+    assert not hosting.finds(check)
+    hosting.server.role = "read"
+    assert len(hosting.finds(check)) == 1
+    hosting.tokens = {}
+    assert "ah config set git.token" in json.dumps(hosting.finds(check))
