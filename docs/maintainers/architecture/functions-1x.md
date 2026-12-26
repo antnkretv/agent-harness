@@ -337,7 +337,7 @@
 
 | Функция 1.x | Место в 2.0 | Статус |
 | --- | --- | --- |
-| `mcp-stand`: сервер MCP только на чтение с инструментами `repository_read`, `telemetry_read`, `stand_status`, `workload_logs`, `read_result` | Сервер - действие `environments.serve` модуля `environments`, имя сервера на окружение дает расширение `environments.*`. Агенту его подключает `ah tools mcp add <имя>` | Меняется |
+| `mcp-stand`: сервер MCP только на чтение с инструментами `repository_read`, `telemetry_read`, `stand_status`, `workload_logs`, `read_result` | Сервер - команда `ah environments serve <имя>` модуля `environments`. Имя сервера на окружение дает расширение `environments.*`. Агенту его подключает `ah tools mcp add <имя>` | Меняется |
 | Доступ к хосту: диспетчер по SSH с принудительной командой, хост на Linux с sshd и sudo | Расширение `environments.linux` | Переносится |
 | Разрешенные пути API Prometheus, Loki и Tempo в `policy.py` сервера | Расширения `observability.*`: `telemetry_read` вызывает расширение по виду источника. Знание протокола лежит в одном месте | Меняется |
 | Описание окружения в `stand.json` | Раздел `environments` конфига: `use`, `deploy`, `protection`, `url`; поля - настройки [environments/module.json](../../../src/modules/environments/module.json), хост - настройка `environments.linux` | Переносится |
