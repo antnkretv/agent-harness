@@ -1,7 +1,12 @@
 """ah git handoff: hands off the task copy."""
 
-from core.api import cli
+from core.api import cli, process
 
 
 def run(command: cli.Command) -> int:
-    raise NotImplementedError
+    given = cli.parse(command)
+    if "branch" not in given:
+        current = process.run(["git", "symbolic-ref", "--short", "HEAD"])
+        if current["exitCode"] == 0:
+            given["branch"] = current["output"].strip()
+    return cli.finish(cli.invoke("handoff", given))

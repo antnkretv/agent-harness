@@ -16,6 +16,8 @@
     "hooks": {
       "userFile": "~/.cursor/hooks.json",
       "sessionField": "conversation_id",
+      "entry": {"command": "${Command}"},
+      "head": {"version": 1},
       "events": {
         "session.start":  ["sessionStart"],
         "prompt.submit":  ["beforeSubmitPrompt"],
@@ -44,6 +46,7 @@
       "rule":  {"file": "*.mdc", "frontMatter": ["description", "globs", "alwaysApply"]},
       "skill": {"file": "SKILL.md", "frontMatter": ["name", "description"]}
     },
+    "mcp": {"file": "~/.cursor/mcp.json", "key": "mcpServers"},
     "cli": "cursor-agent",
     "mention": "@cursor",
     "skillPrefix": "/"

@@ -16,6 +16,7 @@
     "hooks": {
       "userFile": "~/.claude/settings.json",
       "sessionField": "session_id",
+      "entry": {"hooks": [{"type": "command", "command": "${Command}"}]},
       "events": {
         "session.start":  ["SessionStart"],
         "prompt.submit":  ["UserPromptSubmit", "PostToolUse"],
@@ -45,6 +46,7 @@
       "rule":  {"file": "*.md", "frontMatter": ["paths"]},
       "skill": {"file": "SKILL.md", "frontMatter": ["name", "description"]}
     },
+    "mcp": {"file": "~/.claude.json", "key": "mcpServers"},
     "cli": "claude",
     "mention": "@claude",
     "skillPrefix": "/"
