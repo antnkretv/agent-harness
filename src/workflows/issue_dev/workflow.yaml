@@ -116,9 +116,9 @@ stages:
     next: review
 
   - id: deploy           # ветка на стенде: на нем идут виды тестирования и приемка
-    if: ${{ .inputs.environment != "" }}
+    if: ${{ .inputs.environment != "" || .data.stand != null }}
     maxIterations: max
-    with: {environment: "${{ .inputs.environment }}"}
+    with: {environment: "${{ .inputs.environment != \"\" ? .inputs.environment : .data.stand }}"}
 
   - id: verify           # итог требований и виды тестирования
     maxIterations: max   # предел возвратов сюда держат места приемки и start
