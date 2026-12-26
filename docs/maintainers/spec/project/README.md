@@ -24,7 +24,7 @@
 | `.gitlab-ci.yml` | - | - | git, если своего CI нет | действие `init` расширения `cicd.gitlab-ci` при `ah init` |
 | `.gitlab/ci/ah-run.yml` | - | - | git, только при `triggers` | действие `sync` расширения `cicd.gitlab-ci` при `ah sync` и `ah upgrade` |
 | шаг `ah cicd check` в CI проекта | - | файл CI проекта | `.gitlab-ci.yml` проекта | агент, который вызвал `ah init`, или человек по находке `init`; код комплекта чужой файл не правит |
-| строка `include` файла `.gitlab/ci/ah-run.yml` | - | - | `.gitlab-ci.yml` проекта | агент или человек по находке `init`, если `.gitlab-ci.yml` свой |
+| строка `include` файла `.gitlab/ci/ah-run.yml` | - | - | `.gitlab-ci.yml` проекта | агент или человек по находке `sync` или проверки doctor `include`, если `.gitlab-ci.yml` свой |
 | `.specify/`, `specs/` | по методологии | git | git | сам Spec Kit при `methodology.speckit` |
 
 - `sha256` в `lock.json` - контрольная сумма архива выпуска 2.0.0; в пакете стоят нули.
