@@ -32,10 +32,13 @@ steps:
     if: ${{ .inputs.merge == "human" }}
     uses: wait
     with: {action: git.get-change, input: {number: "${{ .data.change }}"}, if: "${{ .last.output.state != \"open\" }}", deadline: 14d}
-  - id: change-closed    # PR закрыли без мержа: задача не сделана
+  - id: closed-reason    # причина и следующий шаг; остановку держит change-closed, запись checks ее не снимает
     if: '${{ (.steps.merge-human.outcome == "success" ? .steps.merge-human.output.state : .steps.opened.output.state) == "closed" }}'
     uses: gate
     with: {id: issue-dev.finish/change-merged}
+  - id: change-closed    # PR закрыли без мержа: задача не сделана
+    switch:
+      - {if: "${{ (.steps.merge-human.outcome == \"success\" ? .steps.merge-human.output.state : .steps.opened.output.state) == \"closed\" }}", next: fail}
   - id: merge-agent
     if: ${{ .inputs.merge == "agent" }}
     uses: git.merge
