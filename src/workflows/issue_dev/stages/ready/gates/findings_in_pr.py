@@ -40,9 +40,10 @@ def _sentences(text: str) -> list[str]:
     return [" ".join(re.findall(r"\w+", part.casefold())) for part in re.split(r"[.!?]+(?=\s|$)|\n\s*\n|\n(?=\s*[-*+#|])", text)]
 
 
-# Предмет задачи - фраза вместе со словом после нее: "follow-up emails". Без этого слова задача фразу могла и запретить.
+# Предмет задачи - фраза вместе со словом после нее: "separate issue tracker". Без этого слова
+# или с предлогом после фразы задача могла ее и запретить.
 def _puts_off(phrase: str, sentence: str, human: Iterable[str]) -> bool:
     """Tells whether a sentence has a phrase that does not name the subject of the task."""
     words = " ".join(re.findall(r"\w+", phrase))
-    subjects = [found[0] for found in re.finditer(rf"\b{words}\b(?: \w+)?", sentence)]
+    subjects = [found[0] for found in re.finditer(rf"\b{words}\b(?: \w{{4,}}\b)?", sentence)]
     return any(subject == words or not any(f" {subject} " in f" {said} " for said in human) for subject in subjects)

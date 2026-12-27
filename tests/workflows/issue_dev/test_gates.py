@@ -214,17 +214,20 @@ def test_change_puts_off_only_what_the_project_or_a_human_lets(issue, policy, de
 
 # Слова отсрочки в задаче называют ее предмет, но своего текста агенту не разрешают.
 @pytest.mark.parametrize("summary, taken", [
-    ("Users get follow-up emails", True),
+    ("Users get a follow-up email after signup", True),
+    ("Emails go to a separate issue tracker", True),
     ("Loss of emails on restart is out of scope", False),
     ("Loss of emails goes in a separate PR", False),
+    ("Loss of emails is left to a separate PR for review", False),
+    ("Loss of emails goes to a follow-up issue", False),
     ("Loss of emails is left as a follow-up", False),
-], ids=["subject", "section of the task", "ban of the task", "same word"])
+], ids=["usual word", "subject", "section of the task", "ban of the task", "ban with a preposition", "ban of an issue", "usual word that puts off"])
 def test_words_of_the_task_put_off_no_finding(issue, summary, taken):
-    body = "Send follow-up emails. Nothing goes in a separate PR\n\n## Out of scope\n\nPrinting"
+    body = "Send follow-up emails to a separate issue tracker. No separate PR for fixes, no follow-up issue\n\n## Out of scope\n\nPrinting"
     issue.reply("tracker.fake", "get-issue", {"status": "success", "data": {**ISSUE, "body": body}})
     issue.tell(*RUN, "--skip", "review")
-    issue.work("plan", context=["Notes", "Nothing goes in a separate PR", "Out of scope", "Printing"], requirements=[
-        {**REQUIREMENT, "text": "Emails are sent, the rest goes in a separate PR", "quote": "Send follow-up emails"}])
+    issue.work("plan", context=["Notes", "No separate PR for fixes, no follow-up issue", "Out of scope", "Printing"], requirements=[
+        {**REQUIREMENT, "text": "Emails are sent, the rest goes in a separate PR", "quote": "Send follow-up emails to a separate issue tracker"}])
     issue.work("implement")
     issue.work("simplify", message={**MESSAGE, "slots": {"summary": summary}})
     issue.work("verify")

@@ -21,7 +21,8 @@ def _problems(input: StepGateInput) -> Iterator[str]:
     if not advice:
         return
     first = next(journal.read(types=["engine/agent.task.assigned"], step=input["step"]))
-    changed = set(context.diff(first["data"]["head"]))
+    # Вместе с базой в ветку приходят и чужие правки, в диффе ветки их нет.
+    changed = {*context.diff(first["data"]["head"])} & {*input["files"]}
     for item in advice:
         files = item.get("files", [])
         left = [path for path in files if path not in changed]

@@ -31,5 +31,10 @@ next pr
 next prs
 separate issue
 separate issues
-follow-up
-follow-ups
+follow-up pr
+follow-up prs
+follow-up issue
+follow-up issues
+in a follow-up
+left as a follow-up
+left for a follow-up
