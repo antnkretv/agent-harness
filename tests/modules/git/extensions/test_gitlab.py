@@ -83,7 +83,7 @@ def test_server_that_is_not_the_one_of_origin_gets_no_request(gitlab):
     gitlab.git("remote", "set-url", "origin", "git@gitlab.example.com:acme/shop.git")
     gitlab.config({"git": {"path": None, "use": "gitlab", "url": gitlab.url}})
     result = gitlab.call("get-change", number=12)
-    assert result.code == 3 and "git.url" in result.err
+    assert result.code == 3 and "git.url" in result.err and "git.project" in result.err
     assert not gitlab.server.tokens
 
 

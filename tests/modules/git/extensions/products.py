@@ -38,6 +38,7 @@ class Product:
         self.tags: dict[str, str] = {}
         self.files: dict[tuple[str, str], str] = {}
         self.commits: dict[tuple[str, str], str] = {}
+        self.messages: list[str] = []
         self.writes: list[tuple[str, str]] = []
         self.tokens: list[str] = []
         self.lose = False                      # запись прошла, а ответ потерян
@@ -334,6 +335,7 @@ class GitHub(Product):
             raise Refusal(409, "sha does not match")
         self.files[key] = base64.b64decode(data["content"]).decode()
         self.commits[key] = f"{self.next():040}"
+        self.messages.append(data["message"])
         return 200, {"commit": {"sha": self.commits[key]}}
 
     def protected(self, name: str, **_: Any) -> Answer:
@@ -516,6 +518,7 @@ class GitLab(Product):
         if (action["action"] == "update") != (key in self.files):
             raise Refusal(400, "A file with this name exists or does not")
         self.files[key], self.commits[key] = action["content"], f"{self.next():040}"
+        self.messages.append(data["commit_message"])
         return 201, {"id": self.commits[key]}
 
     def known_label(self, name: str, **_: Any) -> Answer:

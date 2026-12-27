@@ -26,6 +26,7 @@ def test_file_is_created_updated_and_not_committed_twice(hosting):
     key = FILE["branch"], FILE["path"]
     commit = hosting.repeated("write-file", **FILE)["commit"]
     assert (hosting.server.files[key], hosting.server.commits[key]) == (FILE["content"], commit)
+    assert hosting.server.messages == ["chore(release): 1.2.0\n\nTask-Branch: release/1.2.0"]
     assert not hosting.written("write-file", **FILE)
     assert hosting.done("write-file", **{**FILE, "content": "{}"})["commit"] == hosting.server.commits[key] != commit
 

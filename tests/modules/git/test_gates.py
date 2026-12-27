@@ -24,6 +24,8 @@ def findings(repo, gate, **params):
     (f"feat: Add notes\n\n{'word ' * 101}\n\nTask-Branch: {BRANCH}", 1),
     ("feat: Add notes", 1),
     ("feat: Part\n\nTask-Branch: feature/8-part", 0),
+    ("feat: Part\n\nTask-Branch: part", 1),
+    ("chore(release): 1.2.0\n\nTask-Branch: release/1.2.0", 0),
 ])
 def test_commit_outside_the_format_is_a_finding(task, message, count):
     task.work()
