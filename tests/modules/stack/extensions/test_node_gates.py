@@ -128,7 +128,7 @@ OLD = """export default [
     ('"no-console": "off"', '"no-console": "error"', 0),
     ('"no-console": "off"', '"no-console": "off", "no-alert": "off"', 1),
     ('"ts/no-shadow"', '"@typescript-eslint/no-shadow"', 0),
-    ('"no-console": "off"', '"plugin/no-console": "off"', 0),
+    ('"no-eval"', '"plugin/no-eval"', 0),
     ('{ files: ["src/legacy/**"], rules', "{ rules", 1),
     ('["src/legacy/**"]', '[\n    "src/legacy/old/**",\n  ]', 0),
     ('["src/legacy/**"]', '["src/legacy/**", "src/domain/**"]', 1),
@@ -144,6 +144,26 @@ def test_eslint_config_weaker_than_at_the_base_is_a_finding(node, old, new, coun
     node.commit()
     node.git("switch", "-qc", "task")
     node.write("web/eslint.config.js", OLD.replace(old, new) if old else OLD)
+    assert len(node.gate("diagnostic-integrity", "web")) == count
+
+
+# Действует последняя подходящая запись.
+WIDE = 'export default [\n  { files: ["src/**"], rules: { "no-var": "off" } },\n  { files: ["src/domain/**"], rules: { "no-var": "error" } },\n];\n'
+
+
+@pytest.mark.parametrize("old, new, count", [
+    (WIDE, WIDE.replace("\n];", '\n  { files: ["src/domain/**"], rules: { "no-var": "off" } },\n];'), 1),
+    (WIDE, WIDE.replace('files: ["src/**"]', 'files: ["src/legacy/**"]'), 0),
+    (WIDE.replace('files: ["src/**"], ', ""), WIDE.replace('files: ["src/**"]', 'files: ["src/legacy/**"]'), 0),
+    (WIDE.replace('["src/**"]', '[["app/**", "**/*.ts"], "a/**"]'), WIDE.replace('["src/**"]', '[["app/**", "**/*.ts"], "a/**", "b/**"]'), 1),
+    ('export default [{ rules: { "ts/no-shadow": "error", "no-shadow": "off" } }];\n',
+     'export default [{ rules: { "ts/no-shadow": "off", "no-shadow": "off" } }];\n', 1),
+])
+def test_level_of_a_rule_is_compared_in_every_directory(node, old, new, count):
+    node.write("web/eslint.config.js", old)
+    node.commit()
+    node.git("switch", "-qc", "task")
+    node.write("web/eslint.config.js", new)
     assert len(node.gate("diagnostic-integrity", "web")) == count
 
 

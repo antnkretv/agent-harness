@@ -183,6 +183,21 @@ def test_prepare_does_not_take_an_older_sdk_of_the_user(pinned, monkeypatch):
     assert process.run(["dotnet", "--version"])["output"].strip() == "9.0.100"
 
 
+# dotnet ищет среды исполнения только рядом с собой.
+def test_prepare_counts_runtimes_where_the_chosen_sdk_is(pinned, monkeypatch):
+    from core.api import process
+
+    system = pinned.machine.home / "system"
+    put(pinned.machine, system / "dotnet", 'if args == ["--version"]:\n    print("9.0.100")\n'
+                                           'if args == ["--list-runtimes"]:\n    print("Microsoft.AspNetCore.App 8.0.1 [/x]")\n')
+    pinned.write("src/Old/Old.csproj", "<Project><PropertyGroup><TargetFramework>net7.0</TargetFramework></PropertyGroup></Project>")
+    monkeypatch.setenv("DOTNET_ROOT", str(system))
+    monkeypatch.setattr(os, "access", lambda path, mode: str(path) != str(system))
+    releases(pinned.machine, monkeypatch)
+    assert prepared("src")["status"] == "success"
+    assert "8.0.1" in process.run(["dotnet", "--list-runtimes"])["output"]
+
+
 def test_sdk_with_a_wrong_sum_is_not_installed(pinned, monkeypatch):
     releases(pinned.machine, monkeypatch, spoiled=True)
     assert prepared("src")["status"] == "error"
