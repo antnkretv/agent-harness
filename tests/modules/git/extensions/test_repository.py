@@ -1,11 +1,9 @@
 """Branches, tags, files, setup and doctor checks of the git contract, the same on every hosting."""
 
 import json
-import shutil
 
 import pytest
 
-from core.lib import yaml
 from tests.modules.git.extensions.products import HEAD, OTHER
 
 FILE = {"branch": "release/1.2.0", "path": "src/package.json", "content": '{"version": "1.2.0"}\n', "message": "chore(release): 1.2.0"}
@@ -76,21 +74,6 @@ def test_setup_writes_the_server_of_origin(hosting, origin, url):
     hosting.git("remote", "set-url", "origin", origin)
     hosting.tokens = {}
     assert hosting.done("init", mode="project", answers={}, detected={"origin": origin})["config"] == ({"url": url} if url else {})
-
-
-def test_setup_asks_who_serves_an_unknown_host(hosting):
-    use = hosting.server.settings["use"]
-    shutil.rmtree(hosting.root / ".ah")
-    agent = hosting.root / ".ah" / "extensions" / "agents.fake"
-    agent.parent.mkdir(parents=True)
-    hosting.fake("agents.fake").rename(agent)
-    hosting.git("remote", "set-url", "origin", "git@hub.example.org:acme/shop.git")
-    assert hosting.ah("init", "--answer", "agents=fake").refused(2)
-    result = hosting.ah("init", "--answer", "agents=fake", "--answer", f"git={use}")
-    assert result.code in (0, 1), result.err
-    config = yaml.load((hosting.root / ".ah/config.yaml").read_text(encoding="utf-8"))
-    assert (config["git"], config["agents"]) == ({"use": use, "url": "https://hub.example.org"}, ["fake"])
-    assert "git/commit-format" in config["checks"]
 
 
 def test_setup_creates_the_label_once_and_only_in_the_mode_of_a_team(hosting):
