@@ -3,7 +3,6 @@
 from pathlib import Path
 
 from core.api import process
-from engine.api import context
 from engine.api.types import HookIn, HookOut, RunView
 
 from ..messages import msg
@@ -17,7 +16,8 @@ def rule(event: HookIn, run: RunView | None) -> HookOut | None:
     work = parallel(visit(run["step"]))
     if work is None or not work.delegated:
         return None
-    file = str(Path(context.current()["workdir"], event["input"].get("path", "")))
+    # Относительный путь агент считает от каталога сессии, в нем же идет хук.
+    file = str(Path(event["input"].get("path", "")).absolute())
     if not project_file(_copy(file), file):
         return None
     return {"decision": "deny", "reason": msg("coordinator_denied", work.shown)}
