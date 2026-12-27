@@ -123,10 +123,10 @@ def test_init_keeps_templates_of_a_project_without_the_state(fresh):
 
 
 @pytest.mark.parametrize("committed, ignored, named", [
-    ([], "", True),
+    ([".fake-agent"], "", True),
     ([], ".specify/\n.fake-agent/\n", True),
     ([".specify"], "", True),
-    ([".specify", ".fake-agent"], "", False),
+    ([".specify", ".fake-agent"], ".specify/feature.json\nnode_modules/\n", False),
 ])
 def test_init_leaves_spec_kit_of_the_agent_alone_and_names_files_out_of_git(fresh, committed, ignored, named):
     specify(fresh)
@@ -136,6 +136,8 @@ def test_init_leaves_spec_kit_of_the_agent_alone_and_names_files_out_of_git(fres
     if committed:
         fresh.git("add", *committed)
         fresh.git("commit", "-qm", "spec kit")
+    fresh.write(".specify/feature.json", "{}\n")
+    fresh.write("node_modules/kit/skills/speckit-plan/SKILL.md", "Plan\n")
     result = init(fresh)
     assert result.code in (0, 1), result.err
     assert calls(fresh) == []
