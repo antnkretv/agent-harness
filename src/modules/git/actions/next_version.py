@@ -20,7 +20,8 @@ def next_version(i: NextVersionIn) -> ActionResult[NextVersionOut]:
     local.fetch()
     tags, given = _tags(), i.get("version")
     if i["kind"] == "prerelease":
-        counted, sha = _prerelease(tags)
+        counted, sha = _prerelease(tags, i.get("branch"))
+        source = sha
         number = given or counted
         taken = tags.get(f"v{number}") not in (None, sha)
     else:
@@ -32,15 +33,21 @@ def next_version(i: NextVersionIn) -> ActionResult[NextVersionOut]:
             if last is None:
                 raise ApiError(msg("hotfix_none"))
             sha = last.sha
+            number = given or _following(i, last, sha)
+            branch = refs.render("hotfix-branch", {"Version": number})
+            source = local.remote(branch)
+            if not source or local.attempt("diff", "--quiet", sha, source)[0]:
+                text = msg("hotfix_no_fix", branch, "v{}.{}.{}".format(*last.number))
+                return {"status": "failure", "findings": [{"ruleId": "git/next-version", "message": {"text": text}}]}
         else:
-            sha = local.at_origin(local.base_branch())
-        number = given or _following(i, last, sha)
+            source = sha = local.at_origin(local.base_branch())
+            number = given or _following(i, last, sha)
         taken = f"v{number}" in tags
     if taken:
         raise ApiError(msg("tag_taken", f"v{number}"))
     data: NextVersionOut = {"version": number, "tag": f"v{number}", "fromSha": sha}
     if file := i.get("versionFile"):
-        text = local.raw("show", f"{sha}:{file}")
+        text = local.raw("show", f"{source}:{file}")
         # Вывод git уже раскодирован: байты не в UTF-8 стали этим же символом.
         if "\ufffd" in text:
             raise ApiError(msg("version_unsure", file))
@@ -58,9 +65,9 @@ def _tags() -> dict[str, str]:
     return found
 
 
-def _prerelease(tags: dict[str, str]) -> tuple[str, str]:
-    """Returns the prerelease of the current branch, the same one for the same head."""
-    branch = local.current()
+def _prerelease(tags: dict[str, str], given: str | None) -> tuple[str, str]:
+    """Returns the prerelease of a branch, the current one by default, the same one for the same head."""
+    branch = given or local.current()
     ref = refs.parse("branch", branch)
     if not ref["valid"] or ref["template"] not in ("release-branch", "hotfix-branch"):
         raise ApiError(msg("release_branch_none", branch or "HEAD"))
