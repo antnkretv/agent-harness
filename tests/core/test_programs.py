@@ -3,8 +3,10 @@
 import hashlib
 import platform
 import shlex
+import shutil
 import sys
 import tarfile
+from pathlib import Path
 
 import pytest
 
@@ -80,6 +82,15 @@ def test_pinned_program_is_found_before_path_and_its_neighbours_are_not(installe
     lines = installed.ah("gate").lines()
     assert ["pinned" in lines[0], "1" in lines[1], len(lines)] == [True, True, 2]
     assert process.run(["checker"])["output"] == process.run("checker")["output"] == "pinned\n"
+
+
+def test_program_from_a_zip_archive_can_be_run(installed, archive, tmp_path):
+    file = Path(shutil.make_archive(str(tmp_path / "checker"), "zip", tmp_path, "checker-dist"))
+    checksum = hashlib.sha256(file.read_bytes()).hexdigest()
+    installed.manifest("hub.fake", tools={"checker": {"version": "1.2.0", "archives": {
+        HERE: {"url": file.as_uri(), "sha256": checksum}}}})
+    assert installed.ah("install").code == 0
+    assert "pinned" in installed.ah("gate").lines()[0]
 
 
 def test_program_of_a_package_manager_is_installed_whole_or_not_at_all(installed, archive):

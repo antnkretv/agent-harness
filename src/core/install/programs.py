@@ -78,6 +78,10 @@ def _unpacked(program: Program, archive: Path, tree: Path) -> Path:
         if zipfile.is_zipfile(archive):
             with zipfile.ZipFile(archive) as pack:
                 pack.extractall(tree)
+                # Права из архива zip модуль zipfile не ставит.
+                for item in pack.infolist():
+                    if item.external_attr >> 16 & 0o111 and not item.is_dir():
+                        (tree / item.filename).chmod(0o755)
         else:
             with tarfile.open(archive) as tar:
                 # Python 3.11 до 3.11.4 фильтра не знает, а сумма архива уже сошлась.
