@@ -106,5 +106,9 @@ def test_token_that_cannot_write_is_a_finding(hosting):
     assert not hosting.finds(check)
     hosting.server.role = "read"
     assert len(hosting.finds(check)) == 1
+    hosting.server.down = True
+    refused = hosting.finds("branch-protection") + hosting.finds(check)
+    assert refused and not any("GET :" in line for line in refused)
+    hosting.server.down = False
     hosting.tokens = {}
     assert "ah config set git.token" in json.dumps(hosting.finds(check))

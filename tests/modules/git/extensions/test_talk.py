@@ -149,3 +149,11 @@ def test_job_of_a_review_works_with_the_token_of_comments_alone(change):
     change.tokens = {"AH_GIT_COMMENT_TOKEN": COMMENT}
     change.done("get-change", number=12)
     assert set(change.server.tokens) == {COMMENT}
+
+
+# Без токена комментариев отзыв идет с токеном задания, которому писать нельзя.
+def test_refused_review_names_the_secret_it_lacks(change):
+    [main] = [name for name in change.tokens if name != "AH_GIT_COMMENT_TOKEN"]
+    change.tokens = {main: "job-token"}
+    result = change.call("submit-review", **REVIEW)
+    assert result.code == 3 and "AH_GIT_COMMENT_TOKEN" in result.err + result.out
