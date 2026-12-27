@@ -21,6 +21,7 @@ _COMMENT = re.compile(r"""(["'`])(?:\\.|(?!\1).)*\1|//[^\n]*|/\*.*?\*/""", re.DO
 _RULE = re.compile(r"""["']([@\w/-]+)["']\s*:\s*(?:\[\s*)?["']?(off|warn|error|0|1|2)["']?(?=[\s,\]}])""")
 _QUOTED = r"""(?:"[^"]*"|'[^']*'|`[^`]*`)"""
 _LIST = rf"""\[(?:[^\[\]"'`]|{_QUOTED}|\[(?:[^\[\]"'`]|{_QUOTED})*\])*\]"""
+_ITEM = re.compile(rf"{_QUOTED}|(?:\.\.\.)?[\w$.]+")
 _FILES, _IGNORES = (re.compile(rf"\b{name}\s*:\s*({_LIST}|[^,}}\n]+)") for name in ("files", "ignores"))
 _RULES = re.compile(r"\brules[\"']?\s*:\s*$")
 _LEVELS = {"off": 0, "warn": 1, "error": 2, "0": 0, "1": 1, "2": 2}
@@ -96,8 +97,8 @@ def _places(entries: list[_Entry], directory: str) -> set[frozenset[str]]:
 # ослаблено везде.
 def _spread(entry: _Entry, old: list[_Entry], new: list[_Entry]) -> bool:
     """Tells whether an entry of a variable makes a rule weaker than at the base."""
-    name = entry.rule.rpartition("/")[2]
-    were, are = ([item for item in entries if item.rule.rpartition("/")[2] == name] for entries in (old, new))
+    former = _former(entry.rule, {item.rule for item in old}, {item.rule for item in new})
+    were, are = ([item for item in entries if item.rule == name] for entries, name in ((old, former), (new, entry.rule)))
     known, given = (sum(not item.placed and item.level <= entry.level for item in entries) for entries in (were, are))
     everywhere = any(item.placed and item.level <= entry.level and not item.files and not item.ignores for item in were)
     stricter = any(item.level > entry.level for item in were)
@@ -132,11 +133,11 @@ def _object(code: str, position: int) -> str:
     return code[start:end]
 
 
-# Список, который вычисляет выражение, сравнивается как текст.
+# Переменная в списке и выражение вместо списка сравниваются как текст.
 def _masks(key: re.Pattern[str], block: str) -> list[str]:
     """Returns file masks under a key of a config object."""
-    return [mask for value in key.findall(block)
-            for mask in (re.findall(r"""["'`]([^"'`]+)["'`]""", value) if value[0] in "[\"'`" and "${" not in value else [value.strip()])]
+    return [item.strip("\"'`") for value in key.findall(block)
+            for item in (_ITEM.findall(value) if value[0] in "[\"'`" else [value.strip()])]
 
 
 def _opening(code: str, position: int) -> int:
