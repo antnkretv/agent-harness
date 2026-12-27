@@ -74,6 +74,11 @@ def test_event_without_a_pr_is_skipped(hosted, branch):
     assert not asked(hosted, "comment")
 
 
+def test_event_that_says_there_is_no_pr_is_skipped(hosted):
+    assert send(hosted, type="release/release.finished", data={"change": 0}) == {"status": "failure", "findings": []}
+    assert not asked(hosted, "get-change")
+
+
 # Обрыв после публикации: повтор того же события обновляет свой комментарий, а новое событие пишет новый.
 def test_repeated_event_updates_its_comment(hosted):
     for time in (EVENT["time"], EVENT["time"], "2026-12-26T11:00:00.000Z"):
