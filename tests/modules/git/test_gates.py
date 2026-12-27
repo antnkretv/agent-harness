@@ -64,7 +64,7 @@ def reported(project):
     flow.start()
 
     def report(message=None, squash=None, **fields):
-        data = {"message": {"title": "feat: Add notes", "slots": {}} if message is None else message, "squash": COMMIT if squash is None else squash}
+        data = {"message": {"title": "feat: Add notes", "slots": {"Body": "Notes are kept."}} if message is None else message, "squash": COMMIT if squash is None else squash}
         code = flow.report(flow.attempt(), data=data, **fields).code
         return code, flow.data("engine/agent.report.rejected")[-1]["message"] if code else ""
 
@@ -92,6 +92,22 @@ def test_text_of_the_change_is_judged_before_the_change_opens(reported):
     assert "message.title" in said and "slots is required" in said
     assert "title is required" in reported(message={})[1]
     assert reported()[0] == 0
+
+
+# Незнакомый слот в текст не попадает, и PR открылся бы без описания.
+@pytest.mark.parametrize("slots", [{"Summary": "Notes are kept."}, {}, {"Body": " "}, {"Body": "Notes are kept.", "Summary": "Notes"}])
+def test_slots_have_to_be_those_of_the_template(reported, slots):
+    code, said = reported(message={"title": "feat: Add notes", "slots": slots})
+    assert (code, "git/commit-fields" in said, "Body" in said) == (1, True, True)
+
+
+def test_names_of_slots_come_from_the_template_of_the_project(reported):
+    reported.flow.write("change.md", "${What}\n\n${Why}\n\n${IssueLink} ${IssueKey}\n\n${Signature}\n")
+    reported.flow.config({"git": {"change-body": "change.md"}})
+    reported.flow.commit("template")
+    said = reported(message={"title": "feat: Add notes", "slots": {"Body": "Notes are kept."}})[1]
+    assert "What, Why" in said and "IssueLink" not in said
+    assert reported(message={"title": "feat: Add notes", "slots": {"What": "Notes are kept."}})[0] == 0
 
 
 def test_open_merge_needs_commit_fields_without_other_changes(reported):

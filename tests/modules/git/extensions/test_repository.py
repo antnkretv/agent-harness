@@ -40,7 +40,7 @@ def test_address_of_a_line_needs_no_server(hosting):
 
 
 def test_project_is_known_by_origin(hosting):
-    hosting.git("remote", "set-url", "origin", "git@hub.example.com:acme/shop.git")
+    hosting.git("remote", "set-url", "origin", "git@127.0.0.1:acme/shop.git")
     hosting.config({"git": {"path": None, "use": hosting.server.settings["use"], "url": hosting.url}})
     assert hosting.done("file-url", path="README.md")["url"].startswith(f"{hosting.url}/acme/shop/")
 

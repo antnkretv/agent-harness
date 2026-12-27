@@ -76,3 +76,24 @@ def test_rebase_is_refused_where_the_project_merges_otherwise(gitlab):
     gitlab.server.add(draft=False)
     assert gitlab.status("merge", number=12, headSha=HEAD, method="rebase") == "error"
     assert gitlab.server.changes[12]["state"] == "open"
+
+
+# Токен своего сервера ушел бы на gitlab.com.
+def test_server_that_is_not_the_one_of_origin_gets_no_request(gitlab):
+    gitlab.git("remote", "set-url", "origin", "git@gitlab.example.com:acme/shop.git")
+    gitlab.config({"git": {"path": None, "use": "gitlab", "url": gitlab.url}})
+    result = gitlab.call("get-change", number=12)
+    assert result.code == 3 and "git.url" in result.err
+    assert not gitlab.server.tokens
+
+
+@pytest.mark.parametrize("origin, config", [
+    ("git@gitlab.example.com:acme/shop.git", {"url": "https://gitlab.example.com"}),
+    ("http://127.0.0.1:1/acme/shop.git", {"url": "http://127.0.0.1:1"}),
+    ("git@gitlab.com:acme/shop.git", {}),
+])
+def test_setup_writes_the_server_of_origin(gitlab, origin, config):
+    gitlab.config({"git": {"path": None, "use": "gitlab"}})
+    gitlab.git("remote", "set-url", "origin", origin)
+    gitlab.tokens = {}
+    assert gitlab.done("init", mode="project", answers={}, detected={"origin": origin})["config"] == config
