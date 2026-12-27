@@ -2,7 +2,9 @@
 
 import json
 import re
+import time
 from collections.abc import Callable, Mapping
+from contextlib import suppress
 from typing import Any
 from urllib.parse import quote, urlencode, urlsplit
 
@@ -63,7 +65,7 @@ class Client:
     # Прокси облачной сессии отказывает GraphQL и называет в отказе свои адреса REST.
     def graphql(self, query: str, variables: Mapping[str, Any], instead: Callable[[], Any]) -> Any:
         """Returns the data of a GraphQL query or the answer of its REST replacement in a cloud session."""
-        answer = self._send("POST", self._graphql, {"query": query, "variables": variables})
+        answer = self._queried({"query": query, "variables": variables})
         if answer["status"] == 403 and b"/ccr/" in answer["body"]:
             return instead()
         found = parsed("POST", "graphql", answer)
@@ -78,6 +80,16 @@ class Client:
             return {"viewer": {"__typename": found["type"], "login": found["login"]}}
 
         return account(self.graphql(_VIEWER, {}, user)["viewer"])
+
+    # Запрос GraphQL идет методом POST, который http.request не повторяет, даже если это чтение.
+    def _queried(self, body: Mapping[str, Any]) -> HttpResponse:
+        for pause in (1, 2) if body["query"].startswith("query") else ():
+            with suppress(ApiError):
+                answer = self._send("POST", self._graphql, body)
+                if answer["status"] not in (502, 503, 504):
+                    return answer
+            time.sleep(pause)
+        return self._send("POST", self._graphql, body)
 
     def _send(self, method: str, url: str, body: Any) -> HttpResponse:
         headers = {"Accept": "application/vnd.github+json", **({"Authorization": f"Bearer {self.token}"} if self.token else {})}
