@@ -123,7 +123,8 @@ def test_closing_leaves_one_comment(hosting):
 def test_merge_names_its_commit_and_repeats_nothing(hosting):
     hosting.server.add(draft=False)
     given = {"number": 12, "headSha": HEAD, "method": "squash"}
-    sha = hosting.repeated("merge", **given)["sha"]
+    hosting.server.lose = True
+    sha = hosting.done("merge", **given)["sha"]
     assert (hosting.server.changes[12]["state"], hosting.server.changes[12]["merge_sha"]) == ("merged", sha)
     result = hosting.answer("merge", **{**given, "headSha": OTHER})
     assert result == {"status": "success", "data": {"sha": sha}, "events": [
