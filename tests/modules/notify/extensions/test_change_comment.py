@@ -67,6 +67,12 @@ def test_pr_named_by_the_event_is_not_looked_for(hosted):
     assert (asked(hosted, "get-change"), asked(hosted, "comment")[0]["number"]) == ([], 12)
 
 
+# Запуск в CI стоит на базовой ветке: PR по ней не найти.
+def test_pr_of_the_task_is_not_looked_for(hosted):
+    assert send(hosted, branch="main", task={"change": 12, "comment": "5"})["status"] == "success"
+    assert (asked(hosted, "get-change"), asked(hosted, "comment")[0]["number"]) == ([], 12)
+
+
 @pytest.mark.parametrize("branch", ["feature/8-new", ""])
 def test_event_without_a_pr_is_skipped(hosted, branch):
     hosted.reply("git.fake", "get-change", {"status": "failure", "findings": []})
