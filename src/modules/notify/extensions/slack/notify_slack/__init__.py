@@ -44,17 +44,6 @@ def _channel(settings: Mapping[str, Any], type_: str) -> str:
     return str(settings.get("channels", {}).get(type_) or settings["channel"])
 
 
-# Журнал отдает события вне этапа и своего этапа: сообщения других этапов здесь не видны.
-def _thread(settings: Mapping[str, Any], run: str, channel: str) -> str | None:
-    """Returns the first message of the run in the channel the stage sees."""
-    with suppress(NoRun):
-        for sent in journal.read(run=run, types=["notify/notify.sent"]):
-            data = sent["data"]
-            if data["extension"] == "notify.slack" and _channel(settings, data["event"]) == channel:
-                return str(data["target"])
-    return None
-
-
 def _details(event: Event) -> list[dict[str, Any]]:
     """Returns the place and the data of an event, a long text as its tail."""
     place = {name: value for name, value in event.items() if name in ("workflow", "stage", "branch")}
@@ -66,3 +55,14 @@ def _details(event: Event) -> list[dict[str, Any]]:
 def _mrkdwn(text: str) -> str:
     """Turns Markdown into the markup of Slack."""
     return _BOLD.sub(r"*\1*", _LINK.sub(r"<\2|\1>", html.escape(text, quote=False)))
+
+
+# Журнал отдает события вне этапа и этапа, который еще идет: сообщения других и уже законченного здесь не видны.
+def _thread(settings: Mapping[str, Any], run: str, channel: str) -> str | None:
+    """Returns the first message of the run in the channel the stage sees."""
+    with suppress(NoRun):
+        for sent in journal.read(run=run, types=["notify/notify.sent"]):
+            data = sent["data"]
+            if data["extension"] == "notify.slack" and _channel(settings, data["event"]) == channel:
+                return str(data["target"])
+    return None
