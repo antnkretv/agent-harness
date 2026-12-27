@@ -140,7 +140,9 @@ GITLAB = {"url": "https://gitlab.example.com"}
 
 @pytest.mark.parametrize(("name", "origin", "answers", "settings"), [
     ("github", "git@github.com:acme/shop.git", {}, {}),
-    ("github", "git@git.example.com:acme/shop.git", {"repo": "acme/tasks"}, {"repo": "acme/tasks"}),
+    ("github", "git@git.example.com:acme/shop.git", {}, {"url": "https://git.example.com"}),
+    ("gitlab", "http://code.example.com:8080/acme/shop.git", {}, {"url": "http://code.example.com:8080"}),
+    ("github", "git@gitlab.example.com:acme/shop.git", {"repo": "acme/tasks"}, {"repo": "acme/tasks"}),
     ("github", "git@git.example.com:acme/shop.git", {"url": "https://git.example.com/"}, {"url": "https://git.example.com"}),
     ("gitlab", "https://gitlab.com/acme/shop.git", {}, {}),
     ("gitlab", "https://gitlab.example.com/acme/shop.git", {}, GITLAB),
@@ -153,8 +155,9 @@ def test_init_asks_only_what_origin_does_not_tell(request, name, origin, answers
     tracker, given = request.getfixturevalue(name), {}
     tracker.project.config({"tracker": tracker.config["use"]})
     left = dict(answers)
+    host = "gitlab" if "gitlab" in origin or "code" in origin else "github"
     while True:
-        out = tracker.call("init", mode="project", answers=given, detected={"origin": origin})
+        out = tracker.call("init", mode="project", answers=given, detected={"origin": origin, "extensions": {"git": [host]}})
         asked = [question for question in out["questions"] if question["id"] not in given]
         if not asked:
             break
