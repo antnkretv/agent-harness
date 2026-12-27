@@ -3,7 +3,7 @@ reads:
   ref: required
   back-merge: optional   # повтор после падения: PR мог влить и человек
 writes:
-  back-merge: "${{ .steps.open != null ? .steps.open.output.number : .data.back-merge }}"
+  back-merge: "${{ .steps.open.output.number != null ? .steps.open.output.number : .data.back-merge }}"
 steps:
   - id: tag
     uses: git.create-tag
