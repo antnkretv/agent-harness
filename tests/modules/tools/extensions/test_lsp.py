@@ -90,13 +90,16 @@ def test_bridge_serves_language_servers_of_the_config_and_of_modules(lsp):
     assert found["root"] == str(lsp.root)
 
 
-# Запуск отсутствующей программы мост ждет до срока запроса.
-def test_language_server_that_is_not_installed_is_named_and_left_out(lsp):
+# Запуск отсутствующей программы мост ждет до срока запроса, а роль и переменную языкового сервера никто не сверит.
+@pytest.mark.parametrize(("fields", "reason"), [
+    ({"run": "absent-ls"}, "absent-ls"), ({"roles": ["reviewer"]}, "roles"), ({"env": ["LS_TOKEN"]}, "LS_TOKEN"),
+    ({"paths": ["**/Dockerfile"]}, "paths")], ids=["not installed", "roles", "no variable", "no file extension"])
+def test_language_server_that_cannot_be_served_is_named_and_left_out(lsp, fields, reason):
     program(lsp, "pyls")
-    lsp.section(python=LSP, absent={"kind": "lsp", "run": "absent-ls", "paths": ["**/*.x"]})
+    lsp.section(python=LSP, other={"kind": "lsp", "run": "pyls", "paths": ["**/*.x"], **fields})
     result = lsp.mcp("serve", "lsp", input=json.dumps(CALL) + "\n")
     assert [server["id"] for server in json.loads(result.out)["result"]["config"]["servers"]] == ["python"]
-    assert "absent-ls" in result.err
+    assert "other" in result.err and reason in result.err
 
 
 # В репозитории несколько приложений: сервер от корня репозитория находит ссылки только в первом решении.
