@@ -37,7 +37,7 @@ def send(i: EventIn) -> ActionResult[SendOut]:
         told = {}
     if not told.get("ok"):
         return {"status": "error", "cause": f"chat.postMessage: {told.get('error') or answer['status']}"}
-    return {"status": "success", "data": {"target": told["ts"]}}
+    return {"status": "success", "data": {"target": message.get("thread_ts", told["ts"])}}
 
 
 def _channel(settings: Mapping[str, Any], type_: str) -> str:
@@ -45,10 +45,10 @@ def _channel(settings: Mapping[str, Any], type_: str) -> str:
 
 
 def _details(event: Event) -> list[dict[str, Any]]:
-    """Returns the place and the data of an event, a long text as its tail."""
+    """Returns the place and the data of an event without the config and the files of a started run, a long text as its tail."""
     place = {name: value for name, value in event.items() if name in ("workflow", "stage", "branch")}
     return [{name: value["tail"] if isinstance(value, dict) and "tail" in value else value}
-            for name, value in {**place, **event["data"]}.items()]
+            for name, value in {**place, **event["data"]}.items() if name not in ("config", "snapshot")]
 
 
 # Slack разбирает &, < и > сам: без замены <!channel> из текста позвал бы весь канал.
