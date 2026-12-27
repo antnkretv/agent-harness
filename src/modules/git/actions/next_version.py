@@ -39,10 +39,10 @@ def next_version(i: NextVersionIn) -> ActionResult[NextVersionOut]:
     if taken:
         raise ApiError(msg("tag_taken", f"v{number}"))
     source = sha
-    if i["kind"] == "hotfix":
-        branch = refs.render("hotfix-branch", {"Version": number})
-        source = local.remote(branch)
-        if not source or local.attempt("diff", "--quiet", sha, source)[0]:
+    if i["kind"] != "prerelease":
+        branch = refs.render(f"{i['kind']}-branch", {"Version": number})
+        source = local.remote(branch) or sha   # файл версии могли поправить в ветке выпуска
+        if i["kind"] == "hotfix" and local.attempt("diff", "--quiet", sha, source)[0]:
             return {"status": "failure", "findings": [
                 {"ruleId": "git/next-version", "message": {"text": msg("hotfix_no_fix", branch)}}]}
     data: NextVersionOut = {"version": number, "tag": f"v{number}", "fromSha": sha}
