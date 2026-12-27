@@ -39,8 +39,8 @@ def find(i: FindIn) -> ActionResult[FindOut]:
     """Returns issues that match every filter."""
     status = "open" if i.get("status") == "reopened" else i.get("status")
     query = {"state": "closed" if status == "closed" else "opened" if status else "all"}
-    if i.get("label"):
-        query["labels"] = i["label"]
+    if labels := [*([i["label"]] if i.get("label") else []), *([fields.IN_PROGRESS] if status == "in-progress" else [])]:
+        query["labels"] = ",".join(labels)
     if i.get("text"):
         query |= {"search": i["text"], "in": "title,description"}
     return {"status": "success", "data": {"issues": [

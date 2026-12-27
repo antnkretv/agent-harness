@@ -38,8 +38,8 @@ def transition(found: list[dict[str, Any]], status: Status) -> str | None:
     name = _named().get(status)
     if name is not None:
         return next((item["id"] for item in found if item["to"]["name"].lower() == str(name).lower()), None)
-    wanted = ["new", "indeterminate"] if status == "reopened" else [_CATEGORIES[status]]
-    return next((item["id"] for category in wanted for item in found if item["to"]["statusCategory"]["key"] == category), None)
+    wanted = ["open", "in-progress"] if status == "reopened" else [status]
+    return next((item["id"] for known in wanted for item in found if read(item["to"]) == known), None)
 
 
 def named(status: Status) -> str:

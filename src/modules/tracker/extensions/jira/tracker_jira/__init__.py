@@ -41,7 +41,8 @@ def find(i: FindIn) -> ActionResult[FindOut]:
     status = statuses.readable(i["status"]) if "status" in i else None
     clauses = [f"labels = {api.quoted(i['label'])}"] if i.get("label") else []
     if i.get("text"):
-        clauses.append(f"text ~ {api.quoted(api.quoted(i['text']))}")   # кавычки внутри - поиск фразы целиком
+        phrase = api.quoted(api.quoted(i["text"]))   # кавычки внутри - поиск фразы целиком
+        clauses.append(f"(summary ~ {phrase} OR description ~ {phrase})")
     if status:
         clauses.append(statuses.clause(status))
     return {"status": "success", "data": {"issues": [

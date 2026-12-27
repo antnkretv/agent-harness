@@ -11,7 +11,9 @@ from .api import labels_path, pages, settings
 KIT = "ah"
 """Label of issues the kit finds by a key."""
 
-_IN_PROGRESS = "in-progress"
+IN_PROGRESS = "in-progress"
+"""Label of issues in work."""
+
 _NAMES = ("type", "priority", "area")
 _VARIABLE = re.compile(r"[(\[{]*(\$\{(\w+)\})[)\]}]*:?[ _/-]?")
 _FIELD = re.compile(r"(type|priority|area) *(?:::|[:/]) *(.+)", re.IGNORECASE)
@@ -53,16 +55,17 @@ def names(item: dict[str, Any]) -> list[str]:
     return [label["name"] for label in item["labels"]]
 
 
+# Регистр меток GitHub не различает: задача получает метку в том виде, в каком ее завел проект.
 def status(item: dict[str, Any]) -> Status:
     """Returns the status of an issue."""
     if item["state"] == "closed":
         return "closed"
-    return "in-progress" if _IN_PROGRESS in names(item) else "open"
+    return "in-progress" if IN_PROGRESS in map(str.lower, names(item)) else "open"
 
 
 def with_status(labels: list[str], wanted: Status) -> list[str]:
     """Returns labels of an issue in a status."""
-    return [*(label for label in labels if label != _IN_PROGRESS), *([_IN_PROGRESS] if wanted == "in-progress" else [])]
+    return [*(label for label in labels if label.lower() != IN_PROGRESS), *([IN_PROGRESS] if wanted == "in-progress" else [])]
 
 
 # Метка bug или enhancement в проекте уже есть - вторую о том же расширение не заводит.

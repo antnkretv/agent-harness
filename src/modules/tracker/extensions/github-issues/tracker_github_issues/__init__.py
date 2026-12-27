@@ -42,12 +42,13 @@ def find(i: FindIn) -> ActionResult[FindOut]:
     """Returns issues that match every filter."""
     status = "open" if i.get("status") == "reopened" else i.get("status")
     state = "closed" if status == "closed" else "open" if status else ""
+    labels = [*([i["label"]] if i.get("label") else []), *([fields.IN_PROGRESS] if status == "in-progress" else [])]
     if i.get("text"):
         words = [f"repo:{api.repo()} is:issue in:title,body {_quoted(i['text'])}",
-                 *([f"label:{_quoted(i['label'])}"] if i.get("label") else []), *([f"state:{state}"] if state else [])]
+                 *(f"label:{_quoted(label)}" for label in labels), *([f"state:{state}"] if state else [])]
         items = api.pages("search/issues", q=" ".join(words))
     else:
-        items = api.pages(api.path(), state=state or "all", **({"labels": i["label"]} if i.get("label") else {}))
+        items = api.pages(api.path(), state=state or "all", **({"labels": ",".join(labels)} if labels else {}))
     return {"status": "success", "data": {"issues": [
         _ref(item) for item in items if "pull_request" not in item and status in (None, fields.status(item))]}}
 
