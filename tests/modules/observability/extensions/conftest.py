@@ -47,7 +47,8 @@ class Source:
 @pytest.fixture
 def connect(project: Project, product: Callable[..., Any]) -> Callable[..., Source]:
     """Enables a source on a product whose answer(path, parameters) is JSON, or a code and a text of a refusal."""
-    def start(name: str, answer: Callable[[str, dict[str, list[str]]], Any], prefix: str = "") -> Source:
+    def start(name: str, answer: Callable[[str, dict[str, list[str]]], Any], prefix: str = "",
+              **settings: str) -> Source:
         def reply(method: str, address: str, headers: Mapping[str, str], body: bytes) -> tuple[int, dict[str, str], bytes]:
             split = urlsplit(address)
             found = answer(split.path, parse_qs(split.query))
@@ -56,7 +57,7 @@ def connect(project: Project, product: Callable[..., Any]) -> Callable[..., Sour
 
         url, received = product(reply)
         project.manifest(CALLER, requires=["observability.alerts", "observability.query"])
-        project.config({"observability": [{"use": name, "url": url + prefix}]})
+        project.config({"observability": [{"use": name, "url": url + prefix, **settings}]})
         return Source(project, "alerts" if name == "alertmanager" else "query", received)
 
     return start
