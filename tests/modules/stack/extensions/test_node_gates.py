@@ -172,6 +172,11 @@ WIDE = 'export default [\n  { files: ["src/**"], rules: { "no-var": "off" } },\n
         "\n];", '\n  { files: ["**/*.vue"], rules: { "no-var": "off" } },\n];'), 1),
     ('export default [{ files: dirs.map((dir) => `${dir}/**`), rules: { "no-var": "error" } }];\n',
      'export default [{ files: ["src/**"], rules: { "no-var": "error" } }];\n', 0),
+    ('export default [{ files: ["src/**", `${d}/**`], rules: { "no-var": "error" } }];\n',
+     'export default [{ files: ["src/**", `${d}/**`], rules: { "no-var": "error" } }, { files: ["src/**"], rules: { "no-var": "warn" } }];\n', 1),
+    ('export default [{ files: [TESTS], rules: { "no-var": "off" } }];\n', 'export default [{ rules: { "no-var": "off" } }];\n', 1),
+    ('export default [...ts, { rules: { "no-shadow": "off" } }];\n',
+     'const legacy = { "ts/no-shadow": "off" };\nexport default [...ts, { rules: { "no-shadow": "off" } }, { rules: legacy }];\n', 1),
     ('export default [{ rules: { "ts/no-shadow": "error", "no-shadow": "off" } }];\n',
      'export default [{ rules: { "ts/no-shadow": "off", "no-shadow": "off" } }];\n', 1),
 ])
