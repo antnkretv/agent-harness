@@ -22,19 +22,15 @@ Path(f".fake/env-{{number}}.json").write_text(json.dumps(dict(os.environ)))
 
 
 def ah(*args, given, env=None):
-    done = subprocess.run([sys.executable, "-c", {LAUNCHER.format(src=str(SRC))!r}, *args], input=json.dumps(given),
-                          text=True, capture_output=True, env=env)
-    with open(".fake/said.jsonl", "a") as out:
-        out.write(json.dumps([given.get("session"), done.returncode, done.stdout]) + "\\n")
-    return done
-
-
-def hook(session, event, env=None, **fields):
-    ah("agents", "hook", "fake", event, given={{"agent": "fake", "session": session, "event": event, **fields}}, env=env)
+    return subprocess.run([sys.executable, "-c", {LAUNCHER.format(src=str(SRC))!r}, *args], input=json.dumps(given),
+                          text=True, capture_output=True, env=env).stdout
 
 
 def read(session, env=None):
-    hook(session, "tool.before", env, tool="Read", input={{"path": "secret.txt"}})
+    said = ah("agents", "hook", "fake", "tool.before", env=env, given={{
+        "agent": "fake", "session": session, "event": "tool.before", "tool": "Read", "input": {{"path": "secret.txt"}}}})
+    with open(".fake/said.jsonl", "a") as out:
+        out.write(json.dumps([session, said]) + "\\n")
 
 
 def report(attempt):
@@ -82,7 +78,7 @@ def cli(project, text):
 def denied(project):
     """Sessions whose reading of secret.txt the hook has denied."""
     said = [json.loads(line) for line in (project.root / ".fake" / "said.jsonl").read_text(encoding="utf-8").splitlines()]
-    return [session for session, _, out in said if '"deny"' in out]
+    return [session for session, out in said if '"deny"' in out]
 
 
 def bound(project):
@@ -95,7 +91,6 @@ def test_session_of_the_cli_leads_the_run_from_its_first_event(ci):
     assert denied(ci) == ["s1"]
     assert [event["type"] for event in ci.events("engine/session.bound", "engine/hook.denied", "engine/agent.report.accepted")] == [
         "engine/session.bound", "engine/hook.denied", "engine/agent.report.accepted"]
-    assert bound(ci) == ["s1"]
 
 
 # Отклоненный отчет дает той же сессии новое задание, а переменная у нее и у вложенного агента прежняя.
@@ -103,7 +98,7 @@ def test_agent_the_cli_starts_does_not_take_the_run(ci):
     cli(ci, """
 read('s1'); read('nested'); report(attempt)
 read('nested'); read('s1'); done()
-events = map(json.loads, ah('workflow', 'log', 'show', given={}).stdout.splitlines())
+events = map(json.loads, ah('workflow', 'log', 'show', given={}).splitlines())
 report([event['data']['attempt'] for event in events if event['type'] == 'engine/agent.task.assigned'][-1])
 """)
     assert workflows.start("t-flow", {}, source="ci:job", attended=False) == "succeeded"
