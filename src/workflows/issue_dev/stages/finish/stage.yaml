@@ -10,6 +10,8 @@ reads:
   head:    required
 writes:
   conflicts: ${{ .steps.sync-base.output.conflicts }}
+gates:
+  change-merged: {run: gates/change_merged.py, format: sarif}   # причина и следующий шаг, когда PR закрыли без мержа
 steps:
   - id: opened           # PR мог открыть или влить не этот запуск
     uses: git.get-change
@@ -31,8 +33,9 @@ steps:
     uses: wait
     with: {action: git.get-change, input: {number: "${{ .data.change }}"}, if: "${{ .last.output.state != \"open\" }}", deadline: 14d}
   - id: change-closed    # PR закрыли без мержа: задача не сделана
-    switch:
-      - {if: "${{ (.steps.merge-human.outcome == \"success\" ? .steps.merge-human.output.state : .steps.opened.output.state) == \"closed\" }}", next: fail}
+    if: '${{ (.steps.merge-human.outcome == "success" ? .steps.merge-human.output.state : .steps.opened.output.state) == "closed" }}'
+    uses: gate
+    with: {id: issue-dev.finish/change-merged}
   - id: merge-agent
     if: ${{ .inputs.merge == "agent" }}
     uses: git.merge
