@@ -5,7 +5,7 @@ import json
 import pytest
 
 from tests.engine.conftest import EngineProject, agent
-from tests.modules.git.conftest import BRANCH
+from tests.modules.git.conftest import BRANCH, COMMIT
 
 
 def findings(repo, gate, **params):
@@ -46,6 +46,62 @@ def test_diff_outside_the_scope_is_a_finding(task):
     (task.root / "README.md").unlink()
     found = "\n".join(findings(task, "evidence-diff", scope=scope))
     assert "notes.txt" in found and "README.md" in found and "src/a/notes.txt" not in found
+
+
+FORM = """  common: [commit]
+  message: {type: map, items: {title: string}}
+  squash: {type: map}"""
+
+
+@pytest.fixture
+def reported(project):
+    """Hands in reports of a step: the exit of the command and what the gate git/commit-fields says."""
+    flow = EngineProject(project.root, project.machine)
+    step = agent("t-flow.main/work", {"gate": "git/commit-fields", "params": {"issue": "7"}})
+    flow.workflow("t-flow", {"main": [step]}, commit=False)
+    flow.contract("t-flow.main/work", FORM)
+    flow.commit("flow")
+    flow.start()
+
+    def report(message=None, squash=None, **fields):
+        data = {"message": {"title": "feat: Add notes"} if message is None else message, "squash": COMMIT if squash is None else squash}
+        code = flow.report(flow.attempt(), data=data, **fields).code
+        return code, flow.data("engine/agent.report.rejected")[-1]["message"] if code else ""
+
+    report.flow = flow
+    return report
+
+
+@pytest.mark.parametrize("fields, word", [
+    ({**COMMIT, "type": "feature"}, "commit-types"),
+    ({**COMMIT, "summary": "n" * 65}, "73"),   # с ключом задачи
+    ({**COMMIT, "breaking": ""}, "breaking"),
+    ({}, "summary"),
+])
+def test_report_with_wrong_commit_fields_is_rejected(reported, fields, word):
+    reported.flow.write("notes.txt", "note\n")
+    code, said = reported(commit=fields)
+    assert (code, "git/commit-fields" in said, word in said) == (1, True, True)
+    code, said = reported(commit=COMMIT, squash=fields)
+    assert (code, word in said) == (1, True)
+    assert reported(commit=COMMIT)[0] == 0
+
+
+def test_title_of_the_change_is_judged_before_the_change_opens(reported):
+    assert "message.title" in reported(message={"title": "Add notes"})[1]
+    assert "title is required" in reported(message={})[1]
+    assert reported()[0] == 0
+
+
+def test_open_merge_needs_commit_fields_without_other_changes(reported):
+    flow = reported.flow
+    flow.git("switch", "-qc", "side")
+    flow.commit("side")
+    flow.git("switch", "-q", "-")
+    flow.git("merge", "-q", "--no-ff", "--no-commit", "side")
+    assert not flow.git("status", "--porcelain").strip()
+    assert reported()[0] == 1
+    assert reported(commit=COMMIT)[0] == 0
 
 
 def test_file_of_the_evidence_has_to_be_in_the_diff_of_the_step(project):

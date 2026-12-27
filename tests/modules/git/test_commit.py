@@ -4,6 +4,8 @@ import pytest
 
 from tests.modules.git.conftest import BRANCH, COMMIT
 
+EMPTY = {"type": "", "scope": "", "breaking": "", "summary": "", "body": ""}
+
 
 def test_commit_takes_the_whole_diff_and_the_templates(task):
     task.write("notes.txt", "note\n")
@@ -19,6 +21,15 @@ def test_repeat_without_a_diff_makes_no_commit(task):
     own = task.work()
     assert task.done("commit", branch=BRANCH, issue="7", message=COMMIT)["commit"] == ""
     assert (task.sha(), task.titles()) == (own, ["feat: 7 Add notes"])
+
+
+@pytest.mark.parametrize("given", [{}, {"message": {}}, {"message": EMPTY}])
+def test_fields_are_needed_only_for_a_commit(task, given):
+    before = task.sha()
+    assert task.done("commit", branch=BRANCH, **given) == {"commit": "", "title": "", "files": []}
+    task.write("notes.txt", "note\n")
+    assert task.refuses("commit", branch=BRANCH, **given)
+    assert task.sha() == before
 
 
 def test_message_without_an_issue_and_a_body_has_no_empty_parts(task):
