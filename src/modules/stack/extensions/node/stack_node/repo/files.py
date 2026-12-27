@@ -1,6 +1,6 @@
 """Files of the working copy and the apps in the config."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from functools import cache
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -29,13 +29,14 @@ def listed(*masks: str) -> list[str]:
             and not any(PurePosixPath(path).is_relative_to(template) for template in templates)]
 
 
-# Порожденные файлы проект называет атрибутом linguist-generated в .gitattributes.
-def marked(paths: Iterable[str]) -> set[str]:
-    """Returns files the project marks as generated."""
-    given = list(paths)
-    output = process.run(["git", "check-attr", "-z", "linguist-generated", "--", *given], cwd=str(root()))["output"] if given else ""
-    fields = output.split("\0")
-    return {path for path, value in zip(fields[::3], fields[2::3], strict=False) if value in ("set", "true")}
+# Порожденный файл проект называет атрибутом linguist-generated в .gitattributes. Пометку, которую добавило само изменение,
+# база не знает.
+def marked(path: str, base: str) -> bool:
+    """Tells whether the project marks a file as generated at the base."""
+    done = process.run(["git", "check-attr", f"--source={base}", "linguist-generated", "--", path], cwd=str(root()))
+    if done["exitCode"]:
+        raise ApiError(done["output"].strip())
+    return done["output"].rstrip().endswith((": set", ": true"))
 
 
 def text(path: str) -> str:

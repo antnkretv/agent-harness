@@ -19,7 +19,7 @@ _PACKAGING = re.compile(r"NU\d{4}", re.IGNORECASE)
 
 
 def gate(input: GateInput) -> GateResult:
-    here = set(listed("**")) - marked(input["files"])
+    here = set(listed("**"))
     return result(input["gate"], (finding(input["gate"], problem, path) for path in input["files"] if path in here
                                   for problem in _problems(path, input["base"])))
 
@@ -27,7 +27,7 @@ def gate(input: GateInput) -> GateResult:
 def _problems(path: str, base: str) -> Iterator[str]:
     if path.endswith(".cs"):
         if not context.matching([path], ["**/Migrations/**"]) and (
-                _GENERATED.search(text(path)) or path.endswith((".g.cs", ".g.i.cs", ".generated.cs", ".Designer.cs"))):
+                _GENERATED.search(text(path)) or path.endswith((".g.cs", ".g.i.cs", ".generated.cs", ".Designer.cs"))) and not marked(path, base):
             yield msg("dotnet_generated")
     elif path.endswith((".csproj", ".fsproj", ".vbproj", ".props", ".targets")):
         yield from _properties(path)

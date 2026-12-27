@@ -17,12 +17,12 @@ _DIRECTIVE = re.compile(r"(?://|/\*+|<!--|^\s*\*)\s*(?:eslint-disable(?:-next-li
 _STRING = re.compile(r"""(["'`])(?:\\.|(?!\1)[^\\\n])*\1""")
 _COMMENT = re.compile(r"""(["'`])(?:\\.|(?!\1).)*\1|//[^\n]*|/\*.*?\*/""", re.DOTALL)
 _RULE = re.compile(r"""["']([@\w/-]+)["']\s*:\s*(?:\[\s*)?["']?(off|warn|error|0|1|2)["']?(?=[\s,\]}])""")
-_FILES = re.compile(r"\bfiles\s*:")
+_FILES = re.compile(r"\bfiles\s*:\s*(\[[^\]]*\]|[^,}\n]+)")
 _LEVELS = {"off": 0, "warn": 1, "error": 2, "0": 0, "1": 1, "2": 2}
 
 
 def gate(input: GateInput) -> GateResult:
-    here = set(listed("**")) - marked(input["files"]) - set(context.matching(input["files"], GENERATED))
+    here = set(listed("**"))
     return result(input["gate"], (found for path in input["files"] if path in here
                                   for found in _findings(input["gate"], path, input["base"])))
 
@@ -30,21 +30,22 @@ def gate(input: GateInput) -> GateResult:
 def _findings(gate: str, path: str, base: str) -> Iterator[Finding]:
     if path.endswith(_SOURCES):
         code = _STRING.sub("''", text(path))
-        for match in _DIRECTIVE.finditer(code):
-            yield finding(gate, msg("node_directive"), path, code.count("\n", 0, match.end()) + 1)
+        lines = [code.count("\n", 0, match.end()) + 1 for match in _DIRECTIVE.finditer(code)]
+        if lines and not context.matching([path], GENERATED) and not marked(path, base):
+            yield from (finding(gate, msg("node_directive"), path, line) for line in lines)
     if path.rpartition("/")[2].startswith("eslint") and path.endswith(SUFFIXES):
         yield from (finding(gate, msg("node_rule_weaker", rule), path) for rule in _weaker(text(path), _before(path, base)))
 
 
-# Имя без префикса плагина: переименование плагина ослаблением не считается. Область - только "все файлы" или "часть":
-# сужение и перенос строк списка файлов правила не ослабляют.
+# Имя без префикса плагина: переименование плагина ослаблением не считается.
 def _weaker(text: str, before: str) -> list[str]:
-    """Returns rules with more weak entries than at the base."""
+    """Returns rules that are off for more files or a warning instead of an error."""
     old, new = _entries(before), _entries(text)
-    gained = {(rule, level, everywhere): _total(new, rule, level, everywhere) - _total(old, rule, level, everywhere)
-              for rule, _, _ in new for level in _LEVELS.values() for everywhere in (False, True)}
-    return sorted({rule for rule, _, _ in new if gained[rule, 0, False] > 0 or gained[rule, 0, True] > 0
-                   or gained[rule, 1, False] > 0 > gained[rule, 2, False]})
+    were, are = (Counter((rule, level) for rule, level, _ in entries) for entries in (old, new))
+    weaker = {rule for rule, level, masks in new if level == 0
+              and not _covered(masks, [known for name, given, known in old if (name, given) == (rule, 0)])}
+    weaker |= {rule for rule, _ in are if are[rule, 1] > were[rule, 1] and are[rule, 2] < were[rule, 2]}
+    return sorted(weaker)
 
 
 def _before(path: str, base: str) -> str:
@@ -53,16 +54,24 @@ def _before(path: str, base: str) -> str:
     return done["output"] if done["exitCode"] == 0 else ""
 
 
-def _entries(text: str) -> Counter[tuple[str, int, bool]]:
-    """Counts entries of rules by the rule, the level and whether they are for all files."""
+def _entries(text: str) -> list[tuple[str, int, list[str]]]:
+    """Returns the rule, the level and the file masks of each entry, no masks for all files."""
     code = _COMMENT.sub(lambda found: found[0] if found[1] else " " * len(found[0]), text)
-    return Counter((rule.rpartition("/")[2], _LEVELS[level], not _FILES.search(_object(code, match.start())))
-                   for match in _RULE.finditer(code) for rule, level in [match.groups()])
+    return [(rule.rpartition("/")[2], _LEVELS[level], _masks(_object(code, match.start())))
+            for match in _RULE.finditer(code) for rule, level in [match.groups()]]
 
 
-def _total(entries: Counter[tuple[str, int, bool]], rule: str, level: int, everywhere: bool) -> int:
-    """Counts entries of a rule with a level, all of them or only the ones for all files."""
-    return sum(count for (name, given, whole), count in entries.items() if (name, given) == (rule, level) and whole >= everywhere)
+def _covered(masks: list[str], known: list[list[str]]) -> bool:
+    """Tells whether a rule was already off for the files of the masks."""
+    if any(not item for item in known):
+        return True
+    return bool(masks) and all(any(_inside(mask, old) for item in known for old in item) for mask in masks)
+
+
+# Список из переменной сравнивается как текст.
+def _masks(block: str) -> list[str]:
+    """Returns file masks of a config object."""
+    return [mask for value in _FILES.findall(block) for mask in re.findall(r"""["'`]([^"'`]+)["'`]""", value) or [value.strip()]]
 
 
 def _object(code: str, position: int) -> str:
@@ -76,6 +85,12 @@ def _object(code: str, position: int) -> str:
         if depth == 0:
             break
     return code[start:end]
+
+
+def _inside(mask: str, old: str) -> bool:
+    """Tells whether a mask is the old one or names a part of its directory."""
+    directory, deep, rest = old.partition("**")
+    return mask == old or bool(deep) and mask.startswith(directory) and (rest in ("", "/*") or mask.endswith(rest))
 
 
 def _opening(code: str, position: int) -> int:

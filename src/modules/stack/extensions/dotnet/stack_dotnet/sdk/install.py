@@ -34,7 +34,8 @@ def ensure(directory: str) -> list[str]:
     # В SDK системы обычный пользователь не пишет, а среды исполнения dotnet ищет рядом с собой.
     if missing and not os.access(home, os.W_OK):
         home = _own()
-        _install("sdk", current, home)
+        if _version(home, root() / directory) is None:
+            _install("sdk", current, home)
         missing -= _runtimes(home)
     os.environ["PATH"] = os.pathsep.join(dict.fromkeys([str(home), *os.environ.get("PATH", "").split(os.pathsep)]))
     if (home / "shared").is_dir():
@@ -86,6 +87,15 @@ def _own() -> Path:
     return Path.home() / ".dotnet"
 
 
+def _version(home: Path, place: Path) -> str | None:
+    """Returns the version of the SDK that works in a directory."""
+    program = shutil.which("dotnet", path=home)
+    if program is None:
+        return None
+    done = process.run([program, "--version"], cwd=str(place))
+    return done["output"].strip() if done["exitCode"] == 0 else None
+
+
 # Релиз ищется по точной версии, у среды исполнения - последний в своем канале.
 def _install(kind: str, version: str, home: Path) -> str:
     """Installs a release, returns its version."""
@@ -101,15 +111,6 @@ def _install(kind: str, version: str, home: Path) -> str:
                 _unpack(file, home)
                 return str(product["version"])
     raise ApiError(msg("dotnet_not_released", kind, version, rid))
-
-
-def _version(home: Path, place: Path) -> str | None:
-    """Returns the version of the SDK that works in a directory."""
-    program = shutil.which("dotnet", path=home)
-    if program is None:
-        return None
-    done = process.run([program, "--version"], cwd=str(place))
-    return done["output"].strip() if done["exitCode"] == 0 else None
 
 
 def _download(url: str) -> bytes:
@@ -141,8 +142,9 @@ def _merge(source: Path, target: Path) -> None:
         if not place.exists():
             try:
                 item.rename(place)
-            except OSError:   # ту же версию мог поставить другой процесс
-                if not place.exists():
+            except OSError:   # каталог мог создать процесс, который ставит эту же или другую версию
+                if not (item.is_dir() and place.is_dir()):
                     raise
+                _merge(item, place)
         elif item.is_dir():
             _merge(item, place)
