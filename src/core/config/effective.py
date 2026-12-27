@@ -372,17 +372,12 @@ class Config:
             items: list[tuple[str | None, Any]]
             named = False
             if isinstance(section, dict) and not {"use", "path"} & section.keys():
-                found = {name: item for name, item in section.items() if isinstance(item, dict) and {"use", "path"} & item.keys()}
-                # Только в разделе map рядом с расширениями стоят записи проекта.
-                if not module.is_map and len(found) < len(section):
-                    found = {}
-                named = bool(found)
-                rest = {name: item for name, item in section.items() if name not in found}
-                if rest or not named:
-                    plain.append((layer, rest))
+                named = bool(section) and not module.is_map and all(
+                    isinstance(item, dict) and {"use", "path"} & item.keys() for item in section.values())
                 if not named:
+                    plain.append((layer, section))
                     continue
-                items = list(found.items())
+                items = list(section.items())
             else:
                 items = [(None, item) for item in (section if isinstance(section, list) else [section])]
             before = dict(table)
@@ -542,8 +537,7 @@ class Config:
     def _module_settings(self, module: Module) -> dict[str, Any]:
         section: dict[str, Any] = self.values.at((module.id,)) or {}
         if module.is_map:
-            own = {entry.prefix[-1] for entry in self.entries if entry.extension.module is module}
-            return {name: value for name, value in section.items() if name not in own}
+            return {name: value for name, value in section.items() if name not in {e.name for e in self.of(module.id)}}
         found = {name: setting["default"] for name, setting in module.settings.items() if "default" in setting}
         found |= {name: value for name, value in section.items() if name in module.settings}
         if not module.single:

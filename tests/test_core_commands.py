@@ -8,6 +8,7 @@ import sys
 import pytest
 import yaml
 
+from core.api import config
 from tests.conftest import KIT, VERSION, Project, write_extension
 
 OWNERS = """\
@@ -119,6 +120,14 @@ def test_program_of_an_extension_waits_for_the_one_that_uses_it(project):
     assert "core/gate-tools" in found and "core/config" not in found
 
 
+# Личный слой меняет и настройку расширения, и вид записи.
+def test_last_layer_decides_what_stands_under_a_name(in_project):
+    in_project.config({"tools": {"lsp": {"use": "lsp"}}, "notify": {"engine/run.blocked": ["slack"], "slack": {"channel": "team"}}})
+    in_project.local_config({"tools": {"lsp": {"kind": "mcp", "run": "own"}}, "notify": {"slack": {"use": "slack", "channel": "mine"}}})
+    assert (config.settings("tools"), config.extensions("tools")) == ({"lsp": {"kind": "mcp", "run": "own"}}, {})
+    assert config.settings("notify.slack")["channel"] == "mine"
+
+
 SYNC = """\
 import json
 
@@ -130,12 +139,12 @@ def sync(input):
 """
 
 
-def test_sync_gets_the_records_of_other_projects_that_still_exist(project, tmp_path):
+def test_sync_gets_the_records_of_other_projects_that_use_the_kit(project, tmp_path):
     actions = project.machine.cache / "kit" / VERSION / "modules/agents/actions"
     actions.mkdir(exist_ok=True)
     (actions / "sync.py").write_text(SYNC, encoding="utf-8")
     other = Project(tmp_path / "other", project.machine)
     shutil.copytree(project.root, other.root)
     others = [one.ah("sync").out.split()[-1] for one in (project, other, project)]
-    shutil.rmtree(other.root)
+    shutil.rmtree(other.root / ".ah")
     assert [*others, project.ah("sync", "--remove").out.split()[-1]] == ["0", "1", "1", "0"]
