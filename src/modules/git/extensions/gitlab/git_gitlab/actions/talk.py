@@ -65,7 +65,7 @@ def reply_thread(i: ReplyThreadIn) -> ActionResult[CommentOut]:
         if answer["thread"] not in known:
             raise ApiError(msg("gitlab_no_thread", number, answer["thread"]))
         made = next((item["id"] for item in known[answer["thread"]]["comments"]
-                     if item["author"] == own and item["body"].strip() == text), "")
+                     if item["author"] == own and item["body"].strip() == markdown.stored(text)), "")
         if not made:
             made = str(client.call("POST", f"/merge_requests/{number}/discussions/{answer['thread']}/notes",
                                    {"body": markdown.written(text)})["id"])
@@ -105,8 +105,8 @@ def _remarks(client: Client, number: int, head: str, findings: list[Finding]) ->
     ids, rest = [], []
     for finding in findings:
         place, text = texts.place(finding), texts.remark(finding)
-        if place and (*place, text) in known:
-            ids.append(known[*place, text])
+        if place and (same := (*place, markdown.stored(text))) in known:
+            ids.append(known[same])
             continue
         if not place or place[0] not in changed:
             rest.append(finding)

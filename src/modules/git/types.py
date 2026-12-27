@@ -266,6 +266,7 @@ GetChangeIn: TypeAlias = GetChangeByNumber | GetChangeByBranch | Empty
 
 
 # open-change: у ветки уже есть открытый PR - обновляет его заголовок, тело, базу и связь, блоки git.comment в описании остаются
+# created: false и у PR, который открыл оборванный вызов: события change.opened у него нет
 # number - обновить только этот PR: он уже влит или закрыт - success без правок: ветка не пушится, новый PR не открывается
 class OpenChangeIn(TypedDict):
     number: NotRequired[int]
@@ -288,7 +289,7 @@ class OpenChangeOut(TypedDict):
 
 class CloseChangeIn(TypedDict):
     number: int
-    slots: Slots                      # слоты шаблона close-change; без значения строка выпадает
+    slots: Slots                      # слоты шаблона close-change; без значения строка выпадает, пустой комментарий - error
 
 
 # merge вливает в базу PR, она бывает и не базой проекта. failure: конфликт, база ушла вперед, голова уже другая;

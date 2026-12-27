@@ -84,8 +84,9 @@ def close_change(i: CloseChangeIn) -> ActionResult[Empty]:
         raise ApiError(msg("github_not_open", number, state))
     if state == "open":
         text = texts.fill("close-change", i["slots"])
-        if text not in ("", texts.SIGNATURE):   # без причины в комментарии нечего читать
-            comments.post(Client(talk=True), number, texts.signed(text))
+        if text in ("", texts.SIGNATURE):
+            raise ApiError(msg("github_reason_absent", number))
+        comments.post(Client(talk=True), number, texts.signed(text))
         client.call("PATCH", f"/pulls/{number}", {"state": "closed"})
     return {"status": "success", "data": {}}
 

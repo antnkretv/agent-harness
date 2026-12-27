@@ -18,8 +18,8 @@ SIGNATURE = "<!-- agent -->"
 _EMPTY = "\0"
 _BLOCK = re.compile(r"<!-- (\S.*?) -->\n.*?\n<!-- /\1 -->", re.DOTALL)
 _FINDING = re.compile(r"\n\n<!-- ah-finding: (\{.*\}) -->$")
-_ISSUE = re.compile(r"\b(?i:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs):?\s+#(\d+)\b|^(?:Closes|Refs) ([A-Z][A-Z0-9_]*-\d+)\s*$",
-                    re.MULTILINE)
+_LINK = re.compile(r"^(?:Closes|Refs) (?:#(\d+)|([A-Z][A-Z0-9_]*-\d+))\s*$", re.MULTILINE)
+_MENTION = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs):?\s+#(\d+)\b", re.IGNORECASE)
 
 
 # Переменная без значения уходит вместе со строкой: release открывает PR без слотов, а без трекера нет связи с задачей.
@@ -42,10 +42,13 @@ def reference(key: str) -> str:
     return f"#{key}" if key.isdigit() else key
 
 
+# Строку связи шаблон ставит после текста, где бывают названы другие задачи.
 def issue(text: str) -> str | None:
     """Returns the key of the issue a PR text names."""
-    found = _ISSUE.search(text)
-    return found and (found[1] or found[2])
+    text = _BLOCK.sub("", text)
+    links = [number or key for number, key in _LINK.findall(text)]
+    mention = _MENTION.search(text)
+    return links[-1] if links else mention and mention[1]
 
 
 def hidden(marker: str) -> str:
@@ -61,7 +64,7 @@ def with_block(body: str, marker: str, text: str) -> str:
 
 def with_blocks_of(body: str, old: str) -> str:
     """Returns a new description with texts of markers from the old one."""
-    return "\n\n".join([body, *(found[0] for found in _BLOCK.finditer(old))])
+    return "\n\n".join([body, *(found[0] for found in _BLOCK.finditer(old) if hidden(found[1]) not in body)])
 
 
 def place(finding: Finding) -> tuple[str, int] | None:
