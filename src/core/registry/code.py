@@ -9,6 +9,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+from ..config import machine
 from .declarations import Extension, Owner
 from ..messages import msg
 
@@ -36,6 +37,9 @@ def file(owner: Owner, path: Path) -> ModuleType:
     """Imports a Python file of an owner."""
     if not path.is_file():
         raise FileNotFoundError(msg("file_missing", path))
+    # Файл рядом с кодом проекта попал бы в его коммит. Импорт бывает и внутри функции, поэтому запись не возвращается.
+    if not path.is_relative_to(machine.RELEASE):
+        sys.dont_write_bytecode = True
     if owner.kind == "extension" and path.is_relative_to(owner.code) and (owner.code / "__init__.py").is_file():
         assert isinstance(owner, Extension)
         package(owner)

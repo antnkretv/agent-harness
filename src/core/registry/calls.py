@@ -149,7 +149,7 @@ def _context(config: Config, owner: Owner) -> ActionContext:
 
 def _run_process(config: Config, extension: Extension, request: Mapping[str, Any]) -> Any:
     program = extension.dir / extension.data["run"]
-    command = [sys.executable, str(program)] if program.suffix == ".py" else [str(program)]
+    command = [sys.executable, "-B", str(program)] if program.suffix == ".py" else [str(program)]
     done = execute(command, cwd=request["context"]["workdir"], env=_environment(config, extension),
                    stdin=json.dumps(request).encode())
     try:
