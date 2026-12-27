@@ -109,6 +109,12 @@ def declared(config: Config, workflow: Owner) -> dict[str, Mapping[str, Any]]:
     return {**section(config.values.tree, workflow.id).get("data", {}), **workflow.data.get("data", {})}
 
 
+# У PR, с которым работает запуск одного места, база бывает своя: ее называет флаг, а не умолчание входа.
+def from_inputs(names: Mapping[str, Mapping[str, Any]], alone: bool) -> dict[str, str]:
+    """Returns the inputs data begin with by name, for a whole run or for a run of one place alone."""
+    return {name: spec["input"] for name, spec in names.items() if "input" in spec and not (alone and spec.get("kind") == "base")}
+
+
 def of_kind(names: Mapping[str, Mapping[str, Any]], kind: str) -> str | None:
     """Returns the name of the data of a kind."""
     return next((name for name, spec in names.items() if spec.get("kind") == kind), None)

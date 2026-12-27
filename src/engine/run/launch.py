@@ -71,8 +71,8 @@ def check(config: Config, workflow: Owner, inputs: Mapping[str, object], *, stag
         wrong += [msg("input_missing", f"--{name}") for name, value in values.items() if value is None]
         wrong += [*input_expects(declared, values), *input_needs(config, workflow, given)]
         named = set(given)
-        first = {name: values[spec["input"]] for name, spec in data.declared(config, workflow).items()
-                 if "input" in spec and values.get(spec["input"]) not in (None, "")}
+        first = {name: values[source] for name, source in data.from_inputs(data.declared(config, workflow), alone=False).items()
+                 if values.get(source) not in (None, "")}
     else:
         place = _place_values(config, workflow, *_one_place(found, stage), inputs, last or {})
         values, named, first = place.inputs, place.given, place.data
@@ -191,8 +191,7 @@ def _place_values(config: Config, workflow: Owner, place: Mapping[str, Any], sta
     same = {name: given[key] for key, value in passed.items() if key in given and (name := input_of(value))}
     same |= {spec["input"]: given[name] for name, spec in declared.items() if name in given and "input" in spec}
     run = input_values(config, workflow, same)
-    # У PR, с которым место работает, база бывает своя: умолчание проекта ее не называет.
-    first = {name: run.get(spec.get("input", "")) for name, spec in declared.items() if spec.get("kind") != "base"}
+    first = {name: run.get(source) for name, source in data.from_inputs(declared, alone=True).items()}
     first |= {name: value for name, value in given.items() if name in declared}
     values: dict[str, Any] = dict(first)   # данные прошлого запуска образцу не засчитываются
     past = [name for name, value in last.items() if name in declared and name not in given and value is not None]

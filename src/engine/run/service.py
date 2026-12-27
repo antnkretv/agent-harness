@@ -317,9 +317,9 @@ def renew(live: Live, by: By, call: Call = _SAME, first: Sequence[Draft] = ()) -
                               for name, value in changes.items()}
     if skip is not None:
         inputs["skip"] = {"value": skip, "was": run.skip, "source": sources["skip"]}
-    given: dict[str, Any] = {name: changes[spec["input"]] if changes[spec["input"]] != "" else None
-                             for name, spec in live.scope.data.items()
-                             if spec.get("input") in changes and (name in run.given or name not in run.versions)
+    given: dict[str, Any] = {name: changes[source] if changes[source] != "" else None
+                             for name, source in data.from_inputs(live.scope.data, alone=run.stage is not None).items()
+                             if source in changes and (name in run.given or name not in run.versions)
                              and name not in (*run.flagged, *run.past)}
     given |= new.data
     before = copy.deepcopy(run)
