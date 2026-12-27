@@ -103,22 +103,27 @@ def execute(command: str | Sequence[str], *, cwd: str | None = None, env: Mappin
                          errors.read().decode("utf-8", "replace"))
 
 
-# None - и когда программу по команде не понять.
-def missing(command: str, directory: Path, tools: Path) -> str | None:
-    """Returns the program of a shell command that is neither installed nor in tools."""
+def program(command: str) -> str | None:
+    """Returns the program of a shell command if it can be told."""
     try:
         words = shlex.split(command)
     except ValueError:
         return None
-    program = next((word.lstrip("(") for word in words if "=" not in word), None)
-    if not program or (tools / program).is_dir() or shutil.which(program):
+    return next((word.lstrip("(") for word in words if "=" not in word), None)
+
+
+# None - и когда программу по команде не понять.
+def missing(command: str, directory: Path, path: str) -> str | None:
+    """Returns the program of a shell command that is not found in path."""
+    name = program(command)
+    if not name or shutil.which(name, path=path):
         return None
     if sys.platform == "win32":
-        return None if (directory / program).exists() else program
+        return None if (directory / name).exists() else name
     # Встроенные команды оболочки и пути от каталога команды знает только оболочка.
-    found = subprocess.run(["sh", "-c", 'command -v "$1"', "sh", program], cwd=directory if directory.is_dir() else None,
+    found = subprocess.run(["sh", "-c", 'command -v "$1"', "sh", name], cwd=directory if directory.is_dir() else None,
                            capture_output=True, check=False)
-    return None if found.returncode == 0 else program
+    return None if found.returncode == 0 else name
 
 
 # Срок срабатывает один раз вместе со всеми вложенными: второй оборвал бы уборку, которую код начал после первого.
