@@ -177,9 +177,8 @@ def test_verify_on_its_own_takes_the_address_of_the_named_stand(issue_stand):
     verify = ("run", "issue-dev", "--stage", "verify", "--tests", "e2e", "--environment", "own")
     issue_stand.tell(*verify)
     issue_stand.refused("verify", "issue-dev.verify/tests-passed", "https://own.x")
-    issue_stand.tell("cancel")
-    issue_stand.tell(*verify, "--task", "Keep notes", "--address", "https://branch-7.own.x")
-    issue_stand.refused("verify", "issue-dev.verify/tests-passed", "https://branch-7.own.x", requirements=[])
+    issue_stand.tell(*verify, "--task", "Notes\n\nKeep notes in a file", "--address", "https://branch-7.own.x")
+    issue_stand.refused("verify", "issue-dev.verify/tests-passed", "https://branch-7.own.x")
 
 
 def test_scenarios_of_a_kind_all_have_results(issue):

@@ -35,9 +35,9 @@ def _environment(kind: RunKind) -> dict[str, str] | None:
     stand = context.current()["inputs"]["environment"]
     name = stand or kind["env"]
     # Отдельный запуск этапа без флага --task берет данные прошлого запуска, а там стенд мог быть другой.
-    [started] = journal.read(types=["engine/run.started"])
-    own = "stage" not in started["data"] or started["data"]["sources"]["text"] != "config"
-    url = data.read("address") if stand and own else None
+    started, *resumed = [event["data"] for event in journal.read(types=["engine/run.started", "engine/run.resumed"])]
+    named = started["sources"]["text"] != "config" or any("text" in change.get("inputs", {}) for change in resumed)
+    url = data.read("address") if stand and (named or "stage" not in started) else None
     url = url or config.get(f"environments.{name}.url")
     # У стенда без адреса в данных стоит его имя.
     if not url or url == name or "${" in url:
