@@ -1,6 +1,7 @@
 """Long answers in parts: the process of the server keeps the last ones."""
 
 import secrets
+import sys
 from collections.abc import Mapping
 
 from core.api.types import ApiError
@@ -9,6 +10,7 @@ from ..messages import msg
 
 _PAGE = 24000
 _KEPT = 8
+_KEPT_BYTES = 128 * 1024 * 1024
 
 _results: dict[str, str] = {}
 
@@ -17,7 +19,7 @@ def first(text: str) -> str:
     """Returns an answer or the first part of a long one."""
     if len(text) <= _PAGE:
         return text
-    if len(_results) == _KEPT:
+    while _results and (len(_results) == _KEPT or sum(map(sys.getsizeof, [*_results.values(), text])) > _KEPT_BYTES):
         del _results[next(iter(_results))]
     result_id = secrets.token_hex(8)
     _results[result_id] = text

@@ -19,6 +19,7 @@ from typing import Any
 _HERE = Path(__file__).resolve().parent
 _SECONDS = 55
 _MOST = 32 * 1024 * 1024
+_MOST_ASKED = 64 * 1024
 _TAIL = 2000
 _NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,252}")
 _SINCE = re.compile(r"[1-9][0-9]{0,5}[smh]")
@@ -32,7 +33,10 @@ def main() -> int:
     signal.alarm(_SECONDS)
     code = 0
     try:
-        request = json.loads(base64.b64decode(sys.stdin.read(), validate=True))
+        asked = sys.stdin.buffer.read(_MOST_ASKED + 1)
+        if len(asked) > _MOST_ASKED:
+            raise ValueError(_msg("dispatch_request_large", _MOST_ASKED))
+        request = json.loads(base64.b64decode(asked, validate=True))
         if request["tool"] not in tools:
             raise _denied("tool", request["tool"])
         stand = json.loads((_HERE / "stand.json").read_text(encoding="utf-8"))
@@ -129,7 +133,8 @@ def _workloads(stand: dict[str, Any]) -> dict[str, Any]:
 
 def _backups(stand: dict[str, Any]) -> dict[str, Any]:
     backups = _required(stand, "backups")
-    marks = {mark: Path(backups["directory"], mark) for mark in _strings("backups.marks", backups["marks"])}
+    marks = {mark: Path(backups["directory"], _fits("backups.marks", _NAME, mark))
+             for mark in _strings("backups.marks", backups["marks"])}
     return {mark: file.read_text(encoding="utf-8", errors="replace").strip() if file.is_file() else None
             for mark, file in marks.items()}
 

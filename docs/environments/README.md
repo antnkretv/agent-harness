@@ -8,7 +8,7 @@
 
 ### Хост
 
-Нужны `sshd`, `sudo`, `python3` не старше 3.8 и программы, которые диспетчер зовет: `docker`, `kubectl`. Скопируй на хост каталог [cli/](../../src/modules/environments/extensions/linux/environments_linux/cli) и открытый ключ, затем от root:
+Нужны `sshd`, `sudo`, `python3` 3.8 или новее и программы, которые диспетчер зовет: `docker`, `kubectl`. Скопируй на хост каталог [cli/](../../src/modules/environments/extensions/linux/environments_linux/cli) и открытый ключ, затем от root:
 
 ```bash
 DIR=/usr/local/libexec/ah-reader
@@ -25,7 +25,9 @@ chmod 0440 "/etc/sudoers.d/$ACCOUNT"
 visudo -cf "/etc/sudoers.d/$ACCOUNT"
 ```
 
-Что агенту можно читать, решает `stand.json` на хосте. Пиши только нужные поля, без поля раздел закрыт:
+Адреса агентов постоянны - добавь в `authorized_keys` перед `restrict` поле `from="<адреса>",`. Не добавляй `ah-reader` в группу `docker`: она дает права root. Чтобы закрыть доступ, удали `/etc/sudoers.d/ah-reader`, пользователя и каталог `/usr/local/libexec/ah-reader`.
+
+Что агенту можно читать, решает `stand.json` на хосте. Время работы, память и диски хоста открыты всегда, остальное - только с полем:
 
 ```json
 {
@@ -37,7 +39,7 @@ visudo -cf "/etc/sudoers.d/$ACCOUNT"
 }
 ```
 
-- `units` - юниты systemd в состоянии хоста, `backups.marks` - файлы отметок бэкапа в каталоге `directory`.
+- `units` - юниты systemd в состоянии хоста, `backups.marks` - имена файлов отметок бэкапа в каталоге `directory`, без пути.
 - `kubernetes.namespaces` - пространства имен, которые можно читать; первое берется, если агент не назвал свое.
 - `repository` - снимок развернутого коммита. Деплой пишет его командой `git archive --format=zip -o repository.zip <коммит>`.
 
@@ -53,4 +55,4 @@ environments:
 
 Закрытый ключ один на все окружения: переменная `AH_SSH_KEY` или запись `AH_SSH_KEY` раздела `secrets` в `~/.config/agent-harness/config.yaml`. `ah config set` читает одну строку, поэтому ключ целиком не примет. Без него `ssh` берет ключи пользователя. Ключ хоста должен быть в `known_hosts` пользователя, файл `~/.ssh/config` не читается. Доступ проверяет `ah doctor`.
 
-Ответ длиннее 24 000 знаков агент читает частями: сервер окружения помнит восемь последних таких ответов.
+Ответ длиннее 24 000 знаков агент читает частями: сервер окружения помнит до восьми последних таких ответов, вместе не больше 128 МиБ.

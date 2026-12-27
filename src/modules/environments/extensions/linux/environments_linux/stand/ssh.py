@@ -4,7 +4,7 @@ import base64
 import json
 import tempfile
 from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 from core.api import config, process, secrets
@@ -31,8 +31,9 @@ def ask(name: str, tool: str, args: Mapping[str, str]) -> ExecOut:
     # Рядом с ответом в выводе бывают предупреждения ssh и sudo.
     for line in reversed(done["output"].splitlines()):
         if line.startswith('{"output": '):
-            answer: ExecOut = json.loads(line)
-            return answer
+            with suppress(ValueError):   # связь оборвалась посреди ответа
+                answer: ExecOut = json.loads(line)
+                return answer
     raise ApiError(msg("host_unavailable", name, done["exitCode"], secrets.mask(done["output"]).strip()[-_TAIL:]))
 
 
