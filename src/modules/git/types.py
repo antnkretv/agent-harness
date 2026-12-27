@@ -311,7 +311,8 @@ class SetBaseIn(TypedDict):
 # ответ в тред ревью - действие reply-thread
 class CommentIn(TypedDict):
     number: int
-    marker: NotRequired[str]          # обновить комментарий с этим маркером вместо нового
+    marker: NotRequired[str]          # короткий id: обновить текст с этим маркером вместо нового, прячет его расширение
+    place: NotRequired[Literal["comment", "description"]]  # нет - comment; description - блок в описании PR, нужен marker
     slots: Slots
     template: str                     # id шаблона <владелец>/<имя>
 
