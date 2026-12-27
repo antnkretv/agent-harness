@@ -7,7 +7,7 @@
 # Запуск - pipeline на защищенной ветке: переменные токенов Protected есть только там, .ah/ и lock.json берутся из нее,
 # код MR не исполняется. Метку и упоминание переводит в trigger вебхук, который заводит действие sync расширения cicd.gitlab-ci.
 .ah-run:
-  image: ghcr.io/astral-sh/uv:python3.12-bookworm
+  image: ghcr.io/astral-sh/uv:python3.12-bookworm   # настройка cicd.image; ah install нужны в образе программы стеков проекта и npm для CLI агентов
   variables:
     GIT_DEPTH: 0
   before_script:

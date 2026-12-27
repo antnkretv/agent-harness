@@ -19,9 +19,9 @@ _EVENTS = {"merge_requests_events": True, "note_events": True, "issues_events": 
 
 # Повтор ничего не дублирует: каждая часть сначала ищет готовое. Отказ одной не мешает остальным.
 def ensure() -> list[str]:
-    """Makes what is absent and returns what the server refused."""
+    """Makes what the rows lack, takes away what no row needs and returns what the server refused."""
     refused = []
-    parts: tuple[Callable[[], None], ...] = (_hook, _schedules, _branches)
+    parts: tuple[Callable[[], None], ...] = (_hook, _schedules, _stale, _branches)
     for part in parts:
         try:
             part()
@@ -32,7 +32,7 @@ def ensure() -> list[str]:
 
 def hooked() -> bool:
     """Tells whether the events the rows need start pipelines."""
-    if not any(row["on"] in ("label", "mention") for row in runs.triggers().values()):
+    if not _listens():
         return True
     target = _target()
     return any(item["url"].startswith(target) and all(item.get(name) == value for name, value in _EVENTS.items()) for item in client.items("hooks"))
@@ -60,14 +60,18 @@ def schedule_name(line: str) -> str:
 # Адрес вебхука хранит токен триггера, поэтому в сообщениях адреса нет. Чужой вебхук на тот же адрес не правится: свой
 # узнается по токену триггера комплекта.
 def _hook() -> None:
+    known = [item for item in client.items("triggers") if item.get("description") == _NAME and len(item.get("token") or "") >= _WHOLE_TOKEN]
+    own = [hook for item in known for hook in client.items("hooks") if hook["url"].endswith(f"/trigger/pipeline?token={item['token']}")]
+    if not _listens():
+        for path in (*(f"hooks/{item['id']}" for item in own), *(f"triggers/{item['id']}" for item in known)):
+            client.answer("DELETE", path)
+        return
     if hooked():
         return
-    known = [item for item in client.items("triggers") if item.get("description") == _NAME and len(item.get("token") or "") >= _WHOLE_TOKEN]
     trigger = known[0] if known else json.loads(client.answer("POST", "triggers", {"description": _NAME})["body"])
     body = {"url": f"{_target()}{trigger['token']}", **_EVENTS}
-    own = next((item for item in client.items("hooks") if item["url"].endswith(f"/trigger/pipeline?token={trigger['token']}")), None)
     if own:
-        client.answer("PUT", f"hooks/{own['id']}", body)
+        client.answer("PUT", f"hooks/{own[0]['id']}", body)
     else:
         client.answer("POST", "hooks", body)
 
@@ -83,9 +87,21 @@ def _schedules() -> None:
             client.answer("POST", f"pipeline_schedules/{found['id']}/variables", {"key": "AH_ROW", "value": line})
 
 
+# Расписание без AH_ROW завел проект.
+def _stale() -> None:
+    kept = {schedule_name(line) for line, row in runs.triggers().items() if row["on"] == "schedule"}
+    for item in client.items("pipeline_schedules"):
+        if item["description"].startswith("ah-") and item["description"] not in kept and _named(client.get(f"pipeline_schedules/{item['id']}")):
+            client.answer("DELETE", f"pipeline_schedules/{item['id']}")
+
+
 def _branches() -> None:
-    for mask in unprotected():
+    for mask in unprotected() if runs.triggers() else []:
         client.answer("POST", "protected_branches", {"name": mask, "push_access_level": 40, "merge_access_level": 30})
+
+
+def _listens() -> bool:
+    return any(row["on"] in ("label", "mention") for row in runs.triggers().values())
 
 
 def _target() -> str:

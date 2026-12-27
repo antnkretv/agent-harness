@@ -9,7 +9,7 @@ from ..files import runs
 from ..messages import msg
 
 
-# Права назвает только классический токен.
+# Права называет только классический токен.
 def check() -> Iterator[Finding]:
     if runs.triggers():
         scopes = client.answer("GET", "")["headers"].get("x-oauth-scopes")

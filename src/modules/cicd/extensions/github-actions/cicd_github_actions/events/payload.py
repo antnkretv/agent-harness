@@ -52,7 +52,7 @@ def event(payload: Mapping[str, Any]) -> TriggerEvent | None:
     """Returns the event of a triggers row, nothing for an event that starts no row."""
     kind = name()
     author = (payload.get("sender") or {}).get("login") or ""
-    if kind == "pull_request_target":
+    if kind == "pull_request_target" and payload.get("action") == "labeled":
         pull = payload["pull_request"]
         return _related({"on": "label", "label": payload["label"]["name"], "author": author}, linked(pull))
     if kind in ("issue_comment", "issues"):

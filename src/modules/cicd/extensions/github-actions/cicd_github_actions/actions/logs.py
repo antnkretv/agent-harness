@@ -17,7 +17,7 @@ from ..files import runs
 def logs(i: LogsIn) -> ActionResult[LogsOut]:
     numbers = dict.fromkeys(number for pull in _pulls(i) for number in (str(pull["number"]), *payload.linked(pull)))
     states = [_downloaded(row, item) for row in runs.triggers() for number in numbers
-              for item in client.items("actions/artifacts", "artifacts", name=f"ah-{row}-{number}") if not item["expired"]]
+              for item in client.items("actions/artifacts", "artifacts", name=f"ah-{row}-{number}") if not item["expired"] and _ours(item)]
     return {"status": "success", "data": {"states": states}}
 
 
@@ -36,3 +36,10 @@ def _downloaded(row: str, artifact: Any) -> RemoteState:
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         archive.extractall(place)
     return {"source": f"ci:{row}/{artifact['workflow_run']['id']}", "path": place}
+
+
+# Workflow из PR может оставить артефакт с тем же именем, даже если файл назван ah-run.yml.
+def _ours(artifact: Any) -> bool:
+    """Tells whether a job of ah-run.yml has kept an artifact."""
+    run = client.get(f"actions/runs/{artifact['workflow_run']['id']}")
+    return run["path"].partition("@")[0] == payload.RUN_FILE and run["event"] not in ("pull_request", "push")

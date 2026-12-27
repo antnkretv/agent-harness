@@ -28,6 +28,9 @@ def _now(sha: str) -> GetChecksOut:
     pipeline = _pipeline(sha)
     if pipeline is None:
         return {"state": "success", "jobs": []}
+    # Сразу после push у MR стоит pipeline прежнего коммита, а pipeline слияния идет на своем коммите с головой среди родителей.
+    if pipeline["sha"] != sha and sha not in client.get(f"repository/commits/{pipeline['sha']}")["parent_ids"]:
+        return {"state": "pending", "jobs": []}
     jobs = [_job(item) for item in client.items(f"pipelines/{pipeline['id']}/jobs")]
     states = {job["state"] for job in jobs}
     # Дочерних pipeline и негодного файла среди заданий нет, их итог знает сам pipeline.

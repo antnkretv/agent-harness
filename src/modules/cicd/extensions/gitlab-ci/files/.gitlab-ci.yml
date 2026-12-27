@@ -10,7 +10,7 @@ include:
     rules:
       - exists: [.gitlab/ci/ah-run.yml]
 ah-check:
-  image: {{image}}
+  image: {{image}}   # настройка cicd.image; ah install нужны в образе программы стеков проекта и npm для CLI агентов
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   variables:

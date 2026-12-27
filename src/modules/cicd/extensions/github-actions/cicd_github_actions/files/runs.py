@@ -10,6 +10,7 @@ from engine.api import workflows
 
 from modules.cicd.types import Trigger
 
+from ..api import client
 from ..messages import msg
 from .project import filled, template
 
@@ -43,11 +44,15 @@ def text() -> str | None:
     wrong = next((name for name in rows if not _NAME.fullmatch(name)), None)
     if wrong:
         raise ApiError(msg("github_row_name", wrong))
+    # Автора и PR обращения называет только API, а токена у задания ревью нет.
+    asked = next((name for name, row in rows.items() if row["on"] == "mention" and row.get("stage") == "review"), None)
+    if asked:
+        raise ApiError(msg("github_row_review", asked))
     head, block = template("files/ah-run.yml").split("#: {{#rows}}\n")
     block = block.partition("#: {{/rows}}")[0]
     runs_on = config.settings("cicd.github-actions")["runsOn"]
     return filled(head, {"on": _events(rows)}) + "".join(filled(block, {
-        "row": name, "if": '"' + _condition(name, row).replace("\\", "\\\\").replace('"', '\\"') + '"', "runsOn": runs_on,
+        "row": name, "queue": "max" if client.is_cloud() else None, "if": '"' + _condition(name, row).replace("\\", "\\\\").replace('"', '\\"') + '"', "runsOn": runs_on,
         "environment": protection(row), "permissions": _permissions(name, row), "secrets": _secrets(row)}) for name, row in rows.items())
 
 

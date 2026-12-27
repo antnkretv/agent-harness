@@ -11,6 +11,7 @@ from .found import changed, finding, result
 
 _RUN = re.compile(r"^(\s*(?:-\s+)?)run:\s*(.*)$")
 _CUSTOM_SHELL = re.compile(r"^\s*(?:-\s+)?shell:\s*(?!.*-\w*e).*\{0\}")   # без -e поиск задание не роняет
+_DEFAULT_SHELL = re.compile(r"^defaults:\n\s+run:\n(?:\s+.*\n)*?\s+shell:\s*(?!.*-\w*e).*\{0\}", re.MULTILINE)
 _SEARCH = re.compile(r"(?:^|[|(;&{]\s*)(?:grep|find)\b")
 _GUARDED = re.compile(r"\|\|\s*(?:true|:|echo)(?:\s|\)|;|$)")
 _FUNCTION = re.compile(r"^(\w+)\(\)\s*\{\s*(.*)$")
@@ -27,25 +28,34 @@ def gate(input: GateInput) -> GateResult:
 
 def _problems(content: str) -> Iterator[tuple[int, str]]:
     lines = content.splitlines()
-    for start, script in _scripts(lines):
+    for run, start, script in _scripts(lines):
         for number, line in enumerate(script, start):
             yield from ((number, msg("github_untrusted", found[1])) for found in _UNTRUSTED.finditer(line))
-        near = lines[max(0, start - 12):start - 1]
-        if any(map(_CUSTOM_SHELL.match, near)) or any(re.match(r"\s*set\s+\+e\b", line) for line in script):
+        if _lenient(lines, run, content) or any(re.match(r"\s*set\s+\+e\b", line) for line in script):
             continue
         yield from _searches(start, script)
 
 
-def _scripts(lines: list[str]) -> Iterator[tuple[int, list[str]]]:
-    """Returns scripts of steps with the number of their first line."""
+def _scripts(lines: list[str]) -> Iterator[tuple[int, int, list[str]]]:
+    """Returns scripts of steps with the index of their key and the number of their first line."""
     for index, line in enumerate(lines):
         run = _RUN.match(line)
-        if run and not re.match(r"[|>]", run[2]):
-            yield index + 1, [run[2]]
-        elif run:
+        if run and run[2] and not re.match(r"[|>]", run[2]):
+            yield index, index + 1, [run[2]]
+        elif run and run[2]:
             end = next((number for number, inner in enumerate(lines[index + 1:], index + 1)
                         if inner.strip() and len(inner) - len(inner.lstrip()) <= len(run[1])), len(lines))
-            yield index + 2, lines[index + 1:end]
+            yield index, index + 2, lines[index + 1:end]
+
+
+# Ключи шага стоят на глубине его run, а начинает шаг ближайший выше дефис на две позиции левее.
+def _lenient(lines: list[str], run: int, content: str) -> bool:
+    """Tells whether the shell of a step goes on after an error."""
+    depth = len(lines[run]) - len(lines[run].lstrip(" -"))
+    first = next((index for index in range(run, -1, -1) if re.match(rf" {{{depth - 2}}}- ", lines[index])), run)
+    last = next((index for index in range(run + 1, len(lines)) if lines[index].strip() and len(lines[index]) - len(lines[index].lstrip()) < depth), len(lines))
+    own = [line for line in lines[first:last] if re.match(rf"[ -]{{{depth}}}shell:", line)]
+    return bool(_CUSTOM_SHELL.match(own[0]) if own else _DEFAULT_SHELL.search(content))
 
 
 def _searches(start: int, script: list[str]) -> Iterator[tuple[int, str]]:

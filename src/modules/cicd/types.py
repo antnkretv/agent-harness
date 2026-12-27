@@ -189,7 +189,7 @@ class GetJobOut(TypedDict):
 class DispatchIn(TypedDict):
     workflow: str                     # workflow строки row; не совпал с ней - error
     row: NotRequired[str]             # строка triggers, этап и пропуски задает она; нет - строка текущего задания, вне задания - error
-    items: list[dict[str, Any]]       # элементы списка, например алерты; элемент дает только входы workflow, с одинаковыми входами - одно задание
+    items: list[dict[str, Any]]       # элементы списка, например алерты; элемент дает только входы workflow, не дал ни одного - error, с одинаковыми входами - одно задание
     inputs: dict[str, str]            # общие входы workflow или этапа; числа и булевы - текстом
 
 

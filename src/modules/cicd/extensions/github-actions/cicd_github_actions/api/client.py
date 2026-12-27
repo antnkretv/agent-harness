@@ -67,6 +67,11 @@ def default_branch() -> str:
     return str(get("")["default_branch"])
 
 
+def is_cloud() -> bool:
+    """Tells whether the repository is at github.com."""
+    return _url() == "https://github.com"
+
+
 def _accepted(found: HttpResponse, method: str, path: str) -> HttpResponse:
     if found["status"] >= 300:
         try:
@@ -78,5 +83,8 @@ def _accepted(found: HttpResponse, method: str, path: str) -> HttpResponse:
 
 
 def _api() -> str:
-    url = (config.get("git.url") or "https://github.com").rstrip("/")
-    return "https://api.github.com" if url == "https://github.com" else f"{url}/api/v3"
+    return "https://api.github.com" if is_cloud() else f"{_url()}/api/v3"
+
+
+def _url() -> str:
+    return str(config.get("git.url") or "https://github.com").rstrip("/")

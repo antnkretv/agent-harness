@@ -33,6 +33,10 @@ def text() -> str | None:
     wrong = next((name for name in rows if not _NAME.fullmatch(name)), None)
     if wrong:
         raise ApiError(msg("gitlab_row_name", wrong))
+    # Автора и PR обращения называет только API, а токена у задания ревью нет.
+    asked = next((name for name, row in rows.items() if row["on"] == "mention" and row.get("stage") == "review"), None)
+    if asked:
+        raise ApiError(msg("gitlab_row_review", asked))
     head, block = template("files/ah-run.yml").split("#: {{#rows}}\n")
     block = block.partition("#: {{/rows}}")[0]
     unset = "".join(f"-u {name} " for name in _write_tokens())

@@ -29,6 +29,7 @@ jobs:
     concurrency:
       group: ah-review-${{ github.event.pull_request.number || github.event.issue.number || fromJSON(inputs.ah-dispatch || '{}').id || github.ref }}
       cancel-in-progress: false       # один процесс движка на задачу
+      queue: max                # без него новое задание отменяет то, которое ждет
     steps:
       - uses: actions/checkout@<sha40>
         with:
@@ -48,7 +49,7 @@ jobs:
         uses: actions/upload-artifact@<sha40>
         with:
           # по имени журнал находит действие logs: строка и номер PR или задачи
-          name: ah-review-${{ github.event.pull_request.number || github.event.issue.number || fromJSON(inputs.ah-dispatch || '{}').inputs.change || fromJSON(inputs.ah-dispatch || '{}').inputs.issue || 0 }}
+          name: ah-review-${{ github.event.pull_request.number || github.event.issue.number || fromJSON(inputs.ah-dispatch || '{}').inputs.change || fromJSON(inputs.ah-dispatch || '{}').inputs.issue || inputs.change || inputs.issue || 0 }}
           path: .ah/state/             # каталог целиком: что в нем лежит, знает только хранилище
           include-hidden-files: true   # .ah - скрытый каталог
           if-no-files-found: ignore
@@ -63,6 +64,7 @@ jobs:
     concurrency:
       group: ah-issue-dev-${{ github.event.pull_request.number || github.event.issue.number || fromJSON(inputs.ah-dispatch || '{}').id || github.ref }}
       cancel-in-progress: false       # один процесс движка на задачу
+      queue: max                # без него новое задание отменяет то, которое ждет
     steps:
       - uses: actions/checkout@<sha40>
         with:
@@ -83,7 +85,7 @@ jobs:
         uses: actions/upload-artifact@<sha40>
         with:
           # по имени журнал находит действие logs: строка и номер PR или задачи
-          name: ah-issue-dev-${{ github.event.pull_request.number || github.event.issue.number || fromJSON(inputs.ah-dispatch || '{}').inputs.change || fromJSON(inputs.ah-dispatch || '{}').inputs.issue || 0 }}
+          name: ah-issue-dev-${{ github.event.pull_request.number || github.event.issue.number || fromJSON(inputs.ah-dispatch || '{}').inputs.change || fromJSON(inputs.ah-dispatch || '{}').inputs.issue || inputs.change || inputs.issue || 0 }}
           path: .ah/state/             # каталог целиком: что в нем лежит, знает только хранилище
           include-hidden-files: true   # .ah - скрытый каталог
           if-no-files-found: ignore

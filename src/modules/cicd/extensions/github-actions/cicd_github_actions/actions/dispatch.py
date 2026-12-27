@@ -50,6 +50,8 @@ def _inputs(line: str, i: DispatchIn) -> list[dict[str, str]]:
     known = workflows.inputs(workflow, row.get("stage"))
     found: list[dict[str, str]] = []
     for item in i["items"]:
+        if item and not item.keys() & known:   # задание повторило бы работу того, кто его начал
+            raise ApiError(msg("github_item_useless", line, ", ".join(item)))
         inputs = {name: value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
                   for name, value in {**i["inputs"], **item}.items() if name in known}
         if inputs not in found:

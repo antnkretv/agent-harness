@@ -17,7 +17,7 @@
 # код MR не исполняется.
 variables: {{form}}
 .ah-run:
-  image: {{image}}
+  image: {{image}}   # настройка cicd.image; ah install нужны в образе программы стеков проекта и npm для CLI агентов
   variables:
     GIT_DEPTH: 0
   before_script:
