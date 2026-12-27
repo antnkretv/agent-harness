@@ -33,7 +33,7 @@ def long_tests(directory: str) -> list[str]:
     """Returns commands of long tests by the categories of the tests."""
     names = {("Category" if trait else "TestCategory", name) for path in listed("**/*.cs") if inside(path, directory)
              for trait, name in _LONG.findall(text(path))}
-    return [f"dotnet test --filter {shlex.quote(f'{key}={name}')}" for key, name in sorted(names)]
+    return [shlex.join(["dotnet", "test", *argument(directory), "--filter", f"{key}={name}"]) for key, name in sorted(names)]
 
 
 def tool_manifest(directory: str) -> str | None:

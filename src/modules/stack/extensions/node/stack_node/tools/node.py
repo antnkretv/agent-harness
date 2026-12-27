@@ -15,7 +15,7 @@ from pathlib import Path
 from core.api import http, process
 from core.api.types import ApiError
 
-from ..messages import msg
+from ..messages import msg, tail
 from ..repo.files import nearest, text
 from ..repo.packages import npm, place
 
@@ -49,7 +49,7 @@ def call(*command: str, cwd: Path) -> str:
     # На Windows npm - файл .cmd, по голому имени он не запускается.
     done = process.run([shutil.which(command[0]) or command[0], *command[1:]], cwd=str(cwd))
     if done["exitCode"]:
-        raise ApiError(msg("node_failed", " ".join(command), done["output"].strip()[-2000:]))
+        raise ApiError(msg("node_failed", " ".join(command), tail(done["output"])))
     return done["output"]
 
 
@@ -75,7 +75,11 @@ def _install(version: str, home: Path) -> None:
         else:
             with tarfile.open(fileobj=io.BytesIO(body)) as packed:
                 packed.extractall(unpacked, filter="data")
-        (Path(unpacked) / name).rename(home)
+        try:
+            (Path(unpacked) / name).rename(home)
+        except OSError:   # ту же версию мог поставить другой процесс
+            if not home.is_dir():
+                raise
 
 
 def _prepend(prefix: Path) -> None:

@@ -33,7 +33,7 @@ def argument(directory: str) -> list[str]:
 
 
 def projects(solution: str) -> list[str]:
-    """Returns C# projects of a solution, nothing for an unreadable one."""
+    """Returns projects of a solution, nothing for an unreadable one."""
     body = text(solution)
     if solution.endswith(".slnx"):
         try:
@@ -43,4 +43,4 @@ def projects(solution: str) -> list[str]:
     else:
         names = _PROJECT.findall(body)
     return [os.path.normpath(Path(folder(solution), name.replace("\\", "/"))).replace(os.sep, "/")
-            for name in names if name.endswith(".csproj")]
+            for name in names if name.endswith(("csproj", "fsproj", "vbproj"))]

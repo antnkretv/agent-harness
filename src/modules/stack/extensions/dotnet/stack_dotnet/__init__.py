@@ -9,7 +9,7 @@ from core.api import ActionResult, Finding, InitIn, InitOut, process
 from core.api.types import ApiError
 from modules.stack.types import Facts, FactsIn, FindAppsIn, FindAppsOut, PrepareIn, PrepareOut
 
-from .messages import msg
+from .messages import msg, tail
 from .repo.defaults import long_tests, own, tool_manifest
 from .repo.files import root
 from .repo.solutions import argument, found
@@ -40,7 +40,7 @@ def prepare(i: PrepareIn) -> ActionResult[PrepareOut]:
     for command in (*commands, ["dotnet", "restore", *argument(directory)]):
         done = process.run(command, cwd=str(root() / directory))
         if done["exitCode"]:
-            raise ApiError(msg("dotnet_failed", " ".join(command), done["output"].strip()[-2000:]))
+            raise ApiError(msg("dotnet_failed", " ".join(command), tail(done["output"])))
         steps.append(" ".join(command))
     return {"status": "success", "data": {"steps": steps}}
 

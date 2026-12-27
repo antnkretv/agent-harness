@@ -34,7 +34,7 @@ def _sdk() -> Iterator[tuple[str, str]]:
 # Пакет, которого нет в центральном файле, называет сам restore.
 def _packages() -> Iterator[tuple[str, str]]:
     """Checks versions of packages."""
-    written, shared = listed("**/*.csproj"), listed("**/*.{props,targets}")
+    written, shared = listed("**/*.{csproj,fsproj,vbproj}"), listed("**/*.{props,targets}")
     solutions = found(root())
     own = {path for app in apps() for path in (
         *(path for path in written if inside(path, app["dir"])),

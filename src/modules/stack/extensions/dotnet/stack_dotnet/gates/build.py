@@ -13,7 +13,7 @@ from core.api import Finding, GateResult, process
 from core.api.gates import NOT_STARTED
 from core.api.types import ApiError, GateInput
 
-from ..messages import msg
+from ..messages import msg, tail
 from ..repo.files import apps, listed, root, text
 from .result import finding, result
 
@@ -27,7 +27,7 @@ _BY_ANALYZER = re.compile(r"DiagnosticSuppressor \{ Suppression Id: [A-Z]+\d+, S
 def gate(input: GateInput) -> GateResult:
     name = input["gate"]
     taken = [finding(name, msg("dotnet_property_taken", _PROPERTY), path)
-             for path in listed("**/*.{props,targets,csproj,rsp}") if _TAKEN.search(text(path))]
+             for path in listed("**/*.{props,targets,csproj,fsproj,vbproj,rsp}") if _TAKEN.search(text(path))]
     return result(name, taken or [found for app in apps() for found in _built(name, app)])
 
 
@@ -38,12 +38,14 @@ def _built(name: str, app: Mapping[str, Any]) -> Iterator[Finding]:
     with tempfile.TemporaryDirectory() as logs:
         done = process.run(app["build"], cwd=str(root() / directory), env={
             **os.environ, _PROPERTY: str(_TARGETS), "AhDiagnostics": logs, "DOTNET_CLI_UI_LANGUAGE": "en"})
-        output = done["output"].strip()[-2000:]
+        output = tail(done["output"])
         if done["exitCode"] in NOT_STARTED:
             raise ApiError(output)
         reports = [json.loads(path.read_text(encoding="utf-8-sig")) for path in sorted(Path(logs).glob("*.sarif"))]
     if done["exitCode"]:
         yield finding(name, msg("dotnet_build_failed", directory, done["exitCode"], output), directory)
+    elif not reports:
+        raise ApiError(msg("dotnet_no_log", directory))
     # Файл, общий для нескольких проектов и платформ, дает ту же диагностику в каждом журнале.
     found = {json.dumps(item, sort_keys=True): item for report in reports for run in report["runs"]
              for item in map(_diagnostic, run.get("results") or []) if item}

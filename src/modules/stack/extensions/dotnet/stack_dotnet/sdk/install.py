@@ -30,12 +30,17 @@ _SECONDS = 600
 def ensure(directory: str) -> list[str]:
     """Makes the SDK of an app and the runtimes of its frameworks available, returns what is there."""
     home, current = _fitting(root() / directory) or _pinned(directory)
+    missing = _majors(directory) - {current.partition(".")[0], *_runtimes(home)}
+    # В SDK системы обычный пользователь не пишет, а среды исполнения dotnet ищет рядом с собой.
+    if missing and not os.access(home, os.W_OK):
+        home = _own()
+        _install("sdk", current, home)
+        missing -= _runtimes(home)
     os.environ["PATH"] = os.pathsep.join(dict.fromkeys([str(home), *os.environ.get("PATH", "").split(os.pathsep)]))
     if (home / "shared").is_dir():
         os.environ["DOTNET_ROOT"] = str(home)
     steps = [msg("dotnet_step_sdk", current, home)]
-    known = {current.partition(".")[0], *_runtimes(home)}
-    for major in sorted(_majors(directory) - known):
+    for major in sorted(missing):
         steps.append(msg("dotnet_step_runtime", _install("aspnetcore-runtime", f"{major}.0", home)))
     return steps
 
@@ -43,7 +48,7 @@ def ensure(directory: str) -> list[str]:
 def _fitting(place: Path) -> tuple[Path, str] | None:
     """Returns the directory of dotnet with an SDK that global.json takes and the version of the SDK."""
     found = shutil.which("dotnet")
-    places = [Path(found).resolve().parent if found else None, os.environ.get("DOTNET_ROOT"), Path.home() / ".dotnet"]
+    places = [Path(found).resolve().parent if found else None, os.environ.get("DOTNET_ROOT"), _own()]
     return next(((Path(home), version) for home in places if home and (version := _version(Path(home), place))), None)
 
 
@@ -52,12 +57,20 @@ def _pinned(directory: str) -> tuple[Path, str]:
     wanted = pin(directory)[1]
     if not wanted:
         raise ApiError(msg("dotnet_no_sdk", directory))
-    home = Path.home() / ".dotnet"
+    home = _own()
     _install("sdk", wanted, home)
     version = _version(home, root() / directory)
     if version is None:
         raise ApiError(msg("dotnet_sdk_unfit", wanted, directory))
     return home, version
+
+
+# SDK новой версии среду исполнения прежних не несет.
+def _majors(directory: str) -> set[str]:
+    """Returns major versions of .NET among the target frameworks of an app."""
+    files = [path for path in listed("**/*.{csproj,fsproj,vbproj,props,targets}") if inside(path, directory) or inside(directory, folder(path))]
+    names = ";".join(found for path in files for found in _FRAMEWORKS.findall(text(path)))
+    return {found[1] for name in names.split(";") if (found := re.fullmatch(r"net(\d+)\.0", name.strip()))}
 
 
 # Предварительная среда исполнения выпущенную не заменяет.
@@ -68,12 +81,9 @@ def _runtimes(home: Path) -> set[str]:
     return set(re.findall(r"^Microsoft\.AspNetCore\.App (\d+)\.[\d.]+ ", output, re.MULTILINE))
 
 
-# SDK новой версии среду исполнения прежних не несет.
-def _majors(directory: str) -> set[str]:
-    """Returns major versions of .NET among the target frameworks of an app."""
-    files = [path for path in listed("**/*.{csproj,props,targets}") if inside(path, directory) or inside(directory, folder(path))]
-    names = ";".join(found for path in files for found in _FRAMEWORKS.findall(text(path)))
-    return {found[1] for name in names.split(";") if (found := re.fullmatch(r"net(\d+)\.0", name.strip()))}
+def _own() -> Path:
+    """Returns the directory of the SDK of the user."""
+    return Path.home() / ".dotnet"
 
 
 # Релиз ищется по точной версии, у среды исполнения - последний в своем канале.
@@ -129,6 +139,10 @@ def _merge(source: Path, target: Path) -> None:
     for item in sorted(source.iterdir(), key=lambda item: item.name == "sdk"):
         place = target / item.name
         if not place.exists():
-            item.rename(place)
+            try:
+                item.rename(place)
+            except OSError:   # ту же версию мог поставить другой процесс
+                if not place.exists():
+                    raise
         elif item.is_dir():
             _merge(item, place)

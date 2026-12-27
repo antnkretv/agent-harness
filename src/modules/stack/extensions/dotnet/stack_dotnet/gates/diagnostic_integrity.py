@@ -7,7 +7,7 @@ from core.api import Finding, GateResult, context, process
 from core.api.types import GateInput
 
 from ..messages import msg
-from ..repo.files import listed, root, text
+from ..repo.files import listed, marked, root, text
 from ..repo.msbuild import elements
 from .result import finding, result
 
@@ -19,7 +19,7 @@ _PACKAGING = re.compile(r"NU\d{4}", re.IGNORECASE)
 
 
 def gate(input: GateInput) -> GateResult:
-    here = set(listed("**"))
+    here = set(listed("**")) - marked(input["files"])
     return result(input["gate"], (finding(input["gate"], problem, path) for path in input["files"] if path in here
                                   for problem in _problems(path, input["base"])))
 
@@ -29,7 +29,7 @@ def _problems(path: str, base: str) -> Iterator[str]:
         if not context.matching([path], ["**/Migrations/**"]) and (
                 _GENERATED.search(text(path)) or path.endswith((".g.cs", ".g.i.cs", ".generated.cs", ".Designer.cs"))):
             yield msg("dotnet_generated")
-    elif path.endswith((".csproj", ".props", ".targets")):
+    elif path.endswith((".csproj", ".fsproj", ".vbproj", ".props", ".targets")):
         yield from _properties(path)
     elif path.endswith((".editorconfig", ".globalconfig")):
         yield from _severities(text(path), _before(path, base))

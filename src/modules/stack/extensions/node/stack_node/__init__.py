@@ -9,7 +9,7 @@ from modules.stack.types import Facts, FactsIn, FindAppsIn, FindAppsOut, Prepare
 
 from .messages import msg
 from .repo.defaults import absent, long_tests, own
-from .repo.files import SOURCES, root
+from .repo.files import GENERATED, SOURCES, root
 from .repo.packages import found, place
 from .tools.node import call, ensure
 
@@ -42,7 +42,7 @@ def facts(i: FactsIn) -> ActionResult[Facts]:
         "comment": [r"^\s*(?://|/\*|\*|<!--)"],
         "testFile": [f"**/*.{{test,spec}}{SOURCES}", f"**/__tests__/**/*{SOURCES}"],
         "suppression": [r"(?://|/\*+|<!--)\s*eslint-disable", r"/\*+\s*eslint\s", r"(?://|/?\*+)\s*@ts-(?:ignore|nocheck|expect-error)\b"],
-        "generated": ["**/*.gen.ts", "**/*.generated.ts", "**/package-lock.json", "**/pnpm-lock.yaml", "**/yarn.lock"],
+        "generated": [*GENERATED, "**/package-lock.json", "**/pnpm-lock.yaml", "**/yarn.lock"],
     }}
 
 
