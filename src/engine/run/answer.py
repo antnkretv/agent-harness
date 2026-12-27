@@ -4,6 +4,7 @@ import sys
 from typing import Literal, NamedTuple
 
 from ..messages import msg
+from . import ending
 from .live import Live
 from .state import Run
 
@@ -42,6 +43,8 @@ def of(live: Live) -> Answer:
         return Answer(_with_proposals(run, text))
     if live.brief and not run.ended:
         return Answer(msg("run_goes_on", run.id, run.id))
+    if run.ended == "succeeded":
+        return Answer("\n".join(filter(None, (msg("run_ended", run.id), ending.told(live)))))
     return Answer(msg("run_ended", run.id) if run.ended else None)
 
 

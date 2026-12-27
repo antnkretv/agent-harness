@@ -7,6 +7,7 @@
     "task": "Step task only: contract, context files, requirements, report form, attempt",
     "waiting": "One line with what the step waits for and the last error of its action, then a line for each requirement the agent proposes to defer or drop",
     "blocked": "One line with the reason and the resume command, then the same lines about requirements",
+    "finished": "One line, then the template summary of the workflow if it has one, without the lines whose slots have no value",
     "busy": "One stderr line: the task is busy, retry later",
     "log show": "Lines of events.jsonl of the archive byte for byte, runs one after another, nothing else",
     "log export": "One line with the path of the archive",

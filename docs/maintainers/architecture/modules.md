@@ -201,7 +201,7 @@ ah                                     лаунчер в PATH, его стави
 | Общая часть контракта: вход в workflow, сдача отчета, вопрос человеку, сообщение о доработке и о блокировке | движок | `src/engine/prompts/`, схема отчета - `src/engine/schemas/` |
 | Слова отсрочки, которые не пропускает гейт `issue-dev.ready/findings-in-pr`, по одной фразе на строке | этап | `src/workflows/issue_dev/stages/ready/templates/deferral.md` |
 | Промпты проверяющих | этап, общие - workflow | `src/workflows/issue_dev/stages/review/prompts/`, `src/workflows/issue_dev/prompts/` |
-| Вердикт ревью, итоговый отчет | этап, workflow | `src/workflows/issue_dev/stages/review/templates/`, `src/workflows/issue_dev/templates/` |
+| Итог задачи | workflow | `src/workflows/issue_dev/templates/summary.md` |
 | Шаблоны сообщения коммита, тела PR и закрытия PR без мержа; имя ветки и заголовок коммита - строки настроек `git.branch-name` и `git.commit-title` | модуль `git`, путь шаблона - его настройка | `src/modules/git/templates/`: `commit-message.md`, `change-body.md`, `close-change.md` |
 | Текст заметки о выпуске | тот, кто объявил событие | `src/workflows/release/templates/notes.md` |
 | Процедуры `plan` и `implement` | расширение `methodology.*` | `src/modules/methodology/extensions/speckit/` |

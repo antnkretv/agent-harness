@@ -1,0 +1,25 @@
+"""Gate issue-dev.plan/plan-reviewed: the report has a plan and an answer of every reviewer."""
+
+from collections.abc import Iterator
+
+from core.api import GateResult
+from engine.api import journal
+from engine.api.types import StepGateInput
+
+from ....gates.result import result
+from ....messages import msg
+
+
+def gate(input: StepGateInput) -> GateResult:
+    return result(input["gate"], _problems(input))
+
+
+# Проверяющих шага меняет проект, поэтому их называет вход шага.
+def _problems(input: StepGateInput) -> Iterator[str]:
+    given = input["report"]["data"]
+    if not given["plan"].strip():
+        yield msg("plan_empty")
+    [*_, started] = journal.read(types=["engine/step.started"], step=input["step"])
+    for name in (name.rpartition("/")[2] for name in started["data"]["input"].get("reviewers") or []):
+        if not given["review"].get(name, "").strip():
+            yield msg("reviewer_silent", name)

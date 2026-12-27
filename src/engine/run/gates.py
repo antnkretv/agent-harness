@@ -16,14 +16,13 @@ from core.config.effective import Config
 from core.context import git
 from core.context.masks import matching
 from core.gates import gates
+from core.gates.formats import is_advice
 from core.lib.mask import mask_json
 from core.registry.declarations import Extension
 
 from ..api.types import AgentCapabilities
 from ..messages import msg
 from .live import Live
-
-_ADVICE = ("note", "none")   # уровни SARIF, с которыми находка - совет
 
 
 # labels - место и шаг, None - итоговый прогон: все включенные гейты.
@@ -63,7 +62,7 @@ def new_findings(result: GateResult) -> list[Finding]:
     """Returns the findings the change has to answer for."""
     if result["status"] != "failure":
         return []
-    return [finding for finding in result["findings"] if finding.get("baselineState") != "unchanged" and finding.get("level") not in _ADVICE]
+    return [finding for finding in result["findings"] if finding.get("baselineState") != "unchanged" and not is_advice(finding)]
 
 
 def verdict(results: Iterable[GateResult]) -> dict[str, Any]:

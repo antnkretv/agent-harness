@@ -20,7 +20,7 @@ from .copy import head_of
 from .gates import agent_of, judged, new_findings, steady, turned_on, unseen, verdict
 from .live import Live
 from .scope import Scope
-from .state import StepRun, Visit, reported, summary
+from .state import Run, StepRun, Visit, reported, summary
 from .steps import invoked
 
 
@@ -77,7 +77,7 @@ def receive(live: Live, report: Mapping[str, Any]) -> None:
     drafts = [*skipped, *(Draft("engine/gate.finished", result, place, name) for result in results)]
     outcome = verdict(results)
     if outcome["status"] == "error":
-        live.emit(*drafts, blocked(run.id, "error", outcome["cause"], place, name))
+        live.emit(*drafts, blocked(run, "error", outcome["cause"], place, name))
         return
     if outcome["status"] == "failure":
         gate = next(result["gate"] for result in results if new_findings(result))
@@ -106,13 +106,14 @@ def reject(live: Live, gate: str, message: str, report: Mapping[str, Any], befor
         marks={"finding": _hash(gate, steady(message)), "state": state, "requirements": mask_json(proposed, live.config.secret_values())}))
     old = live.run.rejected
     if old and old.count >= live.scope.engine_limit("sameFinding"):
-        live.emit(blocked(live.run.id, "sameFinding", msg("same_finding", old.count, message), visit.place, step.step))
+        live.emit(blocked(live.run, "sameFinding", msg("same_finding", old.count, message), visit.place, step.step))
 
 
-def blocked(run: str, cause: str, reason: str, place: str | None, step: str | None = None) -> Draft:
+def blocked(run: Run, cause: str, reason: str, place: str | None, step: str | None = None) -> Draft:
     """Returns the event of a run that only a human leads on."""
-    return Draft("engine/run.blocked", {"cause": cause, "reason": " ".join(reason.split()),
-                                        "resume": f"ah workflow resume --id {run}"}, place, step)
+    return Draft("engine/run.blocked", {
+        "cause": cause, "reason": " ".join(reason.split()), "resume": f"ah workflow resume --id {run.id}",
+        **({"change": run.change} if run.change is not None else {})}, place, step)
 
 
 # params - посчитанные, None - гейт не идет.

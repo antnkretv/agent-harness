@@ -1,7 +1,9 @@
 """Contract of an agent step and the form of its report."""
 
+import types
+import typing
 from collections.abc import Iterator, Mapping
-from typing import Any, NamedTuple
+from typing import Any, Literal, NamedTuple, Union, get_args, get_origin
 
 from core.config.effective import Config
 from core.context import texts
@@ -43,6 +45,24 @@ def report_problem(config: Config, report: Any, form: Contract) -> str | None:
     if "paths" in form.common and "paths" not in report:   # без него шаги до первого диффа остались бы без правил проекта
         return msg("paths_missing")
     return next(_mismatches(report.get("data", {}), form.fields), None)
+
+
+# Имя типа агенту ничего не говорит: поля он узнал бы только из отказов.
+def shown(hint: Any) -> str:
+    """Returns a type of a report the way its form prints it, objects with their fields."""
+    origin, args = get_origin(hint), get_args(hint)
+    if typing.is_typeddict(hint):
+        fields = typing.get_type_hints(hint).items()
+        return "{" + ", ".join(f"{name}{'' if name in hint.__required_keys__ else '?'}: {shown(item)}" for name, item in fields) + "}"
+    if origin is Literal:
+        return " | ".join(map(str, args))
+    if origin in (Union, types.UnionType):
+        return " | ".join(map(shown, args))
+    if origin is list:
+        return f"[{shown(args[0])}]"
+    if origin is dict:
+        return f"{{<key>: {shown(args[1])}}}"
+    return getattr(hint, "__name__", str(hint))
 
 
 def _split(text: str) -> tuple[str, str]:

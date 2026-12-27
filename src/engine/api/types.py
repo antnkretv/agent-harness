@@ -354,6 +354,7 @@ class RunBlocked(TypedDict):
     cause: Literal["maxIterations", "sameFinding", "error", "sameDenial"]  # какой лимит сработал
     reason: str   # причина на английском
     resume: str   # команда продолжения
+    change: NotRequired[int]   # номер открытого PR запуска, как .run.change
 
 
 class RunUnblocked(TypedDict):

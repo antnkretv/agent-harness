@@ -13,7 +13,7 @@ from core.lib.process import execute
 from core.lib.refusal import UNAVAILABLE, Refusal
 from core.registry.typecheck import short
 
-from ..api.types import DocRef, OverrideRef, RoleMode, RuleRef, StepContext
+from ..api.types import DocRef, OverrideRef, Proposal, RoleMode, RuleRef, StepContext
 from ..definition.values import seconds
 from ..messages import msg
 from ..run.copy import task_directory
@@ -21,7 +21,7 @@ from ..run.live import Live, contents
 from ..run.scope import declaring
 from ..run.state import StepRun, Visit
 from . import rules
-from .form import Contract, contract
+from .form import Contract, contract, shown
 
 # Их агент видит в других частях задания или они нужны только движку.
 _OWN_PARAMETERS = {"role", "prompt", "mode", "reviewers", "procedure", "diff", "branch", "paths"}
@@ -31,7 +31,8 @@ _FETCH = "120s"
 
 _EVIDENCE = [{"kind": "file | command | read | quote", "path": "", "command": "", "exitCode": 0, "quote": ""}]
 _COMMON: dict[str, Any] = {
-    "requirements": [{"id": 1, "status": "done | partial | none", "evidence": _EVIDENCE}],
+    "requirements": [{"id": 1, "status": "done | partial | none", "evidence": _EVIDENCE,
+                      "propose": f"{shown(Proposal)}, optional"}],
     "added": [{"text": "", "quote": ""}],
     "conflicts": [{"rule": {"path": "", "quote": ""}, "other": {"path": "", "quote": ""}}],
     "paths": [""],
@@ -187,10 +188,17 @@ def _json(value: Any) -> str:
 
 def _form(config: Config, form: Contract, attempt: str) -> dict[str, Any]:
     """Returns the form of a report as an example."""
-    fields = {name: f"{spec['type']}: {spec.get('description', '')}" + (f" {_json(spec['items'])}" if "items" in spec else "")
-              for name, spec in form.fields.items()}
+    fields = {name: " - ".join(filter(None, (_type(spec), spec.get("description")))) for name, spec in form.fields.items()}
     common = {**_COMMON, "commit": _commit(config)}
     return {"attempt": attempt, **{name: common[name] for name in form.common}, **({"data": fields} if fields else {})}
+
+
+def _type(spec: Mapping[str, Any]) -> str:
+    """Returns the type of a field of a form."""
+    if "items" not in spec:
+        return shown(short(spec["type"]))
+    fields = "{" + ", ".join(f"{name}: {shown(short(type_))}" for name, type_ in spec["items"].items()) + "}"
+    return {"map": fields, "list": f"[{fields}]"}.get(spec["type"], f"{{<key>: [{fields}]}}")   # map[string, list]
 
 
 def _files(files: Sequence[str], path: str) -> list[str]:

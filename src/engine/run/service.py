@@ -27,7 +27,7 @@ from .accept import blocked, headless
 from .ahead import check_steps
 from .answer import warn
 from .copy import branch_of, enter
-from .launch import check, check_code, check_release, place_flags
+from .launch import check, check_base, check_code, check_release, place_flags
 from .live import Live, contents, delivered, note, restored
 from .lock import forget, held
 from .returns import Change, restarted
@@ -214,6 +214,7 @@ class Service:
         last = self._last(workflow, call.stage, call.flags, branch) if call.stage else None
         launch = check(config, workflow, call.flags, stage=call.stage, skip=call.skip or (), last=last.data if last else {})
         check_code(config, workflow, launch.skip, call.stage)
+        check_base(config, workflow, launch, call.stage)
         check_steps(config, workflow, launch, stage=call.stage, attended=call.attended, source=call.source,
                     agent=call.agent)
         changes = section(config.values.tree, workflow.id).get("stages", {})
@@ -439,7 +440,7 @@ def _return(live: Live, before: Run, changes: Mapping[str, Change]) -> None:
         try:
             goes = not changes or condition is None or scope.holds(condition, _entered(live).outside())
         except ExpressionError as error:
-            live.emit(blocked(run.id, "error", f"{place}: {error}", place))
+            live.emit(blocked(run, "error", f"{place}: {error}", place))
             return
         if not goes:
             skip_place(live, place, "condition", str(condition))

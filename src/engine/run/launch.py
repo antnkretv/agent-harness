@@ -1,10 +1,13 @@
 """Checks before the first step of a run: what the workflow, one place or a skip of places needs."""
 
 from collections.abc import Collection, Iterator, Mapping, Sequence
+from pathlib import Path
 from typing import Any, NamedTuple
 
 from core.config.effective import Config
+from core.context import git
 from core.gates import gates
+from core.lib.process import execute
 from core.lib.refusal import INVALID, UNAVAILABLE, Refusal
 from core.registry import calls, code
 from core.registry.declarations import Extension, Owner, running
@@ -17,6 +20,8 @@ from ..definition.inputs import input_expects, input_needs, input_problem, input
 from ..definition.places import section, stage_of, stages, steps
 from ..messages import msg
 
+_CONFIG = ".ah/config.yaml"
+_FETCH = 120
 _Places = Sequence[tuple[Mapping[str, Any], Owner | None]]
 
 
@@ -108,6 +113,23 @@ def check_code(config: Config, workflow: Owner, skip: Collection[str], stage: st
                     raise Refusal(UNAVAILABLE, msg("gate_no_code", running().dir.name, gate.id))
 
 
+# Ветка задачи встает в клон от базы. Закоммиченный .ah/, которого в базе нет, git из клона уберет, и проекта не станет.
+def check_base(config: Config, workflow: Owner, launch: Launch, stage: str | None = None) -> None:
+    """Refuses a run whose branch would take .ah/ out of the clone."""
+    project, name = config.project, data.of_kind(data.declared(config, workflow), "branch")
+    starts = any(owner and name in owner.data.get("writes", {}) for place, owner in stages(config, workflow) if stage in (None, place["id"]))
+    apart = any(spec.get("apart") and launch.inputs.get(key) for key, spec in workflow.data.get("inputs", {}).items() if isinstance(spec, dict))
+    if not starts or apart or project.workdir != project.root or git.read_at(project.workdir, "HEAD", _CONFIG) is None:
+        return
+    base = launch.inputs.get("base") or git.base_branch(config)
+    if _has_kit(project.workdir, base):
+        return
+    # .ah/ могли влить в базу, а клон об этом еще не знает.
+    execute(["git", "fetch", "--quiet", "origin", base], cwd=str(project.workdir), timeout=_FETCH)
+    if not _has_kit(project.workdir, base):
+        raise Refusal(INVALID, msg("base_no_kit", base))
+
+
 def accepted(config: Config, workflow: Owner, place: str | None) -> set[str]:
     """Returns names of the values a call may give to a workflow or to one place."""
     if place is None:
@@ -135,6 +157,13 @@ def has_code(owner: Owner, action: str) -> bool:
     if isinstance(owner, Extension):
         return owner.custom or hasattr(code.package(owner), name)
     return (owner.code / "actions" / f"{name}.py").is_file()
+
+
+# О базе, которой нет вовсе, скажет шаг, который от нее ветвится.
+def _has_kit(workdir: Path, base: str) -> bool:
+    """Tells whether a base has the config of the kit."""
+    refs = git.base_refs(workdir, base)
+    return not refs or git.read_at(workdir, refs[0], _CONFIG) is not None
 
 
 # Имя этапа значит все его места.

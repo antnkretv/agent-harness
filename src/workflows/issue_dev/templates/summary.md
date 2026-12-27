@@ -1,7 +1,7 @@
-PR ${change}: ${outcome}
-
-Требования: ${requirements}
-
+PR ${change}
+Задача: ${task}
 Отложено: ${deferred}
-
-Дальше: ${next}
+Снято: ${dropped}
+Токены сессий агента: вход ${inputTokens}, выход ${outputTokens}
+Токены кеша: ${cacheTokens}
+Стоимость: ${cost} USD
