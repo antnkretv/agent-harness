@@ -14,10 +14,10 @@ def address() -> str:
     return done["output"].strip() if done["exitCode"] == 0 else ""
 
 
-# Токен своего сервера не должен уйти на общий. Сервер и репозиторий, которые назвал человек, сильнее origin: в нем бывает
-# имя хоста из настроек ssh.
+# Токен своего сервера не должен уйти на общий. Сервер и репозиторий, которые назвал человек, сильнее origin: у ssh и
+# сайта сервера бывают разные имена.
 def require_server(origin: str, url: str, setting: str) -> None:
-    """Refuses a server that is not the one of origin; setting names the repository on it."""
+    """Refuses a server that is not the one of origin, setting is the one that names the repository."""
     there = _server(origin, url)
     if there not in ("", url) and not (config.get(f"git.{setting}") and _url_given()):
         raise ApiError(msg("server_differs", there, url, setting))
@@ -34,11 +34,22 @@ def server_setting(origin: str, url: str) -> dict[str, str]:
 def _server(origin: str, url: str) -> str:
     """Returns the server of a repository address: url or the one it differs from, empty without a server."""
     parts = urlsplit(origin if "://" in origin else f"ssh://{origin.replace(':', '/', 1)}" if ":" in origin else "")
-    if not parts.hostname:
+    host = parts.hostname or ""
+    if host and not parts.scheme.startswith("http"):
+        host = _behind_alias(parts.netloc.rpartition("@")[2].partition(":")[0])
+    if not host:
         return ""
-    if f".{parts.hostname}".endswith(f".{(urlsplit(url).hostname or '').removeprefix('www.')}"):
+    if f".{host}".endswith(f".{(urlsplit(url).hostname or '').removeprefix('www.')}"):
         return url
-    return f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}" if parts.scheme.startswith("http") else f"https://{parts.hostname}"
+    return f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}" if parts.scheme.startswith("http") else f"https://{host}"
+
+
+# Вторую учетную запись на том же сервере держат под именем вида github.com-work. Сети ssh -G не касается.
+def _behind_alias(name: str) -> str:
+    """Returns the host the ssh settings give for a name, the name itself without them."""
+    done = process.run(["ssh", "-G", "--", name])
+    found = [line.partition(" ")[2] for line in done["output"].splitlines() if line.startswith("hostname ")]
+    return found[0] if done["exitCode"] == 0 and found else name.lower()
 
 
 def _url_given() -> bool:
