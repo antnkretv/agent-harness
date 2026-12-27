@@ -20,7 +20,7 @@ class FindAppsOut(TypedDict):
 
 class PrepareIn(TypedDict):
     app: App
-    ci: bool                          # True - задание CI, False - машина агента
+    ci: bool                          # True - задание CI, False - вне CI
 
 
 class PrepareOut(TypedDict):
