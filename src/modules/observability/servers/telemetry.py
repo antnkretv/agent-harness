@@ -11,6 +11,7 @@ from ..messages import msg
 from ..types import Signal
 
 _VERSIONS = ("2025-06-18", "2024-11-05")
+_PARSE_ERROR = -32700
 _METHOD_NOT_FOUND = -32601
 _INVALID_PARAMS = -32602
 _INTERNAL_ERROR = -32603
@@ -47,8 +48,12 @@ _TOOLS: dict[str, dict[str, Any]] = {
 }
 
 
-def reply(message: Mapping[str, Any]) -> dict[str, Any] | None:
+def reply(line: str) -> dict[str, Any] | None:
     """Returns the reply to a message, nothing for a notification."""
+    try:
+        message = json.loads(line)
+    except ValueError as error:
+        return {"jsonrpc": "2.0", "id": None, "error": {"code": _PARSE_ERROR, "message": str(error)}}
     if "id" not in message:
         return None
     try:

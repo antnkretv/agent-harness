@@ -1,6 +1,5 @@
 """ah observability serve: serves telemetry to the agent over stdio."""
 
-import json
 import sys
 from io import TextIOWrapper
 
@@ -15,7 +14,7 @@ def run(command: cli.Command) -> int:
         if isinstance(stream, TextIOWrapper):
             stream.reconfigure(encoding="utf-8")  # MCP передает UTF-8 при любой кодировке системы
     for line in sys.stdin:
-        reply = telemetry.reply(json.loads(line))
+        reply = telemetry.reply(line)
         if reply is not None:
             cli.write(reply)
             sys.stdout.flush()
