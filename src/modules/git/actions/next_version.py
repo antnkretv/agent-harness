@@ -20,7 +20,7 @@ def next_version(i: NextVersionIn) -> ActionResult[NextVersionOut]:
     local.fetch()
     tags, given = _tags(), i.get("version")
     if i["kind"] == "prerelease":
-        counted, sha = _prerelease(tags)
+        counted, sha = _prerelease(tags, i.get("branch"))
         number = given or counted
         taken = tags.get(f"v{number}") not in (None, sha)
     else:
@@ -38,9 +38,16 @@ def next_version(i: NextVersionIn) -> ActionResult[NextVersionOut]:
         taken = f"v{number}" in tags
     if taken:
         raise ApiError(msg("tag_taken", f"v{number}"))
+    source = sha
+    if i["kind"] != "prerelease":
+        branch = refs.render(f"{i['kind']}-branch", {"Version": number})
+        source = local.remote(branch) or sha   # файл версии могли поправить в ветке выпуска
+        if i["kind"] == "hotfix" and local.attempt("diff", "--quiet", sha, source)[0]:
+            return {"status": "failure", "findings": [
+                {"ruleId": "git/next-version", "message": {"text": msg("hotfix_no_fix", branch)}}]}
     data: NextVersionOut = {"version": number, "tag": f"v{number}", "fromSha": sha}
     if file := i.get("versionFile"):
-        text = local.raw("show", f"{sha}:{file}")
+        text = local.raw("show", f"{source}:{file}")
         # Вывод git уже раскодирован: байты не в UTF-8 стали этим же символом.
         if "\ufffd" in text:
             raise ApiError(msg("version_unsure", file))
@@ -58,9 +65,9 @@ def _tags() -> dict[str, str]:
     return found
 
 
-def _prerelease(tags: dict[str, str]) -> tuple[str, str]:
-    """Returns the prerelease of the current branch, the same one for the same head."""
-    branch = local.current()
+def _prerelease(tags: dict[str, str], given: str | None) -> tuple[str, str]:
+    """Returns the prerelease of a branch, the current one by default, the same one for the same head."""
+    branch = given or local.current()
     ref = refs.parse("branch", branch)
     if not ref["valid"] or ref["template"] not in ("release-branch", "hotfix-branch"):
         raise ApiError(msg("release_branch_none", branch or "HEAD"))
