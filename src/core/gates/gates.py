@@ -7,6 +7,7 @@ from typing import Any
 
 from ..api.types import ApiError, GateFormat, GateInput, GateResult, TextRef
 from ..config.effective import Config
+from ..config.programs import environment
 from ..context import git, masks
 from ..lib.mask import mask
 from ..lib.process import execute
@@ -187,9 +188,10 @@ def _run_command(config: Config, gate: Gate, keep: Callable[[str], TextRef] | No
     if not found:
         name = gate.spec["run"].removeprefix("settings.")
         return {"gate": gate.id, "status": "error", "cause": msg("gate_command_unset", name)}
+    env = environment(config, gate.owner.id if gate.owner else None)
     results, outputs = [], []
     for command, directory in found:
-        done = execute(command, cwd=str(directory))
+        done = execute(command, cwd=str(directory), env=env)
         # До разбора: находка хранит только хвост вывода, и обрезанное значение маска не узнает.
         output = mask(done.output, config.secret_values())
         outputs.append(output)
