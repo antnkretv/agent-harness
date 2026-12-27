@@ -27,7 +27,7 @@ SPECIFY = textwrap.dedent(f"""\
         sys.exit(f"Error: Unknown integration '{{agent}}'")
     if args[0] == "init" and not {{"--here", "--force", "--non-interactive", "--ignore-agent-tools"}} <= set(args):
         sys.exit("Error: a question to the human")
-    installed = [] if args[0] == "init" else json.loads(state.read_text())["installed_integrations"]
+    installed = json.loads(state.read_text())["installed_integrations"] if state.exists() else []
     state.parent.mkdir(exist_ok=True)
     state.write_text(json.dumps({{"installed_integrations": [*installed, agent]}}))
 """)
@@ -75,6 +75,12 @@ def test_spec_kit_is_present_when_it_is_installed_for_the_agent_of_the_step(proj
     assert found or answer["reason"]
 
 
+def test_agent_of_an_older_state_is_known(project, detect):
+    project.config({"methodology": "speckit"})
+    project.write(STATE, json.dumps({"integration": "fake"}))
+    assert detect("fake")["present"]
+
+
 @pytest.fixture
 def fresh(bare):
     """Repository before ah init that sees the fake agents and hosting by name."""
@@ -105,6 +111,13 @@ def test_init_adds_the_agent_to_a_project_that_has_spec_kit(fresh):
     installed(fresh, "other")
     result = init(fresh)
     assert result.code in (0, 1), result.err
+    assert calls(fresh) == ["integration install fake"]
+
+
+def test_init_keeps_templates_of_a_project_without_the_state(fresh):
+    specify(fresh)
+    fresh.write(".specify/templates/spec-template.md", "# Ours\n")
+    init(fresh)
     assert calls(fresh) == ["integration install fake"]
 
 
