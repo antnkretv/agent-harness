@@ -51,7 +51,7 @@ def judged(live: Live, wanted: Mapping[str, Mapping[str, Any]], since: str, base
             del result["output"]
         entry = checks.get(name)
         if result["status"] == "failure" and isinstance(entry, dict) and entry.get("baseline"):
-            result = {**result, "findings": _compared(live, name, result["findings"], since, base, given)}
+            result = {**result, "findings": _compared(live, name, result["findings"], since, base, given, files)}
         found.append(result)
     return found
 
@@ -118,11 +118,12 @@ def steady(text: str) -> str:
 
 # Гейт-команда идет на базе раз за запуск: коммит базы тот же, и ответ был бы тем же. Гейт на Python видит отчет и файлы, поэтому
 # идет снова, когда они другие. Не прошел гейт там вовсе, например его или его инструмент добавила сама задача, - старых находок нет.
-def _compared(live: Live, gate: str, findings: Sequence[Finding], since: str, base: str, context: Mapping[str, Any]) -> list[Finding]:
+def _compared(live: Live, gate: str, findings: Sequence[Finding], since: str, base: str, context: Mapping[str, Any],
+              files: Sequence[str] | None) -> list[Finding]:
     """Marks the findings of a gate that the base branch has too."""
     workdir = live.config.project.workdir
     point = git.branch_point(workdir, base)
-    files = git.changed(workdir, git.branch_point(workdir, since))
+    files = git.changed(workdir, git.branch_point(workdir, since)) if files is None else files
     found = gates.find(live.config, gate)
     assert found
     # Вызывающего и файлы получает только гейт на Python: итог команды от них не зависит.

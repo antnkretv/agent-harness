@@ -136,6 +136,7 @@ def _judge(live: Live, visit: Visit, step: StepRun, report: Mapping[str, Any],
     base = step.input.get("base") or live.scope.base
     skipped: list[Draft] = []
     wanted: dict[str, dict[str, Any]] = {}
+    named: set[str] = set()
     checks = live.config.checks()
 
     def skip(**fields: Any) -> None:
@@ -149,6 +150,7 @@ def _judge(live: Live, visit: Visit, step: StepRun, report: Mapping[str, Any],
             wanted = {**dict.fromkeys(turned_on(live, None if whole else (place, f"{place}.{name}"), base), {}), **wanted}
         elif checks.get(gate) != "off":
             wanted[gate] = params
+            named.add(gate)
     sources = {}
     for gate in list(wanted):
         missing, source = unseen(live, gate)
@@ -163,9 +165,10 @@ def _judge(live: Live, visit: Visit, step: StepRun, report: Mapping[str, Any],
     given = {"stage": place, "step": name, "report": dict(report), "requirements": list(requirements),
              **({"task": task} if task is not None else {})}
     results = []
+    paths = step.input.get("paths") or None
     for gate, params in wanted.items():
         results += judged(live, {gate: params}, base if whole else step.head or base, base,
-                          given | ({"source": sources[gate]} if gate in sources else {}), step.input.get("paths") or None)
+                          given | ({"source": sources[gate]} if gate in sources else {}), paths if gate in named else None)
     return skipped, results
 
 
