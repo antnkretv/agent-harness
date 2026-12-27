@@ -34,22 +34,24 @@ def server_setting(origin: str, url: str) -> dict[str, str]:
 def _server(origin: str, url: str) -> str:
     """Returns the server of a repository address: url or the one it differs from, empty without a server."""
     parts = urlsplit(origin if "://" in origin else f"ssh://{origin.replace(':', '/', 1)}" if ":" in origin else "")
-    host = parts.hostname or ""
-    if host and not parts.scheme.startswith("http"):
-        host = _behind_alias(parts.netloc.rpartition("@")[2].partition(":")[0])
-    if not host:
+    if not parts.hostname:
         return ""
-    if f".{host}".endswith(f".{(urlsplit(url).hostname or '').removeprefix('www.')}"):
+    web = parts.scheme.startswith("http")
+    if _same(parts.hostname, url) or not web and _same(_behind_alias(parts.netloc.rpartition("@")[2].partition(":")[0]), url):
         return url
-    return f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}" if parts.scheme.startswith("http") else f"https://{host}"
+    return f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}" if web else f"https://{parts.hostname}"
 
 
-# Вторую учетную запись на том же сервере держат под именем вида github.com-work. Сети ssh -G не касается.
+def _same(host: str, url: str) -> bool:
+    return f".{host}".endswith(f".{(urlsplit(url).hostname or '').removeprefix('www.')}")
+
+
+# Вторую учетную запись на том же сервере держат под именем вида github.com-work. За именем бывает и внутренний адрес,
+# поэтому оно только подтверждает сервер. Сети ssh -G не касается.
 def _behind_alias(name: str) -> str:
-    """Returns the host the ssh settings give for a name, the name itself without them."""
+    """Returns the host the ssh settings give for a name, empty without them."""
     done = process.run(["ssh", "-G", "--", name])
-    found = [line.partition(" ")[2] for line in done["output"].splitlines() if line.startswith("hostname ")]
-    return found[0] if done["exitCode"] == 0 and found else name.lower()
+    return next((line.partition(" ")[2] for line in done["output"].splitlines() if line.startswith("hostname ")), "")
 
 
 def _url_given() -> bool:
