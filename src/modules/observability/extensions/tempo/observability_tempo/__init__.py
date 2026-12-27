@@ -46,15 +46,21 @@ def _read(path: str, asked: Mapping[str, Any]) -> Any:
     return json.loads(answer["body"])
 
 
-# Родитель начинается раньше детей, поэтому первые по времени отрезки остаются связным деревом.
+# Родитель обычно начинается раньше детей: у первых по времени отрезков он чаще остается в ответе.
 def _cut_spans(result: Mapping[str, Any], limit: int) -> bool:
     """Drops the latest spans over the limit, returns whether there were any."""
-    scopes = [scope for block in result.get("trace", {}).get("resourceSpans", []) for scope in block.get("scopeSpans", [])]
-    spans = sorted((span for scope in scopes for span in scope.get("spans", [])), key=lambda span: int(span["startTimeUnixNano"]))
+    blocks = result.get("trace", {}).get("resourceSpans", [])
+    spans = sorted((span for block in blocks for scope in block.get("scopeSpans", []) for span in scope.get("spans", [])),
+                   key=lambda span: int(span["startTimeUnixNano"]))
+    if len(spans) <= limit:
+        return False
     kept = {id(span) for span in spans[:limit]}
-    for scope in scopes:
-        scope["spans"] = [span for span in scope.get("spans", []) if id(span) in kept]
-    return len(spans) > limit
+    for block in blocks:
+        for scope in block.get("scopeSpans", []):
+            scope["spans"] = [span for span in scope.get("spans", []) if id(span) in kept]
+        block["scopeSpans"] = [scope for scope in block.get("scopeSpans", []) if scope["spans"]]
+    blocks[:] = [block for block in blocks if block["scopeSpans"]]
+    return True
 
 
 def _cut(rows: list[Any], limit: int) -> bool:
