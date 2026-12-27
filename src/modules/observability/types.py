@@ -13,12 +13,14 @@ class SourceCapabilities(TypedDict):
 
 
 class AlertsIn(TypedDict):
-    environment: NotRequired[str]     # окружение из environments; пусто - все
-    alert: NotRequired[str]           # ключ одного алерта; пусто - все активные
+    environment: NotRequired[str]     # окружение из environments, сверяется с меткой environment; пусто - все
+                                      # алерт без этой метки проходит отбор любого окружения
+    alert: NotRequired[str]           # ключ из Alert.alert, отдает все алерты с ним, и заглушенные; пусто - все активные
     matchers: NotRequired[list[str]]  # фильтр алертов вида name="value"
 
 
 class Alert(TypedDict):
+    alert: str                        # ключ alertname/<component>[/<group>], без метки компонента "-"; у нескольких алертов может совпасть
     fingerprint: str                  # id алерта у источника
     labels: dict[str, str]            # метки, в том числе alertname
     annotations: dict[str, str]       # описание и ссылки алерта
