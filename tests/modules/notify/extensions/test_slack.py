@@ -85,15 +85,40 @@ def test_silent_slack_leaves_time_to_the_other_extensions(project, slack):
     assert time.monotonic() - started < 8
 
 
+def workflow(project: Project, *stages: str) -> None:
+    """Workflow t-flow whose stages run the file of their name."""
+    project.write(".ah/workflows/t-flow/workflow.yaml",
+                  json.dumps({"name": "t-flow", "version": 1, "stages": [{"id": stage} for stage in stages]}))
+    for stage in stages:
+        project.write(f".ah/workflows/t-flow/stages/{stage}/stage.yaml",
+                      json.dumps({"steps": [{"id": "a", "uses": "shell", "with": {"run": f"./{stage}"}}]}))
+    project.commit("t-flow")
+
+
+def allow(project: Project, stage: str) -> None:
+    """Lets a stage pass."""
+    project.write(stage, "#!/bin/sh\n").chmod(0o755)
+
+
 def test_messages_of_a_run_go_to_the_thread_of_their_channel(project, slack):
     messages = slack()
     types = ("engine/run.started", "engine/stage.finished", "engine/run.finished")
     project.config({"notify": {"slack": {"channel": "#dev", "channels": {types[1]: "#stages"}}, **{type_: ["slack"] for type_ in types}}})
-    project.write(".ah/workflows/t-flow/workflow.yaml", json.dumps({"name": "t-flow", "version": 1, "stages": [{"id": "main"}]}))
-    project.write(".ah/workflows/t-flow/stages/main/stage.yaml", json.dumps(
-        {"steps": [{"id": "a", "uses": "shell", "with": {"run": "true"}}]}))
-    project.commit("t-flow")
+    allow(project, "one")
+    workflow(project, "one")
     done = project.ah("workflow", "run", "t-flow", env=TOKEN)
     assert done.code == 0, done.err
     assert [(message["channel"], message.get("thread_ts")) for _, message in messages] == \
         [("#dev", None), ("#stages", None), ("#dev", "1.0")]
+    assert "sha256" not in messages[0][1]["text"]
+
+
+# Slack ждет корень треда, а не ответ в нем. Второй этап видит только ответ о снятии блокировки.
+def test_reply_keeps_the_root_of_the_thread(project, slack):
+    messages = slack()
+    project.config({"notify": {"slack": {"channel": "#dev"}, "engine/run.blocked": ["slack"], "engine/run.unblocked": ["slack"]}})
+    workflow(project, "one", "two")
+    project.ah("workflow", "run", "t-flow", env=TOKEN)
+    allow(project, "one")
+    project.ah("workflow", "resume", env=TOKEN)
+    assert [message.get("thread_ts") for _, message in messages] == [None, "1.0", "1.0"]
