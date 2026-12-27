@@ -41,6 +41,14 @@ def test_version_of_a_human_is_taken_unless_its_tag_exists(released):
     assert released.refuses("next-version", kind="release", version="1.2.0")
 
 
+def test_repeated_release_keeps_the_version_file_of_its_branch(released):
+    released.git("push", "-q", "origin", "main:refs/heads/release/2.0.0")
+    fixed = (released.root / "setup.cfg").read_text(encoding="utf-8") + "license = MIT\n"
+    released.pushed_by_colleague("release/2.0.0", "setup.cfg", fixed)
+    found = released.done("next-version", kind="release", version="2.0.0", versionFile="setup.cfg", versionField=r"version = (\S+)")
+    assert (found["content"], found["fromSha"]) == (fixed.replace("1.2.0", "2.0.0"), released.sha("main"))
+
+
 def test_prerelease_numbers_heads_of_the_release_branch(released):
     released.git("switch", "-qc", "release/2.0.0")
     released.git("push", "-q", "origin", "release/2.0.0")
