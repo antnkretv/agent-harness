@@ -29,7 +29,7 @@ def run(i: RunIn) -> ActionResult[RunOut]:
     env = _environment()
     if given.get("apiKey"):
         env["CURSOR_API_KEY"] = given["apiKey"]
-    with tempfile.TemporaryDirectory(prefix="ah-") as place:
+    with tempfile.TemporaryDirectory(prefix=".ah-", dir=Path.home()) as place:
         home, prompt = Path(place) / "home", Path(place) / "prompt.md"
         _link(Path.home(), home, [".cursor"])
         for source in dict.fromkeys([Path.home() / ".cursor", directory()]):   # хуки комплекта лежат в первом
@@ -49,7 +49,8 @@ def _environment() -> dict[str, str]:
     return {name: value for name, value in os.environ.items() if name not in secrets}
 
 
-# Права и серверы CLI читает только из домашнего каталога, а файлы человека менять нельзя, поэтому каталог у запуска свой.
+# Права и серверы CLI читает только из домашнего каталога, а файлы человека менять нельзя, поэтому каталог у запуска свой. Лежит
+# он не во временном каталоге: туда любая роль пишет отчет, а ссылки ведут к файлам человека.
 def _link(source: Path, target: Path, own: Container[str]) -> None:
     """Makes a directory with links to everything in another one but its own files and what it already has."""
     target.mkdir(parents=True, exist_ok=True)

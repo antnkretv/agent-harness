@@ -31,7 +31,7 @@ def permissions(i: PermissionsIn) -> ActionResult[PermissionsOut]:
 def rights(role: str, allow: Collection[Permission], denied: Iterable[str] = ()) -> PermissionsOut:
     """Returns the arguments and the file of rules of a role."""
     rules = [_rule(_REPORT, "allow"), *denied]
-    path = home() / "rules" / f"ah-{role}.rules"
+    path = home() / "rules" / f"ah-{role}-{os.getpid()}.rules"   # каталог общий у запусков, которые идут рядом
     return {"args": _arguments(allow), "files": {str(path): "".join(f"{rule}\n" for rule in rules)}}
 
 

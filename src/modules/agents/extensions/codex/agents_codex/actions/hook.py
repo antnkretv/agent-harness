@@ -3,7 +3,6 @@
 import json
 import os
 import re
-from pathlib import Path
 from typing import Any, cast
 
 from core.api import ActionResult
@@ -12,6 +11,8 @@ from engine.api.types import HookCall, HookIn, HookReply, RenderHookIn
 from .transcript import events
 
 _PATCHED = re.compile(r"^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$", re.MULTILINE)
+_TAIL = 1 << 20
+"""Bytes at the end of the log that are read first."""
 
 
 def parse_hook(i: HookCall) -> ActionResult[HookIn]:
@@ -77,10 +78,20 @@ def _path(patch: str, cwd: str) -> str:
 def _exit_code(log: str | None, call: str) -> int | None:
     """Returns the exit code of a command, nothing when the log of the session does not tell it."""
     try:
-        lines = Path(log or "").read_text(encoding="utf-8", errors="replace").split("\n")
+        with open(log or "", "rb") as file:
+            size = file.seek(0, os.SEEK_END)
+            for part in (_TAIL, size):   # журнал растет до сотен мегабайт, а хуку отведены доли секунды
+                file.seek(max(size - part, 0))
+                if (code := _told(file.read().decode("utf-8", "replace"), call)) is not None:
+                    return code
     except OSError:
-        return None
-    for line in reversed(lines):
+        pass
+    return None
+
+
+def _told(text: str, call: str) -> int | None:
+    """Returns the exit code of a command the rows of a log tell."""
+    for line in reversed(text.split("\n")):
         if call in line and "CommandExecution" in line:
             for row in events(line):
                 item = row["payload"].get("item", {})

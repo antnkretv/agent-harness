@@ -99,11 +99,6 @@ def _blocks(rows: Iterable[_Row], kind: str) -> Iterator[tuple[_Row, dict[str, A
         yield from ((row, block) for block in (content if isinstance(content, list) else []) if block["type"] == kind)
 
 
-# У вызовов субагента toolUseResult нет, и о команде в фоне говорит только текст.
+# У вызовов субагента toolUseResult нет: 0 это, 1 без ошибки или команда еще идет в фоне, агент не говорит.
 def _code(row: _Row, block: dict[str, Any]) -> int | None:
-    text = str(block["content"])
-    if block.get("is_error"):
-        return exit_code(None, text)
-    if text.startswith("Command running in background"):
-        return None
-    return exit_code(row.get("toolUseResult") or {})
+    return exit_code(row.get("toolUseResult"), str(block["content"]) if block.get("is_error") else None)

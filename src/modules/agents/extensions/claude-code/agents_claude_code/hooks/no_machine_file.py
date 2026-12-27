@@ -11,7 +11,7 @@ from ..messages import msg
 def rule(event: HookIn, run: RunView | None) -> HookOut | None:
     if event["event"] != "tool.before":
         return None
-    path = event["input"].get("file_path") or event["input"].get("path")
+    path = event["input"].get("file_path") or event["input"].get("path") or ("." if event["tool"] == "Grep" else None)
     if not isinstance(path, str):
         return None
     machine, place = (Path.home() / ".config" / "agent-harness" / "config.yaml").resolve(), Path(path).expanduser().resolve()
