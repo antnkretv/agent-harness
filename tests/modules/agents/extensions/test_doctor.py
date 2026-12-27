@@ -7,7 +7,7 @@ from tests.modules.agents.extensions.conftest import program
 
 def findings(built, version):
     lines = built.ah("doctor", env={"FAKE_VERSION": version}).lines()
-    return [line for line in lines if f"agents.{built.dialect.name}/version" in line]
+    return [line for line in lines if "agents/version" in line]
 
 
 def test_version_older_than_the_supported_one_is_finding(built):

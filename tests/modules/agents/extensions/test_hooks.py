@@ -124,14 +124,14 @@ def test_machine_file_with_secrets_is_not_read(session):
     assert session.send(*session.dialect.reads(str(session.root / "README.md"))) is None
 
 
-@only("dialect", ["claude-code"], indirect=True)
+@only("dialect", ["claude-code", "cursor"], indirect=True)
 def test_search_does_not_show_the_machine_file(session):
     session.leads()
     session.machine.write_config({})
-    search = {"tool_name": "Grep", "tool_input": {"pattern": "token", "path": str(session.machine.config.parent)}}
-    assert session.send("PreToolUse", search)[0] == "deny"
-    del search["tool_input"]["path"]   # поиск идет по каталогу сессии
-    assert session.send("PreToolUse", search) is None
+    before, key = session.dialect.before, "path" if session.dialect.name == "claude-code" else "file_path"
+    for path in (session.machine.config, session.machine.config.parent):
+        assert session.send(before, {"tool_name": "Grep", "tool_input": {"pattern": "token", key: str(path)}})[0] == "deny"
+    assert session.send(before, {"tool_name": "Grep", "tool_input": {"pattern": "token"}}) is None   # поиск идет по каталогу сессии
 
 
 @only("dialect", ["claude-code", "cursor"], indirect=True)
