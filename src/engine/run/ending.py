@@ -1,6 +1,5 @@
 """What a finished run tells the human."""
 
-import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -10,8 +9,6 @@ from core.registry import calls
 from ..api.types import Event, TranscriptIn, Usage
 from ..context.step import task_text
 from .live import Live
-
-_SLOT = re.compile(r"\$\{(\w+)\}")
 
 
 # Слоты - outputs workflow и то, что о запуске знает сам движок. Строка, у слота которой нет значения, не печатается.
@@ -27,8 +24,10 @@ def told(live: Live) -> str:
     slots = {**output, **_spent(live, events), "task": " ".join([*map(str, run.task.values()), title]).strip(),
              **{status: "; ".join(f"{item['id']}. {item['text']}" for item in run.requirements if item["status"] == status)
                 for status in ("deferred", "dropped")}}
-    lines = [line for line in template.splitlines() if all(slots.get(name) not in (None, "") for name in _SLOT.findall(line))]
-    return texts.substitute("\n".join(lines), slots).strip()
+    known = {name: value for name, value in slots.items() if value not in (None, "")}
+    without = dict.fromkeys(known, "")
+    lines = [line for line in template.splitlines() if "${" not in texts.substitute(line, without)]
+    return texts.substitute("\n".join(lines), known).strip()
 
 
 # Расход шага headless пишет событие, расход сессии знает только ее агент. Без одной из сессий сумма неверна, и ее нет.

@@ -17,7 +17,7 @@ def gate(input: StepGateInput) -> GateResult:
 # Проверяющих шага меняет проект, поэтому их называет вход шага. В форме отчета методологии ответов проверяющих нет.
 def _problems(input: StepGateInput) -> Iterator[str]:
     given = input["report"]["data"]
-    if not given["plan"].strip():
+    if not given.get("plan", "-").strip():   # с записью в checks гейт идет и на шагах без плана
         yield msg("plan_empty")
     if "review" not in given:
         return

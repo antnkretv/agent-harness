@@ -36,7 +36,7 @@ data:     # общие данные этапов в хранилище прое�
   task:          {type: string, kind: task, input: text}   # текст поручения, при ключе - задача трекера
   issue:         {type: string, input: issue}
   branch:        {type: string, kind: branch}
-  base:          {type: string, kind: base}   # от нее дифф и гейты запуска, в нее PR
+  base:          {type: string, kind: base, input: base}   # от нее дифф и гейты запуска, в нее PR
   plan:          {type: string, file: true}
   feedback:      {type: string}   # разобраны или человек согласен - значения нет
   message:       {type: ChangeText}

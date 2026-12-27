@@ -236,6 +236,9 @@ def test_base_without_the_kit_refuses_the_task_before_the_work(issue, tmp_path):
     issue.git("update-ref", "-d", "refs/remotes/origin/old")   # клон о базе еще не знает
     issue.tell(*RUN, "--base", "old", code=2)
     assert ".ah/" in issue.said.err and "--base" in issue.said.err
+    issue.git("push", "-q", "origin", f"{first}:refs/heads/main")
+    issue.tell(*RUN, code=2)
+    assert "push" in issue.said.err   # в локальной базе .ah/ есть
     issue.git("rm", "-rq", "--cached", ".ah")
     issue.git("commit", "-qm", "local")
     (issue.root / ".git" / "info" / "exclude").write_text(".ah/\n", encoding="utf-8")

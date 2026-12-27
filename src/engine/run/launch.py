@@ -116,20 +116,24 @@ def check_code(config: Config, workflow: Owner, skip: Collection[str], stage: st
 # Ветка задачи встает в клон от базы. Закоммиченный .ah/, которого в базе нет, git из клона уберет, и проекта не станет.
 def check_base(config: Config, workflow: Owner, launch: Launch, stage: str | None = None) -> None:
     """Refuses a run whose branch would take .ah/ out of the clone."""
-    project, name = config.project, data.of_kind(data.declared(config, workflow), "branch")
+    project, declared = config.project, data.declared(config, workflow)
+    name, base_name = data.of_kind(declared, "branch"), data.of_kind(declared, "base")
+    chosen = declared[base_name].get("input") if base_name else None   # не объявлен - от какой ветки начнет workflow, не известно
     starts = any(owner and name in owner.data.get("writes", {}) for place, owner in stages(config, workflow) if stage in (None, place["id"]))
     own = apart(workflow.data.get("inputs", {}))
-    if not starts or (own and launch.inputs.get(own)) or project.workdir != project.root or \
+    if not starts or not chosen or (own and launch.inputs.get(own)) or project.workdir != project.root or \
             git.read_at(project.workdir, "HEAD", _CONFIG) is None:
         return
-    base = launch.inputs.get("base") or git.base_branch(config)
-    if _has_kit(project.workdir, base):
+    base = launch.inputs.get(chosen) or git.base_branch(config)
+    if _kit_at(project.workdir, base)[:1] == [True]:
         return
     # Клон может не знать ни самой базы, ни того, что .ah/ в нее уже влили.
     execute([*"git fetch --quiet -- origin".split(), base], cwd=str(project.workdir), timeout=_FETCH)
-    # О базе, которой нет вовсе, скажет шаг, который от нее ветвится.
-    if git.base_refs(project.workdir, base) and not _has_kit(project.workdir, base):
-        raise Refusal(INVALID, msg("base_no_kit", base))
+    found = _kit_at(project.workdir, base)
+    if found == [False, True]:
+        raise Refusal(INVALID, msg("base_not_pushed", base, base))
+    if found[:1] == [False]:   # о базе, которой нет вовсе, скажет шаг, который от нее ветвится
+        raise Refusal(INVALID, msg("base_no_kit", base, chosen))
 
 
 def accepted(config: Config, workflow: Owner, place: str | None) -> set[str]:
@@ -260,7 +264,7 @@ def _without_code(config: Config, step: Mapping[str, Any]) -> str | None:
     return None if owner is None or has_code(owner, action) else name
 
 
-def _has_kit(workdir: Path, base: str) -> bool:
-    """Tells whether a base has the config of the kit."""
-    refs = git.base_refs(workdir, base)
-    return bool(refs) and git.read_at(workdir, refs[0], _CONFIG) is not None
+# Ветка задачи начинается от первой из ссылок: от базы в origin, а без нее - от локальной.
+def _kit_at(workdir: Path, base: str) -> list[bool]:
+    """Tells for each ref of a base whether it has the config of the kit."""
+    return [git.read_at(workdir, ref, _CONFIG) is not None for ref in git.base_refs(workdir, base)]
