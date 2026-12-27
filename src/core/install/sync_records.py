@@ -23,9 +23,9 @@ class SyncRecords:
             warn(msg("state_starts_empty", place))
         self._storage: Storage = open_storage(place, lambda data, copy: warn(msg("state_put_aside", data, copy)))
 
-    # Проекта, каталог которого удален, больше нет.
+    # В удаленном проекте и в том, где убрали .ah/, снимать свои записи уже некому.
     def read(self) -> tuple[dict[str, list[SyncRecord]], dict[str, list[SyncRecord]]]:
-        """Returns records of the project and of the other projects that still exist, both by owner."""
+        """Returns records of the project and of the other projects that still use the kit, both by owner."""
         own: dict[str, list[SyncRecord]] = {}
         others: dict[str, list[SyncRecord]] = {}
         with self._storage.reading() as group:
@@ -33,7 +33,7 @@ class SyncRecords:
                 owner, _, project = key.partition(" ")
                 if project == self._project:
                     own[owner] = records
-                elif Path(project).is_dir():
+                elif Path(project, ".ah").is_dir():
                     others.setdefault(owner, []).extend(records)
         return own, others
 

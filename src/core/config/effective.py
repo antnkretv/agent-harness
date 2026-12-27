@@ -447,10 +447,17 @@ class Config:
         setting = module.settings["*"]
         for key, value in (setting.get("default") or {}).items():
             self.values.put((module.id, key), value, "default")
+        # Настройки расширения такого раздела лежат под его именем: <модуль>.<расширение>.<настройка>.
+        def is_extension(value: Any) -> bool:
+            return isinstance(value, dict) and (setting["type"] == "list[string]" or bool({"use", "path"} & value.keys()))
+
+        last = {key: is_extension(value) for _, section in plain for key, value in section.items()}
         for layer, section in plain:
             for key, value in section.items():
-                # Настройки расширения такого раздела лежат под его именем: <модуль>.<расширение>.<настройка>.
-                if setting["type"] == "list[string]" and isinstance(value, dict):
+                # Под одним именем стоит либо расширение, либо запись проекта: вид решает последний слой.
+                if is_extension(value) != last[key]:
+                    continue
+                if last[key]:
                     for entry in self._entries(module, layer, [(None, {"use": key, **value})]):
                         old = next((old for old in entries if old.extension.id == entry.extension.id), None)
                         if old:

@@ -756,11 +756,12 @@ ah workflow run issue-dev --issue 3 --base feat/1 --merge agent --skip accept --
 
 1. Убери настройку git: `git config --unset core.hooksPath`. Если задачу вели в самом клоне, такая же запись есть у рабочей копии: `git config --worktree --unset core.hooksPath`. Обе ведут в `.harness/kit/`, и без них снова работают хуки из `.git/hooks`.
 2. Удали ссылки на файлы комплекта: их пути перечисляют блоки `# harness:begin` в `.git/info/exclude`. Затем удали сами блоки до строк `# harness:end`.
-3. Удали `.harness/` и `.specify/`. Конституцию `.specify/memory/constitution.md` писал проект: сохрани ее, если нужна. Токены из `.harness/settings.env` понадобятся для `ah config set`.
-4. Удали ссылку `.claude/skills` и ссылки в `.claude/rules/` и `.cursor/rules/`. Они вели на `.agents/`, свои правила и скиллы проекта лежат там.
+3. Сохрани то, чего нет в комплекте: токены из `.harness/settings.env` для `ah config set` и конституцию `.specify/memory/constitution.md`, если она нужна. Файла с токенами в git нет. Затем удали `.harness/` и `.specify/`.
+4. Удали ссылку `.claude/skills` и ссылки в `.claude/rules/` и `.cursor/rules/`. Свои правила и скиллы проекта лежат в `.agents/`: чтобы Claude Code и Cursor их видели, ссылки на них оставь.
 5. Из `.claude/settings.json` убери хуки с `.harness/hooks/agent.cmd` и права на `.harness/` и `~/.cache/agent-harness-*`. Такие же хуки стоят в `.cursor/hooks.json` и `.codex/hooks.json`, сервер `lsp` - в `.mcp.json`, `.cursor/mcp.json` и `.codex/config.toml`, его настройки Claude Code - `enabledMcpjsonServers` и `MCP_TIMEOUT` в `.claude/settings.json`.
 6. Из `AGENTS.md` убери ссылку на `.harness/kit/AGENTS.md`, из `CLAUDE.md` - строки `@.harness/kit/AGENTS.md` и `@.harness/kit/CLAUDE.md`.
 7. Убери блоки `harness:begin` из `.gitignore`, `.gitattributes`, `.gitleaks.toml`, `.vale.ini` и `.gitlab-ci.yml`. Удали файлы CI, `.cursor/start.sh` и `.cursor/environment.json`, которые вызывают `.harness/`, и права на него в `.cursor/cli.json`. Остатки назовет `git grep -n harness`.
+8. Убери блок `# harness:begin toolchain-env` из `~/.bashrc` и файла входа, например `~/.profile`, когда 1.x не останется ни в одном проекте.
 
 ### Команды
 
