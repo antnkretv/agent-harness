@@ -253,6 +253,25 @@ def test_refusal_is_named_only_when_rows_go_away(dropped, route):
     assert dropped.ask("sync", SYNC)["findings"] == [] and not dropped.doctor("leftovers")
 
 
+# О сбое сервера говорится и тогда, когда файла запусков уже нет.
+def test_failure_of_the_server_is_not_an_empty_server(dropped):
+    dropped.server.routes["GET", "triggers"] = (502, {})
+    for _ in range(2):
+        assert len(dropped.ask("sync", SYNC)["findings"]) == 1
+    assert len(dropped.doctor("leftovers")) == 1
+
+
+# Конфиг берется из основного клона, поэтому с базой сверяется он, а не рабочая копия рядом.
+def test_fresh_copy_beside_a_stale_clone_takes_nothing_away(dropped):
+    copy = dropped.root.parent / "copy"
+    dropped.git("worktree", "add", "-q", "-b", "feature/y", str(copy))
+    dropped.git("-C", str(copy), "commit", "-q", "--allow-empty", "-m", "rows")
+    dropped.server.routes["GET", "repository/branches/main"] = {"commit": {"id": dropped.git("-C", str(copy), "rev-parse", "HEAD").strip()}}
+    before = left(dropped)
+    result = dropped.machine.ah("call", "cicd.sync", cwd=copy, input=json.dumps(SYNC), env=dropped.env())
+    assert result.code == 0 and left(dropped) == before
+
+
 def test_removal_of_files_leaves_the_server_to_the_team(served):
     served.ask("sync", SYNC)
     before = left(served)
