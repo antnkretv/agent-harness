@@ -30,8 +30,11 @@ def _findings(input: StepGateInput) -> Iterator[Finding]:
         ran = shell.called(told["calls"])
     last = {_plain(command): code for command, code in ran}
     for command, code in dict.fromkeys(claimed):
-        if last.get(_plain(command)) != code:
-            yield finding(input["gate"], msg("command_unseen", code, command))
+        ended = last.get(_plain(command))
+        if ended is None:
+            yield finding(input["gate"], msg("command_unseen", command))
+        elif ended != code:
+            yield finding(input["gate"], msg("command_code_differs", ended, code, command))
 
 
 def _plain(command: str) -> str:
