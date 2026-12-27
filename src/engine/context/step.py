@@ -20,7 +20,7 @@ from . import rules
 from .form import Contract, contract
 
 # Их агент видит в других частях задания или они нужны только движку.
-_OWN_PARAMETERS = {"role", "prompt", "mode", "reviewers", "procedure", "diff"}
+_OWN_PARAMETERS = {"role", "prompt", "mode", "reviewers", "procedure", "diff", "branch", "paths"}
 _SHOWN = ("workdir", "branch", "base", "paths", "rules", "knowledge", "overrides", "skill", "language", "task", "requirements")
 
 _EVIDENCE = [{"kind": "file | command | read | quote", "path": "", "command": "", "exitCode": 0, "quote": ""}]
@@ -36,13 +36,13 @@ def given(live: Live, visit: Visit, step: StepRun, attempt: str, mode: RoleMode)
     """Returns the context of an agent step."""
     run, scope, project = live.run, live.scope, live.config.project
     base = step.input.get("base") or scope.base
-    paths = git.changed(live.workdir, git.branch_point(live.workdir, base)) or run.paths
+    paths = step.input.get("paths") or git.changed(live.workdir, git.branch_point(live.workdir, base)) or run.paths
     role: str = step.input["role"]
     place = f"{visit.place}.{step.step}"
     found: StepContext = {
         "run": run.id, "workflow": run.workflow, "stage": visit.place, "step": step.step, "attempt": attempt,
         "role": role, "mode": mode, "inputs": scope.inputs(visit.place),
-        "data": {name: run.data.get(name) for name in scope.part(visit.place, "reads")}, "base": base, "branch": run.branch,
+        "data": {name: run.data.get(name) for name in scope.part(visit.place, "reads")}, "base": base, "branch": step.input.get("branch") or run.branch,
         "workdir": str(live.workdir), "taskDir": str(task_directory(project, run.branch)), "paths": paths,
         "prompts": prompt_files(live, step), "rules": [], "overrides": [],
         "requirements": [item for item in run.requirements if place in item.get("steps", [place])],

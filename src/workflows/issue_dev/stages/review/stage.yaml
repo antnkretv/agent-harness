@@ -39,10 +39,13 @@ steps:
     with: {key: "${{ .data.issue != null ? .data.issue : .steps.prepare.output.issue }}"}
   - id: where            # срок CI вышел - круг в сессии, как и при local: новое значение его не прерывает
     switch:
-      - {if: "${{ .inputs.review == \"ci\" && .steps.prepare == null }}", next: open}
+      - {if: "${{ .inputs.review == \"ci\" && .steps.prepare == null }}", next: push}
       - {if: "${{ !.run.attended && .steps.prepare != null }}", next: last-review}
       - {if: "${{ .inputs.review == \"ci\" && .steps.wait-ci == null }}", next: clear-request}
-      - {next: round}
+      - {next: diff}
+  - id: push             # PR открывают для ветки, которая есть в origin
+    uses: git.push
+    with: {branch: "${{ .data.branch }}"}
   - id: open             # кругу в CI нужен PR
     uses: git.open-change
     with:
@@ -69,6 +72,10 @@ steps:
     with: {action: git.get-review, input: {number: "${{ .steps.prepare.output.number }}", headSha: "${{ .steps.prepare.output.headSha }}", after: "${{ .steps.last-review.output.id }}"}, if: "${{ .last.output.verdict != \"\" }}", deadline: 45m}
     onFailure: where
     next: verdict
+  - id: diff             # без человека у проверяющего есть только чтение файлов: git он не зовет
+    if: ${{ !.run.attended }}
+    uses: shell
+    with: {run: 'git cat-file -e "$HEAD" 2>/dev/null || git fetch --quiet origin "$HEAD"; git diff "origin/$BASE...$HEAD"', env: {BASE: "${{ .steps.prepare != null ? .steps.prepare.output.base : .data.base }}", HEAD: '${{ .data.branch == null ? .steps.prepare.output.headSha : "HEAD" }}'}}
   - id: round            # каждого проверяющего ведет отдельный субагент
     uses: agent
     with:
@@ -78,6 +85,10 @@ steps:
       budget: {code: 3, requirements: 2, architecture: 1}
       verdicts: "${{ .data.verdicts }}"
       base: "${{ .steps.prepare != null ? .steps.prepare.output.base : .data.base }}"   # отдельный запуск базы PR не знает
+      branch: "${{ .data.branch == null ? .steps.prepare.output.head : null }}"   # и стоит он не на ветке PR
+      head: "${{ .data.branch == null ? .steps.prepare.output.headSha : null }}"
+      paths: "${{ .data.branch == null ? .steps.prepare.output.files : null }}"
+      patch: "${{ .steps.diff.output.output }}"
       task: '${{ .steps.issue != null ? .steps.issue.output.title + "\n\n" + .steps.issue.output.body : .data.task }}'
     report: issue-dev.review/round
     acceptance: [agents/evidence-read]

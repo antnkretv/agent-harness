@@ -165,7 +165,7 @@ def _judge(live: Live, visit: Visit, step: StepRun, report: Mapping[str, Any],
     results = []
     for gate, params in wanted.items():
         results += judged(live, {gate: params}, base if whole else step.head or base, base,
-                          given | ({"source": sources[gate]} if gate in sources else {}))
+                          given | ({"source": sources[gate]} if gate in sources else {}), step.input.get("paths") or None)
     return skipped, results
 
 

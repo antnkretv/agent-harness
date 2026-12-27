@@ -482,6 +482,17 @@
         "base": {
           "type": "string",
           "description": "Base of the diff"
+        },
+        "branch": {
+          "type": "string",
+          "description": "Branch of the change when the working copy stands on another one"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Files of such a change"
         }
       },
       "additionalProperties": true,

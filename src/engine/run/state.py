@@ -456,8 +456,17 @@ def reported(requirements: Sequence[Requirement], output: Mapping[str, Any]) -> 
 
 
 def summary(findings: Sequence[Mapping[str, Any]]) -> str:
-    """Returns the findings of a step as one text."""
-    return "; ".join(finding["message"]["text"] for finding in findings)
+    """Returns the findings of a step with their places as one text."""
+    return "; ".join(_place(finding) + finding["message"]["text"] for finding in findings)
+
+
+def _place(finding: Mapping[str, Any]) -> str:
+    """Returns the file and the line of a finding the way ah gate prints them."""
+    for location in finding.get("locations", [])[:1]:
+        physical = location["physicalLocation"]
+        line = physical.get("region", {}).get("startLine")
+        return f"{physical['artifactLocation']['uri']}{f':{line}' if line else ''}: "
+    return ""
 
 
 def _index(order: Sequence[str], step: str) -> int:

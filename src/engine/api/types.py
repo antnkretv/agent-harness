@@ -161,11 +161,11 @@ class StepContext(TypedDict):
     inputs: dict[str, Any]                # входы этапа
     data: dict[str, Any]                  # данные из reads этапа по имени; значения нет - null
     base: str                             # база диффа: параметр base шага агента, без него данные с kind: base, затем настройка base
-    branch: str                           # ветка запуска
+    branch: str                           # параметр branch шага агента, без него ветка запуска
     workdir: str                          # рабочая копия запуска, в ней стоит его ветка: основной клон или tree/
     session: NotRequired[str]             # сессия агента, привязанная к запуску
     taskDir: str                          # .ah/worktrees/<ветка>/
-    paths: list[str]                      # пути задачи: пока диффа нет - из отчета шага, потом - из диффа
+    paths: list[str]                      # пути задачи: параметр paths шага агента, без него - из диффа, а пока диффа нет - из отчета шага
     prompts: list[str]                    # файлы текста шага: общая часть, контракт, процедура, проверяющие
     rules: list[RuleRef]                  # правила проекта по маскам и роли
     knowledge: NotRequired[list[DocRef]]  # документы раздела knowledge реестра по ссылке

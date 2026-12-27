@@ -5,6 +5,8 @@ reads:
   version: required
 writes:
   head: ${{ .steps.head.output.headSha }}
+gates:
+  ci-green: {run: gates/ci_green.py, format: sarif}   # задания CI проекта на голове не упали
 events:
   fix.requested: {version: 1, data: {issue: string, base: string, version: string}}
 steps:
@@ -18,7 +20,10 @@ steps:
     onFailure: checks
   - id: checks           # итог CI на голове; без человека ждет сам. К сроку итога нет - blocked, дальше ведет ah workflow resume
     uses: cicd.get-checks
-    with: {headSha: "${{ .steps.head.output.headSha }}", wait: "${{ .run.attended ? 0 : 2700 }}"}
+    with: {headSha: "${{ .steps.head.output.headSha }}", wait: "${{ .run.attended ? 1 : 2700 }}"}
+  - id: ci-green         # красный CI действие отдает успехом с state: failure
+    uses: gate
+    with: {id: release.checks/ci-green}
     onFailure: fix-issue
   - id: ready            # ревью не нужно: в ветке коммит версии и слитые в нее PR
     uses: git.mark-ready

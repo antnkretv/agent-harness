@@ -37,15 +37,16 @@ def turned_on(live: Live, labels: Collection[str] | None, base: str) -> list[str
 
 
 # wanted - params гейта из приемки по его id; since - откуда считать измененные файлы, base - где находка уже была;
-# context - поля входа гейта на Python.
-def judged(live: Live, wanted: Mapping[str, Mapping[str, Any]], since: str, base: str, context: Mapping[str, Any]) -> list[GateResult]:
+# context - поля входа гейта на Python; files - измененные файлы, если в рабочей копии их нет.
+def judged(live: Live, wanted: Mapping[str, Mapping[str, Any]], since: str, base: str, context: Mapping[str, Any],
+           files: Sequence[str] | None = None) -> list[GateResult]:
     """Runs gates and marks the findings that the base branch already has."""
     checks = live.config.checks()
     found = []
     for name, params in wanted.items():
         given = {**context, **({"params": params} if params else {})}
         # Дальше текст находок переписывают, а переписанное значение маска не узнает.
-        [result] = mask_json(gates.run(live.config, [name], base=since, context=given, keep=live.keep), live.config.secret_values())
+        [result] = mask_json(gates.run(live.config, [name], files=files, base=since, context=given, keep=live.keep), live.config.secret_values())
         if "output" in result and not result["output"]["tail"]:   # команда ничего не напечатала
             del result["output"]
         entry = checks.get(name)

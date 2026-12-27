@@ -7,9 +7,26 @@ writes:
 gates:
   answer-text: {run: gates/answer_text.py, format: sarif}   # ответ по комментарию и со свидетельствами, файлы не изменены
 steps:
+  - id: change
+    if: ${{ .inputs.change != 0 }}
+    uses: git.get-change
+    with: {number: "${{ .inputs.change }}"}
+  - id: diff             # у роли reviewer git нет
+    if: ${{ .inputs.change != 0 }}
+    uses: shell
+    with: {run: 'git cat-file -e "$HEAD" 2>/dev/null || git fetch --quiet origin "$HEAD"; git diff "origin/$BASE...$HEAD"', env: {BASE: "${{ .steps.change.output.base }}", HEAD: "${{ .steps.change.output.headSha }}"}}
+  - id: issue
+    if: ${{ .inputs.change == 0 }}
+    uses: tracker.get-issue
+    with: {key: "${{ .inputs.issue }}"}
   - id: answer           # роль reviewer - права только на чтение
     uses: agent
-    with: {role: reviewer, prompt: reply.answer/answer, change: "${{ .inputs.change }}", issue: "${{ .inputs.issue }}", comment: "${{ .inputs.comment }}"}
+    with:
+      role: reviewer
+      prompt: reply.answer/answer
+      comment: "${{ .inputs.comment }}"
+      target: "${{ .steps.change != null ? .steps.change.output : .steps.issue.output }}"
+      patch: "${{ .steps.diff.output.output }}"
     report: reply.answer/answer
     acceptance: [reply.answer/answer-text]
     timeout: 50m
