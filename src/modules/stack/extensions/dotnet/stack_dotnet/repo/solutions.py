@@ -3,7 +3,7 @@
 import os
 import re
 import xml.etree.ElementTree as ET
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from .files import folder, inside, listed, root, text
 
@@ -27,9 +27,9 @@ def found(start: Path) -> dict[str, str]:
 # Имя пишется, только если dotnet не выберет файл сам: два решения или решение рядом с проектом.
 def argument(directory: str) -> list[str]:
     """Returns the solution dotnet has to be told in a directory."""
-    prefix = "" if directory == "." else f"{directory}/"
     solution = found(root()).get(directory)
-    return [solution.removeprefix(prefix)] if solution and len(listed(f"{prefix}*.{{sln,slnx,csproj,fsproj,vbproj}}")) > 1 else []
+    beside = PurePosixPath(directory, "*.{sln,slnx,csproj,fsproj,vbproj}").as_posix()
+    return [PurePosixPath(solution).name] if solution and len(listed(beside)) > 1 else []
 
 
 def projects(solution: str) -> list[str]:

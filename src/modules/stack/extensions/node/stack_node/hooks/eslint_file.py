@@ -6,14 +6,12 @@ from core.api.types import ApiError
 from engine.api.types import HookIn, HookOut, RunView
 
 from ..messages import msg
-from ..repo.files import folder, root
+from ..repo.files import SUFFIXES, folder, root
 from ..tools import eslint
-
-_SOURCES = (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
 
 
 def rule(event: HookIn, run: RunView | None) -> HookOut | None:
-    if event["event"] != "tool.after" or event["tool"] != "edit" or not str(event["input"].get("path", "")).endswith(_SOURCES):
+    if event["event"] != "tool.after" or event["tool"] != "edit" or not str(event["input"].get("path", "")).endswith(SUFFIXES):
         return None
     top = root()
     file = (top / event["input"]["path"]).resolve()

@@ -17,9 +17,9 @@ def root() -> Path:
 # Файл, который удалили без коммита, git еще называет. Содержимое шаблонов dotnet new - не код проекта.
 def listed(*masks: str) -> list[str]:
     """Returns existing files of the project that match any of the masks."""
-    top = root()
-    templates = [PurePosixPath(path).parents[1] for path in context.files(["**/.template.config/template.json"])]
-    return [path for path in context.files(masks) if (top / path).is_file()
+    top, files = root(), context.files(["**"])
+    templates = [PurePosixPath(path).parents[1] for path in context.matching(files, ["**/.template.config/template.json"])]
+    return [path for path in context.matching(files, masks) if (top / path).is_file()
             and not any(PurePosixPath(path).is_relative_to(template) for template in templates)]
 
 

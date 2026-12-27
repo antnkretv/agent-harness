@@ -4,10 +4,11 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterator
 
 from core.api import Finding, GateResult
-from core.api.types import ApiError, GateInput
+from core.api.types import GateInput
 
 from ..messages import msg
 from ..repo.files import apps, inside, listed, nearest, root, text
+from ..repo.msbuild import elements
 from ..repo.solutions import found, projects
 from ..sdk.pin import pin
 from .result import finding, result
@@ -33,13 +34,13 @@ def _sdk() -> Iterator[tuple[str, str]]:
 # Пакет, которого нет в центральном файле, называет сам restore.
 def _packages() -> Iterator[tuple[str, str]]:
     """Checks versions of packages."""
-    shared = listed("**/*.{props,targets}")
+    written, shared = listed("**/*.csproj"), listed("**/*.{props,targets}")
     solutions = found(root())
     own = {path for app in apps() for path in (
-        *(path for path in listed("**/*.csproj") if inside(path, app["dir"])),
+        *(path for path in written if inside(path, app["dir"])),
         *(projects(solutions[app["dir"]]) if app["dir"] in solutions else []))}
     used = set()
-    for path in listed("**/*.csproj", "**/*.{props,targets}"):
+    for path in (*written, *shared):
         for reference in _items(path, "PackageReference"):
             package = reference.get("Include") or reference.get("Update") or "?"
             used.add(package)
@@ -56,7 +57,4 @@ def _packages() -> Iterator[tuple[str, str]]:
 
 
 def _items(path: str, name: str) -> list[ET.Element]:
-    try:
-        return [node for node in ET.fromstring(text(path)).iter() if node.tag.rpartition("}")[2] == name]
-    except ET.ParseError as error:
-        raise ApiError(msg("dotnet_unreadable", path, error)) from None
+    return [element for tag, element in elements(path) if tag == name]

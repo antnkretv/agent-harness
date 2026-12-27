@@ -7,7 +7,7 @@ from core.api import Finding, GateResult
 from core.api.types import GateInput
 
 from ..messages import msg
-from ..repo.files import apps, nearest, text
+from ..repo.files import apps, nearest, text, within
 from ..repo.packages import npm, package, place
 from .result import finding, result
 
@@ -21,7 +21,7 @@ def _problems() -> Iterator[tuple[str, str]]:
     managers: dict[str, str] = {}
     for app in apps():
         directory = place(app["dir"])
-        manifest = "package.json" if directory == "." else f"{directory}/package.json"
+        manifest = within(directory, "package.json")
         if wanted := npm(directory):
             managers[manifest] = wanted
         file = nearest(app["dir"], ".node-version")

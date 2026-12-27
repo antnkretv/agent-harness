@@ -50,5 +50,5 @@ def _csharpier(directory: str) -> bool:
 
 
 def _blind(directory: str) -> bool:
-    return any(pattern.search(text(path)) for suffix, pattern in _BLIND.items()
-               for path in listed(f"**/*{suffix}") if inside(path, directory))
+    paths = [path for path in listed(*(f"**/*{suffix}" for suffix in _BLIND)) if inside(path, directory)]
+    return any(pattern.search(text(path)) for suffix, pattern in _BLIND.items() for path in paths if path.endswith(suffix))

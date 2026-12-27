@@ -29,20 +29,10 @@ _SECONDS = 600
 # Следующие команды этого процесса находят SDK по PATH и DOTNET_ROOT.
 def ensure(directory: str) -> list[str]:
     """Makes the SDK of an app and the runtimes of its frameworks available, returns what is there."""
-    place = root() / directory
-    home = _fitting(place)
-    if home is None:
-        version = pin(directory)[1]
-        if not version:
-            raise ApiError(msg("dotnet_no_sdk", directory))
-        home = Path.home() / ".dotnet"
-        _install("sdk", version, home)
-        if _version(home, place) is None:
-            raise ApiError(msg("dotnet_sdk_unfit", version, directory))
+    home, current = _fitting(root() / directory) or _pinned(directory)
     os.environ["PATH"] = os.pathsep.join(dict.fromkeys([str(home), *os.environ.get("PATH", "").split(os.pathsep)]))
     if (home / "shared").is_dir():
         os.environ["DOTNET_ROOT"] = str(home)
-    current = _version(home, place) or ""
     steps = [msg("dotnet_step_sdk", current, home)]
     known = {current.partition(".")[0], *_runtimes(home)}
     for major in sorted(_majors(directory) - known):
@@ -50,11 +40,40 @@ def ensure(directory: str) -> list[str]:
     return steps
 
 
-def _fitting(place: Path) -> Path | None:
-    """Returns the directory of dotnet with an SDK that global.json takes."""
+def _fitting(place: Path) -> tuple[Path, str] | None:
+    """Returns the directory of dotnet with an SDK that global.json takes and the version of the SDK."""
     found = shutil.which("dotnet")
     places = [Path(found).resolve().parent if found else None, os.environ.get("DOTNET_ROOT"), Path.home() / ".dotnet"]
-    return next((Path(home) for home in places if home and _version(Path(home), place)), None)
+    return next(((Path(home), version) for home in places if home and (version := _version(Path(home), place))), None)
+
+
+def _pinned(directory: str) -> tuple[Path, str]:
+    """Installs the SDK that global.json names, returns its directory and version."""
+    wanted = pin(directory)[1]
+    if not wanted:
+        raise ApiError(msg("dotnet_no_sdk", directory))
+    home = Path.home() / ".dotnet"
+    _install("sdk", wanted, home)
+    version = _version(home, root() / directory)
+    if version is None:
+        raise ApiError(msg("dotnet_sdk_unfit", wanted, directory))
+    return home, version
+
+
+# Предварительная среда исполнения выпущенную не заменяет.
+def _runtimes(home: Path) -> set[str]:
+    """Returns major versions of installed runtimes."""
+    program = shutil.which("dotnet", path=home)
+    output = process.run([program, "--list-runtimes"])["output"] if program else ""
+    return set(re.findall(r"^Microsoft\.AspNetCore\.App (\d+)\.[\d.]+ ", output, re.MULTILINE))
+
+
+# SDK новой версии среду исполнения прежних не несет.
+def _majors(directory: str) -> set[str]:
+    """Returns major versions of .NET among the target frameworks of an app."""
+    files = [path for path in listed("**/*.{csproj,props,targets}") if inside(path, directory) or inside(directory, folder(path))]
+    names = ";".join(found for path in files for found in _FRAMEWORKS.findall(text(path)))
+    return {found[1] for name in names.split(";") if (found := re.fullmatch(r"net(\d+)\.0", name.strip()))}
 
 
 # Релиз ищется по точной версии, у среды исполнения - последний в своем канале.
@@ -81,22 +100,6 @@ def _version(home: Path, place: Path) -> str | None:
         return None
     done = process.run([program, "--version"], cwd=str(place))
     return done["output"].strip() if done["exitCode"] == 0 else None
-
-
-# Предварительная среда исполнения выпущенную не заменяет.
-def _runtimes(home: Path) -> set[str]:
-    """Returns major versions of installed runtimes."""
-    program = shutil.which("dotnet", path=home)
-    output = process.run([program, "--list-runtimes"])["output"] if program else ""
-    return set(re.findall(r"^Microsoft\.AspNetCore\.App (\d+)\.[\d.]+ ", output, re.MULTILINE))
-
-
-# SDK новой версии среду исполнения прежних не несет.
-def _majors(directory: str) -> set[str]:
-    """Returns major versions of .NET among the target frameworks of an app."""
-    files = [path for path in listed("**/*.{csproj,props,targets}") if inside(path, directory) or inside(directory, folder(path))]
-    names = ";".join(found for path in files for found in _FRAMEWORKS.findall(text(path)))
-    return {found[1] for name in names.split(";") if (found := re.fullmatch(r"net(\d+)\.0", name.strip()))}
 
 
 def _download(url: str) -> bytes:

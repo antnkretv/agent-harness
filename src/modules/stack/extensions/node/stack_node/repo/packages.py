@@ -8,7 +8,7 @@ from core.api import context
 from core.api.types import ApiError
 
 from ..messages import msg
-from .files import folder, listed, nearest, root, text
+from .files import folder, listed, nearest, root, text, within
 
 
 def package(path: str) -> dict[str, Any]:
@@ -43,7 +43,7 @@ def place(directory: str) -> str:
 
 def npm(directory: str) -> str:
     """Returns the version of npm that package.json asks for."""
-    path = "package.json" if directory == "." else f"{directory}/package.json"
+    path = within(directory, "package.json")
     if not (root() / path).is_file():
         return ""
     declared = package(path)
@@ -58,6 +58,4 @@ def _members(directory: str, declared: dict[str, Any], packages: dict[str, str])
     """Returns packages of a workspace."""
     spaces = declared.get("workspaces") or []
     patterns = spaces.get("packages", []) if isinstance(spaces, dict) else spaces
-    prefix = "" if directory == "." else f"{directory}/"
-    masks = [f"{prefix}{pattern.removeprefix('./').rstrip('/')}" for pattern in patterns]
-    return context.matching([other for other in packages if other != directory], masks)
+    return context.matching([other for other in packages if other != directory], [within(directory, pattern) for pattern in patterns])

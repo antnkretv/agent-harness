@@ -4,16 +4,15 @@ import re
 
 from .packages import scripts
 
-# Скрипты роли по предпочтению; первый - тот, что зовет умолчание настройки.
+# Умолчание настройки зовет скрипт с именем роли.
 _SCRIPTS = {"build": r"build|build:.+", "test": r"test|test:unit", "lint": r"lint", "format": r"format:check",
             "architecture": r"lint:architecture"}
-_DEFAULT = {"build": "build", "test": "test", "lint": "lint"}
 _LONG = re.compile(r"(?:^|:)(?:e2e|integration|acceptance|smoke)(?::|$)")
 
 
 def own(path: str) -> dict[str, str]:
     """Returns settings with commands that differ from the defaults."""
-    return {role: f"npm run {script}" for role, script in _chosen(path).items() if script != _DEFAULT.get(role)}
+    return {role: f"npm run {script}" for role, script in _chosen(path).items() if script != role}
 
 
 def absent(path: str) -> list[str]:
@@ -28,6 +27,6 @@ def long_tests(path: str) -> list[str]:
 
 def _chosen(path: str) -> dict[str, str]:
     """Returns the script of each role that has one."""
-    names = sorted(scripts(path), key=lambda name: name not in _DEFAULT)
+    names = sorted(scripts(path), key=lambda name: name not in _SCRIPTS)
     found = {role: next((name for name in names if re.fullmatch(pattern, name)), None) for role, pattern in _SCRIPTS.items()}
     return {role: name for role, name in found.items() if name}

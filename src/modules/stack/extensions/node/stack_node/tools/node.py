@@ -36,12 +36,12 @@ def ensure(directory: str) -> list[str]:
         home = nvm / "versions" / "node" / f"v{wanted}" if alias.exists() else Path.home() / ".local" / "node" / f"v{wanted}"
         if not home.is_dir():
             _install(wanted, home)
-        _prepend(home if sys.platform == "win32" else home / "bin")
+        _prepend(home)
         # Оболочки агента в облачном образе берут Node из алиаса NVM.
         if alias.exists():
             alias.write_text(f"{wanted}\n", encoding="utf-8")
-    _ensure_npm(npm(place(directory)))
-    return [msg("node_step", _version("node"), shutil.which("node")), f"npm {_version('npm')}"]
+    current = _ensure_npm(npm(place(directory)))
+    return [msg("node_step", _version("node"), shutil.which("node")), f"npm {current}"]
 
 
 def call(*command: str, cwd: Path) -> str:
@@ -78,24 +78,28 @@ def _install(version: str, home: Path) -> None:
         (Path(unpacked) / name).rename(home)
 
 
-def _prepend(directory: Path) -> None:
-    """Puts a directory first in PATH."""
+def _prepend(prefix: Path) -> None:
+    """Puts programs of an installation first in PATH."""
+    directory = prefix if sys.platform == "win32" else prefix / "bin"
     os.environ["PATH"] = os.pathsep.join(dict.fromkeys([str(directory), *os.environ.get("PATH", "").split(os.pathsep)]))
 
 
 # Соседние major npm по-разному пишут lock-файл, поэтому major один на все машины.
-def _ensure_npm(wanted: str) -> None:
-    """Installs npm of another major version."""
+def _ensure_npm(wanted: str) -> str:
+    """Installs npm of another major version, returns the version in PATH."""
+    current = _version("npm")
     major = re.search(r"\d+", wanted)
-    if not major or _version("npm").partition(".")[0] == major[0]:
-        return
+    if not major or current.partition(".")[0] == major[0]:
+        return current
     prefix = Path(shutil.which("npm") or "").parent.parent
     if not os.access(prefix, os.W_OK):
         prefix = Path.home() / ".local"
     call("npm", "install", "-g", "--no-audit", "--no-fund", "--prefix", str(prefix), f"npm@{wanted}", cwd=Path.home())
-    _prepend(prefix if sys.platform == "win32" else prefix / "bin")
-    if _version("npm").partition(".")[0] != major[0]:
-        raise ApiError(msg("node_npm_unfit", _version("npm"), wanted))
+    _prepend(prefix)
+    current = _version("npm")
+    if current.partition(".")[0] != major[0]:
+        raise ApiError(msg("node_npm_unfit", current, wanted))
+    return current
 
 
 # Из каталога проекта npm другой версии отказывает, если devEngines требует свою.

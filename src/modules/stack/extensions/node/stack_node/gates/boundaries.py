@@ -10,7 +10,7 @@ from core.api.gates import NOT_STARTED
 from core.api.types import ApiError, GateInput
 
 from ..messages import msg
-from ..repo.files import apps, listed, root
+from ..repo.files import SOURCES, apps, listed, root, within
 from ..tools import eslint
 from .result import finding, result
 
@@ -32,9 +32,8 @@ def _layers(directory: str) -> Iterator[tuple[str, str]]:
     layers = _printed(program, directory, "ah-probe.ts").get("settings", {}).get(_SETTING, {})
     if not layers:
         yield config, msg("node_no_layers", _SNIPPET)
-    prefix = "" if directory == "." else f"{directory}/"
     for layer, patterns in layers.items():
-        if not listed(f"{prefix}{layer}/**/*.{{ts,tsx,mts,cts,js,jsx,mjs,cjs}}"):
+        if not listed(within(directory, f"{layer}/**/*{SOURCES}")):
             yield config, msg("node_layer_empty", layer)
         elif not _holds(_printed(program, directory, f"{layer}/ah-probe.ts").get("rules", {}).get(_RULE), patterns):
             yield config, msg("node_layer_weakened", layer)

@@ -8,6 +8,10 @@ from typing import Any
 from core.api import config, context, process
 from core.api.types import ApiError
 
+SUFFIXES = (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
+SOURCES = f"{{{','.join(SUFFIXES)}}}"
+"""Variants of a path mask for source files."""
+
 
 def root() -> Path:
     """Returns the root of the working copy."""
@@ -17,9 +21,9 @@ def root() -> Path:
 # Файл, который удалили без коммита, git еще называет. Зависимости и содержимое шаблонов - не код проекта.
 def listed(*masks: str) -> list[str]:
     """Returns existing files of the project that match any of the masks."""
-    top = root()
-    templates = [PurePosixPath(path).parents[1] for path in context.files(["**/.template.config/template.json"])]
-    return [path for path in context.files(masks) if (top / path).is_file() and "node_modules" not in PurePosixPath(path).parts
+    top, files = root(), context.files(["**"])
+    templates = [PurePosixPath(path).parents[1] for path in context.matching(files, ["**/.template.config/template.json"])]
+    return [path for path in context.matching(files, masks) if (top / path).is_file() and "node_modules" not in PurePosixPath(path).parts
             and not any(PurePosixPath(path).is_relative_to(template) for template in templates)]
 
 
@@ -33,9 +37,9 @@ def folder(path: str) -> str:
     return PurePosixPath(path).parent.as_posix()
 
 
-def inside(path: str, directory: str) -> bool:
-    """Tells whether a file or a directory is in a directory."""
-    return PurePosixPath(path).is_relative_to(directory)
+def within(directory: str, path: str) -> str:
+    """Returns a path or a mask given from a directory as one from the root."""
+    return PurePosixPath(directory, path).as_posix()
 
 
 def nearest(directory: str, *names: str) -> str | None:
