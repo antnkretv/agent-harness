@@ -6,11 +6,12 @@ from typing import Any
 
 from core.api import ActionResult, Finding, context
 from core.api.types import ApiError, Empty
+from modules.git.repo import texts
 from modules.git.types import (
     CommentIn, CommentOut, GetReviewIn, GetReviewOut, ReplyThreadIn, ResolveThreadIn, SubmitReviewIn, SubmitReviewOut,
 )
 
-from ..hosting import markdown, notes, texts
+from ..hosting import markdown, notes
 from ..hosting.client import Client, Refused, segment
 from ..messages import msg
 

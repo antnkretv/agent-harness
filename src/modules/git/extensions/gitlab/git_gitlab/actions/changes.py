@@ -8,11 +8,12 @@ from urllib.parse import urlencode
 
 from core.api import ActionResult, EmittedEvent, process
 from core.api.types import ActionFailure, ApiError, Empty
+from modules.git.repo import texts
 from modules.git.types import (
     Change, ChangeRef, CloseChangeIn, GetChangeIn, LabelIn, MergeIn, MergeOut, OpenChangeIn, OpenChangeOut, SetBaseIn,
 )
 
-from ..hosting import markdown, notes, texts
+from ..hosting import markdown, notes
 from ..hosting.client import Client
 from ..messages import msg
 

@@ -4,9 +4,10 @@ import re
 from datetime import datetime
 from typing import Any
 
+from modules.git.repo import texts
 from modules.git.types import Comment, CommentOut, Thread
 
-from . import markdown, texts
+from . import markdown
 from .client import Client
 
 # GitLab не знает отзыва с вердиктом, поэтому вердикт, голову и треды замечаний несет скрытая строка заметки.

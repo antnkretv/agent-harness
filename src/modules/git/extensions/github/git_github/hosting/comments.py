@@ -2,9 +2,9 @@
 
 from typing import Any
 
+from modules.git.repo import texts
 from modules.git.types import Comment, CommentOut
 
-from . import texts
 from .client import Client
 
 

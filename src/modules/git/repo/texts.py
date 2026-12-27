@@ -1,16 +1,16 @@
-"""Texts the extension publishes and reads back."""
+"""Texts extensions publish on a hosting and read back."""
 
 import json
 import re
 from collections.abc import Mapping
-from pathlib import Path
 from typing import Any
 
-from core.api import Finding, config, context, process
+from core.api import Finding, config, context
 from core.api.types import ApiError, Slots
-from modules.git.types import ReviewFinding
 
 from ..messages import msg
+from ..types import ReviewFinding
+from . import local
 
 SIGNATURE = "<!-- agent -->"
 """Hidden line under a text of the kit."""
@@ -26,9 +26,21 @@ _MENTION = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs):?\s+#(\
 def fill(setting: str, values: Slots) -> str:
     """Returns a text by the template a setting of the module names."""
     values = {**values, "Signature": SIGNATURE}
-    text = re.sub(r"\$\{(\w+)\}", lambda found: _shown(values.get(found[1])) or _EMPTY, _template(setting))
+    text = re.sub(r"\$\{(\w+)\}", lambda found: _shown(values.get(found[1])) or _EMPTY, template(setting))
     lines = "\n".join(line for line in text.splitlines() if _EMPTY not in line)
     return re.sub(r"\n{3,}", "\n\n", lines).strip()
+
+
+# render ищет шаблон по имени, а настройка может назвать любой файл проекта.
+def template(setting: str) -> str:
+    """Returns the template a setting of the module names."""
+    source = config.source(f"git.{setting}")
+    if source["source"] == "default":
+        return context.render(f"git/{setting}", {})
+    try:
+        return (local.top() / str(source["value"])).read_text(encoding="utf-8")
+    except (OSError, ValueError) as error:
+        raise ApiError(msg("template_unreadable", setting, error)) from None
 
 
 def signed(text: str) -> str:
@@ -109,18 +121,6 @@ def _shown(value: Any) -> str:
     if isinstance(value, list):
         return "\n".join("- " + _line(item).replace("\n", "\n  ") for item in value)
     return _line(value)
-
-
-# render ищет шаблон по имени, а настройка может назвать любой файл проекта.
-def _template(setting: str) -> str:
-    source = config.source(f"git.{setting}")
-    if source["source"] == "default":
-        return context.render(f"git/{setting}", {})
-    root = process.run(["git", "rev-parse", "--show-toplevel"])["output"].strip()
-    try:
-        return (Path(root) / str(source["value"])).read_text(encoding="utf-8")
-    except (OSError, ValueError) as error:
-        raise ApiError(msg("github_template_unreadable", setting, error)) from None
 
 
 def _line(value: Any) -> str:
