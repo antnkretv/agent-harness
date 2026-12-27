@@ -2,7 +2,7 @@
 
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from core.api import Finding, config, context
@@ -26,7 +26,13 @@ _MENTION = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs):?\s+#(\
 def fill(setting: str, values: Slots) -> str:
     """Returns a text by the template a setting of the module names."""
     values = {**values, "Signature": SIGNATURE}
-    text = re.sub(r"\$\{(\w+)\}", lambda found: _shown(values.get(found[1])) or _EMPTY, template(setting))
+    return compose(setting, lambda name, _: _shown(values.get(name)))
+
+
+# value получает имя переменной и ее запись в шаблоне.
+def compose(setting: str, value: Callable[[str, str], str]) -> str:
+    """Returns a text by a template without lines that have an empty variable."""
+    text = re.sub(r"\$\{(\w+)\}", lambda found: value(found[1], found[0]) or _EMPTY, template(setting))
     lines = "\n".join(line for line in text.splitlines() if _EMPTY not in line)
     return re.sub(r"\n{3,}", "\n\n", lines).strip()
 

@@ -1,14 +1,10 @@
 """Commit messages by the templates of the module."""
 
-import re
-
 from core.api.types import ApiError
 
 from ..messages import msg
 from ..types import CommitFields
 from . import refs, texts
-
-_EMPTY = "\0"
 
 
 def title(fields: CommitFields, issue: str = "") -> str:
@@ -24,9 +20,7 @@ def compose(fields: CommitFields, branch: str, issue: str = "") -> str:
     if wrong:
         raise ApiError("; ".join(wrong))
     values = {"Title": head, "Body": body, "Branch": branch, "IssueKey": issue}
-    text = re.sub(r"\$\{(\w+)\}", lambda found: values.get(found[1], found[0]) or _EMPTY, texts.template("commit-message"))
-    lines = "\n".join(line for line in text.splitlines() if _EMPTY not in line)
-    return re.sub(r"\n{3,}", "\n\n", lines).strip()
+    return texts.compose("commit-message", values.get)
 
 
 def problems(head: str, body: str) -> list[str]:
