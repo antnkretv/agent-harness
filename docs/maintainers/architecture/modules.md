@@ -199,6 +199,7 @@ ah                                     лаунчер в PATH, его стави
 | --- | --- | --- |
 | Контракт шага: цель, входные данные, форма отчета | этап | `src/workflows/<workflow>/stages/<этап>/contracts/<шаг>.md` |
 | Общая часть контракта: вход в workflow, сдача отчета, вопрос человеку, сообщение о доработке и о блокировке | движок | `src/engine/prompts/`, схема отчета - `src/engine/schemas/` |
+| Слова отсрочки, которые не пропускает гейт `issue-dev.ready/findings-in-pr`, по одной фразе на строке | этап | `src/workflows/issue_dev/stages/ready/templates/deferral.md` |
 | Промпты проверяющих | этап, общие - workflow | `src/workflows/issue_dev/stages/review/prompts/`, `src/workflows/issue_dev/prompts/` |
 | Вердикт ревью, итоговый отчет | этап, workflow | `src/workflows/issue_dev/stages/review/templates/`, `src/workflows/issue_dev/templates/` |
 | Шаблоны сообщения коммита, тела PR и закрытия PR без мержа; имя ветки и заголовок коммита - строки настроек `git.branch-name` и `git.commit-title` | модуль `git`, путь шаблона - его настройка | `src/modules/git/templates/`: `commit-message.md`, `change-body.md`, `close-change.md` |

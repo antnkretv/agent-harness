@@ -30,5 +30,5 @@ def _closed(answer: Mapping[str, Any], files: Collection[str]) -> bool:
     """Tells whether an answer has a reason to reject its finding or a trace of the fix."""
     if answer.get("resolution") == "rejected":
         return bool(answer.get("reason", "").strip())
-    evidence = answer.get("evidence", [])
-    return answer.get("resolution") == "fixed" and bool(evidence) and all(item["path"] in files for item in evidence if item["kind"] == "file")
+    changed = [item["path"] for item in answer.get("evidence", []) if item["kind"] == "file"]
+    return answer.get("resolution") == "fixed" and bool(changed) and all(path in files for path in changed)

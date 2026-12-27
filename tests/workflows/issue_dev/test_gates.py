@@ -95,11 +95,13 @@ def test_conflict_is_quoted_from_rules_of_the_changed_files(issue):
 FIXED = {"id": "1", "resolution": "fixed", "evidence": [{"kind": "file", "path": "notes.py"}]}
 
 
-def test_finding_of_the_review_is_fixed_in_the_diff_or_rejected_with_a_reason(issue):
+@pytest.mark.parametrize("answer", [
+    {"id": "1", "resolution": "rejected", "reason": " "}, FIXED, {**FIXED, "evidence": DONE["evidence"]},
+], ids=["no reason", "file outside the diff", "no file"])
+def test_finding_of_the_review_is_fixed_in_the_diff_or_rejected_with_a_reason(issue, answer):
     issue.tell(*RUN)
     issue.work(*CODE, "round", **CHANGES)
-    issue.refused("fix", "issue-dev.fix/findings-resolved", "Notes are lost", findings=[{"id": "1", "resolution": "rejected", "reason": " "}])
-    issue.refused("fix", "issue-dev.fix/findings-resolved", "Notes are lost", findings=[FIXED])
+    issue.refused("fix", "issue-dev.fix/findings-resolved", "Notes are lost", findings=[answer])
     issue.write("notes.py", "NOTES = []\n")
     issue.work("fix", findings=[FIXED])
     assert issue.went("fix", "round") == ["round", "fix", "round"]

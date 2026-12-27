@@ -19,7 +19,7 @@ src/engine/                            commands.json, events.json, hooks.json, m
 src/engine/api/                        engine.api: types.py и функции по темам
 src/modules/<m>/                       module.json, types.py, extensions/; код - actions/, commands/, gates/, hooks/, doctor/, servers/; тексты - prompts/, templates/, rules/, skills/, у agents еще agents/
 src/modules/<m>/extensions/<e>/        extension.json, код <m>_<e>/, files/ - файлы, которые ставит расширение, snippets/ - куски для файлов проекта, тексты - как у модуля
-src/workflows/<w>/                     workflow.yaml, types.py, messages.py, общие gates/, prompts/ и templates/
+src/workflows/<w>/                     workflow.yaml, types.py, messages.py, messages.env, hooks/, doctor/, общие gates/, prompts/ и templates/
 src/workflows/<w>/stages/<s>/          stage.yaml, contracts/<шаг>.md, templates/<имя>.md, свои gates/ и prompts/
 docs/maintainers/spec/project/github/  файлы, которые уходят в git проекта на GitHub в режиме project
 docs/maintainers/spec/project/gitlab/  то же для GitLab

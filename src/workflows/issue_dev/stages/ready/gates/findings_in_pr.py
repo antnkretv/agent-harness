@@ -30,4 +30,5 @@ def _problems(input: StepGateInput) -> Iterator[str]:
     phrases = [phrase.casefold() for phrase in context.render("issue-dev.ready/deferral", {}).splitlines() if phrase]
     for text in texts:
         own = " ".join(_CODE.sub(" ", text).casefold().split())
-        yield from (msg("finding_put_off", phrase, text) for phrase in phrases if phrase in own)
+        # По границам слов: "separate pr" - еще и начало "separate process".
+        yield from (msg("finding_put_off", phrase, text) for phrase in phrases if re.search(rf"(?<!\w){re.escape(phrase)}(?!\w)", own))
