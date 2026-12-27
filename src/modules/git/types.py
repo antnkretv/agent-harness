@@ -169,6 +169,7 @@ class NextVersionIn(TypedDict):
     versionField: NotRequired[str]    # путь через точки в .json, иначе regex с одной группой
     kind: Literal["release", "hotfix", "prerelease"]
     version: NotRequired[str]         # ручная версия, флаг --version
+    branch: NotRequired[str]          # ветка выпуска для prerelease; нет - текущая
 
 
 class NextVersionOut(TypedDict):

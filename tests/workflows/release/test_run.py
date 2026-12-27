@@ -28,7 +28,8 @@ def shipped(project: Project) -> ReleaseProject:
     """Project whose commit has the lock of the kit, with green checks and a stand that takes every version."""
     found = ReleaseProject(project.root, project.machine)
     found.stub("git", {"next-version": {}, "render-ref": {"name": "release/1.3.0"}})
-    found.stub("environments", {"describe": {}, "deploy": {"url": "https://prod.x", "job": "77"}, "get-deploy": {"state": "success"}})
+    found.stub("environments", {"describe": {"name": "prod", "use": "environments.web", "modes": [], "url": ""},
+                                 "deploy": {"url": "https://prod.x", "job": "77"}, "get-deploy": {"state": "success"}})
     found.hosting({
         "get-change": CHANGE, "open-change": {"number": 5, "url": "https://x/5", "created": True, "link": ""},
         "create-branch": {}, "create-tag": {}, "mark-ready": {}, "merge": {"sha": found.git("rev-parse", "HEAD").strip()}})
@@ -86,11 +87,11 @@ def test_red_checks_ask_for_a_fix_and_wait_for_a_new_head(shipped):
 def test_failed_deploy_and_back_merge_go_on_after_resume(shipped):
     failure = {"status": "failure", "findings": [FINDING]}
     shipped.reply("environments", "deploy", failure)
-    shipped.tell("run", "release", "--environment", "prod", code=3)
+    shipped.tell("run", "release", "--environment", "prod", code=1)
     assert not shipped.went("git.create-tag")
     shipped.reply("environments", "deploy", {"status": "success"})
     shipped.reply("git.fake", "merge", failure)
-    shipped.tell("resume", code=3)
+    shipped.tell("resume", code=1)
     assert shipped.went(*ORDER)[2:] == ["git.merge", "environments.deploy", "environments.deploy", "git.create-tag", "git.create-branch", "git.merge"]
     assert [(failed["version"], failed["step"]) for failed in shipped.data("release/release.failed")] == [
         ("1.3.0", "deploy.deploy"), ("1.3.0", "back-merge.merge")]
