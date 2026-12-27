@@ -70,10 +70,13 @@ def answer(tools):
     return found["result"]
 
 
-def test_agent_gets_the_bridge_as_one_server(declared):
-    declared.section(python=LSP)
-    assert declared.files("add", "lsp")
-    listed = {entry["name"]: entry for entry in json.loads(declared.mcp("list").out)["servers"]}
+def test_agent_gets_the_bridge_as_one_server(tools):
+    tools.section(python=LSP)
+    assert "lsp: {use: lsp}" in tools.mcp("add", "lsp").err
+    tools.section(python=LSP, lsp={"use": "lsp"})
+    assert tools.files("add", "lsp")
+    listed = {entry["name"]: entry for entry in json.loads(tools.mcp("list").out)["servers"]}
+    assert listed.keys() == {"python", "lsp"}
     assert (listed["lsp"]["kind"], listed["lsp"]["source"]) == ("mcp", "tools.lsp")
     assert listed["lsp"]["agents"] == ["fake", "other"]
 
