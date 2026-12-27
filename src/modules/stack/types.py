@@ -20,7 +20,7 @@ class FindAppsOut(TypedDict):
 
 class PrepareIn(TypedDict):
     app: App
-    ci: bool                          # True - задание CI, False - вне CI
+    ci: bool                          # False - зависимости можно ставить без сверки с lock-файлом
 
 
 class PrepareOut(TypedDict):
