@@ -126,7 +126,7 @@ def check_base(config: Config, workflow: Owner, launch: Launch, stage: str | Non
     if _has_kit(project.workdir, base):
         return
     # .ah/ могли влить в базу, а клон об этом еще не знает.
-    execute(["git", "fetch", "--quiet", "origin", base], cwd=str(project.workdir), timeout=_FETCH)
+    execute([*"git fetch --quiet origin".split(), base], cwd=str(project.workdir), timeout=_FETCH)
     if not _has_kit(project.workdir, base):
         raise Refusal(INVALID, msg("base_no_kit", base))
 
@@ -158,13 +158,6 @@ def has_code(owner: Owner, action: str) -> bool:
     if isinstance(owner, Extension):
         return owner.custom or hasattr(code.package(owner), name)
     return (owner.code / "actions" / f"{name}.py").is_file()
-
-
-# О базе, которой нет вовсе, скажет шаг, который от нее ветвится.
-def _has_kit(workdir: Path, base: str) -> bool:
-    """Tells whether a base has the config of the kit."""
-    refs = git.base_refs(workdir, base)
-    return not refs or git.read_at(workdir, refs[0], _CONFIG) is not None
 
 
 # Имя этапа значит все его места.
@@ -264,3 +257,10 @@ def _without_code(config: Config, step: Mapping[str, Any]) -> str | None:
         return None
     owner = module if module.actions[action]["by"] == "module" else calls.provider(config, module, action)
     return None if owner is None or has_code(owner, action) else name
+
+
+# О базе, которой нет вовсе, скажет шаг, который от нее ветвится.
+def _has_kit(workdir: Path, base: str) -> bool:
+    """Tells whether a base has the config of the kit."""
+    refs = git.base_refs(workdir, base)
+    return not refs or git.read_at(workdir, refs[0], _CONFIG) is not None

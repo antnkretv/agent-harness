@@ -193,17 +193,17 @@ def _form(config: Config, form: Contract, attempt: str) -> dict[str, Any]:
     return {"attempt": attempt, **{name: common[name] for name in form.common}, **({"data": fields} if fields else {})}
 
 
+def _files(files: Sequence[str], path: str) -> list[str]:
+    """Returns the files of a path or of a mask."""
+    return matching(files, [path]) if any(char in path for char in "*?{[") else [path]
+
+
 def _type(spec: Mapping[str, Any]) -> str:
     """Returns the type of a field of a form."""
     if "items" not in spec:
         return shown(short(spec["type"]))
     fields = "{" + ", ".join(f"{name}: {shown(short(type_))}" for name, type_ in spec["items"].items()) + "}"
     return {"map": fields, "list": f"[{fields}]"}.get(spec["type"], f"{{<key>: [{fields}]}}")   # map[string, list]
-
-
-def _files(files: Sequence[str], path: str) -> list[str]:
-    """Returns the files of a path or of a mask."""
-    return matching(files, [path]) if any(char in path for char in "*?{[") else [path]
 
 
 # Форму объявляет действие, которое коммитит.
