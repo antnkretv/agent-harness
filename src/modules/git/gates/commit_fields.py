@@ -25,8 +25,10 @@ def _problems(input: StepGateInput) -> Iterator[tuple[str, str]]:
     if "squash" in data:
         yield from (("squash", problem) for problem in message.wrong(data["squash"], issue))
     # Пустой message - без правки текста PR; вместе со squash отчет сдает текст всего изменения, и заголовок нужен.
-    title = data.get("message", {}).get("title")
-    if title is not None:
-        yield from (("message.title", problem) for problem in message.problems(title, ""))
+    text = data.get("message", {})
+    if "title" in text:
+        yield from (("message.title", problem) for problem in message.problems(text["title"], ""))
+        if "slots" not in text:
+            yield "message", msg("field_absent", "slots")
     elif "squash" in data and "message" in data:
         yield "message", msg("field_absent", "title")
