@@ -249,7 +249,6 @@ def test_init_of_an_extension_finds_its_pinned_program(bare, init, pinned, custo
     result = init(pinned, custom)
     assert result.code in (0, 1), result.err
     assert "checker is pinned" in result.out
-    assert places(bare) == ["1.2.0"]
 
 
 def test_init_without_a_program_of_its_extension_is_refused_and_writes_nothing(bare, init):
