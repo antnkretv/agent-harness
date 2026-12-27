@@ -55,7 +55,7 @@ def set_value(config: Config, key: str, text: str, *, to_machine: bool) -> None:
     except yaml.YamlError:
         value = text
     # Строковая настройка остается строкой, даже если значение похоже на число или true.
-    if isinstance(config.values.at(path), str):
+    if isinstance(config.values.at(path), str) or _declared(config, key).get("type") == "string":
         value = text
     try:
         _save(file, *_target(config, file, path, value))
@@ -92,6 +92,12 @@ def _new_path(config: Config, key: str) -> tuple[str, ...]:
             name.partition(".")[0] not in config.registry.available(module):
         return section, name
     return tuple(key.split("."))
+
+
+def _declared(config: Config, key: str) -> Mapping[str, Any]:
+    """Returns the setting an owner of a part declares by its key."""
+    owners = config.sound_owners(key.split(".")[1:2])
+    return next((owner.data["config"][key] for owner in owners if key in owner.data["config"]), {})
 
 
 def _target(config: Config, file: Path, path: tuple[str, ...], value: Any) -> tuple[tuple[str, ...], Any]:

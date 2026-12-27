@@ -14,7 +14,8 @@ from ..lib.mask import mask_json
 from ..lib.refusal import NOT_CLEAN
 from ..messages import msg
 
-_WIDTH = 300
+_HEAD = 60
+_TAIL = 240
 _ADVICE = ("note", "none")   # уровни SARIF, с которыми находка - совет
 
 
@@ -32,6 +33,11 @@ def print_findings(findings: Sequence[Finding]) -> int:
     """Prints findings with secrets masked and returns the exit code, which advice does not change."""
     for finding in hide(findings) if findings else []:
         print(_finding_line(finding))
+    return findings_code(findings)
+
+
+def findings_code(findings: Sequence[Finding]) -> int:
+    """Returns the exit code for findings."""
     return NOT_CLEAN if any(finding.get("level") not in _ADVICE for finding in findings) else 0
 
 
@@ -83,4 +89,5 @@ def _finding_line(finding: Finding) -> str:
 
 def _short(text: str) -> str:
     line = " ".join(text.split())
-    return line if len(line) <= _WIDTH else line[:_WIDTH] + "..."
+    # Итог вывода команды - в его конце.
+    return line if len(line) <= _HEAD + _TAIL else f"{line[:_HEAD]}...{line[-_TAIL:]}"

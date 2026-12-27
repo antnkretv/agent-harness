@@ -1,10 +1,10 @@
 """ah gate: runs enabled gates, or one gate."""
 
-from ..cli.output import hide, result_lines, warn
+from ..cli.output import findings_code, hide, result_lines, warn
 from ..cli.usage import Invocation
 from ..config import current
 from ..gates import gates
-from ..lib.refusal import NOT_CLEAN, UNAVAILABLE
+from ..lib.refusal import UNAVAILABLE
 from ..messages import msg
 
 
@@ -17,5 +17,6 @@ def run(invocation: Invocation) -> int:
     for result in results:
         for line in result_lines(result):
             print(line)
-    statuses = {result["status"] for result in results}
-    return UNAVAILABLE if "error" in statuses else NOT_CLEAN if "failure" in statuses else 0
+    if any(result["status"] == "error" for result in results):
+        return UNAVAILABLE
+    return findings_code([finding for result in results if result["status"] == "failure" for finding in result["findings"]])

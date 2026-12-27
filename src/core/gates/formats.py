@@ -38,7 +38,9 @@ def parse(gate: str, format: GateFormat, output: str, exit_code: int, pattern: s
         cause = msg("report_unreadable", exit_code, format, error)
         return {"gate": gate, "status": "error", "cause": cause}
     if exit_code and not findings:
-        findings = [_finding(gate, msg("gate_exit_code", exit_code, output.strip()[-TAIL:]))]
+        tail = output.strip()[-TAIL:]
+        text = msg("gate_exit_code", exit_code, tail) if tail else msg("gate_exit_code_silent", exit_code)
+        findings = [_finding(gate, text)]
     for finding in findings:
         _relate(finding, root, directory)
     if findings:
