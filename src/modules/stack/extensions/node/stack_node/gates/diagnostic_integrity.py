@@ -115,7 +115,8 @@ def _former(name: str, old: set[str], new: set[str]) -> str:
     return next((rule for rule in sorted(old - new) if rule.rpartition("/")[2] == name.rpartition("/")[2]), name)
 
 
-# Файлы переменной и маски, которую ядро не разбирает, могут лежать в любом месте, поэтому берутся все сочетания таких масок.
+# Файлы переменной и маски, которую ядро не разбирает, могут лежать в любом месте, поэтому берутся все сочетания таких масок,
+# кроме масок из разных каталогов.
 # У одного правила их единицы. Когда больше десяти, полный перебор не закончится: берутся сочетания до трех и все сразу.
 def _around(known: set[frozenset[str]], unknown: set[str], entries: list[_Entry]) -> set[frozenset[str]]:
     """Returns the sets of masks that may decide the level of one rule."""
@@ -123,7 +124,8 @@ def _around(known: set[frozenset[str]], unknown: set[str], entries: list[_Entry]
     around = [frozenset(other for other in masks if _inside(mask, other)) for mask in sorted(masks & unknown)]
     sizes = range(len(around) + 1) if len(around) <= 10 else (0, 1, 2, 3, len(around))
     extras = {frozenset[str]().union(*extra) for size in sizes for extra in combinations(around, size)}
-    return {place | extra for place in {place & masks for place in known} for extra in extras}
+    found = {place | extra for place in {place & masks for place in known} for extra in extras}
+    return {place for place in found if not any(_apart(*pair) for pair in combinations(place, 2))}
 
 
 # В ESLint действует последняя подходящая запись.
@@ -175,3 +177,11 @@ def _inside(mask: str, old: str) -> bool:
     """Tells whether a mask is the old one or names a part of its directory."""
     directory, deep, rest = old.partition("**")
     return mask == old or bool(deep) and mask.startswith(directory) and (rest in ("", "/*") or mask.endswith(rest))
+
+
+def _apart(one: str, other: str) -> bool:
+    """Tells whether masks name different directories, which the text of a variable does not tell."""
+    if one.startswith("=") or other.startswith("="):
+        return False
+    starts = [re.split(r"[*?\[{(!\\]", mask.removeprefix("./"), maxsplit=1)[0] for mask in (one, other)]
+    return not (starts[0].startswith(starts[1]) or starts[1].startswith(starts[0]))
