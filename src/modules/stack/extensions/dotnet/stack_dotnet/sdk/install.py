@@ -37,7 +37,7 @@ def ensure(directory: str) -> list[str]:
         if _number(_version(home, root() / directory) or "") < _number(current):
             _install("sdk", current, home)
         current = _version(home, root() / directory) or current
-        missing -= _runtimes(home)
+        missing = _majors(directory) - {current.partition(".")[0], *_runtimes(home)}
     os.environ["PATH"] = os.pathsep.join(dict.fromkeys([str(home), *os.environ.get("PATH", "").split(os.pathsep)]))
     if (home / "shared").is_dir():
         os.environ["DOTNET_ROOT"] = str(home)

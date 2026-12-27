@@ -1,7 +1,6 @@
 """Gate stack.node/diagnostic-integrity: a change does not switch diagnostics off."""
 
 import re
-from collections import Counter
 from collections.abc import Iterator
 from typing import NamedTuple
 
@@ -18,8 +17,9 @@ _DIRECTIVE = re.compile(r"(?://|/\*+|<!--|^\s*\*)\s*(?:eslint-disable(?:-next-li
 _STRING = re.compile(r"""(["'`])(?:\\.|(?!\1)[^\\\n])*\1""")
 _COMMENT = re.compile(r"""(["'`])(?:\\.|(?!\1).)*\1|//[^\n]*|/\*.*?\*/""", re.DOTALL)
 _RULE = re.compile(r"""["']([@\w/-]+)["']\s*:\s*(?:\[\s*)?["']?(off|warn|error|0|1|2)["']?(?=[\s,\]}])""")
-_MASKS = r"""\b{}\s*:\s*(\[(?:[^\]"'`]|(["'`]).*?\2)*\]|[^,}}\n]+)"""
-_FILES, _IGNORES = (re.compile(_MASKS.format(name), re.DOTALL) for name in ("files", "ignores"))
+_QUOTED = r"""(?:"[^"]*"|'[^']*'|`[^`]*`)"""
+_LIST = rf"""\[(?:[^\[\]"'`]|{_QUOTED}|\[(?:[^\[\]"'`]|{_QUOTED})*\])*\]"""
+_FILES, _IGNORES = (re.compile(rf"\b{name}\s*:\s*({_LIST}|[^,}}\n]+)") for name in ("files", "ignores"))
 _LEVELS = {"off": 0, "warn": 1, "error": 2, "0": 0, "1": 1, "2": 2}
 
 
@@ -48,14 +48,18 @@ def _findings(gate: str, path: str, base: str) -> Iterator[Finding]:
         yield from (finding(gate, msg("node_rule_weaker", rule), path) for rule in _weaker(text(path), _before(path, base)))
 
 
-# Имя без префикса плагина: переименование плагина ослаблением не считается.
 def _weaker(text: str, before: str) -> list[str]:
-    """Returns rules that are off for more files or lost an error."""
+    """Returns rules with a lower level than at the base in some directory."""
     old, new = _entries(before), _entries(text)
-    were, are = (Counter((entry.rule, entry.level) for entry in entries) for entries in (old, new))
-    weaker = {entry.rule for entry in new if entry.level == 0 and not _covered(entry, old)}
-    weaker |= {rule for rule, _ in are for level, stricter in ((0, 1), (0, 2), (1, 2))
-               if are[rule, level] > were[rule, level] and are[rule, stricter] < were[rule, stricter]}
+    places = [""] + sorted({mask for entry in (*old, *new) for mask in (*entry.files, *entry.ignores)})
+    names = {entry.rule for entry in new}
+    weaker = set()
+    for name in names:
+        former = _former(name, {entry.rule for entry in old}, names)
+        for place in places:
+            was, now = _level(old, former, place), _level(new, name, place)
+            if now is not None and now < (1 if was is None else was):
+                weaker.add(name)
     return sorted(weaker)
 
 
@@ -70,18 +74,24 @@ def _entries(text: str) -> list[_Entry]:
     found = []
     for match in _RULE.finditer(code):
         block = _object(code, match.start())
-        found.append(_Entry(match[1].rpartition("/")[2], _LEVELS[match[2]], _masks(_FILES, block), _masks(_IGNORES, block)))
+        found.append(_Entry(match[1], _LEVELS[match[2]], _masks(_FILES, block), _masks(_IGNORES, block)))
     return found
 
 
-# Запись для всех файлов покрывает запись для части, только пока правило нигде не действует.
-def _covered(entry: _Entry, old: list[_Entry]) -> bool:
-    """Tells whether a rule was already off for the files of an entry."""
-    same = [known for known in old if known.rule == entry.rule]
-    known = [item for item in same if item.level == 0 and set(item.ignores) <= set(entry.ignores)]
-    if any(not item.files for item in known) and (not entry.files or all(item.level == 0 for item in same)):
-        return True
-    return bool(entry.files) and all(any(_inside(mask, given) for item in known for given in item.files) for mask in entry.files)
+# Плагин могли подключить под другим именем: такое правило - прежнее, если его старого имени больше нет.
+def _former(name: str, old: set[str], new: set[str]) -> str:
+    """Returns the name of a rule at the base."""
+    if name in old:
+        return name
+    return next((rule for rule in sorted(old - new) if rule.rpartition("/")[2] == name.rpartition("/")[2]), name)
+
+
+# В ESLint действует последняя подходящая запись.
+def _level(entries: list[_Entry], rule: str, place: str) -> int | None:
+    """Returns the level of a rule for a mask of files, nothing without an entry."""
+    return next((entry.level for entry in reversed(entries) if entry.rule == rule
+                 and (not entry.files or any(_inside(place, mask) for mask in entry.files))
+                 and not any(_inside(place, mask) for mask in entry.ignores)), None)
 
 
 def _object(code: str, position: int) -> str:
@@ -100,7 +110,7 @@ def _object(code: str, position: int) -> str:
 # Список из переменной сравнивается как текст.
 def _masks(key: re.Pattern[str], block: str) -> list[str]:
     """Returns file masks under a key of a config object."""
-    return [mask for value, _ in key.findall(block) for mask in re.findall(r"""["'`]([^"'`]+)["'`]""", value) or [value.strip()]]
+    return [mask for value in key.findall(block) for mask in re.findall(r"""["'`]([^"'`]+)["'`]""", value) or [value.strip()]]
 
 
 def _inside(mask: str, old: str) -> bool:
