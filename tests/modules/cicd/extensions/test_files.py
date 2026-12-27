@@ -43,6 +43,9 @@ def env_of_run(ci, row):
 
 
 def test_project_without_ci_gets_a_check(ci):
+    [advice] = ci.ask("init", INIT, token=False)["findings"]
+    assert advice["level"] == "note" and "notify: {}" in advice["message"]["text"]
+    ci.configure(notify={})
     out = ci.ask("init", INIT, token=False)
     [file] = out["files"]
     assert (file["path"], out["findings"], out["questions"]) == (ci.server.check_file, [], [])
@@ -70,6 +73,7 @@ def test_setup_offers_a_check_to_a_project_without_ci(ci):
 def test_project_with_ci_gets_a_ready_step(ci):
     path, text = ci.server.own_ci
     ci.write(path, text)
+    ci.configure(notify={})
     out = ci.ask("init", INIT, token=False)
     [finding] = out["findings"]
     assert out["files"] == [] and "ah cicd check" in finding["message"]["text"]
