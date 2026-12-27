@@ -18,12 +18,17 @@ _DIRECTIVE = re.compile(r"(?://|/\*+|<!--|^\s*\*)\s*(?:eslint-disable(?:-next-li
                         r"|/\*+\s*eslint(?=\s)", re.MULTILINE)
 _STRING = re.compile(r"""(["'`])(?:\\.|(?!\1)[^\\\n])*\1""")
 _COMMENT = re.compile(r"""(["'`])(?:\\.|(?!\1).)*\1|//[^\n]*|/\*.*?\*/""", re.DOTALL)
-_RULE = re.compile(r"""["']([@\w/-]+)["']\s*:\s*(?:\[\s*)?["']?(off|warn|error|0|1|2)["']?(?=[\s,\]}])""")
+_LEVEL = r"""\s*:\s*(?:\[\s*)?["']?(?P<level>off|warn|error|0|1|2)["']?(?=[\s,\]}])"""
+_RULE = re.compile(rf"""["'](?P<name>[@\w/-]+)["']{_LEVEL}""")
+_BARE_RULE = re.compile(rf"""(?<=[{{,\s])(?P<name>[a-z][\w$]*){_LEVEL}""")
 _QUOTED = r"""(?:"[^"]*"|'[^']*'|`[^`]*`)"""
 _LIST = rf"""\[(?:[^\[\]"'`]|{_QUOTED}|\[(?:[^\[\]"'`]|{_QUOTED})*\])*\]"""
 _ITEM = re.compile(rf"{_QUOTED}|(?:\.\.\.)?[\w$.]+")
 _FILES, _IGNORES = (re.compile(rf"\b{name}\s*:\s*({_LIST}[^,}}\n]*|[^,}}\n]+)") for name in ("files", "ignores"))
+_GLOBAL_IGNORES = re.compile(rf"\bglobalIgnores\(\s*({_LIST})")
+_KEY = re.compile(r"""(?:\bfiles|\brules|\bplugins|\bsettings|\blanguageOptions|\blinterOptions|\bextends|\bprocessor|\blanguage)["']?\s*:|\.\.\.""")
 _RULES = re.compile(r"\brules[\"']?\s*:\s*$")
+_VARIABLE = re.compile(r"=\s*$")
 _LEVELS = {"off": 0, "warn": 1, "error": 2, "0": 0, "1": 1, "2": 2}
 
 
@@ -39,8 +44,8 @@ class _Entry(NamedTuple):
 
 def gate(input: GateInput) -> GateResult:
     here = set(listed("**"))
-    return result(input["gate"], (found for path in input["files"] if path in here
-                                  for found in _findings(input["gate"], path, input["base"])))
+    return result(input["gate"], (found for path in input["files"]
+                                  for found in (_findings if path in here else _gone)(input["gate"], path, input["base"])))
 
 
 def _findings(gate: str, path: str, base: str) -> Iterator[Finding]:
@@ -50,7 +55,24 @@ def _findings(gate: str, path: str, base: str) -> Iterator[Finding]:
         if lines and not context.matching([path], GENERATED) and not marked(path, base):
             yield from (finding(gate, msg("node_directive"), path, line) for line in lines)
     if path.rpartition("/")[2].startswith("eslint") and path.endswith(SUFFIXES):
-        yield from (finding(gate, msg("node_rule_weaker", rule), path) for rule in _weaker(text(path), _before(path, base), folder(path)))
+        now, before, directory = text(path), _former_config(path, base), folder(path)
+        yield from (finding(gate, msg("node_rule_weaker", rule), path) for rule in _weaker(now, before, directory))
+        hidden = sorted(_ignored(now, directory) - _ignored(before, directory)) if before else []
+        if shown := next((file for file in hidden if not marked(within(directory, file), base)), None):
+            yield finding(gate, msg("node_ignored", shown), path)
+
+
+def _gone(gate: str, path: str, base: str) -> Iterator[Finding]:
+    """Names a deleted config whose directory still has sources."""
+    if path in _configs(folder(path)) and _before(path, base) and not listed(*_configs(folder(path))) and _sources(folder(path)):
+        yield finding(gate, msg("node_config_gone"), path)
+
+
+# Конфиг могли переименовать: eslint.config.js и eslint.config.mjs - один конфиг.
+def _former_config(path: str, base: str) -> str:
+    """Returns the text of a config at the base."""
+    names = [path, *_configs(folder(path))] if path in _configs(folder(path)) else [path]
+    return next(filter(None, (_before(name, base) for name in names)), "")
 
 
 def _weaker(text: str, before: str, directory: str) -> list[str]:
@@ -59,13 +81,36 @@ def _weaker(text: str, before: str, directory: str) -> list[str]:
     names = {entry.rule for entry in new}
     known, unknown = _places([*old, *new], directory)
     weaker = {entry.rule for entry in new if not entry.placed and _spread(entry, old, new)}
+    kept = {_former(name, {entry.rule for entry in old}, names) for name in names}
+    weaker |= {entry.rule for entry in old if entry.level == _LEVELS["error"] and entry.rule not in kept}
+    sources = _sources(directory)
     for name in names:
         former = _former(name, {entry.rule for entry in old}, names)
+        spared = {mask for entry in old if entry.rule == former for mask in entry.ignores}
+        fresh = {mask for entry in new if entry.rule == name for mask in entry.ignores if mask not in spared and _matching(sources, mask)}
         for place in _around(known, unknown, [*(entry for entry in old if entry.rule == former), *(entry for entry in new if entry.rule == name)]):
             was, now = _level(old, former, place), _level(new, name, place)
-            if now is not None and now < (1 if was is None else was):
+            if now is None and was and place & fresh or now is not None and now < (1 if was is None else was):
                 weaker.add(name)
     return sorted(weaker)
+
+
+# Маска каталога скрывает все, что в нем лежит.
+def _ignored(text: str, directory: str) -> set[str]:
+    """Returns sources that ignores without other fields hide from every rule."""
+    code = _uncommented(text)
+    lists = [found[1] for found in _GLOBAL_IGNORES.finditer(code)]
+    for found in _IGNORES.finditer(code):
+        start = _opening(code, found.start())
+        if not _KEY.search(_IGNORES.sub("", _block(code, start))):
+            lists.append(found[1])
+    masks = [mask for value in lists for mask in _values(value) if not mask.startswith("!")]
+    sources = _sources(directory)
+    return {path for mask in masks for one in (mask, f"{mask.rstrip('/')}/**") for path in _matching(sources, one) or []}
+
+
+def _configs(directory: str) -> list[str]:
+    return [within(directory, f"eslint.config{suffix}") for suffix in SUFFIXES]
 
 
 def _before(path: str, base: str) -> str:
@@ -74,13 +119,24 @@ def _before(path: str, base: str) -> str:
     return done["output"] if done["exitCode"] == 0 else ""
 
 
+def _sources(directory: str) -> list[str]:
+    """Returns written sources of a directory by their paths from it, its config aside."""
+    files = [path for path in listed(within(directory, "**")) if path.endswith(_SOURCES) and path not in _configs(directory)]
+    generated = set(context.matching(files, GENERATED))
+    return [PurePosixPath(path).relative_to(directory).as_posix() for path in files if path not in generated]
+
+
 def _entries(text: str) -> list[_Entry]:
-    code = _COMMENT.sub(lambda found: found[0] if found[1] else " " * len(found[0]), text)
+    code = _uncommented(text)
     found = []
-    for match in _RULE.finditer(code):
-        block = _object(code, match.start())
-        found.append(_Entry(match[1], _LEVELS[match[2]], _masks(_FILES, block), _masks(_IGNORES, block),
-                            bool(_RULES.search(code[:max(_opening(code, match.start()), 0)]))))
+    for match in sorted((*_RULE.finditer(code), *_BARE_RULE.finditer(code)), key=lambda match: match.start()):
+        start = _opening(code, match.start())
+        placed = bool(_RULES.search(code[:max(start, 0)]))
+        # Без кавычек так же выглядит любое поле, правило выдает только его место.
+        if match.re is _BARE_RULE and not placed and not (match["level"].isalpha() and _VARIABLE.search(code[:max(start, 0)])):
+            continue
+        block = _block(code, _opening(code, start))
+        found.append(_Entry(match["name"], _LEVELS[match["level"]], _masks(_FILES, block), _masks(_IGNORES, block), placed))
     return found
 
 
@@ -115,6 +171,14 @@ def _former(name: str, old: set[str], new: set[str]) -> str:
     return next((rule for rule in sorted(old - new) if rule.rpartition("/")[2] == name.rpartition("/")[2]), name)
 
 
+def _matching(files: list[str], mask: str) -> list[str] | None:
+    """Returns files of a mask, nothing when the text does not tell them."""
+    try:
+        return None if mask.startswith("=") else context.matching(files, [mask])
+    except ApiError:
+        return None
+
+
 # Файлы переменной и маски, которую ядро не разбирает, могут лежать в любом месте, поэтому берутся все сочетания таких масок,
 # кроме масок из разных каталогов.
 # У одного правила их единицы. Когда больше десяти, полный перебор не закончится: берутся сочетания до трех и все сразу.
@@ -135,24 +199,8 @@ def _level(entries: list[_Entry], rule: str, place: frozenset[str]) -> int | Non
                  and (not entry.files or place.intersection(entry.files)) and not place.intersection(entry.ignores)), None)
 
 
-def _object(code: str, position: int) -> str:
-    """Returns the config object around a rule."""
-    start = _opening(code, _opening(code, position))
-    if start < 0:
-        return ""
-    depth, end = 0, start
-    for end in range(start, len(code)):
-        depth += (code[end] == "{") - (code[end] == "}")
-        if depth == 0:
-            break
-    return code[start:end]
-
-
-# Переменную, выражение и шаблон с подстановкой по тексту не вычислить: знак = впереди отличает их от маски.
-def _masks(key: re.Pattern[str], block: str) -> list[str]:
-    """Returns file masks under a key of a config object."""
-    return [item.strip("\"'`") if item[0] in "\"'`" and "${" not in item else f"={item}" for value in key.findall(block)
-            for item in (_ITEM.findall(value) if value[0] in "[\"'`" else [value.strip()])]
+def _uncommented(text: str) -> str:
+    return _COMMENT.sub(lambda found: found[0] if found[1] else " " * len(found[0]), text)
 
 
 def _opening(code: str, position: int) -> int:
@@ -165,12 +213,27 @@ def _opening(code: str, position: int) -> int:
     return -1
 
 
-def _matching(files: list[str], mask: str) -> list[str] | None:
-    """Returns files of a mask, nothing when the text does not tell them."""
-    try:
-        return None if mask.startswith("=") else context.matching(files, [mask])
-    except ApiError:
-        return None
+def _block(code: str, start: int) -> str:
+    """Returns the object that a brace opens, empty without the brace."""
+    if start < 0:
+        return ""
+    depth, end = 0, start
+    for end in range(start, len(code)):
+        depth += (code[end] == "{") - (code[end] == "}")
+        if depth == 0:
+            break
+    return code[start:end]
+
+
+def _values(value: str) -> list[str]:
+    return [item.strip("\"'`") if item[0] in "\"'`" and "${" not in item else f"={item}"
+            for item in (_ITEM.findall(value) if value[0] in "[\"'`" else [value.strip()])]
+
+
+# Переменную, выражение и шаблон с подстановкой по тексту не вычислить: знак = впереди отличает их от маски.
+def _masks(key: re.Pattern[str], block: str) -> list[str]:
+    """Returns file masks under a key of a config object."""
+    return [mask for value in key.findall(block) for mask in _values(value)]
 
 
 def _inside(mask: str, old: str) -> bool:
