@@ -39,6 +39,6 @@ def test_task_with_its_own_copy_leaves_the_main_clone_alone(issue):
     copy = next(issue.root.glob(".ah/worktrees/**/tree"))
     other = issue.root / ".ah/worktrees/feature/8/tree"
     issue.git("worktree", "add", "-q", "-b", "feature/8", str(other))
-    assert [edited(issue, path / "notes.py") for path in (issue.root, other)] == ["deny", "deny"]
+    assert [edited(issue, path) for path in (issue.root / "notes.py", other / "notes.py", "notes.py")] == ["deny"] * 3
     assert edited(issue, copy / "notes.py") is None
     assert edited(issue, issue.root.parent / "report.json") is None

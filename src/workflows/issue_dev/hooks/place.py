@@ -13,7 +13,8 @@ def edited(event: HookIn, run: RunView | None) -> str | None:
     if event["event"] != "tool.before" or event["tool"] != "edit" or run is None or "attempt" not in run:
         return None
     own = working_copy(run)
-    file = (own / event["input"].get("path", "")).resolve()
+    # Относительный путь агент считает от каталога сессии, в нем же идет хук.
+    file = Path(event["input"].get("path", "")).resolve()
     # Копия задачи лежит внутри основного клона, поэтому файл принадлежит самой глубокой.
     place = max((copy for copy in (own, *_copies()) if file.is_relative_to(copy)), key=lambda copy: len(copy.parts), default=None)
     if place is None or file.is_relative_to(place / ".ah"):

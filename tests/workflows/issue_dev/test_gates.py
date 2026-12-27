@@ -223,7 +223,7 @@ def test_change_puts_off_only_what_the_project_or_a_human_lets(issue, policy, de
 
 # Слова отсрочки в задаче называют ее предмет, но своего текста агенту не разрешают.
 @pytest.mark.parametrize("summary, taken", [
-    ("Users get a follow-up email after signup", True),
+    ("Follow-up tasks are created for a user who needs a follow-up email", True),
     ("Emails go to a separate issue tracker", True),
     ("Loss of emails on restart is out of scope", False),
     ("Loss of emails goes in a separate PR", False),
