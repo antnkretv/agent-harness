@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 
@@ -13,6 +14,7 @@ from core.registry import calls
 from ..api.types import Requirement, RoleMode, RoleServersIn, RunIn
 from ..context import step as context
 from ..journal.log import Draft, new_id
+from ..journal.machine import ATTEMPT_ENV
 from ..messages import msg
 from .copy import head_of
 from .gates import agent_of, judged, new_findings, steady, turned_on, unseen, verdict
@@ -56,7 +58,11 @@ def headless(live: Live) -> dict[str, Any]:
                if result["status"] == "success" for name in result["data"]]
     timeout = live.scope.step(visit.place, step.step).get("timeout")
     data: RunIn = {"role": role, "prompt": live.journal.text(step.text) or "", "attempt": step.attempt or "", "servers": servers}
-    return invoked(live, agent, "run", data, visit.place, step.step, timeout)
+    os.environ[ATTEMPT_ENV] = data["attempt"]
+    try:
+        return invoked(live, agent, "run", data, visit.place, step.step, timeout)
+    finally:
+        del os.environ[ATTEMPT_ENV]
 
 
 # Негодный отчет сюда не доходит: его форму сверяет команда.
