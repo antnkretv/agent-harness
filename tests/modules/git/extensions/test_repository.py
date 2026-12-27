@@ -33,7 +33,9 @@ def test_file_is_created_updated_and_not_committed_twice(hosting):
 def test_address_of_a_line_needs_no_server(hosting):
     hosting.server.down = True
     url = hosting.done("file-url", path="docs/a b.md", ref="release/1.2.0", line=7)["url"]
-    assert url.startswith(f"{hosting.url}/acme/shop/") and url.endswith("/blob/release/1.2.0/docs/a%20b.md#L7")
+    # Готовую страницу Markdown GitHub показывает без строк.
+    plain = {"github": "?plain=1", "gitlab": ""}[hosting.server.settings["use"]]
+    assert url.startswith(f"{hosting.url}/acme/shop/") and url.endswith(f"/blob/release/1.2.0/docs/a%20b.md{plain}#L7")
     assert hosting.done("file-url", path="README.md")["url"].endswith("/blob/main/README.md")
 
 

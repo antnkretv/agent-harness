@@ -44,6 +44,7 @@ class Product:
         self.down = False
         self.role = "write"
         self.protection: dict[str, bool] | None = None
+        self.unseen: set[int] = set()          # заметки, которых учетная запись не видит
         self.last = 100
 
     def add(self, **fields: Any) -> dict[str, Any]:
@@ -103,10 +104,12 @@ class Product:
             if self.lose:
                 self.lose = False
                 return 502, {}, b""
+        headers = self.headers()
         if isinstance(found, list) and "per_page" in query:
             size, page = int(query["per_page"]), int(query.get("page", 1))
-            found = found[size * (page - 1):size * page]
-        return status, self.headers(), b"" if found is None else json.dumps(found).encode()
+            headers |= self.paging(page + 1 if len(found) > size * page else None)
+            found = [item for item in found[size * (page - 1):size * page] if item.get("id") not in self.unseen]
+        return status, headers, b"" if found is None else json.dumps(found).encode()
 
     def route(self, method: str, path: str, query: dict[str, str], data: dict[str, Any], login: str) -> Answer:
         for wanted, pattern, handle in self.routes():
@@ -122,6 +125,9 @@ class Product:
         return False
 
     def headers(self) -> dict[str, str]:
+        return {}
+
+    def paging(self, following: int | None) -> dict[str, str]:
         return {}
 
     def change(self, number: str) -> dict[str, Any]:
@@ -383,6 +389,9 @@ class GitLab(Product):
         yield "GET", "labels/(.+)", self.known_label
         yield "POST", "labels", lambda data, **_: (201, self.labels.append(data["name"]))
         yield "GET", "approval_rules", lambda **_: (200, [{"approvals_required": int(bool((self.protection or {}).get("approval")))}])
+
+    def paging(self, following: int | None) -> dict[str, str]:
+        return {"X-Next-Page": str(following or "")}
 
     def denied(self) -> Answer:
         raise Refusal(401, "Unauthorized")

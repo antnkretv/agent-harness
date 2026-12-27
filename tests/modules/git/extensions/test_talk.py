@@ -44,6 +44,8 @@ def test_text_in_the_description_has_its_own_place(change):
     block = {**ANSWER, "place": "description"}
     change.repeated("comment", **block, marker="cost")
     change.done("comment", **{**block, "slots": {"answer": "Later", "evidence": []}}, marker="round")
+    described = change.server.changes[12]
+    described["body"] = described["body"].replace("\n", "\r\n")   # так сохраняет описание сайт
     change.done("comment", **{**block, "slots": {"answer": "Never", "evidence": []}}, marker="cost")
     body = change.server.changes[12]["body"]
     assert body.startswith(before) and [body.count(word) for word in ("Yes", "Never", "Later")] == [0, 1, 1]

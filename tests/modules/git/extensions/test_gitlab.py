@@ -23,6 +23,14 @@ def test_verdict_is_seen_in_approvals(gitlab):
     assert gitlab.server.approved == set()
 
 
+# Скрытую заметку GitLab убирает уже со страницы, а вердикт на следующей терять нельзя.
+def test_review_after_an_incomplete_page_is_found(gitlab):
+    gitlab.server.add(draft=False)
+    gitlab.server.unseen = {[gitlab.server.said("dev", "Note") for _ in range(100)][0]["id"]}
+    review = {"number": 12, "headSha": HEAD, "verdict": "changes", "body": "Text", "findings": []}
+    assert gitlab.done("submit-review", **review)["id"] == gitlab.done("get-review", number=12, headSha=HEAD)["id"]
+
+
 def test_rebase_is_refused_where_the_project_merges_otherwise(gitlab):
     gitlab.server.add(draft=False)
     assert gitlab.status("merge", number=12, headSha=HEAD, method="rebase") == "error"
