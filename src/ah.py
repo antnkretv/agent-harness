@@ -27,11 +27,11 @@ def main() -> int:
 
 
 def _run(args: list[str]) -> int:
-    from core.config.project import find
+    from core.config.project import find, here
     from core.install import release
 
     commands = json.loads((_OWN / "core" / "commands.json").read_text(encoding="utf-8"))["commands"]
-    project = find(Path.cwd())
+    project = find(here())
     pinned = project is not None and project.lock_file.exists()
     command = args[0] if args else ""
     runner = commands.get(command, {}).get("runner", "lock")

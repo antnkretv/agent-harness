@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from ..lib.json_schema import Schemas, describe
-from ..lib.refusal import INVALID, Refusal
+from ..lib.refusal import INVALID, UNAVAILABLE, Refusal
 from ..messages import msg
 
 
@@ -45,6 +45,14 @@ class Project:
         except FileNotFoundError:
             return False
         return any(line.strip().strip("/") == ".ah" for line in lines)
+
+
+def here() -> Path:
+    """Returns the current directory."""
+    try:
+        return Path.cwd()
+    except FileNotFoundError:
+        raise Refusal(UNAVAILABLE, msg("workdir_gone")) from None
 
 
 def find(start: Path) -> Project | None:

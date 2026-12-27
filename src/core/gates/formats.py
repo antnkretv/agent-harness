@@ -37,15 +37,21 @@ def parse(gate: str, format: GateFormat, output: str, exit_code: int, pattern: s
     except (ValueError, KeyError, TypeError, AttributeError, ET.ParseError, re.error) as error:
         cause = msg("report_unreadable", exit_code, format, error)
         return {"gate": gate, "status": "error", "cause": cause}
-    if exit_code and not findings:
+    # Отчет из одних советов сбоя команды не объясняет: она могла упасть на полпути.
+    if exit_code and all(is_advice(finding) for finding in findings):
         tail = output.strip()[-TAIL:]
         text = msg("gate_exit_code", exit_code, tail) if tail else msg("gate_exit_code_silent", exit_code)
-        findings = [_finding(gate, text)]
+        findings.append(_finding(gate, text))
     for finding in findings:
         _relate(finding, root, directory)
     if findings:
         return {"gate": gate, "status": "failure", "findings": findings}
     return {"gate": gate, "status": "success"}
+
+
+def is_advice(finding: Finding) -> bool:
+    """Tells whether a finding changes no exit code."""
+    return finding.get("level") in ("note", "none")
 
 
 def _lines(gate: str, output: str) -> Iterator[Finding]:

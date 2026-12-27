@@ -10,14 +10,14 @@ from ..lib.refusal import INVALID, Refusal
 from ..messages import msg
 from ..registry.declarations import Registry, running
 from .effective import Config
-from .project import Project, find
+from .project import Project, find, here
 
 _draft: ContextVar[Config | None] = ContextVar("draft", default=None)
 
 
 def project() -> Project:
     """Returns the git repository of the current directory."""
-    found = find(Path.cwd())
+    found = find(here())
     if found is None:
         raise Refusal(INVALID, msg("no_project"))
     return found

@@ -10,13 +10,13 @@ from ..api.types import Finding, GateResult
 from ..config import current
 from ..config.effective import Config
 from ..context.texts import Part
+from ..gates.formats import is_advice
 from ..lib.mask import mask_json
 from ..lib.refusal import NOT_CLEAN
 from ..messages import msg
 
 _HEAD = 60
 _TAIL = 240
-_ADVICE = ("note", "none")   # уровни SARIF, с которыми находка - совет
 
 
 def hide(value: Any) -> Any:
@@ -38,7 +38,7 @@ def print_findings(findings: Sequence[Finding]) -> int:
 
 def findings_code(findings: Sequence[Finding]) -> int:
     """Returns the exit code for findings."""
-    return NOT_CLEAN if any(finding.get("level") not in _ADVICE for finding in findings) else 0
+    return NOT_CLEAN if not all(is_advice(finding) for finding in findings) else 0
 
 
 def print_check(findings: Sequence[Finding]) -> int:
