@@ -49,9 +49,9 @@ def mcp(name: str) -> McpServer:
 # Сервер мог бы дать источник, который отказал: своя запись закрыла бы его и после починки.
 def unknown(name: str, wrong: Sequence[str] = ()) -> ApiError:
     """Returns the refusal of a server nobody declares, with what to do."""
-    is_extension = (_EXTENSIONS / name).is_dir()
-    advice = msg("server_entry", name, f"use: {name}" if is_extension else "kind: mcp, run: <command>")
-    return ApiError(msg("server_unknown", name, "; ".join(wrong) if wrong and not is_extension else advice))
+    is_idle = (_EXTENSIONS / name).is_dir() and f"tools.{name}" not in config.extensions("tools")
+    advice = msg("server_entry", name, f"use: {name}" if is_idle else "kind: mcp, run: <command>")
+    return ApiError(msg("server_unknown", name, "; ".join(wrong) if wrong and not is_idle else advice))
 
 
 def allows(server: Server, role: str) -> bool:
