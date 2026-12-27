@@ -5,18 +5,16 @@ from pathlib import Path
 from typing import Any
 
 from core.api import context
-from core.api.types import ApiError
 
-from ..messages import msg
 from .files import folder, listed, nearest, root, text, within
 
 
 def package(path: str) -> dict[str, Any]:
-    """Returns the content of package.json."""
+    """Returns the content of package.json, nothing for an unreadable one."""
     try:
         found = json.loads(text(path))
-    except (OSError, ValueError) as error:
-        raise ApiError(msg("node_unreadable", path, error)) from None
+    except (OSError, ValueError):
+        return {}
     return found if isinstance(found, dict) else {}
 
 
