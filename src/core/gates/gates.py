@@ -188,7 +188,7 @@ def _run_command(config: Config, gate: Gate, keep: Callable[[str], TextRef] | No
     if not found:
         name = gate.spec["run"].removeprefix("settings.")
         return {"gate": gate.id, "status": "error", "cause": msg("gate_command_unset", name)}
-    env = environment(config)
+    env = environment(config, gate.owner.id if gate.owner else None)
     results, outputs = [], []
     for command, directory in found:
         done = execute(command, cwd=str(directory), env=env)

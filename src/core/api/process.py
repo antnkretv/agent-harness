@@ -16,8 +16,9 @@ def run(command: str | Sequence[str], *, cwd: str | None = None, env: Mapping[st
     from ..config import current
     from ..config.programs import environment
     from ..lib.process import execute
+    from ..registry.calls import caller
 
-    found = environment(current.load(), os.environ if env is None else env)
+    found = environment(current.load(), caller(), os.environ if env is None else env)
     if not isinstance(command, str):
         # Windows ищет программу по PATH самого ah, а не команды.
         command = [shutil.which(command[0], path=found["PATH"]) or command[0], *command[1:]]
@@ -29,8 +30,8 @@ def run(command: str | Sequence[str], *, cwd: str | None = None, env: Mapping[st
 def missing(command: str, *, cwd: str = ".") -> str | None:
     """Returns the program of a shell command when it cannot be started."""
     from ..config import current
-    from ..config.programs import environment
-    from ..lib.process import missing
+    from ..config.programs import missing
+    from ..registry.calls import caller
 
     config = current.load()
-    return missing(command, config.project.workdir / cwd, environment(config)["PATH"])
+    return missing(config, caller(), command, config.project.workdir / cwd)

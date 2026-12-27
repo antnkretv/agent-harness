@@ -156,7 +156,6 @@ def test_unreadable_archive_is_named_and_does_not_stop_the_others(installed, pin
 
 
 def test_doctor_and_missing_look_for_the_pinned_version(installed, in_project, pinned):
-    (installed.machine.home / "bin" / "checker").unlink()
     installed.manifest("hub.fake", tools={"checker": pinned})
     assert process.missing("checker") == "checker"
     assert any("checker" in line and "ah install" in line for line in installed.ah("doctor").lines())
@@ -166,6 +165,35 @@ def test_doctor_and_missing_look_for_the_pinned_version(installed, in_project, p
     installed.manifest("hub.fake", tools={"checker": {"version": "1.3.0"}})
     assert process.missing("checker") == "checker"
     assert "core/gate-tools" in installed.ah("doctor").findings()
+
+
+def test_same_version_from_another_source_is_installed_again(installed, tmp_path, pinned):
+    installed.manifest("hub.fake", tools={"checker": pinned})
+    assert installed.ah("install").code == 0
+    script(tmp_path / "second" / "checker", "fixed")
+    file = tmp_path / "second.tar.gz"
+    pinned["archives"][HERE] = {"sha256": pack(tmp_path / "second", file), "url": file.as_uri()}
+    installed.manifest("hub.fake", tools={"checker": pinned})
+    assert "core/gate-tools" in installed.ah("doctor").findings()
+    assert installed.ah("install").code == 0
+    assert "fixed" in installed.ah("gate").lines()[0]
+
+
+def test_gate_runs_the_version_of_its_own_extension(installed):
+    for name, version in (("bots.fake", "1.0"), ("hub.fake", "2.0")):
+        command = "printf '#!/bin/sh\\necho {version}\\n' > checker && chmod +x checker"
+        installed.manifest(name, tools={"checker": {"version": version, "install": command}},
+                           gates={"own": {"run": "checker; exit 1", "format": "lines"}})
+    installed.config({"checks": {"bots.fake/own": {}, "hub.fake/own": {}}})
+    assert installed.ah("install").code == 0
+    assert [line.rpartition(" ")[2] for line in installed.ah("gate").lines()] == ["1.0", "2.0"]
+
+
+def test_install_command_does_not_see_secrets(installed):
+    command = "test -z \"$AH_FAKE_TOKEN\" && printf '#!/bin/sh\\n' > checker && chmod +x checker"
+    installed.manifest("bots.fake", tools={"checker": {"version": "1.0", "install": command}})
+    result = installed.ah("install", env={"AH_FAKE_TOKEN": "secret"})
+    assert result.code == 0, result.err
 
 
 def test_mirror_replaces_the_address_of_a_program(project, mirror, archive, pinned):

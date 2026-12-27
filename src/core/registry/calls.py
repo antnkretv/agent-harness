@@ -184,4 +184,4 @@ def _environment(config: Config, extension: Extension) -> dict[str, str]:
         own = {setting.get("env") for setting in extension.settings.values()}
         foreign = {setting["env"] for setting in config.secret_paths().values() if "env" in setting} - own
     known = {name: value for name, value in os.environ.items() if name not in foreign}
-    return environment(config, known) | {CALLER_ENV: extension.id}
+    return environment(config, extension.id, known) | {CALLER_ENV: extension.id}
