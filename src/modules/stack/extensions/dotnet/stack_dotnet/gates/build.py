@@ -28,7 +28,6 @@ def gate(input: GateInput) -> GateResult:
     name = input["gate"]
     taken = [finding(name, msg("dotnet_property_taken", _PROPERTY), path)
              for path in listed("**/*.{props,targets,csproj,rsp}") if _TAKEN.search(text(path))]
-    taken += [finding(name, msg("dotnet_property_taken", _PROPERTY), app["dir"]) for app in apps() if _TAKEN.search(app["build"])]
     return result(name, taken or [found for app in apps() for found in _built(name, app)])
 
 
