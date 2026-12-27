@@ -74,7 +74,8 @@ def update(i: UpdateIn) -> ActionResult[Empty]:
         changed["body"] = _keyed(i["body"], marked(item["body"] or "", "key"))
     title: TitleVars = i["title"] if "title" in i else {"Summary": ""}
     added = [*i.get("labels", []), *fields.of_title(title)]
-    _label(i["key"], added, [label for label in fields.replaced(fields.names(item), title) if label not in added])
+    same = {label.lower() for label in added}   # регистр меток GitHub не различает
+    _label(i["key"], added, [label for label in fields.replaced(fields.names(item), title) if label.lower() not in same])
     if changed:
         api.request("PATCH", api.path(i["key"]), changed)
     return {"status": "success", "data": {}}
