@@ -13,7 +13,7 @@ from .result import finding, result
 
 _SOURCES = (*SUFFIXES, ".astro", ".vue", ".svelte")
 _DIRECTIVE = re.compile(r"(?://|/\*+|<!--|^\s*\*)\s*(?:eslint-disable(?:-next-line|-line)?\b|@ts-(?:ignore|nocheck|expect-error)\b)"
-                        r"|/\*+\s*eslint\s")
+                        r"|/\*+\s*eslint(?=\s)", re.MULTILINE)
 _STRING = re.compile(r"""(["'`])(?:\\.|(?!\1)[^\\\n])*\1""")
 _COMMENT = re.compile(r"""(["'`])(?:\\.|(?!\1).)*\1|//[^\n]*|/\*.*?\*/""", re.DOTALL)
 _RULE = re.compile(r"""["']([@\w/-]+)["']\s*:\s*(?:\[\s*)?["']?(off|warn|error|0|1|2)["']?(?=[\s,\]}])""")
@@ -29,10 +29,10 @@ def gate(input: GateInput) -> GateResult:
 
 def _findings(gate: str, path: str, base: str) -> Iterator[Finding]:
     if path.endswith(_SOURCES):
-        for number, line in enumerate(text(path).splitlines(), 1):
-            if _DIRECTIVE.search(_STRING.sub("''", line)):
-                yield finding(gate, msg("node_directive"), path, number)
-    if path.rpartition("/")[2].startswith("eslint.config."):
+        code = _STRING.sub("''", text(path))
+        for match in _DIRECTIVE.finditer(code):
+            yield finding(gate, msg("node_directive"), path, code.count("\n", 0, match.end()) + 1)
+    if path.rpartition("/")[2].startswith("eslint") and path.endswith(SUFFIXES):
         yield from (finding(gate, msg("node_rule_weaker", rule), path) for rule in _weaker(text(path), _before(path, base)))
 
 

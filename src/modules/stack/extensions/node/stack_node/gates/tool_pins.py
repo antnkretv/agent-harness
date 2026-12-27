@@ -36,10 +36,12 @@ def _problems() -> Iterator[tuple[str, str]]:
         expected = f">={major}.0.0 <{major + 1}"
         if (package(manifest).get("engines") or {}).get("node") != expected:
             yield manifest, msg("node_engine", expected)
-    yield from _different(versions, "node_versions_differ")
-    yield from _different(managers, "node_npm_differ")
-
-
-def _different(versions: Mapping[str, str], key: str) -> Iterator[tuple[str, str]]:
     if len(set(versions.values())) > 1:
-        yield list(versions)[-1], msg(key, ", ".join(f"{file} {version}" for file, version in versions.items()))
+        yield list(versions)[-1], msg("node_versions_differ", _named(versions))
+    if len(set(managers.values())) > 1:
+        yield list(managers)[-1], msg("node_npm_differ", _named(managers))
+
+
+def _named(versions: Mapping[str, str]) -> str:
+    """Names the version of each file."""
+    return ", ".join(f"{file} {version}" for file, version in versions.items())

@@ -27,7 +27,7 @@ def _sdk() -> Iterator[tuple[str, str]]:
         if file is None:
             problems[app["dir"]] = msg("dotnet_sdk_absent", app["dir"])
         elif not version:
-            problems[file] = msg("dotnet_sdk_form")
+            problems[file] = msg("dotnet_sdk_version_form")
     yield from problems.items()
 
 

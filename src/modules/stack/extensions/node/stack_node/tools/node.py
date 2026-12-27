@@ -91,7 +91,8 @@ def _ensure_npm(wanted: str) -> str:
     major = re.search(r"\d+", wanted)
     if not major or current.partition(".")[0] == major[0]:
         return current
-    prefix = Path(shutil.which("npm") or "").parent.parent
+    home = Path(shutil.which("npm") or "").parent
+    prefix = home if sys.platform == "win32" else home.parent
     if not os.access(prefix, os.W_OK):
         prefix = Path.home() / ".local"
     call("npm", "install", "-g", "--no-audit", "--no-fund", "--prefix", str(prefix), f"npm@{wanted}", cwd=Path.home())

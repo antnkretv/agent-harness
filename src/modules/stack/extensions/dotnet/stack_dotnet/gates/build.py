@@ -19,7 +19,7 @@ from .result import finding, result
 
 _PROPERTY = "CustomAfterMicrosoftCommonTargets"
 _TAKEN = re.compile(rf"<{_PROPERTY}\b|[-/]p(?:roperty)?:{_PROPERTY}\s*=", re.IGNORECASE)
-_TARGETS = Path(__file__).parents[1] / "targets" / "diagnostics.targets"
+_TARGETS = Path(__file__).with_name("diagnostics.targets")
 # Так компилятор подписывает подавление кодом анализатора, а не человеком.
 _BY_ANALYZER = re.compile(r"DiagnosticSuppressor \{ Suppression Id: [A-Z]+\d+, Suppression Justification: [^\r\n{}]* \}")
 
@@ -28,6 +28,7 @@ def gate(input: GateInput) -> GateResult:
     name = input["gate"]
     taken = [finding(name, msg("dotnet_property_taken", _PROPERTY), path)
              for path in listed("**/*.{props,targets,csproj,rsp}") if _TAKEN.search(text(path))]
+    taken += [finding(name, msg("dotnet_property_taken", _PROPERTY), app["dir"]) for app in apps() if _TAKEN.search(app["build"])]
     return result(name, taken or [found for app in apps() for found in _built(name, app)])
 
 
