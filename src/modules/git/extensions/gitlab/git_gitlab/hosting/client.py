@@ -27,10 +27,16 @@ class Client:
     """Project on GitLab."""
 
     # Отзывы и комментарии идут от записи commentToken, а у задания ревью другого токена нет.
-    def __init__(self, talk: bool = False) -> None:
+    def __init__(self, talk: bool = False, url: str = "") -> None:
         self.settings: Mapping[str, Any] = config.settings("git.gitlab")
-        self.url: str = self.settings["url"].rstrip("/")
-        self.project = self.settings.get("project") or _origin(self.url)
+        self.url: str = (url or self.settings["url"]).rstrip("/")
+        address = _address()
+        there = server_of(address, self.url)
+        # Сервер и проект, которые назвал человек, сильнее origin: в нем бывает имя хоста из настроек ssh.
+        named = self.settings.get("project") and config.source("git.url")["source"] != "default"
+        if there not in ("", self.url) and not named:
+            raise ApiError(msg("gitlab_other_server", there, self.url))
+        self.project = self.settings.get("project") or _path(address, self.url)
         tokens = [self.settings.get("token"), self.settings.get("commentToken")]
         self.token = next(filter(None, reversed(tokens) if talk else tokens), "")
 
@@ -77,11 +83,24 @@ def segment(name: str) -> str:
     return quote(name, safe="")
 
 
-# GitLab бывает установлен в подкаталоге адреса, в адресе SSH его нет.
-def _origin(url: str) -> str:
-    """Returns group/name from the address of origin."""
+# altssh.gitlab.com - тот же сервер. Адрес origin бывает URL и вида git@host:path, у пути в файловой системе сервера нет.
+def server_of(address: str, url: str) -> str:
+    """Returns the server of a repository address: url or the one it differs from, empty without a server."""
+    parts = urlsplit(address if "://" in address else f"ssh://{address.replace(':', '/', 1)}" if ":" in address else "")
+    if not parts.hostname or f".{parts.hostname}".endswith(f".{urlsplit(url).hostname}"):
+        return url if parts.hostname else ""
+    return f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}" if parts.scheme.startswith("http") else f"https://{parts.hostname}"
+
+
+def _address() -> str:
+    """Returns the address of origin, empty without it."""
     done = process.run(["git", "remote", "get-url", "origin"])
-    address = done["output"].strip() if done["exitCode"] == 0 else ""
+    return done["output"].strip() if done["exitCode"] == 0 else ""
+
+
+# GitLab бывает установлен в подкаталоге адреса, в адресе SSH его нет.
+def _path(address: str, url: str) -> str:
+    """Returns group/name from the address of origin."""
     path = urlsplit(address).path if "://" in address else address.partition(":")[2]
     folder = f"{urlsplit(url).path.strip('/')}/" if address.startswith("http") else ""
     path = path.strip("/").removeprefix(folder).removesuffix(".git")

@@ -7,7 +7,7 @@ from core.api import ActionResult, Finding, InitIn, InitOut, config
 from core.api.types import ApiError, Empty
 from modules.git.types import CreateBranchIn, CreateTagIn, FileUrlIn, FileUrlOut, WriteFileIn, WriteFileOut
 
-from ..hosting.client import Client, segment
+from ..hosting.client import Client, segment, server_of
 from ..messages import msg
 
 
@@ -48,12 +48,15 @@ def file_url(i: FileUrlIn) -> ActionResult[FileUrlOut]:
 # В режиме local установка ничего не меняет у команды.
 def init(i: InitIn) -> ActionResult[InitOut]:
     findings: list[Finding] = []
-    if i["mode"] == "project" and config.settings("git.gitlab").get("token"):
-        client = Client()
+    settings = config.settings("git.gitlab")
+    server = server_of(str(i["detected"].get("origin", "")), settings["url"])
+    found = {"url": server} if server not in ("", settings["url"]) and config.source("git.url")["source"] == "default" else {}
+    if i["mode"] == "project" and settings.get("token"):
+        client = Client(url=found.get("url", ""))
         label = client.settings["label"]
         try:
             if not client.find(f"/labels/{segment(label)}"):
                 client.call("POST", "/labels", {"name": label, "color": "#428BCA", "description": "agent-harness"})
         except ApiError as error:
             findings.append({"ruleId": "git.gitlab/init", "level": "note", "message": {"text": msg("gitlab_label_absent", label, error)}})
-    return {"status": "success", "data": {"questions": [], "files": [], "findings": findings, "config": {}}}
+    return {"status": "success", "data": {"questions": [], "files": [], "findings": findings, "config": found}}

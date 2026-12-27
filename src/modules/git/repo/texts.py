@@ -16,6 +16,8 @@ SIGNATURE = "<!-- agent -->"
 """Hidden line under a text of the kit."""
 
 _EMPTY = "\0"
+_VARIABLE = re.compile(r"\$\{(\w+)\}")
+_OF_KIT = ("IssueLink", "IssueKey", "Signature")
 _BLOCK = re.compile(r"<!-- (\S.*?) -->\n.*?\n<!-- /\1 -->", re.DOTALL)
 _FINDING = re.compile(r"\n\n<!-- ah-finding: (\{.*\}) -->$")
 _LINK = re.compile(r"^(?:Closes|Refs) (?:#(\d+)|([A-Z][A-Z0-9_]*-\d+))\s*$", re.MULTILINE)
@@ -29,10 +31,22 @@ def fill(setting: str, values: Slots) -> str:
     return compose(setting, lambda name, _: _shown(values.get(name)))
 
 
+# Незнакомое шаблону имя fill молча пропустил бы, и текст PR остался бы пустым.
+def wrong(slots: Slots) -> list[str]:
+    """Returns what differs in slots of a PR body from its template."""
+    known = _VARIABLE.findall(template("change-body"))
+    own = [name for name in dict.fromkeys(known) if name not in _OF_KIT]
+    found = [msg("slot_unknown", name, ", ".join(own)) for name in slots if name not in known]
+    needed = ["Body"] if "Body" in own else own
+    if needed and not any(_shown(slots.get(name)).strip() for name in needed):
+        found.append(msg("slot_absent", ", ".join(needed)))
+    return found
+
+
 # value получает имя переменной и ее запись в шаблоне.
 def compose(setting: str, value: Callable[[str, str], str]) -> str:
     """Returns a text by a template without lines that have an empty variable."""
-    text = re.sub(r"\$\{(\w+)\}", lambda found: value(found[1], found[0]) or _EMPTY, template(setting))
+    text = _VARIABLE.sub(lambda found: value(found[1], found[0]) or _EMPTY, template(setting))
     lines = "\n".join(line for line in text.splitlines() if _EMPTY not in line)
     return re.sub(r"\n{3,}", "\n\n", lines).strip()
 

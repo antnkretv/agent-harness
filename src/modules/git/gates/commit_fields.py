@@ -6,7 +6,7 @@ from core.api import Finding, GateResult
 from engine.api.types import StepGateInput
 
 from ..messages import msg
-from ..repo import local, merging, message
+from ..repo import local, merging, message, texts
 from .result import finding, result
 
 
@@ -30,5 +30,7 @@ def _problems(input: StepGateInput) -> Iterator[tuple[str, str]]:
         yield from (("message.title", problem) for problem in message.problems(text["title"], ""))
         if "slots" not in text:
             yield "message", msg("field_absent", "slots")
+        else:
+            yield from (("message.slots", problem) for problem in texts.wrong(text["slots"]))
     elif "squash" in data and "message" in data:
         yield "message", msg("field_absent", "title")
