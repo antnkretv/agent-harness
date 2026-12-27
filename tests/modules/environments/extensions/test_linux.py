@@ -55,6 +55,12 @@ def test_source_that_fails_does_not_hide_the_others(stand, host):
     assert nothing["exitCode"] != 0 and "kubectl is broken" in nothing["output"]
 
 
+def test_source_that_hangs_does_not_hide_the_others(host):
+    host.hangs("docker")
+    workloads = json.loads(host.read("stand_status", section="workloads")["output"])
+    assert workloads["containers"]["error"] and workloads["pods"] == {"app": "kubectl says", "jobs": "kubectl says"}
+
+
 @pytest.mark.parametrize(("args", "command"), [
     (DOCKER, ["docker", "logs", "--tail", "200", "--since", "1h", "web"]),
     ({**DOCKER, "lines": "5", "since": "30m"}, ["docker", "logs", "--tail", "5", "--since", "30m", "web"]),

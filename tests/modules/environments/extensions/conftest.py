@@ -49,13 +49,15 @@ SUDO = '''\
     os.execv(sys.argv[2], sys.argv[2:])
 '''
 PROGRAM = '''\
-    import json, sys
+    import json, sys, time
     from pathlib import Path
     host, name = Path(HOST), Path(sys.argv[0]).name
     with (host / "commands.jsonl").open("a") as log:
         log.write(json.dumps([name, *sys.argv[1:]]) + "\\n")
     if (host / f"{name}.broken").exists():
         sys.exit(f"{name} is broken")
+    if (host / f"{name}.hangs").exists():
+        time.sleep(100)
     answer = host / f"{name}.out"
     print(answer.read_text() if answer.exists() else f"{name} says", end="")
     sys.exit(3 if name == "systemctl" else 0)
@@ -77,6 +79,9 @@ class Host:
 
     def breaks(self, program: str) -> None:
         (self.root / f"{program}.broken").touch()
+
+    def hangs(self, program: str) -> None:
+        (self.root / f"{program}.hangs").touch()
 
     def commands(self) -> list[list[str]]:
         """Commands the dispatcher has run."""
