@@ -8,7 +8,7 @@ from modules.tracker.types import Status, TitleVars
 
 from .api import labels_path, pages, settings
 
-KIT = "ah"
+KIT = "ah-key"   # метку ah носят и PR комплекта, а в списке задач GitHub есть и PR
 """Label of issues the kit finds by a key."""
 
 IN_PROGRESS = "in-progress"
@@ -61,11 +61,6 @@ def status(item: dict[str, Any]) -> Status:
     if item["state"] == "closed":
         return "closed"
     return "in-progress" if IN_PROGRESS in map(str.lower, names(item)) else "open"
-
-
-def with_status(labels: list[str], wanted: Status) -> list[str]:
-    """Returns labels of an issue in a status."""
-    return [*(label for label in labels if label.lower() != IN_PROGRESS), *([IN_PROGRESS] if wanted == "in-progress" else [])]
 
 
 # Метка bug или enhancement в проекте уже есть - вторую о том же расширение не заводит.

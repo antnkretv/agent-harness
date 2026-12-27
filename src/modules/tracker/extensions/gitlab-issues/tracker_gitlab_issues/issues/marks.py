@@ -17,9 +17,9 @@ def mark(kind: str, value: Any) -> str:
 # Последняя строка: ее дописал комплект, а строки выше могли прийти из текста агента.
 def marked(text: str, kind: str) -> Any:
     """Returns the value of a hidden line or None."""
-    found = [value for name, value in _MARK.findall(text) if name == kind]
+    name, value = next(reversed(_MARK.findall(text)), ("", ""))
     try:
-        return json.loads(found[-1]) if found else None
+        return json.loads(value) if name == kind else None
     except ValueError:
         return None
 

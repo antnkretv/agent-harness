@@ -1,5 +1,7 @@
 """Code of the extension tracker.jira."""
 
+import time
+from collections.abc import Callable, Iterable, Iterator
 from itertools import islice
 from typing import Any
 
@@ -16,6 +18,7 @@ from .messages import msg
 _FIELDS = "summary,description,labels,status,assignee,issuetype,priority,components"
 _DATA = "ah"
 _RECENT = 100
+_PAUSES = (1, 2)
 
 
 def get_issue(i: IssueRef) -> ActionResult[Issue]:
@@ -53,11 +56,14 @@ def find(i: FindIn) -> ActionResult[FindOut]:
 def create(i: CreateIn) -> ActionResult[IssueRef]:
     """Creates an issue."""
     text = _plain(fields.title(i["title"])), _plain(i["body"])
-    for item in islice(_search("creator = currentUser()"), _RECENT):
-        found = item["fields"]
-        if (_plain(found["summary"]), _plain(found["description"])) == text and statuses.read(found["status"]) != "closed":
-            return {"status": "success", "data": _ref(item["key"])}
-    return {"status": "success", "data": _ref(_create(i, []))}
+
+    def same() -> Iterator[dict[str, Any]]:
+        return (item for item in islice(_search("creator = currentUser()"), _RECENT)
+                if statuses.read(item["fields"]["status"]) != "closed"
+                and (_plain(item["fields"]["summary"]), _plain(item["fields"]["description"])) == text)
+
+    found = _written(same)
+    return {"status": "success", "data": _ref(found[0]["key"] if found else _create(i, []))}
 
 
 def update(i: UpdateIn) -> ActionResult[Empty]:
@@ -75,7 +81,7 @@ def find_or_create(i: FindOrCreateIn) -> ActionResult[FindOrCreateOut]:
     """Returns the issue of a key and creates or reopens it if needed."""
     label = fields.key_label(i["dedupKey"])
     found = [(statuses.read(item["fields"]["status"]) == "closed", int(item["key"].rpartition("-")[2]), item["key"])
-             for item in _search(f"labels = {api.quoted(label)}")]
+             for item in _written(lambda: _search(f"labels = {api.quoted(label)}"))]
     if not found:
         made = _create(i["create"], [fields.KIT, label])
         return {"status": "success", "data": {"issue": _ref(made), "created": True, "reopened": False}}
@@ -165,6 +171,16 @@ def _search(*clauses: str) -> Any:
 
 def _plain(text: str | None) -> str:
     return (text or "").replace("\r\n", "\n").strip()
+
+
+# Поиск Jira Cloud показывает новую задачу с задержкой, а повтор после обрыва идет сразу.
+def _written(search: Callable[[], Iterable[dict[str, Any]]]) -> list[dict[str, Any]]:
+    """Returns issues of a search, which an earlier call may have just created."""
+    for pause in _PAUSES if api.cloud() else ():
+        if found := list(search()):
+            return found
+        time.sleep(pause)
+    return list(search())
 
 
 def _create(i: CreateIn, labels: list[str]) -> str:

@@ -2,8 +2,9 @@
 
 import re
 
-_COMMAND = re.compile(r"^([ \t]*)/", re.MULTILINE)
-_ESCAPED = re.compile(r"^([ \t]*)\\/", re.MULTILINE)
+_COMMAND = re.compile(r"^([ \t]*)(\\*/)", re.MULTILINE)
+_ESCAPED = re.compile(r"^([ \t]*)\\(\\*/)", re.MULTILINE)
+_BREAK = "  "
 _FENCE = re.compile(r"^\s*(```|~~~)")
 _BLOCK = re.compile(r"^ {0,3}([#|<]|(-{3,}|={3,}|\*{3,}|_{3,})\s*$)|^( {4}|\t)")
 _OPENS = re.compile(r"^ {0,3}([#>|<]|[-*+] |\d+[.)] |(-{3,}|={3,}|\*{3,}|_{3,})\s*$)|^( {4}|\t)")
@@ -12,10 +13,9 @@ _OPENS = re.compile(r"^ {0,3}([#>|<]|[-*+] |\d+[.)] |(-{3,}|={3,}|\*{3,}|_{3,})\
 # Строку с косой черты GitLab исполняет как быструю команду, а соседние строки абзаца склеивает.
 def sent(text: str) -> str:
     """Returns a text that GitLab shows line by line and does not execute."""
-    lines = _COMMAND.sub(r"\1\\/", text).split("\n")
+    lines = _COMMAND.sub(r"\1\\\2", text).split("\n")
     for index in _continued(lines):
-        if not lines[index].endswith(("\\", "  ")):
-            lines[index] += "\\"
+        lines[index] += _BREAK
     return "\n".join(lines)
 
 
@@ -23,8 +23,8 @@ def read(text: str) -> str:
     """Returns the text before it was sent."""
     lines = text.split("\n")
     for index in _continued(lines):
-        lines[index] = lines[index].removesuffix("\\")
-    return _ESCAPED.sub(r"\1/", "\n".join(lines))
+        lines[index] = lines[index].removesuffix(_BREAK)
+    return _ESCAPED.sub(r"\1\2", "\n".join(lines))
 
 
 def _continued(lines: list[str]) -> list[int]:

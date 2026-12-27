@@ -3,6 +3,7 @@
 import json
 from itertools import islice
 from typing import Any
+from urllib.parse import quote
 
 from core.api import ActionResult, InitIn, InitOut, context
 from core.api.types import ApiError, Empty
@@ -71,12 +72,9 @@ def update(i: UpdateIn) -> ActionResult[Empty]:
         changed["title"] = fields.title(i["title"])
     if "body" in i:
         changed["body"] = _keyed(i["body"], marked(item["body"] or "", "key"))
-    if "labels" in i or "title" in i:
-        labels = fields.names(item)
-        title: TitleVars = i["title"] if "title" in i else {"Summary": ""}
-        replaced = fields.replaced(labels, title)
-        left = [label for label in labels if label not in replaced]
-        changed["labels"] = list(dict.fromkeys([*left, *i.get("labels", []), *fields.of_title(title)]))
+    title: TitleVars = i["title"] if "title" in i else {"Summary": ""}
+    added = [*i.get("labels", []), *fields.of_title(title)]
+    _label(i["key"], added, [label for label in fields.replaced(fields.names(item), title) if label not in added])
     if changed:
         api.request("PATCH", api.path(i["key"]), changed)
     return {"status": "success", "data": {}}
@@ -109,10 +107,13 @@ def set_status(i: SetStatusIn) -> ActionResult[Empty]:
     item = _read(i["key"])
     now, wanted = fields.status(item), "open" if i["status"] == "reopened" else i["status"]
     if now != wanted and (i["status"] != "reopened" or now == "closed"):
-        labels = fields.names(item)
-        moved = fields.with_status(labels, i["status"])
-        api.request("PATCH", api.path(i["key"]), {"state": "closed" if wanted == "closed" else "open",
-                                                  **({"labels": moved} if moved != labels else {})})
+        held = [label for label in fields.names(item) if label.lower() == fields.IN_PROGRESS]
+        if wanted == "in-progress":
+            _label(i["key"], [fields.IN_PROGRESS], [])
+        else:
+            _label(i["key"], [], held)
+        if "closed" in (now, wanted):
+            api.request("PATCH", api.path(i["key"]), {"state": "closed" if wanted == "closed" else "open"})
     return {"status": "success", "data": {}}
 
 
@@ -175,3 +176,11 @@ def _create(i: CreateIn, labels: list[str], key: str | None = None) -> dict[str,
 
 def _keyed(body: str, key: str | None) -> str:
     return body if key is None else f"{body.rstrip()}\n\n{mark('key', key)}"
+
+
+# Замена списка целиком стерла бы метку, которую человек поставил рядом.
+def _label(key: str, added: list[str], removed: list[str]) -> None:
+    if added:
+        api.request("POST", api.path(key, "labels"), {"labels": added})
+    for label in removed:
+        api.request("DELETE", api.path(key, "labels", quote(label, safe="")))

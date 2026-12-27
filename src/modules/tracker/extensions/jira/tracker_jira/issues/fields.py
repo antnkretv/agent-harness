@@ -43,7 +43,7 @@ def created(values: TitleVars, body: str, labels: list[str]) -> dict[str, Any]:
             **of_title(values)}
 
 
-# Метку Jira ищет точно и без задержки индекса текста, а пробелов в ней быть не может.
+# Метку Jira ищет точно, а не по словам, пробелов в ней быть не может.
 def key_label(key: str) -> str:
     """Returns the label of issues with a key."""
     return f"{KIT}-{sha256(key.encode()).hexdigest()[:16]}"
