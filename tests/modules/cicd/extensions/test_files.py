@@ -1,6 +1,8 @@
 """Files of the kit in CI: init, sync and what ah doctor says about them."""
 
 import json
+import os
+import subprocess
 
 import pytest
 
@@ -63,23 +65,53 @@ def test_every_row_has_a_job(rows):
     assert "production" in job(rows, "ship") and "environment" not in job(rows, "talk")
 
 
-# Модель доверия: проверяющий токенов записи не получает, код PR доверенное задание не берет.
+# Модель доверия: проверяющий токенов записи не получает, задачу он читает токеном задания, код PR доверенное задание не берет.
 def test_review_job_has_no_write_token_and_no_job_takes_the_code_of_the_pr(rows):
     rows.ask("sync", SYNC, token=False)
     token = rows.server.env
     if rows.server.name == "github":
         steps = {row: run_file(rows)["jobs"][row] for row in ROWS}
-        secrets = {row: {name for step in item["steps"] for name in step.get("env", {})} for row, item in steps.items()}
-        assert token not in secrets["review"] and "AH_GIT_COMMENT_TOKEN" in secrets["review"] and token in secrets["talk"]
+        secrets = {row: item["steps"][4]["env"] for row, item in steps.items()}
+        assert secrets["review"][token] == "${{ github.token }}" and secrets["talk"][token] == "${{ secrets.GH_TOKEN }}"
+        assert "AH_GIT_COMMENT_TOKEN" in secrets["review"]
         for item in steps.values():
             assert item["steps"][0]["with"]["ref"] == "${{ github.event.repository.default_branch }}"
             assert "contents" in item["permissions"]
-        assert steps["review"]["permissions"] == {"contents": "read", "pull-requests": "write"}
+        assert steps["review"]["permissions"] == {"contents": "read", "issues": "read", "pull-requests": "read"}
         assert run_file(rows)["permissions"] == {}
     else:
         assert f"env -u {token} ah cicd ci review" in job(rows, "review") and "env -u" not in job(rows, "talk")
         for row in ROWS:
             assert all("$CI_COMMIT_REF_PROTECTED" in rule["if"] for rule in run_file(rows)[f"ah-{row}"]["rules"])
+
+
+def git_of_job(ci, row, *args, **given):
+    """Output of git in the job of a row, on a machine without settings of git."""
+    server = "https://hub.example.com"
+    env = {"PATH": os.environ["PATH"], "HOME": str(ci.root.parent / "empty"), "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0", **given}
+    lines = []
+    if ci.server.name == "github":
+        step = run_file(ci)["jobs"][row]["steps"][4]["env"]
+        env |= {name: value.replace("${{ github.server_url }}", server) for name, value in step.items() if name.startswith("GIT_")}
+    else:
+        env |= {"CI_SERVER_URL": server, "CI_PROJECT_URL": f"{server}/team/app", "GITLAB_USER_NAME": "Ann", "GITLAB_USER_EMAIL": "ann@example.com"}
+        lines = [line for line in run_file(ci)[".ah-run"]["before_script"] if line.startswith("export ")]
+    script = "\n".join([*lines, 'git "$@"'])
+    return subprocess.run(["sh", "-c", script, "sh", *args], cwd=ci.root, env=env, text=True, capture_output=True,
+                          input="protocol=https\nhost=hub.example.com\n\n").stdout
+
+
+# Агент получает среду задания без токена записи, поэтому входа у его git нет.
+def test_git_of_a_job_has_an_author_and_a_login(rows):
+    rows.ask("sync", SYNC, token=False)
+    rows.git("remote", "add", "origin", "https://job:short@hub.example.com/team/app.git")
+    for ident in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
+        assert "@" in git_of_job(rows, "talk", "var", ident)
+    assert "password=t0ken\n" in git_of_job(rows, "talk", "credential", "fill", **{rows.server.env: "t0ken"})
+    assert "password=\n" in git_of_job(rows, "talk", "credential", "fill")
+    assert "t0ken" not in git_of_job(rows, "talk", "config", "--list", **{rows.server.env: "t0ken"})
+    if rows.server.name == "gitlab":   # адрес origin хранит токен задания, а ему push по умолчанию закрыт
+        assert git_of_job(rows, "talk", "remote", "get-url", "--push", "origin") == "https://hub.example.com/team/app.git\n"
 
 
 # Задание dispatch и задание по расписанию исполняют только свою строку.
