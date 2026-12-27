@@ -31,13 +31,13 @@ def publish(key: str, text: str, marker: str | None) -> CommentOut:
 
 def data(key: str) -> dict[str, Any]:
     """Returns the data of the kit."""
-    found = next(_own(list(_items(key)), "data"), None)
+    found = next(_own(_items(key), "data"), None)
     return dict(marked(found["body"], "data")) if found else {}
 
 
 def set_data(key: str, value: dict[str, Any]) -> None:
     """Replaces the data of the kit."""
-    found = next(_own(list(_items(key)), "data"), None)
+    found = next(_own(_items(key), "data"), None)
     _put(key, found, f"{msg('github_issues_data')}\n\n{mark('data', value)}")
 
 
@@ -45,10 +45,10 @@ def _author(item: dict[str, Any]) -> str:
     return str(item["user"]["login"])
 
 
-def _items(key: str) -> Iterator[dict[str, Any]]:
-    # У комментария удаленной учетной записи автора нет.
-    for item in api.pages(api.path(key, "comments")):
-        yield {**item, "body": item["body"] or "", "user": item["user"] or {"login": "ghost", "type": "User"}}
+# У комментария удаленной учетной записи автора нет.
+def _items(key: str) -> list[dict[str, Any]]:
+    return [{**item, "body": item["body"] or "", "user": item["user"] or {"login": "ghost", "type": "User"}}
+            for item in api.pages(api.path(key, "comments"))]
 
 
 # Скрытую строку может написать каждый, поэтому считаются только комментарии владельца токена.

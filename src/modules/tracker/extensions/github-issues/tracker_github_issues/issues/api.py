@@ -57,7 +57,7 @@ def request(method: str, path: str, body: Any = None) -> Any:
     token = settings().get("token")
     if not token:
         raise ApiError(msg("github_issues_no_token"))
-    answer = http.request(method, f"{_base()}/{path}" if path != "graphql" else _graphql(), body=body,
+    answer = http.request(method, _url(path), body=body,
                           headers={"Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}"})
     text = answer["body"].decode("utf-8", "replace")
     try:
@@ -118,13 +118,8 @@ def graphql(query: str, variables: dict[str, Any]) -> dict[str, Any]:
     return dict(answer["data"])
 
 
-def _base() -> str:
-    return "https://api.github.com" if _public() else f"{server()}/api/v3"
-
-
-def _graphql() -> str:
-    return "https://api.github.com/graphql" if _public() else f"{server()}/api/graphql"
-
-
-def _public() -> bool:
-    return urlsplit(server()).hostname in ("github.com", "www.github.com")
+def _url(path: str) -> str:
+    address = server()
+    if urlsplit(address).hostname in ("github.com", "www.github.com"):
+        return f"https://api.github.com/{path}"
+    return f"{address}/api/{path}" if path == "graphql" else f"{address}/api/v3/{path}"

@@ -41,12 +41,13 @@ def cloud() -> bool:
 # Версия 2: в версии 3 тексты - документы ADF, и у Data Center ее нет.
 def request(method: str, path: str, body: Any = None) -> Any:
     """Sends a request and returns the JSON of the answer, None without a body."""
-    token = settings().get("token")
+    given = settings()
+    token, email = given.get("token"), given.get("email")
     if not token:
         raise ApiError(msg("jira_no_token"))
-    basic = base64.b64encode(f"{settings().get('email')}:{token}".encode()).decode()
+    access = f"Basic {base64.b64encode(f'{email}:{token}'.encode()).decode()}" if email else f"Bearer {token}"
     answer = http.request(method, f"{server()}/rest/api/2/{path}", body=body,
-                          headers={"Accept": "application/json", "Authorization": f"Basic {basic}" if cloud() else f"Bearer {token}"})
+                          headers={"Accept": "application/json", "Authorization": access})
     text = answer["body"].decode("utf-8", "replace")
     try:
         found = json.loads(text) if text.strip() else None
@@ -81,6 +82,11 @@ def search(jql: str, fields: str) -> Iterator[dict[str, Any]]:
         if not found.get("nextPageToken"):
             return
         query["nextPageToken"] = found["nextPageToken"]
+
+
+def quoted(text: str) -> str:
+    """Returns a string of JQL."""
+    return json.dumps(text, ensure_ascii=False)
 
 
 def path(key: str, *parts: str) -> str:

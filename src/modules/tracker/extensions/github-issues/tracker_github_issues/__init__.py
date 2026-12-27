@@ -73,7 +73,8 @@ def update(i: UpdateIn) -> ActionResult[Empty]:
     if "labels" in i or "title" in i:
         labels = fields.names(item)
         title: TitleVars = i["title"] if "title" in i else {"Summary": ""}
-        left = [label for label in labels if label not in fields.replaced(labels, title)]
+        replaced = fields.replaced(labels, title)
+        left = [label for label in labels if label not in replaced]
         changed["labels"] = list(dict.fromkeys([*left, *i.get("labels", []), *fields.of_title(title)]))
     if changed:
         api.request("PATCH", api.path(i["key"]), changed)

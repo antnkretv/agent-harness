@@ -1,6 +1,5 @@
 """Code of the extension tracker.jira."""
 
-import json
 from itertools import islice
 from typing import Any
 
@@ -24,7 +23,8 @@ def get_issue(i: IssueRef) -> ActionResult[Issue]:
     item = api.request("GET", f"{api.path(i['key'])}?fields={_FIELDS}&expand=changelog")
     found = item["fields"]
     issue: Issue = {"key": i["key"], "url": _ref(i["key"])["url"], "title": found["summary"],
-                    "body": found["description"] or "", "status": statuses.read(found["status"]), "type": found["issuetype"]["name"], "labels": found["labels"],
+                    "body": found["description"] or "", "status": statuses.read(found["status"]),
+                    "type": found["issuetype"]["name"], "labels": found["labels"],
                     "assignees": [api.account(found["assignee"])] if found["assignee"] else [],
                     "comments": comments.shown(i["key"])}
     if found.get("priority"):
@@ -39,9 +39,9 @@ def get_issue(i: IssueRef) -> ActionResult[Issue]:
 def find(i: FindIn) -> ActionResult[FindOut]:
     """Returns issues that match every filter."""
     status = statuses.readable(i["status"]) if "status" in i else None
-    clauses = [f"labels = {_quoted(i['label'])}"] if i.get("label") else []
+    clauses = [f"labels = {api.quoted(i['label'])}"] if i.get("label") else []
     if i.get("text"):
-        clauses.append(f"text ~ {_quoted(_quoted(i['text']))}")   # кавычки внутри - поиск фразы целиком
+        clauses.append(f"text ~ {api.quoted(api.quoted(i['text']))}")   # кавычки внутри - поиск фразы целиком
     if status:
         clauses.append(statuses.clause(status))
     return {"status": "success", "data": {"issues": [
@@ -74,7 +74,7 @@ def find_or_create(i: FindOrCreateIn) -> ActionResult[FindOrCreateOut]:
     """Returns the issue of a key and creates or reopens it if needed."""
     label = fields.key_label(i["dedupKey"])
     found = [(statuses.read(item["fields"]["status"]) == "closed", int(item["key"].rpartition("-")[2]), item["key"])
-             for item in _search(f"labels = {_quoted(label)}")]
+             for item in _search(f"labels = {api.quoted(label)}")]
     if not found:
         made = _create(i["create"], [fields.KIT, label])
         return {"status": "success", "data": {"issue": _ref(made), "created": True, "reopened": False}}
@@ -157,12 +157,8 @@ def _edited_by_human(histories: list[dict[str, Any]]) -> bool | None:
     return True if api.account(author) != api.login() else None
 
 
-def _quoted(text: str) -> str:
-    return json.dumps(text, ensure_ascii=False)
-
-
 def _search(*clauses: str) -> Any:
-    project = f"project = {_quoted(api.settings()['project'])}"
+    project = f"project = {api.quoted(api.settings()['project'])}"
     return api.search(f"{' AND '.join((project, *clauses))} ORDER BY created DESC", _FIELDS)
 
 

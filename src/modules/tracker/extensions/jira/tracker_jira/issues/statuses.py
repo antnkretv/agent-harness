@@ -1,11 +1,10 @@
 """Statuses of a Jira project by statuses of the contract."""
 
-import json
 from typing import Any
 
 from modules.tracker.types import Status
 
-from .api import settings
+from .api import quoted, settings
 
 _CATEGORIES: dict[Status, str] = {"open": "new", "in-progress": "indeterminate", "closed": "done"}
 
@@ -27,7 +26,8 @@ def readable(status: Status) -> Status:
 
 def clause(status: Status) -> str:
     """Returns JQL for issues that may have a status."""
-    parts = [f"status = {json.dumps(_named()[status], ensure_ascii=False)}"] if status in _named() else []
+    name = _named().get(status)
+    parts = [f"status = {quoted(name)}"] if name is not None else []
     parts += [f'statusCategory = "{_CATEGORIES[status]}"'] if status in _CATEGORIES else []
     return f"({' OR '.join(parts)})"
 
@@ -49,7 +49,8 @@ def named(status: Status) -> str:
 
 # Одно имя бывает у двух статусов, например у "открыта" и "переоткрыта": читается первый.
 def _known(name: str) -> Status | None:
-    return next((status for status in (*_CATEGORIES, "reopened") if str(_named().get(status, "")).lower() == name.lower()), None)
+    names = _named()   # каждый вызов читает конфиг с диска
+    return next((status for status in (*_CATEGORIES, "reopened") if str(names.get(status, "")).lower() == name.lower()), None)
 
 
 def _named() -> dict[Status, Any]:
