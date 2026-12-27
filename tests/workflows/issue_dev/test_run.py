@@ -1,5 +1,7 @@
 """Runs of the issue-dev workflow from the issue to the end on stubs of the modules."""
 
+import json
+
 import pytest
 
 from tests.workflows.issue_dev.conftest import BRANCH, BUILT, CHANGES, FINDING, ISSUE, MESSAGE, PUSHED, REQUIREMENT, SQUASH
@@ -75,6 +77,19 @@ def test_report_with_wrong_commit_fields_comes_back(issue):
     assert issue.waited()[-1] == "finish.merge-human"
 
 
+def test_steps_that_write_the_change_name_the_slot_of_its_body(issue):
+    issue.tell(*RUN, "--accept", "change", "--skip", "review")
+    issue.work("plan", "implement")
+    assert "`Body`" in issue.said.out
+    issue.work("simplify", "brief")
+    issue.tell("accept", "--changes", "Sort the notes")
+    issue.work("revise", "brief")
+    issue.tell("accept")
+    assert "`Body`" in issue.said.out
+    issue.work("wrap-up", "verify")
+    assert "`Body`" in issue.said.out
+
+
 def test_steps_without_a_change_need_no_commit_fields(issue):
     issue.tell(*RUN)
     issue.work("plan", "implement")
@@ -103,6 +118,7 @@ def test_verdict_of_the_round_in_ci_leads_the_run(issue_ci):
     issue_ci.tell(*RUN, "--review", "ci", "--checks", "none")
     issue_ci.work(*CODE)
     assert issue_ci.waited() == ["review.wait-ci"]
+    assert issue_ci.went("git.push", "git.open-change") == ["git.push", "git.open-change"]
     issue_ci.reply("git.fake", "get-review", {"status": "success", "data": {**REVIEW, "verdict": "changes", "findings": [finding]}})
     issue_ci.tell("next")
     issue_ci.reply("git.fake", "get-review", {"status": "success", "data": {**REVIEW, "verdict": "approve"}})
@@ -114,6 +130,18 @@ def test_verdict_of_the_round_in_ci_leads_the_run(issue_ci):
     assert [label["add"] for label in issue_ci.given("git.label")] == [[], ["run-review"]] * 2
     assert issue_ci.given("fix")[0]["findings"] == [finding]
     assert [change.get("number") for change in issue_ci.given("git.open-change")] == [None, 12, 12]
+
+
+def test_red_ci_is_fixed_once_and_then_stops_the_run(issue_ci):
+    issue_ci.reply("cicd.fake", "get-checks", {"status": "success", "data": {"state": "failure", "jobs": [
+        {"name": "lint", "state": "success", "url": "https://x/1"}, {"name": "build", "state": "failure", "url": "https://x/2"}]}})
+    issue_ci.tell(*RUN, "--skip", "review", "--checks", "ci")
+    issue_ci.work(*CODE, "verify", "ready")
+    told = issue_ci.given("ready")[1]["findings"]
+    assert "build" in told and "lint" not in told
+    issue_ci.work("ready", code=1)
+    assert "build" in issue_ci.data("engine/run.blocked")[0]["reason"]
+    assert not issue_ci.went("git.mark-ready")
 
 
 def test_findings_without_end_stop_the_run_until_a_human_resumes_it(issue):
@@ -139,6 +167,22 @@ def test_review_on_its_own_takes_the_task_and_the_base_from_the_change(issue):
     assert [stage["stage"] for stage in issue.events("engine/stage.started")] == ["review"]
     assert not issue.went("git.open-change", "git.label")
     assert issue.events("engine/run.failed")
+
+
+# Задание CI стоит на ветке по умолчанию. CLI отчета не сдает: здесь смотрят, что он получил.
+def test_review_in_ci_sees_the_change(issue):
+    issue.git("switch", "-q", "main")
+    issue.write("rule.md", "Notes are plain text\n")
+    issue.write(".ah/registry.yaml", json.dumps({"schema": 2, "accepted": "#1", "rules": [
+        {"id": "notes", "path": "rule.md", "paths": ["notes.py"], "hash": "0" * 12}]}))
+    issue.commit("rule")
+    head = issue.proposed("notes.py", "NOTES = []\n")
+    issue.change(headSha=head, files=["notes.py"])
+    issue.unattended("issue-dev", {"change": 12}, stage="review")
+    [asked] = issue.requests("agents.fake", "run")
+    for word in (BRANCH, head, "+NOTES = []", "rule.md"):
+        assert word in asked["input"]["prompt"]
+    assert issue.git("rev-parse", "--abbrev-ref", "HEAD").strip() == "main"
 
 
 @pytest.mark.parametrize("args, deferred, links", [

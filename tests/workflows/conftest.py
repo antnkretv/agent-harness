@@ -1,6 +1,8 @@
 """Fixtures for runs of the built-in workflows: stubs of module actions and gates and the reports of an agent."""
 
 import re
+import subprocess
+import sys
 import textwrap
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -45,6 +47,14 @@ class WorkflowProject(EngineProject):
         """Runs an ah workflow command and keeps its answer."""
         self.said, self.log = self.ah("workflow", *args), []
         assert self.said.code == code, self.said.err or self.said.out
+
+    # Без человека запуск начинает код модуля. Заглушки лежат в выпуске на машине, поэтому код идет из него отдельным процессом.
+    def unattended(self, workflow: str, inputs: Mapping[str, Any], stage: str) -> None:
+        """Starts one place of a workflow the way a CI job does."""
+        code = f"from engine.api import workflows; workflows.start({workflow!r}, {inputs!r}, source='ci:job', attended=False, stage={stage!r})"
+        subprocess.run([sys.executable, "-c", code], cwd=self.root, check=True,
+                       env={**self.machine.env(), "PYTHONPATH": str(self.machine.cache / "kit" / VERSION)})
+        self.log = []
 
     # Форма у каждого шага своя, и чужой отчет движок не примет: порядок шагов проверяет сама сдача.
     def work(self, *steps: str, code: int = 0, **fields: Any) -> None:
@@ -91,6 +101,17 @@ class WorkflowProject(EngineProject):
             file = self.machine.cache / "kit" / VERSION / "modules" / module / "module.json"
             for gate, spec in yaml.load(file.read_text(encoding="utf-8"))["gates"].items():
                 self._write_stub(f"modules/{module}/{spec['run']}", "gate", module, gate, {"gate": f"{module}/{gate}", "status": "success"})
+
+    # Рабочая копия, как в задании CI, остается на своей ветке, а коммит изменения только лежит в клоне.
+    def proposed(self, path: str, text: str) -> str:
+        """Commits a change of one file outside of the working copy and returns its head."""
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("switch", "-q", "--detach")
+        self.write(path, text)
+        self.commit("change")
+        head = self.git("rev-parse", "HEAD").strip()
+        self.git("switch", "-q", "main")
+        return head
 
     def hosting(self, actions: Mapping[str, Mapping[str, Any]]) -> None:
         """Gives git.fake the actions of a hosting with their answers."""

@@ -7,7 +7,12 @@ import pytest
 from tests.conftest import Project
 from tests.workflows.conftest import WorkflowProject
 
+MENTION = {"id": "c1", "author": "ann", "body": "@fake why a list?"}
 COMMENTED = {"id": "1", "url": "https://x/1"}
+CHANGE = {"number": 12, "url": "https://x/12", "state": "open", "draft": False, "labels": [], "base": "main", "head": "feature/7-notes",
+          "headSha": "", "files": ["notes.py"], "body": "", "comments": [], "reviews": [], "threads": []}
+ISSUE = {"key": "7", "url": "https://x/issues/7", "title": "Notes", "body": "Keep notes", "status": "open", "labels": [], "assignees": [],
+         "comments": [{**MENTION, "fromHuman": True}]}
 
 
 class ReplyProject(WorkflowProject):
@@ -23,8 +28,10 @@ def mentioned(project: Project) -> ReplyProject:
     found = ReplyProject(project.root, project.machine)
     found.stub_gates("git", "agents")
     found.hosting({"comment": COMMENTED})
-    found.config({"tracker": found.connect("tracker", {"comment": COMMENTED})})
+    found.config({"tracker": found.connect("tracker", {"comment": COMMENTED, "get-issue": ISSUE})})
     found.commit("modules")
+    found.reply("git.fake", "get-change", {"status": "success", "data": {**CHANGE, "headSha": found.git("rev-parse", "HEAD").strip()}})
+    found.git("update-ref", "refs/remotes/origin/main", "HEAD")
     return found
 
 
@@ -40,6 +47,21 @@ def test_answer_goes_where_the_mention_is(mentioned, args, action, where):
     assert comment.items() >= where.items()
     assert comment["slots"]["answer"] == "It is a test"
     assert mentioned.events("engine/run.finished")
+
+
+def test_answer_to_a_change_sees_the_mention_and_the_diff(mentioned):
+    head = mentioned.proposed("notes.py", "NOTES = []\n")
+    mentioned.reply("git.fake", "get-change", {"status": "success", "data": {**CHANGE, "headSha": head, "comments": [MENTION]}})
+    mentioned.tell("run", "reply", "--comment", "c1", "--change", "12")
+    [answer] = mentioned.given("answer")
+    assert answer["target"]["comments"] == [MENTION]
+    assert "+NOTES = []" in answer["patch"]
+
+
+def test_answer_to_an_issue_sees_its_text_and_the_mention(mentioned):
+    mentioned.tell("run", "reply", "--comment", "c1", "--issue", "7")
+    [answer] = mentioned.given("answer")
+    assert (answer["target"]["body"], answer["target"]["comments"]) == ("Keep notes", ISSUE["comments"])
 
 
 @pytest.mark.parametrize("word, fields", [

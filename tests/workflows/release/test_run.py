@@ -11,6 +11,7 @@ HEAD, FIXED = "a" * 40, "b" * 40
 CHANGE = {"number": 5, "url": "https://x/5", "state": "open", "draft": True, "labels": [], "base": "main", "head": "release/1.3.0",
           "headSha": HEAD, "files": [], "body": "", "comments": [], "reviews": [], "threads": []}
 FINDING = {"ruleId": "ci/build", "message": {"text": "Build is broken"}}
+RED = {"state": "failure", "jobs": [{"name": "build", "state": "failure", "url": "https://x/job"}]}
 ORDER = ("git.create-branch", "git.mark-ready", "git.merge", "environments.deploy", "git.create-tag")
 
 
@@ -66,9 +67,10 @@ def test_prerelease_is_a_tag_on_the_release_branch(shipped):
 
 
 def test_red_checks_ask_for_a_fix_and_wait_for_a_new_head(shipped):
-    shipped.reply("cicd.fake", "get-checks", {"status": "failure", "findings": [FINDING]})
+    shipped.reply("cicd.fake", "get-checks", {"status": "success", "data": RED})
     shipped.tell("run", "release")
     assert shipped.waited()[-1] == "checks.fixed"
+    assert not shipped.went("git.mark-ready", "git.merge")
     assert shipped.data("release.checks/fix.requested") == [{"issue": "8", "base": "release/1.3.0", "version": "1.3.0"}]
     shipped.reply("cicd.fake", "get-checks", {"status": "success", "data": {"state": "success", "jobs": [
         {"name": "build", "state": "success", "url": "https://x/job"}]}})

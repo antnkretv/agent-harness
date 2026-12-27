@@ -10,6 +10,8 @@ from tests.workflows.conftest import WorkflowProject
 
 ALERT = {"fingerprint": "f1", "labels": {"alertname": "HighLoad"}, "annotations": {}, "startsAt": "2026-12-27T10:00:00Z", "status": "firing"}
 RUN = ("run", "diagnose", "--environment", "prod")
+ISSUE = {"key": "9", "url": "https://x/9", "title": "HighLoad", "body": "It fired", "status": "open", "labels": [], "assignees": [],
+         "comments": [{"id": "1", "author": "ah", "body": "The cache was off", "fromHuman": False}]}
 EVIDENCE = {"server": "metrics", "query": "load", "result": "92%"}
 
 
@@ -32,7 +34,7 @@ def alerted(in_project) -> DiagnoseProject:
     found.stub_gates("git", "agents")
     issue = {"issue": {"key": "9"}, "created": True, "reopened": False}
     found.config({
-        "tracker": found.connect("tracker", {"find-or-create": issue, "get-data": {"data": {}}, "set-data": {}, "comment": {"id": "1", "url": "https://x/9#1"}}),
+        "tracker": found.connect("tracker", {"find-or-create": issue, "get-issue": ISSUE, "get-data": {"data": {}}, "set-data": {}, "comment": {"id": "1", "url": "https://x/9#1"}}),
         "observability": found.connect("observability", {"alerts": {"alerts": [ALERT]}}),
         "cicd": found.connect("cicd", {"dispatch": {"jobs": ["https://x/job"]}}),
         "tools": {"metrics": {"kind": "mcp", "run": "true"}}})
@@ -50,6 +52,7 @@ def test_without_a_key_every_alert_gets_a_job(alerted):
 
 def test_diagnosis_by_telemetry_goes_to_the_issue_and_asks_for_a_fix(alerted):
     alerted.tell(*RUN, "--alert", "HighLoad")
+    assert alerted.given("diagnose")[0]["issue"] == ISSUE
     alerted.called("logs")
     alerted.called("metrics", allowed=False)
     alerted.refused("diagnose", "diagnose.diagnose/queries-traced", "metrics")
