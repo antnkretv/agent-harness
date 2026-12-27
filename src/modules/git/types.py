@@ -347,11 +347,15 @@ class GetReviewIn(TypedDict):
     beforeLabel: NotRequired[str]     # метка: считаются отзывы до ее последней установки по истории PR; пусто или ее не ставили - любой
 
 
+class ReviewFinding(Finding):
+    thread: NotRequired[str]          # id треда замечания для reply-thread
+
+
 class GetReviewOut(TypedDict):
     id: str                           # пусто - отзыва нет
     verdict: Verdict | Literal[""]    # пусто - отзыва нет
     body: str
-    findings: list[Finding]           # построчные замечания отзыва
+    findings: list[ReviewFinding]     # построчные замечания отзыва
 
 
 class ThreadAnswer(TypedDict):

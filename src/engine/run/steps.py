@@ -4,6 +4,7 @@ import os
 from collections.abc import Mapping
 from typing import Any
 
+from core.config.programs import environment
 from core.gates.formats import parse
 from core.lib.mask import mask, mask_json
 from core.lib.process import Late, execute
@@ -78,7 +79,7 @@ def invoked(live: Live, owner: Owner, action: str, data: Mapping[str, Any], plac
 def _shell(live: Live, place: str, item: Mapping[str, Any], given: Mapping[str, Any]) -> Result:
     env = {name: text(value) for name, value in given.get("env", {}).items()}
     limit = seconds(item["timeout"]) if "timeout" in item else None
-    done = execute(given["run"], cwd=str(live.workdir), env={**os.environ, **env}, timeout=limit)
+    done = execute(given["run"], cwd=str(live.workdir), env=environment(live.config, None, {**os.environ, **env}), timeout=limit)
     if done.timed_out:
         return _error(msg("step_timeout", item["timeout"]))
     # До разбора: находка хранит только хвост вывода, и обрезанное значение маска не узнает.

@@ -54,7 +54,10 @@ def _run(args: list[str]) -> int:
             # Зеркало бывает старше проекта, а sync исполняет только закрепленный или новый выпуск.
             target = max(release.pinned(project)[0], target, key=lambda path: release.order(path.name))
     else:
-        target = release.pinned(project)[0]
+        target, checksum = release.pinned(project)
+        if runner == "install":
+            # Программы расширений ставит уже закрепленный выпуск: их объявления - его.
+            release.install(target.name, checksum)
     release.usable(target)
     return _hand_over(target, args)
 

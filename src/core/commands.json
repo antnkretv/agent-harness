@@ -25,7 +25,7 @@
     "install": {
       "usage": "ah install",
       "description": "Install the pinned release and its tools",
-      "runner": "launcher",
+      "runner": "install",
       "exit": [0, 2, 3]
     },
 

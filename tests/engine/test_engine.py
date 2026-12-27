@@ -1,7 +1,9 @@
 """Engine through the ah workflow commands: core events and schemas."""
 
+import hashlib
 import json
 import subprocess
+import tarfile
 import threading
 import time
 
@@ -9,6 +11,7 @@ import pytest
 
 from engine.api import context, data, journal, workflows
 from engine.api.types import DataError
+from tests.conftest import VERSION
 from tests.engine.conftest import GIVEN_GATE, agent, echo, said
 
 FAIL = "python3 -c \"import sys; sys.exit(1)\""
@@ -134,6 +137,20 @@ def test_shell_failure_without_on_failure_fails_run(flow):
     assert flow.ah("workflow", "run", "t-fail").code == 1
     assert flow.data("engine/step.failed")[-1]["status"] == "failure"
     assert flow.events("engine/run.failed")
+
+
+def test_run_step_finds_the_pinned_program(flow, tmp_path):
+    archive = tmp_path / "download" / f"v{VERSION}" / f"agent-harness-{VERSION}.tar.gz"
+    archive.parent.mkdir(parents=True)
+    with tarfile.open(archive, "w:gz") as tar:
+        tar.add(flow.machine.cache / "kit" / VERSION, VERSION)
+    flow.lock(sha256=hashlib.sha256(archive.read_bytes()).hexdigest())
+    flow.machine.write_config({"mirror": tmp_path.as_uri()})
+    command = "printf '#!/bin/sh\\necho pinned' > checker && chmod +x checker"
+    flow.manifest("git.fake", tools={"checker": {"version": "1.0", "install": command}})
+    assert flow.ah("install").code == 0
+    flow.shell_workflow("t-pin", "checker")
+    assert flow.ah("workflow", "run", "t-pin").code == 0
 
 
 def test_error_is_retried_then_blocks(flow):
