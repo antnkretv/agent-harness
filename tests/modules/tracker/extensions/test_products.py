@@ -103,6 +103,7 @@ def test_statuses_of_the_project_come_before_categories(jira):
     jira.setup(statuses={"closed": "Review"})
     jira.call("set-status", key=key, status="in-progress")
     assert jira.server.issue(key)["status"] == "Doing"
+    jira.server.issue(key)["status"] = "To Do"
     jira.setup(statuses={"in-progress": "Paused"})
     assert "Paused" in jira.ah("set-status", key=key, status="in-progress").err
 
