@@ -2,8 +2,10 @@
   "id": "observability.alertmanager",
   "implements": "observability",
   "settings": {
-    "url":   {"type": "string", "required": true, "description": "Address of the API or Grafana proxy"},
-    "token": {"type": "string", "secret": true, "env": "OBSERVABILITY_TOKEN"}
+    "url":       {"type": "string", "required": true, "description": "Address of the API or Grafana proxy"},
+    "token":     {"type": "string", "secret": true, "env": "OBSERVABILITY_TOKEN"},
+    "component": {"type": "string", "default": "component", "description": "Alert label with the component"},
+    "group":     {"type": "string", "description": "Alert label with the error group"}
   },
   "actions": ["alerts"]
 }
