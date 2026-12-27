@@ -3,7 +3,7 @@
 import re
 from collections.abc import Iterator
 
-from core.api import GateResult, config
+from core.api import GateResult, config, context
 from engine.api import data
 from engine.api.types import StepGateInput
 
@@ -11,12 +11,6 @@ from ....gates.result import result
 from ....messages import msg
 from ....types import ChangeText
 
-_PHRASES = (
-    "не чинилось", "вне объема", "вне scope", "вне скоупа", "не входит в scope", "выходит за рамки", "за рамками", "не в этом pr", "не в текущем pr",
-    "отдельным pr", "отдельного pr", "следующим pr", "отдельная задача", "отдельной задачей", "отдельной задачи", "отдельную задачу", "отложено в задачу",
-    "отложена в задачу", "вынесено в задачу", "записано в задачу", "записаны в задачу", "на потом", "в следующей итерации",
-    "out of scope", "separate pr", "next pr", "separate issue", "follow-up",
-)
 _CODE = re.compile(r"```.*?```|`[^`]*`|^\s*>.*?$", re.DOTALL | re.MULTILINE)
 
 
@@ -32,6 +26,8 @@ def _problems(input: StepGateInput) -> Iterator[str]:
     message: ChangeText | None = data.read("message")
     texts = [message["title"], *message["slots"].values()] if message else []
     texts += (item.get("answer", "") for item in input["report"]["data"]["threads"])
+    # Шаблон, а не код: проект, который пишет PR на другом языке, дает свои слова.
+    phrases = [phrase.casefold() for phrase in context.render("issue-dev.ready/deferral", {}).splitlines() if phrase]
     for text in texts:
         own = " ".join(_CODE.sub(" ", text).casefold().split())
-        yield from (msg("finding_put_off", phrase, text) for phrase in _PHRASES if phrase in own)
+        yield from (msg("finding_put_off", phrase, text) for phrase in phrases if phrase in own)
