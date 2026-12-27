@@ -177,6 +177,10 @@ WIDE = 'export default [\n  { files: ["src/**"], rules: { "no-var": "off" } },\n
     ('export default [{ files: [TESTS], rules: { "no-var": "off" } }];\n', 'export default [{ rules: { "no-var": "off" } }];\n', 1),
     ('export default [...ts, { rules: { "no-shadow": "off" } }];\n',
      'const legacy = { "ts/no-shadow": "off" };\nexport default [...ts, { rules: { "no-shadow": "off" } }, { rules: legacy }];\n', 1),
+    ('export default [{ files: [A], rules: { "no-var": "error" } }];\n',
+     'export default [{ files: [A], rules: { "no-var": "error" } }, { files: [B], ignores: [C], rules: { "no-var": "warn" } }];\n', 1),
+    ('export default [{ files: ["app/[user-id]/**"], rules: { "no-var": "off" } }];\n',
+     'export default [{ files: ["app/[user-id]/api/**"], rules: { "no-var": "off", "no-eval": "error" } }];\n', 0),
     ('export default [{ rules: { "ts/no-shadow": "error", "no-shadow": "off" } }];\n',
      'export default [{ rules: { "ts/no-shadow": "off", "no-shadow": "off" } }];\n', 1),
 ])
@@ -191,7 +195,8 @@ def test_level_of_a_rule_is_compared_in_every_directory(node, old, new, count):
 
 
 # Какие файлы в переменной, по тексту не узнать: они могут лежать и там, где правило было строже.
-@pytest.mark.parametrize("files", ["[TESTS]", "[...TESTS]", "TESTS", '["a/**", TESTS]', "[`${d}/**`]", "dirs.map((dir) => dir)"])
+@pytest.mark.parametrize("files", ["[TESTS]", "[...TESTS]", "TESTS", '["a/**", TESTS]', "[`${d}/**`]", "dirs.map((dir) => dir)",
+                                   '["a/**"].concat(TESTS)', '["app/[user-id]/**"]'])
 def test_files_of_a_variable_may_be_anywhere(node, files):
     strict = '{ files: ["**/*.ts"], rules: { "no-var": "error" } }'
     node.write("web/eslint.config.js", f"export default [{strict}];\n")
