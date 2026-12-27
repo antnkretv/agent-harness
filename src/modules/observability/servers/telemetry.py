@@ -12,6 +12,7 @@ from ..types import Signal
 
 _VERSIONS = ("2025-06-18", "2024-11-05")
 _PARSE_ERROR = -32700
+_INVALID_REQUEST = -32600
 _METHOD_NOT_FOUND = -32601
 _INVALID_PARAMS = -32602
 _INTERNAL_ERROR = -32603
@@ -54,6 +55,8 @@ def reply(line: str) -> dict[str, Any] | None:
         message = json.loads(line)
     except ValueError as error:
         return {"jsonrpc": "2.0", "id": None, "error": {"code": _PARSE_ERROR, "message": str(error)}}
+    if not isinstance(message, dict):
+        return {"jsonrpc": "2.0", "id": None, "error": {"code": _INVALID_REQUEST, "message": type(message).__name__}}
     if "id" not in message:
         return None
     try:

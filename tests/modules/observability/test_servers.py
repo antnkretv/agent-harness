@@ -47,7 +47,7 @@ class Telemetry(Project):
         assert done.returncode == 0, done.stderr
         replies = [json.loads(line) for line in done.stdout.splitlines()]
         broken = [reply["error"]["code"] for reply in replies if reply["id"] is None]
-        assert broken == [-32700] * len(noise.splitlines())
+        assert broken == ([-32700, -32600] if noise else [])
         replies = replies[len(broken):]
         assert [reply["id"] for reply in replies] == list(range(len(calls) + 1))
         return replies[1:]
@@ -74,7 +74,7 @@ def test_no_server_without_sources(telemetry):
 
 def test_server_offers_only_what_the_sources_implement(telemetry):
     telemetry.enable("metrics")
-    [reply] = telemetry.talk(("tools/list", {}), noise="not json\n")
+    [reply] = telemetry.talk(("tools/list", {}), noise="not json\n5\n")
     assert [tool["name"] for tool in reply["result"]["tools"]] == ["query"]
 
 
