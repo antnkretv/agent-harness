@@ -72,6 +72,13 @@ def test_pull_request_is_not_an_issue(github):
     assert github.ah("get-issue", key=key).refused(3)
 
 
+def test_case_of_a_label_does_not_matter(github):
+    key = github.server.add(labels=["In-Progress"])
+    assert github.call("get-issue", key=key)["status"] == "in-progress"
+    github.call("set-status", key=key, status="open")
+    assert github.server.issue(key)["labels"] == []
+
+
 def test_text_of_the_kit_runs_no_quick_actions(gitlab):
     key = gitlab.call("create", title=ISSUE["title"], body="Итог\n/close")["key"]
     gitlab.call("comment", key=key, template="reply.post/answer", slots={"answer": "/close", "evidence": " /label ~a"})
@@ -90,6 +97,12 @@ def test_statuses_of_the_project_come_before_categories(jira):
     jira.server.issue(key)["status"] = "Rejected"
     assert jira.call("get-issue", key=key)["status"] == "closed"
     assert [issue["key"] for issue in jira.call("find", status="closed")["issues"]] == [key]
+    # Проект считает проверку закрытием: в работу задача уходит в другой статус той же категории.
+    jira.server.categories = {"To Do": "new", "Review": "indeterminate", "Doing": "indeterminate"}
+    jira.server.issue(key)["status"] = "To Do"
+    jira.setup(statuses={"closed": "Review"})
+    jira.call("set-status", key=key, status="in-progress")
+    assert jira.server.issue(key)["status"] == "Doing"
     jira.setup(statuses={"in-progress": "Paused"})
     assert "Paused" in jira.ah("set-status", key=key, status="in-progress").err
 
