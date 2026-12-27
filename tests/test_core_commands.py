@@ -9,6 +9,7 @@ import pytest
 import yaml
 
 from core.api import config
+from core.lib.yaml import dump
 from tests.conftest import KIT, VERSION, Project, write_extension
 
 OWNERS = """\
@@ -41,6 +42,12 @@ def test_command_from_a_removed_directory_tells_where_to_go(project):
                           env=project.machine.env(), text=True, capture_output=True)
     assert done.returncode == 3
     assert "directory no longer exists" in done.stderr
+
+
+# Якорь стоит у первого значения: без него остальные не читаются.
+def test_equal_values_are_written_without_anchors():
+    labels = {"on": ["ci"]}
+    assert "&" not in dump({"checks": {"a/one": labels, "a/two": labels}})
 
 
 def gate(project, code, format):
