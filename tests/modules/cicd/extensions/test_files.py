@@ -111,7 +111,7 @@ def test_row_that_cannot_name_a_job_is_refused(ci):
     assert not (ci.root / ci.server.run_file).exists()
 
 
-def test_file_of_runs_goes_away_with_the_rows(rows):
+def test_file_of_runs_goes_away_with_the_rows(rows, agent_files):
     assert rows.ah("sync", env=rows.env()).code in (0, 1)
     assert (rows.root / rows.server.run_file).is_file()
     rows.configure()
