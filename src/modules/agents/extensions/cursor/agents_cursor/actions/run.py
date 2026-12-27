@@ -1,7 +1,6 @@
 """agents.run: runs the CLI of Cursor without a window."""
 
 import json
-import os
 import shlex
 import tempfile
 from collections.abc import Container
@@ -11,6 +10,7 @@ from typing import Any
 from core.api import ActionResult, config, process
 from engine.api import context
 from engine.api.types import RunIn, RunOut, Usage
+from modules.agents.secrets import environment
 
 from ..messages import msg
 from .permissions import directory, settings
@@ -26,7 +26,7 @@ def run(i: RunIn) -> ActionResult[RunOut]:
     servers = {name: {"command": "ah", "args": ["tools", "mcp", "serve", name]} for name in i["servers"]}
     files = {"cli-config.json": settings(given["permissions"][i["role"]]["allow"], [], i["servers"]),
              "mcp.json": json.dumps({"mcpServers": servers})}
-    env = _environment()
+    env = environment.without_git_secrets()
     if given.get("apiKey"):
         env["CURSOR_API_KEY"] = given["apiKey"]
     with tempfile.TemporaryDirectory(prefix=".ah-", dir=Path.home()) as place:
@@ -40,13 +40,6 @@ def run(i: RunIn) -> ActionResult[RunOut]:
         prompt.write_text(i["prompt"], encoding="utf-8")
         done = process.run(f"{shlex.join(command)} < {shlex.quote(str(prompt))}", cwd=workdir, env=env)
     return _outcome(done["exitCode"], done["output"])
-
-
-def _environment() -> dict[str, str]:
-    """Returns the environment without the secrets of git extensions."""
-    secrets = {setting.get("env") for declared in config.extensions("git").values()
-               for setting in declared.get("settings", {}).values() if setting.get("secret")}
-    return {name: value for name, value in os.environ.items() if name not in secrets}
 
 
 # Права и серверы CLI читает только из домашнего каталога, а файлы человека менять нельзя, поэтому каталог у запуска свой. Лежит

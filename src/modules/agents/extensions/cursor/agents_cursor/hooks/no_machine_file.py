@@ -1,16 +1,8 @@
 """Keeps the machine file with secrets away from the agent."""
 
-from pathlib import Path
-
 from engine.api.types import HookIn, HookOut, RunView
-
-from ..messages import msg
+from modules.agents.secrets import machine_file
 
 
 def rule(event: HookIn, run: RunView | None) -> HookOut | None:
-    if event["event"] != "file.read":
-        return None
-    machine = Path.home() / ".config" / "agent-harness" / "config.yaml"
-    if Path(event["path"]).expanduser().resolve() != machine.resolve():
-        return None
-    return {"decision": "deny", "reason": msg("cursor_machine_file", event["path"])}
+    return machine_file.denied(event["path"]) if event["event"] == "file.read" else None

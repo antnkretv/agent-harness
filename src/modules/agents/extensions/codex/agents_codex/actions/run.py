@@ -1,7 +1,6 @@
 """agents.run: runs Codex without a window."""
 
 import json
-import os
 import shlex
 import tempfile
 from pathlib import Path
@@ -9,6 +8,7 @@ from pathlib import Path
 from core.api import ActionResult, config, process
 from engine.api import context
 from engine.api.types import RunIn, RunOut
+from modules.agents.secrets import environment
 
 from ..messages import msg
 from .permissions import rights
@@ -27,7 +27,7 @@ def run(i: RunIn) -> ActionResult[RunOut]:
     for name in i["servers"]:
         server = f'{{command="ah",args={json.dumps(["tools", "mcp", "serve", name])},default_tools_approval_mode="approve"}}'
         command += ["-c", f"mcp_servers.{name}={server}"]
-    env = _environment()
+    env = environment.without_git_secrets()
     if settings.get("apiKey"):
         env["CODEX_API_KEY"] = settings["apiKey"]
     files = {Path(path): text for path, text in given["files"].items()}
@@ -43,13 +43,6 @@ def run(i: RunIn) -> ActionResult[RunOut]:
             for path in files:
                 path.unlink(missing_ok=True)
     return _outcome(done["exitCode"], done["output"])
-
-
-def _environment() -> dict[str, str]:
-    """Returns the environment without the secrets of git extensions."""
-    secrets = {setting.get("env") for declared in config.extensions("git").values()
-               for setting in declared.get("settings", {}).values() if setting.get("secret")}
-    return {name: value for name, value in os.environ.items() if name not in secrets}
 
 
 def _outcome(code: int, output: str) -> ActionResult[RunOut]:

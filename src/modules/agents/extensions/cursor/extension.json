@@ -79,6 +79,7 @@
     {"path": "~/.cursor/hooks.json", "by": "sync"}
   ],
   "hooks": {
-    "no-machine-file": {"event": "file.read"}
+    "no-machine-file":   {"event": "file.read"},
+    "no-machine-search": {"event": "tool.before"}
   }
 }

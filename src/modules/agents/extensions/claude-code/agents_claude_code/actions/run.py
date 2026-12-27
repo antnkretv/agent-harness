@@ -1,7 +1,6 @@
 """agents.run: runs Claude Code without a window."""
 
 import json
-import os
 import shlex
 import tempfile
 from collections.abc import Mapping
@@ -11,6 +10,7 @@ from typing import Any
 from core.api import ActionResult, config, process
 from engine.api import context
 from engine.api.types import RunIn, RunOut, Usage
+from modules.agents.secrets import environment
 
 from ..messages import msg
 from .permissions import arguments
@@ -28,7 +28,7 @@ def run(i: RunIn) -> ActionResult[RunOut]:
                "--strict-mcp-config", "--mcp-config", json.dumps({"mcpServers": servers}),
                *(["--model", settings["model"]] if settings.get("model") else []),
                *arguments(settings["permissions"][i["role"]]["allow"], _denied(Path(workdir)), i["servers"])]
-    env = _environment()
+    env = environment.without_git_secrets()
     if settings.get("apiKey"):
         env["ANTHROPIC_API_KEY"] = settings["apiKey"]
     with tempfile.TemporaryDirectory(prefix="ah-") as directory:
@@ -55,13 +55,6 @@ def _denied(workdir: Path) -> list[str]:
     except (OSError, ValueError, LookupError, TypeError):
         return []
     return [entry for entry in found if isinstance(entry, str)] if isinstance(found, list) else []
-
-
-def _environment() -> dict[str, str]:
-    """Returns the environment without the secrets of git extensions."""
-    secrets = {setting.get("env") for declared in config.extensions("git").values()
-               for setting in declared.get("settings", {}).values() if setting.get("secret")}
-    return {name: value for name, value in os.environ.items() if name not in secrets}
 
 
 # splitlines здесь не годится: внутри строки JSON бывает U+2028.
