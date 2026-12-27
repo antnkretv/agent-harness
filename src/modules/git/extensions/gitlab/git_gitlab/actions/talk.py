@@ -17,11 +17,13 @@ _DEVELOPER = 30
 
 
 def comment(i: CommentIn) -> ActionResult[CommentOut]:
-    text, marker = context.render(i["template"], i["slots"]).strip(), ""
-    if i.get("marker"):
-        marker = f"<!-- ah: {i['marker']} -->"
-        text += f"\n\n{marker}"
-    return {"status": "success", "data": notes.post(Client(talk=True), i["number"], texts.signed(text), marker)}
+    text, marker = context.render(i["template"], i["slots"]).strip(), i.get("marker", "")
+    if i.get("place") == "description":
+        if not marker:
+            raise ApiError(msg("gitlab_marker_absent"))
+        return {"status": "success", "data": notes.describe(Client(), i["number"], text, marker)}
+    line = texts.hidden(marker) if marker else ""
+    return {"status": "success", "data": notes.post(Client(talk=True), i["number"], texts.signed(f"{text}\n\n{line}"), line)}
 
 
 # Заметка с вердиктом идет последней: по ней повтор узнает готовый отзыв.
@@ -45,7 +47,7 @@ def get_review(i: GetReviewIn) -> ActionResult[GetReviewOut]:
     if not mark:
         return {"status": "success", "data": {"id": "", "verdict": "", "body": "", "findings": []}}
     ids = mark[3].split(",")
-    remarks = [texts.finding(item["comments"][0]["body"], item.get("path", ""), item.get("line", 1))
+    remarks = [texts.finding(item["comments"][0]["body"], item.get("path", ""), item.get("line", 1), item["id"])
                for item in notes.threads(client, number) if item["id"] in ids]
     return {"status": "success", "data": {
         "id": str(found["id"]), "verdict": "approve" if mark[1] == "approve" else "changes",

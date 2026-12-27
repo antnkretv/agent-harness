@@ -20,11 +20,13 @@ _MEMBERS = ("OWNER", "MEMBER", "COLLABORATOR")
 
 
 def comment(i: CommentIn) -> ActionResult[CommentOut]:
-    text, marker = context.render(i["template"], i["slots"]).strip(), ""
-    if i.get("marker"):
-        marker = f"<!-- ah: {i['marker']} -->"
-        text += f"\n\n{marker}"
-    return {"status": "success", "data": comments.post(Client(talk=True), i["number"], texts.signed(text), marker)}
+    text, marker = context.render(i["template"], i["slots"]).strip(), i.get("marker", "")
+    if i.get("place") == "description":
+        if not marker:
+            raise ApiError(msg("github_marker_absent"))
+        return {"status": "success", "data": comments.describe(Client(), i["number"], text, marker)}
+    line = texts.hidden(marker) if marker else ""
+    return {"status": "success", "data": comments.post(Client(talk=True), i["number"], texts.signed(f"{text}\n\n{line}"), line)}
 
 
 def submit_review(i: SubmitReviewIn) -> ActionResult[SubmitReviewOut]:
@@ -51,7 +53,8 @@ def get_review(i: GetReviewIn) -> ActionResult[GetReviewOut]:
     found = _last(client, number, i["headSha"], i.get("after", ""), before)
     if not found:
         return {"status": "success", "data": {"id": "", "verdict": "", "body": "", "findings": []}}
-    remarks = [texts.finding(item["body"], item["path"], item.get("line") or item.get("original_line") or 1)
+    known = {item["comments"][0]["id"]: item["id"] for item in threads.threads(client, number)}
+    remarks = [texts.finding(item["body"], item["path"], item.get("line") or item.get("original_line") or 1, known.get(str(item["id"])))
                for item in client.pages(f"/pulls/{number}/comments") if item["pull_request_review_id"] == found["id"]]
     return {"status": "success", "data": {
         "id": str(found["id"]), "verdict": _VERDICTS[found["state"]], "body": found["body"].partition(_MARK)[0].strip(),

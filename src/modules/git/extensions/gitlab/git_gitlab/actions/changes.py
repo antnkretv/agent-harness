@@ -59,6 +59,8 @@ def open_change(i: OpenChangeIn) -> ActionResult[OpenChangeOut]:
                                               "state": _state(request), "link": link}}
     created = not request
     body = texts.fill("change-body", {**i["slots"], "IssueLink": link, "IssueKey": texts.reference(issue)})
+    if request:
+        body = texts.with_blocks_of(body, markdown.read(request["description"] or ""))
     draft = request["draft"] if request else i["draft"]
     text = {"title": f"Draft: {i['title']}" if draft else i["title"], "description": markdown.written(body), "target_branch": i["base"]}
     if request:

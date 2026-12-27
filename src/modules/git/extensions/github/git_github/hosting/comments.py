@@ -1,7 +1,10 @@
 """Comments of a PR and the history of its labels."""
 
+from typing import Any
+
 from modules.git.types import Comment, CommentOut
 
+from . import texts
 from .client import Client
 
 
@@ -25,6 +28,19 @@ def post(client: Client, number: int, text: str, marker: str = "") -> CommentOut
     elif marker:
         client.call("PATCH", f"/issues/comments/{mine['id']}", {"body": text})
     return {"id": str(mine["id"]), "url": mine["html_url"]}
+
+
+# Правка описания на сайте оставляет в нем перевод строки CRLF.
+def description(pull: Any) -> str:
+    """Returns the description of a PR."""
+    return (pull["body"] or "").replace("\r\n", "\n")
+
+
+def describe(client: Client, number: int, text: str, marker: str) -> CommentOut:
+    """Puts a text into the description of a PR in place of the former one with the marker."""
+    pull = client.call("GET", f"/pulls/{number}")
+    client.call("PATCH", f"/pulls/{number}", {"body": texts.with_block(description(pull), marker, text)})
+    return {"id": marker, "url": pull["html_url"]}
 
 
 def labeled(client: Client, number: int, name: str) -> str:

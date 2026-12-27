@@ -265,14 +265,14 @@ GetChangeIn: TypeAlias = GetChangeByNumber | GetChangeByBranch | Empty
 """Input of get-change."""
 
 
-# open-change: у ветки уже есть открытый PR - обновляет его заголовок, тело, базу и связь
+# open-change: у ветки уже есть открытый PR - обновляет его заголовок, тело, базу и связь, блоки git.comment в описании остаются
 # number - обновить только этот PR: он уже влит или закрыт - success без правок: ветка не пушится, новый PR не открывается
 class OpenChangeIn(TypedDict):
     number: NotRequired[int]
     branch: str
     base: str
     title: str                        # заголовок по шаблону commit-title
-    slots: Slots                      # значения слотов шаблона change-body; готовый текст агент не передает
+    slots: Slots                      # значения слотов шаблона change-body; готовый текст агент не передает; без значения строка выпадает
     draft: bool                       # только у нового PR
     issue: NotRequired[str]
     link: NotRequired[IssueLink]      # Refs - при требовании, которое отложил человек
@@ -288,7 +288,7 @@ class OpenChangeOut(TypedDict):
 
 class CloseChangeIn(TypedDict):
     number: int
-    slots: Slots                      # слоты шаблона close-change
+    slots: Slots                      # слоты шаблона close-change; без значения строка выпадает
 
 
 # merge вливает в базу PR, она бывает и не базой проекта. failure: конфликт, база ушла вперед, голова уже другая;
@@ -308,7 +308,7 @@ class SetBaseIn(TypedDict):
     base: str
 
 
-# ответ в тред ревью - действие reply-thread
+# ответ в тред ревью - действие reply-thread; без marker повтор узнают по последнему комментарию PR: он свой и с тем же текстом
 class CommentIn(TypedDict):
     number: int
     marker: NotRequired[str]          # короткий id: обновить текст с этим маркером вместо нового, прячет его расширение
@@ -343,7 +343,7 @@ class SubmitReviewOut(TypedDict):
     id: str
 
 
-# get-review: последний отзыв учетной записи CI на голову headSha
+# get-review: последний отзыв учетной записи CI на голову headSha: его узнают по скрытой пометке комплекта, автор - бот или участник проекта
 class GetReviewIn(TypedDict):
     number: int
     headSha: str
@@ -351,11 +351,15 @@ class GetReviewIn(TypedDict):
     beforeLabel: NotRequired[str]     # метка: считаются отзывы до ее последней установки по истории PR; пусто или ее не ставили - любой
 
 
+class ReviewFinding(Finding):
+    thread: NotRequired[str]          # тред замечания, вход reply-thread
+
+
 class GetReviewOut(TypedDict):
     id: str                           # пусто - отзыва нет
     verdict: Verdict | Literal[""]    # пусто - отзыва нет
     body: str
-    findings: list[Finding]           # построчные замечания отзыва
+    findings: list[ReviewFinding]     # построчные замечания отзыва
 
 
 class ThreadAnswer(TypedDict):

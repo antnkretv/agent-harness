@@ -8,6 +8,7 @@ from typing import Any
 
 from core.api import Finding, config, context, process
 from core.api.types import ApiError, Slots
+from modules.git.types import ReviewFinding
 
 from ..messages import msg
 
@@ -15,6 +16,7 @@ SIGNATURE = "<!-- agent -->"
 """Hidden line under a text of the kit."""
 
 _EMPTY = "\0"
+_BLOCK = re.compile(r"<!-- (\S.*?) -->\n.*?\n<!-- /\1 -->", re.DOTALL)
 _FINDING = re.compile(r"\n\n<!-- ah-finding: (\{.*\}) -->$")
 _ISSUE = re.compile(r"\b(?i:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs):?\s+#(\d+)\b|^(?:Closes|Refs) ([A-Z][A-Z0-9_]*-\d+)\s*$",
                     re.MULTILINE)
@@ -45,6 +47,22 @@ def issue(text: str) -> str | None:
     return found and (found[1] or found[2])
 
 
+def hidden(marker: str) -> str:
+    """Returns the hidden line of a marker."""
+    return f"<!-- {marker} -->"
+
+
+def with_block(body: str, marker: str, text: str) -> str:
+    """Returns a description where the text of a marker stands in place of its former one."""
+    others = [found[0] for found in _BLOCK.finditer(body) if found[1] != marker]
+    return "\n\n".join(filter(None, [_BLOCK.sub("", body).strip(), *others, f"{hidden(marker)}\n{text}\n{hidden('/' + marker)}"]))
+
+
+def with_blocks_of(body: str, old: str) -> str:
+    """Returns a new description with texts of markers from the old one."""
+    return "\n\n".join([body, *(found[0] for found in _BLOCK.finditer(old))])
+
+
 def place(finding: Finding) -> tuple[str, int] | None:
     """Returns the file and the line of a finding, None without a line."""
     for location in finding.get("locations", []):
@@ -60,12 +78,14 @@ def remark(finding: Finding) -> str:
     return f"{finding['message']['text']}\n\n<!-- ah-finding: {json.dumps(kept)} -->"
 
 
-def finding(text: str, path: str, line: int) -> Finding | None:
+def finding(text: str, path: str, line: int, thread: str | None) -> ReviewFinding | None:
     """Returns the finding of a line comment, None for a comment that is not one."""
     found = _FINDING.search(text)
     if not found:
         return None
-    kept: Finding = json.loads(found[1])
+    kept: ReviewFinding = json.loads(found[1])
+    if thread:
+        kept["thread"] = thread
     return {**kept, "message": {"text": text[:found.start()]}, "locations": [
         {"physicalLocation": {"artifactLocation": {"uri": path}, "region": {"startLine": line}}}]}
 

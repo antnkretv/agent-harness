@@ -6,7 +6,7 @@ from typing import Any
 
 from modules.git.types import Comment, CommentOut, Thread
 
-from . import markdown
+from . import markdown, texts
 from .client import Client
 
 # GitLab не знает отзыва с вердиктом, поэтому вердикт, голову и треды замечаний несет скрытая строка заметки.
@@ -58,6 +58,15 @@ def post(client: Client, number: int, text: str, marker: str = "") -> CommentOut
     elif marker:
         client.call("PUT", f"{path}/{mine['id']}", {"body": markdown.written(text)})
     return written(client, number, str(mine["id"]))
+
+
+def describe(client: Client, number: int, text: str, marker: str) -> CommentOut:
+    """Puts a text into the description of an MR in place of the former one with the marker."""
+    path = f"/merge_requests/{number}"
+    request = client.call("GET", path)
+    body = texts.with_block(markdown.read(request["description"] or ""), marker, text)
+    client.call("PUT", path, {"description": markdown.written(body)})
+    return {"id": marker, "url": request["web_url"]}
 
 
 def written(client: Client, number: int, id_: str) -> CommentOut:

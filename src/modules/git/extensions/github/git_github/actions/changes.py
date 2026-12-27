@@ -32,7 +32,7 @@ def get_change(i: GetChangeIn) -> ActionResult[Change]:
     data: Change = {
         "number": number, "url": pull["html_url"], "state": _state(pull), "draft": bool(pull["draft"]), "labels": _labels(pull),
         "base": pull["base"]["ref"], "head": pull["head"]["ref"], "headSha": pull["head"]["sha"],
-        "files": [item["filename"] for item in client.pages(f"/pulls/{number}/files")], "body": pull["body"] or "",
+        "files": [item["filename"] for item in client.pages(f"/pulls/{number}/files")], "body": comments.description(pull),
         "comments": comments.read(client, f"/issues/{number}/comments"),
         # Ответ в треде GitHub отдает еще и отзывом без текста.
         "reviews": [item for item in comments.read(client, f"/pulls/{number}/reviews") if item["body"]],
@@ -52,8 +52,8 @@ def open_change(i: OpenChangeIn) -> ActionResult[OpenChangeOut]:
     if pull and _state(pull) != "open":
         return {"status": "success", "data": {"number": pull["number"], "url": pull["html_url"], "created": False,
                                               "state": _state(pull), "link": link}}
-    text = {"title": i["title"], "base": i["base"], "body": texts.fill("change-body", {
-        **i["slots"], "IssueLink": link, "IssueKey": texts.reference(issue)})}
+    body = texts.fill("change-body", {**i["slots"], "IssueLink": link, "IssueKey": texts.reference(issue)})
+    text = {"title": i["title"], "base": i["base"], "body": texts.with_blocks_of(body, comments.description(pull)) if pull else body}
     created = not pull
     if pull:
         client.call("PATCH", f"/pulls/{pull['number']}", text)
