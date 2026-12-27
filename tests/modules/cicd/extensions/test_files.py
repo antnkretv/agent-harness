@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 
 import pytest
@@ -47,6 +48,23 @@ def test_project_without_ci_gets_a_check(ci):
     assert (file["path"], out["findings"], out["questions"]) == (ci.server.check_file, [], [])
     assert yaml.load(file["content"]) and "ah cicd check" in file["content"]
     assert "{{" not in file["content"].replace("${{", "") and "secrets." not in file["content"]
+
+
+def test_setup_offers_a_check_to_a_project_without_ci(ci):
+    shutil.rmtree(ci.root / ".ah")
+    ci.manifest("git.fake", detect={"remote": "git.example.com"})
+    for name in ("agents.fake", "git.fake"):
+        target = ci.root / ".ah" / "extensions" / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        ci.fake(name).rename(target)
+    ci.git("remote", "add", "origin", "https://git.example.com/x.git")
+    given = [arg for pair in ("mode=project", "agents=fake", f"cicd={ci.server.use}") for arg in ("--answer", pair)]
+    result = ci.ah("init", *given)
+    assert result.code in (0, 1), result.err
+    assert "ah cicd check" in (ci.root / ci.server.check_file).read_text(encoding="utf-8")
+    config = yaml.load((ci.root / ".ah/config.yaml").read_text(encoding="utf-8"))
+    assert config["cicd"] == ci.server.use and config["checks"]["git/commit-format"] == {"on": ["ci"]}
+    assert not ci.doctor("ci-step")
 
 
 def test_project_with_ci_gets_a_ready_step(ci):
