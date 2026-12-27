@@ -20,11 +20,10 @@ def test_commands_of_the_session_are_written_with_their_exit_codes(session):
 @only("dialect", ["codex"], indirect=True)
 def test_exit_code_the_agent_has_not_told_is_not_made_up(session):
     session.leads()
-    count = len(session.events("agents/agent.command.finished"))
     session.send(*session.dialect.ran("make test", 0, "ok"))
     session.rollout({"type": "session_meta", "payload": {"id": SESSION}})
     session.send(*session.dialect.ran("make test", 0, "ok"))
-    assert len(session.events("agents/agent.command.finished")) == count
+    assert session.data("agents/agent.command.finished")[-2:] == [{"command": "make test"}] * 2
 
 
 # Неудачную команду Cursor называет выводом: кода в событии нет, а строка запуска привязывает сессию.
@@ -35,18 +34,19 @@ def test_failed_command_of_cursor_binds_the_session_and_has_no_code(session):
     call = {"tool_name": "Shell", "tool_input": {"command": "ah workflow run t-step", "cwd": ""}}
     session.send("postToolUseFailure", {**call, "error_message": output, "failure_type": "error", "is_interrupt": False})
     assert session.data("engine/session.bound") == [{"session": SESSION}]
-    assert not session.data("agents/agent.command.finished")
+    session.send("postToolUseFailure", {**call, "error_message": output, "failure_type": "error", "is_interrupt": False})
+    assert session.data("agents/agent.command.finished") == [{"command": "ah workflow run t-step"}]
 
 
 # У Claude Code такой код бывает и не ошибкой: grep ничего не нашел.
 @only("dialect", ["claude-code"], indirect=True)
-@only("extra, codes", [({"returnCodeInterpretation": "No matches found"}, [1]), ({"backgroundTaskId": "b1"}, [])])
+@only("extra, codes", [({"returnCodeInterpretation": "No matches found"}, [1]), ({"backgroundTaskId": "b1"}, [None])])
 def test_response_that_is_not_a_plain_success(session, extra, codes):
     session.leads()
     event, payload = session.dialect.ran("grep x a.txt", 0, "")
     payload["tool_response"] |= extra
     session.send(event, payload)
-    assert [data["exitCode"] for data in session.data("agents/agent.command.finished") if data["command"] == "grep x a.txt"] == codes
+    assert [data.get("exitCode") for data in session.data("agents/agent.command.finished") if data["command"] == "grep x a.txt"] == codes
 
 
 def test_message_of_a_human_is_a_command(session):

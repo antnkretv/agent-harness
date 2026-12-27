@@ -13,7 +13,8 @@ COMMANDS, READ, PARALLEL = "agents/evidence-commands", "agents/evidence-read", "
 
 
 def ran(agents, command, code=0, **fields):
-    agents.tell("tool.after", tool="shell", input={"command": command}, exitCode=code, **fields)
+    told = {"output": ""} if code is None else {"exitCode": code}
+    agents.tell("tool.after", tool="shell", input={"command": command}, **told, **fields)
 
 
 def works(agents, *names):
@@ -27,14 +28,14 @@ def edit(path, time=LATER, **fields):
     return {"tool": "edit", "input": {"path": path}, "time": time, **fields}
 
 
-# Длинную команду журнал хранит ссылкой.
-@pytest.mark.parametrize("command", ["make test", f"make {'x' * 3000}"], ids=["short", "long"])
-def test_last_run_of_the_command_of_the_evidence_has_its_exit_code(agents, command):
+# Длинную команду журнал хранит ссылкой. Код None - команду прервали или она ушла в фон.
+@pytest.mark.parametrize("command, code", [("make test", 1), (f"make {'x' * 3000}", 1), ("make test", None)], ids=["short", "long", "unknown code"])
+def test_last_run_of_the_command_of_the_evidence_has_its_exit_code(agents, command, code):
     agents.step(COMMANDS)
     report = {"requirements": [{"id": 1, "status": "done", "evidence": [{"kind": "command", "command": command, "exitCode": 0}]}]}
     assert agents.rejected(**report)
     ran(agents, command)
-    ran(agents, command, 1)
+    ran(agents, command, code)
     assert agents.rejected(**report)
     ran(agents, command)
     assert not agents.rejected(**report)
