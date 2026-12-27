@@ -13,8 +13,9 @@ from pathlib import Path
 from typing import Any
 
 from core.api import call_each, config, data, process
-from core.api.messages import reader
 from modules.tools.types import LspServer, Server
+
+from .messages import msg
 
 _BRIDGE = "lsp-mcp-server"
 _PATCH = Path(__file__).with_name("patch.mjs")
@@ -24,14 +25,12 @@ _ROOTS: Mapping[str, list[str]] = {
     "typescript-language-server": ["tsconfig.json", "jsconfig.json", "package.json"],
 }
 
-msg = reader(Path(__file__).parent)
-
 
 # core.api.process ждет конца команды и не отдает ей stdin агента, поэтому мост запущен без него.
 def run() -> None:
     """Runs lsp-mcp-server until the agent leaves."""
     if process.missing(_BRIDGE):
-        sys.exit(msg("lsp_program_missing", _BRIDGE))
+        sys.exit(msg("lsp_bridge_missing", _BRIDGE))
     signal.signal(signal.SIGTERM, lambda number, frame: sys.exit())
     env = _environment()
     settings = {"servers": _servers(), "requestTimeout": 180000, "minify": "full"}
@@ -59,7 +58,7 @@ def _servers() -> list[dict[str, Any]]:
     found = []
     for name, server in _declared().items():
         if missing := process.missing(server["run"]):
-            print(msg("lsp_program_missing", missing), file=sys.stderr)
+            print(msg("lsp_server_missing", name, missing), file=sys.stderr)
             continue
         shell = ["cmd", "/d", "/s", "/c"] if sys.platform == "win32" else ["sh", "-c"]
         found.append({"id": name, "extensions": _extensions(server["paths"]), "languageIds": [],
