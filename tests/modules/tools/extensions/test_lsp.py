@@ -103,10 +103,10 @@ def test_language_server_that_is_not_installed_is_named_and_left_out(lsp):
 def test_dotnet_and_typescript_servers_start_in_the_directory_of_the_app(lsp):
     program(lsp, "csharp-ls")
     program(lsp, "typescript-language-server")
-    lsp.section(cs={"kind": "lsp", "run": "csharp-ls", "paths": ["**/*.cs"]},
-                ts={"kind": "lsp", "run": "typescript-language-server --stdio", "paths": ["**/*.ts"]})
+    lsp.section(**{"csharp-ls": {"kind": "lsp", "run": "csharp-ls", "paths": ["**/*.cs"]},
+                   "typescript-language-server": {"kind": "lsp", "run": "typescript-language-server --stdio", "paths": ["**/*.ts"]}})
     roots = {server["id"]: server["rootPatterns"] for server in answer(lsp)["config"]["servers"]}
-    assert "*.sln" in roots["cs"] and "package.json" in roots["ts"]
+    assert "*.sln" in roots["csharp-ls"] and "package.json" in roots["typescript-language-server"]
 
 
 # csharp-ls не ищет .NET по PATH.
