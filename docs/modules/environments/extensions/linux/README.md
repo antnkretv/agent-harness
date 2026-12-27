@@ -1,14 +1,12 @@
-# Окружения
+# Доступ к хосту Linux
 
 > **Тип (Diataxis):** Практическое руководство
 
-## Доступ к хосту Linux
-
 Расширение `linux` дает агенту чтение хоста: состояние, журналы контейнеров и pod, снимок репозитория. Агент ходит по SSH ключом, который на хосте запускает только диспетчер чтения.
 
-### Хост
+## Хост
 
-Нужны `sshd`, `sudo`, `python3` 3.8 или новее и программы, которые диспетчер зовет: `docker`, `kubectl`. Скопируй на хост каталог [cli/](../../src/modules/environments/extensions/linux/environments_linux/cli) и открытый ключ, рядом напиши `stand.json` по образцу ниже, затем от root в этом каталоге:
+Нужны `sshd`, `sudo`, `python3` 3.8 или новее и программы, которые диспетчер зовет: `docker`, `kubectl`. Скопируй на хост каталог [cli/](../../../../../src/modules/environments/extensions/linux/environments_linux/cli) и открытый ключ, рядом напиши `stand.json` по образцу ниже, затем от root в этом каталоге:
 
 ```bash
 DIR=/usr/local/libexec/ah-reader
@@ -43,7 +41,7 @@ visudo -cf "/etc/sudoers.d/$ACCOUNT"
 - `kubernetes.namespaces` - пространства имен, которые можно читать; первое берется, если агент не назвал свое.
 - `repository` - снимок развернутого коммита. Деплой пишет его командой `git archive --format=zip -o repository.zip <коммит>`.
 
-### Проект
+## Проект
 
 ```yaml
 environments:

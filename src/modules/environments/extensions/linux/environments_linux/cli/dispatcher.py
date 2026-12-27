@@ -11,6 +11,7 @@ import re
 import signal
 import subprocess
 import sys
+import time
 import zipfile
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -18,6 +19,7 @@ from typing import Any
 
 _HERE = Path(__file__).resolve().parent
 _SECONDS = 55
+_SECONDS_OF_PART = 10
 _MOST = 32 * 1024 * 1024
 _MOST_ASKED = 64 * 1024
 _TAIL = 2000
@@ -173,12 +175,20 @@ def _kubernetes(stand: dict[str, Any]) -> tuple[list[str], list[str]]:
 
 def _part(*command: str, check: bool = True) -> Any:
     """Returns what a program prints or its error, so the rest of the host is still read."""
+    left = signal.alarm(0)
+    seconds = min(left - 1, _SECONDS_OF_PART)
+    end = time.monotonic() + left
     try:
+        if seconds < 1:
+            raise TimeoutError
+        signal.alarm(seconds)
         return _run(*command, check=check)
-    except TimeoutError:   # срок диспетчера один на весь запрос
-        raise
+    except TimeoutError:
+        return {"error": msg("dispatch_part_late", command[0])}
     except (OSError, ValueError) as error:
         return {"error": str(error)}
+    finally:
+        signal.alarm(max(1, int(end - time.monotonic())))
 
 
 # В строке "app" нашлось бы и пространство имен "ap".
