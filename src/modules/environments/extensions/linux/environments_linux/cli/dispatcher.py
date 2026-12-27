@@ -32,7 +32,7 @@ def main() -> int:
     tools: dict[str, Callable[..., str]] = {
         "repository_read": repository_read, "stand_status": stand_status, "workload_logs": workload_logs}
     signal.signal(signal.SIGALRM, _late)
-    signal.alarm(_SECONDS)
+    signal.setitimer(signal.ITIMER_REAL, _SECONDS)
     code = 0
     try:
         asked = sys.stdin.buffer.read(_MOST_ASKED + 1)
@@ -45,7 +45,7 @@ def main() -> int:
         output = tools[request["tool"]](stand, **request["args"])
     except Exception as error:
         output, code = f"{type(error).__name__}: {error}", 1
-    signal.alarm(0)
+    signal.setitimer(signal.ITIMER_REAL, 0)
     print(json.dumps({"output": output, "exitCode": code}))
     return code
 
@@ -175,20 +175,20 @@ def _kubernetes(stand: dict[str, Any]) -> tuple[list[str], list[str]]:
 
 def _part(*command: str, check: bool = True) -> Any:
     """Returns what a program prints or its error, so the rest of the host is still read."""
-    left = signal.alarm(0)
+    left, _ = signal.setitimer(signal.ITIMER_REAL, 0)
     seconds = min(left - 1, _SECONDS_OF_PART)
     end = time.monotonic() + left
     try:
         if seconds < 1:
-            raise TimeoutError
-        signal.alarm(seconds)
+            return {"error": msg("dispatch_late", _SECONDS)}
+        signal.setitimer(signal.ITIMER_REAL, seconds)
         return _run(*command, check=check)
     except TimeoutError:
         return {"error": msg("dispatch_part_late", command[0])}
     except (OSError, ValueError) as error:
         return {"error": str(error)}
     finally:
-        signal.alarm(max(1, int(end - time.monotonic())))
+        signal.setitimer(signal.ITIMER_REAL, max(1, end - time.monotonic()))
 
 
 # В строке "app" нашлось бы и пространство имен "ap".
