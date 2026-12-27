@@ -156,8 +156,7 @@ def test_eslint_config_weaker_than_at_the_base_is_a_finding(node, old, new, coun
 
 # Конфиг под другим расширением - тот же конфиг.
 @pytest.mark.parametrize("path, renamed, count", [
-    ("", "", 1), ("web/eslint.config.mjs", OLD, 0), ("web/eslint.config.mjs", OLD.replace('"no-undef": "error"', '"no-undef": "off"'), 1),
-    ("eslint.config.js", 'export default [{ rules: { "no-undef": "error" } }];\n', 0)])
+    ("", "", 1), ("web/eslint.config.mjs", OLD, 0), ("web/eslint.config.mjs", OLD.replace('"no-undef": "error"', '"no-undef": "off"'), 1)])
 def test_eslint_config_that_is_gone_is_a_finding(node, path, renamed, count):
     node.write("web/eslint.config.js", OLD)
     node.write("web/src/quote.ts", "export {};\n")

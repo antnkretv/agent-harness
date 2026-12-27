@@ -64,7 +64,7 @@ def _findings(gate: str, path: str, base: str) -> Iterator[Finding]:
 
 def _gone(gate: str, path: str, base: str) -> Iterator[Finding]:
     """Names a deleted config whose directory still has sources."""
-    if path in _configs(folder(path)) and _before(path, base) and _sources(folder(path)) and not _moved(path, base):
+    if path in _configs(folder(path)) and _before(path, base) and _sources(folder(path)) and not listed(*_configs(folder(path))):
         yield finding(gate, msg("node_config_gone"), path)
 
 
@@ -125,18 +125,10 @@ def _before(path: str, base: str) -> str:
 
 def _sources(directory: str) -> list[str]:
     """Returns written sources of a directory by their paths from it, without configs of tools and declarations."""
-    files = [path for path in listed(within(directory, "**"))
-             if path.endswith(_SOURCES) and not path.endswith(".d.ts") and ".config." not in path.rpartition("/")[2]]
+    files = [path for path in listed(within(directory, "**")) if path.endswith(_SOURCES) and not path.endswith(".d.ts")
+             and not (".config." in path and folder(path) == PurePosixPath(directory).as_posix())]
     generated = set(context.matching(files, GENERATED))
     return [PurePosixPath(path).relative_to(directory).as_posix() for path in files if path not in generated]
-
-
-def _moved(path: str, base: str) -> bool:
-    """Tells whether the change gives the directory of a deleted config another one, in it, above or below."""
-    place = PurePosixPath(folder(path))
-    others = [other for other in listed("**") if other in _configs(folder(other))]
-    return any(folder(other) == str(place) or (place.is_relative_to(folder(other)) or PurePosixPath(folder(other)).is_relative_to(place))
-               and text(other) != _before(other, base) for other in others)
 
 
 def _entries(text: str) -> list[_Entry]:
