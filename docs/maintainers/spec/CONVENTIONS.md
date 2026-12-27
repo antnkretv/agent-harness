@@ -76,7 +76,7 @@ docs/maintainers/spec/machine/         файл машины, локальный
 Поля - [extension.schema.json](../../../src/core/schemas/extension.schema.json), пример - [git.github](../../../src/modules/git/extensions/github/extension.json).
 
 - `actions` перечисляет действия контракта модуля, которые расширение реализует. `settings`, `gates`, `hooks` и `events` - как в `module.json`.
-- `tools` - внешние программы с закрепленной версией, `files` - файлы, которые расширение пишет в проект или пользователю, без `when` - всегда, `presets` - пресеты `ah init` с гейтами расширения.
+- `tools` - внешние программы с закрепленной версией и источником: [программы расширения](../../core/README.md#программы-расширения). `files` - файлы, которые расширение пишет в проект или пользователю, без `when` - всегда, `presets` - пресеты `ah init` с гейтами расширения.
 - `pattern` гейта - выражение с группами `file`, `line` и `message`.
 - Гейт с `run: settings.<имя>` берет команду из настройки, каталог запуска - из поля `cwd`: `"cwd": "settings.dir"`.
 - `capabilities` - что расширение дает другим, ключи задает тип, который называет поле `capabilities` в `module.json`. `procedures` - процедуры методологии.

@@ -83,7 +83,7 @@ def test_pinned_program_is_found_before_path_and_its_neighbours_are_not(installe
 
 
 def test_program_of_a_package_manager_is_installed_whole_or_not_at_all(installed, archive):
-    copy = f"tar -xzf {shlex.quote(str(archive[0]))}"
+    copy = f"tar -xzf {shlex.quote(str(archive[0]))} --strip-components=1"
     installed.manifest("hub.fake", tools={"checker": {"version": "1.2.0", "install": f"{copy} && exit 5"}})
     result = installed.ah("install")
     assert result.refused(3) and "checker" in result.err

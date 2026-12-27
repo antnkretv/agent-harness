@@ -89,9 +89,8 @@ def usable(release: Path) -> None:
     needed = kit["python"].removeprefix(">=")
     if sys.version_info[:2] < tuple(map(int, needed.split("."))):
         raise Refusal(UNAVAILABLE, msg("release_needs_python", version, needed))
-    system = {"linux": "linux", "darwin": "macos", "win32": "windows"}.get(sys.platform, sys.platform)
-    if system not in kit["platforms"]:
-        raise Refusal(UNAVAILABLE, msg("release_wrong_system", version, system))
+    if system() not in kit["platforms"]:
+        raise Refusal(UNAVAILABLE, msg("release_wrong_system", version, system()))
 
 
 def install(version: str, expected: str) -> Path:
@@ -102,14 +101,8 @@ def install(version: str, expected: str) -> Path:
     release.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=release.parent, prefix=".download-") as temp:
         archive = Path(temp) / "archive.tar.gz"
-        digest = hashlib.sha256()
         name = f"agent-harness-{version}.tar.gz"
-        with _open(f"{_source()}/download/v{version}/{name}") as response, archive.open("wb") as out:
-            while chunk := response.read(1 << 16):
-                digest.update(chunk)
-                out.write(chunk)
-        if digest.hexdigest() != expected:
-            raise Refusal(UNAVAILABLE, msg("archive_sum", name, digest.hexdigest(), expected))
+        fetch(f"{_source()}/download/v{version}/{name}", archive, expected)
         tree = Path(temp) / version
         try:
             _unpack(archive, tree)
@@ -127,6 +120,34 @@ def install(version: str, expected: str) -> Path:
             if not _intact(release, expected):
                 raise
     return release
+
+
+def fetch(url: str, archive: Path, expected: str) -> None:
+    """Downloads an archive and refuses another checksum."""
+    digest = hashlib.sha256()
+    with _open(url) as response, archive.open("wb") as out:
+        while chunk := response.read(1 << 16):
+            digest.update(chunk)
+            out.write(chunk)
+    if digest.hexdigest() != expected:
+        raise Refusal(UNAVAILABLE, msg("archive_sum", url.rpartition("/")[2], digest.hexdigest(), expected))
+
+
+def system() -> str:
+    """Returns the name of this system in declarations."""
+    return {"linux": "linux", "darwin": "macos", "win32": "windows"}.get(sys.platform, sys.platform)
+
+
+def mirror() -> str | None:
+    """Returns the mirror of the machine config."""
+    try:
+        data = yaml.load(machine.config_file().read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as error:
+        raise Refusal(INVALID, f"{machine.config_file()}: {error}") from None
+    found = data.get("mirror") if isinstance(data, dict) else None
+    return found.rstrip("/") if isinstance(found, str) and found else None
 
 
 @contextmanager
@@ -153,14 +174,7 @@ def _open(url: str) -> Iterator[IO[bytes]]:
 
 def _source() -> str:
     default: str = machine.kit()["releases"]
-    try:
-        data = yaml.load(machine.config_file().read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return default
-    except (OSError, ValueError) as error:
-        raise Refusal(INVALID, f"{machine.config_file()}: {error}") from None
-    mirror = data.get("mirror") if isinstance(data, dict) else None
-    return mirror.rstrip("/") if isinstance(mirror, str) and mirror else default
+    return mirror() or default
 
 
 def _intact(release: Path, expected: str) -> bool:

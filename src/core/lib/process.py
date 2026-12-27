@@ -104,14 +104,14 @@ def execute(command: str | Sequence[str], *, cwd: str | None = None, env: Mappin
 
 
 # None - и когда программу по команде не понять.
-def missing(command: str, directory: Path, tools: Path) -> str | None:
-    """Returns the program of a shell command that is neither installed nor in tools."""
+def missing(command: str, directory: Path, path: str) -> str | None:
+    """Returns the program of a shell command that is not found in path."""
     try:
         words = shlex.split(command)
     except ValueError:
         return None
     program = next((word.lstrip("(") for word in words if "=" not in word), None)
-    if not program or (tools / program).is_dir() or shutil.which(program):
+    if not program or shutil.which(program, path=path):
         return None
     if sys.platform == "win32":
         return None if (directory / program).exists() else program

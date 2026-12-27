@@ -12,6 +12,7 @@ from typing import Any
 from ..api.protocol import PROTOCOL
 from ..api.types import ActionContext, ActionResult, ApiError
 from ..config.effective import Config
+from ..config.programs import environment
 from ..lib.mask import mask, mask_json
 from ..lib.process import CALLER_ENV, TAIL, execute
 from ..lib.refusal import Refusal
@@ -182,4 +183,5 @@ def _environment(config: Config, extension: Extension) -> dict[str, str]:
     if not (extension.data.get("requires") or extension.data.get("optional")):
         own = {setting.get("env") for setting in extension.settings.values()}
         foreign = {setting["env"] for setting in config.secret_paths().values() if "env" in setting} - own
-    return {name: value for name, value in os.environ.items() if name not in foreign} | {CALLER_ENV: extension.id}
+    known = {name: value for name, value in os.environ.items() if name not in foreign}
+    return environment(config, known) | {CALLER_ENV: extension.id}
