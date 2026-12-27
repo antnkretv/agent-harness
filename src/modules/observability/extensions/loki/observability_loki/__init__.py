@@ -1,7 +1,9 @@
 """Code of the extension observability.loki."""
 
 import json
+import math
 from collections.abc import Mapping
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
@@ -14,6 +16,8 @@ _TIMEOUT = 15   # секунд на попытку: core.api.http повторя
 _CAUSE = 500
 _ROWS = 100
 _LABELS = 300
+_POINTS = 60    # точек на ряд метрического запроса
+_MIN_STEP = 60  # секунд
 msg = messages.reader(Path(__file__).parent)
 
 
@@ -27,7 +31,8 @@ def query(i: QueryIn) -> ActionResult[QueryOut]:
     else:
         limit = i.get("limit", _ROWS)
         result = _read("/loki/api/v1/query_range",
-                       {"query": i["expr"], "limit": limit + 1, "direction": "backward", **window})
+                       {"query": i["expr"], "limit": limit + 1, "direction": "backward",
+                        "step": _step(i["start"], i["end"]), **window})
         data = result["data"]
         truncated = (_cut_lines if data["resultType"] == "streams" else _cut)(data["result"], limit)
     return {"status": "success", "data": {"result": result, "truncated": truncated}}
@@ -48,6 +53,11 @@ def _cut(rows: list[Any], limit: int) -> bool:
     truncated = len(rows) > limit
     del rows[limit:]
     return truncated
+
+
+def _step(start: str, end: str) -> int:
+    window = datetime.fromisoformat(end) - datetime.fromisoformat(start)
+    return max(_MIN_STEP, math.ceil(window.total_seconds() / _POINTS))
 
 
 # Запрошена одна строка сверх предела: в потоке строки идут от новых к старым, лишняя - самая старая из последних.

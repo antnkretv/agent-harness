@@ -304,7 +304,7 @@
 | Функция 1.x | Место в 2.0 | Статус |
 | --- | --- | --- |
 | Отбор сработавших алертов из API Alertmanager в Grafana по расписанию: у GitHub каждые 10 минут, у GitLab - расписание `harness-alerts` | Workflow `diagnose`, строка таблицы запусков по расписанию. Список алертов дает `observability.alertmanager` | Переносится |
-| Ключ `alertname/<component>[/<group>]`, одна задача на ключ | Ключ дает `observability.alertmanager` в поле `alert`, имена меток - его настройки `component` и `group`. Действие `tracker.find-or-create` по ключу | Переносится |
+| Ключ `alertname/<component>[/<group>]`, одна задача на ключ | Ключ дает `observability.alertmanager` в поле `alert`, имена меток - его настройки `component` и `group`, без метки компонента на ее месте `-`. Действие `tracker.find-or-create` по ключу | Переносится |
 | Состояние разбора в HTML-маркерах тела и комментариев задачи | Действие контракта `tracker` "данные задачи": расширение хранит их своим способом. Привязка к GitHub Issues и GitLab Issues уходит | Меняется |
 | Комментарий на эпизод, пауза 24 часа, предел 3 разбора, ручной перезапуск | Этап `triage` и входные параметры workflow `diagnose`, счетчики в данных задачи | Переносится |
 | Сессия разбора 110 минут с инструментом телеметрии только на чтение: `prom`, `loki`, `traces`, `trace`, `metrics`, `labels`, `alerts` | Шаг агента workflow `diagnose`. Инструмент - сервер модуля `observability`, запросы исполняют `observability.prometheus`, `observability.loki`, `observability.tempo` | Переносится |
