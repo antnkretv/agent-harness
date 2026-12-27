@@ -110,7 +110,8 @@ def test_dotnet_and_typescript_servers_start_in_the_directory_of_the_app(lsp):
 
 
 # csharp-ls не ищет .NET по PATH.
-def test_language_server_gets_the_directory_of_dotnet(lsp):
+def test_language_server_gets_the_directory_of_dotnet(lsp, monkeypatch):
+    monkeypatch.delenv("DOTNET_ROOT", raising=False)
     program(lsp, "dotnet")
     program(lsp, "csharp-ls", "echo $DOTNET_ROOT")
     lsp.section(cs={"kind": "lsp", "run": "csharp-ls", "paths": ["**/*.cs"]})
