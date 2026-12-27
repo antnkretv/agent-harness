@@ -1,4 +1,4 @@
-"""Main clone of the project: ah-* files, the exclude file of git and the registry belong to it."""
+"""Directories of the project: ah-* files, the exclude file of git and the registry belong to the main clone."""
 
 from pathlib import Path
 
@@ -10,6 +10,11 @@ def root() -> Path:
     """Returns the directory of the main clone."""
     common = _git("--git-common-dir")
     return common.parent if common.name == ".git" else _git("--show-toplevel")
+
+
+def workdir() -> Path:
+    """Returns the directory of the working copy."""
+    return _git("--show-toplevel")
 
 
 def exclude_file() -> Path:

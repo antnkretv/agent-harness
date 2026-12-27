@@ -56,7 +56,7 @@ def _skill(name: str) -> str:
     registry = data.read(str(project.root() / ".ah" / "registry.yaml"))
     found = next((skill["path"] for skill in registry.get("skills", []) if skill["id"] == name), None)
     if found is None:
-        raise ApiError(msg("skill_unknown", name))
+        raise ApiError(msg("evidence_skill_unknown", name))
     return str(found)
 
 
