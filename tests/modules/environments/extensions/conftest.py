@@ -54,6 +54,8 @@ PROGRAM = '''\
     host, name = Path(HOST), Path(sys.argv[0]).name
     with (host / "commands.jsonl").open("a") as log:
         log.write(json.dumps([name, *sys.argv[1:]]) + "\\n")
+    if (host / f"{name}.broken").exists():
+        sys.exit(f"{name} is broken")
     answer = host / f"{name}.out"
     print(answer.read_text() if answer.exists() else f"{name} says", end="")
     sys.exit(3 if name == "systemctl" else 0)
@@ -72,6 +74,9 @@ class Host:
 
     def answer(self, program: str, text: str) -> None:
         (self.root / f"{program}.out").write_text(text, encoding="utf-8")
+
+    def breaks(self, program: str) -> None:
+        (self.root / f"{program}.broken").touch()
 
     def commands(self) -> list[list[str]]:
         """Commands the dispatcher has run."""

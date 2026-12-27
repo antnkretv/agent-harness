@@ -42,6 +42,19 @@ def test_status_tells_about_the_host_its_workloads_and_backups(host):
     assert json.loads(host.read("stand_status", section="backup_status")["output"]) == {"last-success": "2026-12-26", "last-copy": None}
 
 
+def test_source_that_fails_does_not_hide_the_others(stand, host):
+    host.breaks("df")
+    status = json.loads(host.read("stand_status")["output"])
+    assert status["uptime"] == "uptime says" and "df is broken" in status["disk"]["error"]
+    assert unreachable(stand) == []
+    host.breaks("docker")
+    workloads = json.loads(host.read("stand_status", section="workloads")["output"])
+    assert "docker is broken" in workloads["containers"]["error"] and workloads["pods"]["jobs"] == "kubectl says"
+    host.breaks("kubectl")
+    nothing = host.read("stand_status", section="workloads")
+    assert nothing["exitCode"] != 0 and "kubectl is broken" in nothing["output"]
+
+
 @pytest.mark.parametrize(("args", "command"), [
     (DOCKER, ["docker", "logs", "--tail", "200", "--since", "1h", "web"]),
     ({**DOCKER, "lines": "5", "since": "30m"}, ["docker", "logs", "--tail", "5", "--since", "30m", "web"]),
@@ -136,6 +149,14 @@ def test_long_answer_is_read_in_parts_without_secrets(stand, host):
         server.stdin.close()
         server.wait(30)
     assert host.commands() == [["docker", "logs", "--tail", "200", "--since", "1h", "web"]]
+
+
+def test_key_of_the_host_is_hidden_in_every_answer(host):
+    (host.root / "mark").write_text(KEY, encoding="utf-8")
+    host.settings(backups={"directory": str(host.root), "marks": ["mark"]}, repository=host.repository({"key.pem": KEY.encode()}))
+    for name, args in (("repository_read", {"path": "key.pem"}), ("stand_status", {"section": "backup_status"})):
+        answer = host.read(name, **args)
+        assert answer["exitCode"] == 0 and "abcdefgh" not in answer["output"]
 
 
 def test_environment_of_another_extension_is_refused(stand, host):
