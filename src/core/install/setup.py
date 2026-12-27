@@ -103,10 +103,14 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
     origin = (git(project.workdir, "remote", "get-url", "origin") or "").strip()
     known = files(project.workdir)
     for name, module in modules.items():
-        fits, required = module.works_in(mode), bool(module.data.get("required"))
-        found = _detected(registry, module, known, origin) if fits else []
+        required = bool(module.data.get("required"))
+        is_asked = required or "ask" in module.data
+        is_answered = is_asked and name in answers.given
+        if not module.works_in(mode) and not is_answered:
+            continue
         # Ответ, данный заранее, сильнее найденного: повтор прерванной установки видит файлы, которые она написала сама.
-        if (required or "ask" in module.data) and (name in answers.given or fits and not found):
+        found = [] if is_answered else _detected(registry, module, known, origin)
+        if is_asked and not found:
             others = [] if required else [_NONE]
             answer = answers.ask(name, module.data.get("ask", name), [*registry.available(module), *others], next(iter(others), None))
             found = [registry.extension(module, answer)] if answer != _NONE else []

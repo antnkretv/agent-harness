@@ -90,6 +90,11 @@ def test_init_asks_who_hosts_an_origin_no_extension_knows(hosted):
     assert (config["git"], config["agents"], bool(config["checks"])) == ("fake", ["fake"], True)
 
 
+def test_answer_replaces_an_origin_that_is_not_there(bare):
+    result, config = init(bare, "agents.fake", "git.fake", agents="fake", git="fake")
+    assert (config.get("git"), result.err) == ("fake", "")
+
+
 def test_init_asks_for_a_module_only_when_its_product_is_not_seen(hosted):
     write_extension(hosted.fake("tracker.fake"), {"id": "tracker.fake", "implements": "tracker", "detect": {"files": ["board.txt"]}})
     result, _ = init(hosted, "agents.fake", "git.fake", "tracker.fake", agents="fake", git="fake", tracker="paper")

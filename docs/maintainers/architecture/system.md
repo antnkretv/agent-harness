@@ -734,7 +734,7 @@ ah workflow run issue-dev --issue 3 --base feat/1 --merge agent --skip accept --
 
 Режимов установки два, раскладка `.ah/` у них одна:
 
-- **`local`, по умолчанию.** `ah init` вписывает `.ah/` в `.git/info/exclude`. Файл `.gitignore` проекта команда не трогает, установочного PR нет, в репозитории не меняется ничего. Модуль `cicd` в `local` не работает: если он включен, это находка проверки doctor.
+- **`local`, по умолчанию.** `ah init` вписывает `.ah/` в `.git/info/exclude`. Файл `.gitignore` проекта команда не трогает, установочного PR нет, в репозитории не меняется ничего. Модуль `cicd` в `local` не работает: `ah init` сам о нем не спрашивает, а если он включен, это находка проверки doctor.
 - **`project`.** `.ah/` уходит в git обычным PR. Из `local` в `project` разработчик переходит сам: убирает строку из `.git/info/exclude`. Команды для этого нет.
 
 В режиме `project` следующему разработчику хватает шагов 1, 3, 4 и 5, в режиме `local` каждый ставит комплект сам. Тому, кто не пользуется workflow, не нужно ничего.
@@ -748,19 +748,19 @@ ah workflow run issue-dev --issue 3 --base feat/1 --merge agent --skip accept --
 Откат - прежняя версия в `.ah/lock.json`, затем `ah install` и `ah sync`:
 
 - **`project`.** Верни из git прежний `lock.json`, а если `ah upgrade` менял `config.yaml` - и его.
-- **`local`.** В git файла нет: впиши в `lock.json` прежнюю версию в поле `kit` и ее сумму в поле `sha256`. Сумма лежит в кеше машины, в файле `kit/<версия>/.sha256`: прежние выпуски `ah upgrade` из кеша не удаляет.
+- **`local`.** В git файла нет: впиши в `lock.json` прежнюю версию в поле `kit` и ее сумму в поле `sha256`. Сумма лежит в кеше машины, в файле `kit/<версия>/.sha256`: прежние выпуски `ah upgrade` из кеша не удаляет. Если новый выпуск сменил схему конфига, верни и `config.yaml` из своей копии, а в поле `schema` файла `lock.json` впиши его `schema`.
 
 ### Удаление комплекта 1.x
 
-Команды для этого нет. До `ah init` сними 1.x руками в каждом клоне:
+Команды для этого нет. До `ah init` сними 1.x руками. Правки файлов из git хватит одной на проект, остальное повтори в каждом клоне. Сначала сохрани незаконченные задачи: их рабочие копии лежат в `.harness/worktrees/`, список дает `git worktree list`. Каждую удали командой `git worktree remove <путь>`.
 
-1. Убери настройку git: `git config --unset core.hooksPath`. Она ведет в `.harness/kit/`, и без нее снова работают хуки из `.git/hooks`.
+1. Убери настройку git: `git config --unset core.hooksPath`. Если задачу вели в самом клоне, такая же запись есть у рабочей копии: `git config --worktree --unset core.hooksPath`. Обе ведут в `.harness/kit/`, и без них снова работают хуки из `.git/hooks`.
 2. Удали ссылки на файлы комплекта: их пути перечисляют блоки `# harness:begin` в `.git/info/exclude`. Затем удали сами блоки до строк `# harness:end`.
-3. Удали `.harness/` и `.specify/`. Конституцию `.specify/memory/constitution.md` писал проект: сохрани ее, если нужна.
+3. Удали `.harness/` и `.specify/`. Конституцию `.specify/memory/constitution.md` писал проект: сохрани ее, если нужна. Токены из `.harness/settings.env` понадобятся для `ah config set`.
 4. Удали ссылку `.claude/skills` и ссылки в `.claude/rules/` и `.cursor/rules/`. Они вели на `.agents/`, свои правила и скиллы проекта лежат там.
 5. Из `.claude/settings.json` убери хуки с `.harness/hooks/agent.cmd` и права на `.harness/` и `~/.cache/agent-harness-*`. Такие же хуки стоят в `.cursor/hooks.json` и `.codex/hooks.json`, сервер `lsp` - в `.mcp.json`, `.cursor/mcp.json` и `.codex/config.toml`, его настройки Claude Code - `enabledMcpjsonServers` и `MCP_TIMEOUT` в `.claude/settings.json`.
 6. Из `AGENTS.md` убери ссылку на `.harness/kit/AGENTS.md`, из `CLAUDE.md` - строки `@.harness/kit/AGENTS.md` и `@.harness/kit/CLAUDE.md`.
-7. Убери блоки `harness:begin` из `.gitignore` и `.gitattributes` и файлы CI, которые вызывают `.harness/`. Остатки назовет `git grep -n harness`.
+7. Убери блоки `harness:begin` из `.gitignore`, `.gitattributes`, `.gitleaks.toml`, `.vale.ini` и `.gitlab-ci.yml`. Удали файлы CI, `.cursor/start.sh` и `.cursor/environment.json`, которые вызывают `.harness/`, и права на него в `.cursor/cli.json`. Остатки назовет `git grep -n harness`.
 
 ### Команды
 

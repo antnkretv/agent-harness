@@ -12,7 +12,7 @@
     "success": "One line or nothing",
     "refusal": "One stderr line with the problem and the fix command",
     "doctor": "One line per finding, or ok",
-    "advice": "A finding of the level note or none is advice: ah doctor, ah gate and ah sync print it and keep the exit code"
+    "advice": "A finding of the level note or none is advice: ah doctor, ah gate, ah init, ah sync and ah upgrade print it and keep the exit code"
   },
 
   "commands": {
