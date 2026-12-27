@@ -55,7 +55,7 @@ class _Answers:
             raise Refusal(INVALID, msg("question_unknown", unknown[0], ", ".join(sorted(self.used))))
 
 
-# До последнего ответа ничего не пишется.
+# До последнего ответа в проект ничего не пишется, в кеш машины попадают только программы расширений.
 def set_up(project: Project, registry: Registry, given: dict[str, str], prompt: Prompt) -> list[Finding]:
     """Asks the questions, writes .ah/ and returns module findings."""
     kit = registry.release.dir
