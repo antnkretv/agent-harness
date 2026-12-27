@@ -163,6 +163,21 @@ def test_command_kind_runs_against_its_stand(issue_stand, args, word):
     issue_stand.work("verify")
 
 
+def test_verify_on_its_own_takes_the_address_of_the_named_stand(issue_stand):
+    issue_stand.settle(
+        environments={name: {"use": "web", "modes": ["change"], "url": f"https://{name}.x"} for name in ("demo", "own")},
+        workflows={"issue-dev": {"settings": {"tests": {"e2e": {
+            "run": "python3 -c \"import os, sys; sys.exit(os.environ['AH_URL'])\"", "format": "exit-code", "env": "own"}}}}})
+    issue_stand.tell(*RUN, "--skip", "review", "-e", "demo")
+    issue_stand.work(*CODE, "verify", "brief")
+    issue_stand.tell("accept")
+    issue_stand.work("ready")
+    issue_stand.change(state="merged")
+    issue_stand.tell("next")
+    issue_stand.tell("run", "issue-dev", "--stage", "verify", "--tests", "e2e", "--environment", "own")
+    issue_stand.refused("verify", "issue-dev.verify/tests-passed", "https://own.x")
+
+
 def test_scenarios_of_a_kind_all_have_results(issue):
     for name in ("login", "logout"):
         issue.write(f"scenarios/{name}.yaml", json.dumps({"name": name, "steps": ["Open"], "expected": "Shown"}))
@@ -220,7 +235,7 @@ def test_change_puts_off_only_what_the_project_or_a_human_lets(issue, policy, de
         assert issue.went("git.open-change")
         return
     issue.refused("ready", "issue-dev.ready/findings-in-pr", "separate PR")
-    issue.refused("ready", "issue-dev.ready/findings-in-pr", "slots", message={"title": MESSAGE["title"]})
+    issue.refused("ready", "issue-dev.ready/findings-in-pr", "title", message={"title": "", "slots": {}})
     issue.work("ready", message={**MESSAGE, "slots": {"summary": "Notes are kept and sorted"}})
     assert [change["slots"]["summary"] for change in issue.given("git.open-change")] == ["Notes are kept and sorted"] * 2
 

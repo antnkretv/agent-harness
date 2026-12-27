@@ -4,7 +4,7 @@ import os
 
 from core.api import GateResult, config, gates, process, secrets
 from core.api.types import ApiError
-from engine.api import context, data
+from engine.api import context, data, journal
 from engine.api.types import StepGateInput
 
 from ....gates.kinds import chosen
@@ -32,9 +32,12 @@ def _environment(kind: RunKind) -> dict[str, str] | None:
     """Returns the environment of a command with the address of its stand, nothing for a kind without a stand."""
     if "env" not in kind:
         return None
-    name = context.current()["inputs"]["environment"]
+    stand = context.current()["inputs"]["environment"]
+    name = stand or kind["env"]
+    # Отдельному запуску этапа адрес в данных оставил прошлый запуск, и стенд там мог быть другой.
+    [started] = journal.read(types=["engine/run.started"])
+    url = data.read("address") if stand and "stage" not in started["data"] else config.get(f"environments.{name}.url")
     # У стенда без адреса в данных стоит его имя.
-    url = data.read("address") if name else config.get(f"environments.{kind['env']}.url")
     if not url or url == name or "${" in url:
-        raise ApiError(msg("stand_no_address", name or kind["env"]))
+        raise ApiError(msg("stand_no_address", name))
     return {**os.environ, "AH_URL": url}

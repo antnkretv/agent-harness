@@ -64,6 +64,7 @@ steps:
     acceptance:
       - issue-dev/requirements-reported
       - git/evidence-diff
+      - agents/evidence-commands
       - issue-dev/conflicts-traced
       - checks
       - {gate: issue-dev/feedback-resolved, if: "${{ .data.feedback != null }}"}

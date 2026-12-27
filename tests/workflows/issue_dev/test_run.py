@@ -144,6 +144,19 @@ def test_threads_of_the_open_change_are_answered_before_it_is_ready(issue):
     assert issue.went("git.reply-thread", "git.mark-ready", "git.open-change") == ["git.reply-thread", "git.mark-ready"]
 
 
+def test_corrected_text_of_the_change_outlives_another_try(issue):
+    corrected = {"title": "feat: Keep notes", "slots": {"summary": "Notes are kept in a file"}}
+    issue.reply("git.fake", "mark-ready", {"status": "failure", "findings": [FINDING]})
+    issue.tell(*RUN, "--skip", "review")
+    issue.work(*CODE, "verify")
+    issue.work("ready", message=corrected)
+    assert issue.given("ready")[1]["message"] == corrected
+    issue.refused("ready", "issue-dev.ready/findings-in-pr", "message")
+    issue.reply("git.fake", "mark-ready", {"status": "success", "data": {}})
+    issue.work("ready", message=corrected)
+    assert [change["title"] for change in issue.given("git.open-change")] == [corrected["title"]] * 3
+
+
 def test_agent_merges_itself_and_after_a_refusal_makes_the_change_ready_again(issue):
     issue.tell(*RUN, "--merge", "agent")
     issue.work(*CODE, "round", "verify")
