@@ -112,14 +112,13 @@ def test_long_answer_is_read_in_parts_without_secrets(stand, host):
     server = subprocess.Popen(stand.machine.command("environments", "serve", "demo"), cwd=stand.root, env=stand.machine.env(),
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 
-    def ask(method_params):
-        method, params = method_params
+    def ask(method, params):
         server.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}) + "\n")
         server.stdin.flush()
         return json.loads(server.stdout.readline())["result"]
 
     try:
-        parts, answer = [], ask(tool("workload_logs", **DOCKER))
+        parts, answer = [], ask(*tool("workload_logs", **DOCKER))
         while True:
             assert not answer["isError"]
             body, _, last = answer["content"][0]["text"].rpartition("\n")
@@ -127,12 +126,12 @@ def test_long_answer_is_read_in_parts_without_secrets(stand, host):
             parts.append(body if more else answer["content"][0]["text"])
             if not more:
                 break
-            answer = ask(tool("read_result", result_id=more[1], offset=more[2]))
+            answer = ask(*tool("read_result", result_id=more[1], offset=more[2]))
         assert len(parts) > 1 and all(len(part) <= 24000 for part in parts)
         whole = "".join(parts)
         assert whole.startswith("xxx") and whole.endswith("yyyend") and whole.count("y") == 30000
         assert not any("abcd" in part or "efgh" in part for part in parts)
-        assert ask(tool("read_result", result_id="absent"))["isError"]
+        assert ask(*tool("read_result", result_id="absent"))["isError"]
     finally:
         server.stdin.close()
         server.wait(30)

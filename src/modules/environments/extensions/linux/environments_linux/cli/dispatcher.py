@@ -167,7 +167,7 @@ def _kubernetes(stand: dict[str, Any]) -> tuple[list[str], list[str]]:
 def _strings(name: str, value: Any) -> list[str]:
     if not isinstance(value, list) or not value or not all(isinstance(item, str) for item in value):
         raise ValueError(_msg("dispatch_not_list", name))
-    return list(value)
+    return value
 
 
 if __name__ == "__main__":
