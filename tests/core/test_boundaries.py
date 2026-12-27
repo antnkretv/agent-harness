@@ -36,7 +36,8 @@ ENGINE_WORDS = {
 CORE_STRINGS = {
     ("core/context/git.py", "git"),              # program
     ("core/config/machine.py", "tools"),         # cache directory
-    ("core/install/release.py", "linux"),        # platform
+    ("core/config/programs.py", "tools"),        # section of an extension
+    ("core/config/machine.py", "linux"),         # platform
     ("core/schemas/kit.schema.json", "linux"),   # platform
     ("core/schemas/extension.schema.json", "tools"),  # section of an extension
 }
