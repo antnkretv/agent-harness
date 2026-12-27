@@ -1,20 +1,14 @@
 """Code of the extension notify.change-comment."""
 
-from pathlib import Path
 from typing import Any
 
 from core.api import ActionResult, call, config
-from core.api.messages import reader
 from engine.api.types import Event, EventIn
 from modules.notify.types import SendOut
-
-msg = reader(Path(__file__).parents[1])
 
 
 def send(i: EventIn) -> ActionResult[SendOut]:
     event = i["event"]
-    if config.settings("notify.change-comment")["mode"] == "description":
-        return {"status": "error", "cause": msg("description_unsupported")}
     number = event["data"].get("change")
     if not number:
         if not event.get("branch"):
@@ -23,9 +17,12 @@ def send(i: EventIn) -> ActionResult[SendOut]:
         if found["status"] != "success":
             return found
         number = found["data"]["number"]
+    # Блок описания следующее событие заменяет. Комментарий - нет: об обновленном комментарии никто не узнал бы.
+    marker = f"ah-notify-{event['type']}"
+    described = config.settings("notify.change-comment")["mode"] == "description"
     result = call("git.comment", {
         "number": number,
-        "marker": f"<!-- ah:{event['type']}:{event['run']}:{event['time']} -->",
+        **({"marker": marker, "place": "description"} if described else {"marker": f"{marker}-{event['time']}"}),
         "template": "notify.change-comment/event",
         "slots": {"text": i["text"], "data": _details(event)},
     })
