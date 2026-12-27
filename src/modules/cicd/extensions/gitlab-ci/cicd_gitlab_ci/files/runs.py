@@ -58,10 +58,11 @@ def _review_env() -> str:
     """Returns the command that starts a review without the write token of the git server."""
     secrets = {name: setting["env"] for extension in config.extensions("git").values()
                for name, setting in extension.get("settings", {}).items() if setting.get("secret")}
-    comment, write = secrets.pop("commentToken", None), secrets.get("token")
-    if comment and write:
-        del secrets["token"]
-    parts = [*(f"-u {name}" for name in sorted(secrets.values())), *([f'{write}="${comment}"'] if comment and write else [])]
+    comment = secrets.pop("commentToken", None)
+    write = secrets.pop("token", None) if comment else None
+    parts = [f"-u {name}" for name in sorted(secrets.values())]
+    if write:
+        parts.append(f'{write}="${comment}"')
     return f"env {' '.join(parts)} " if parts else ""
 
 

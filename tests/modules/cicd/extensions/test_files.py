@@ -36,6 +36,11 @@ def job(ci, row):
     return json.dumps(found["jobs"][row] if ci.server.name == "github" else found[f"ah-{row}"], ensure_ascii=False)
 
 
+def env_of_run(ci, row):
+    """Variables of the step of a GitHub job that runs the row."""
+    return next(step["env"] for step in run_file(ci)["jobs"][row]["steps"] if "ah cicd ci" in step.get("run", ""))
+
+
 def test_project_without_ci_gets_a_check(ci):
     out = ci.ask("init", INIT, token=False)
     [file] = out["files"]
@@ -71,9 +76,9 @@ def test_review_job_has_no_write_token_and_no_job_takes_the_code_of_the_pr(rows)
     token = rows.server.env
     if rows.server.name == "github":
         steps = {row: run_file(rows)["jobs"][row] for row in ROWS}
-        secrets = {row: item["steps"][4]["env"] for row, item in steps.items()}
-        assert secrets["review"][token] == "${{ github.token }}" and secrets["talk"][token] == "${{ secrets.GH_TOKEN }}"
-        assert "AH_GIT_COMMENT_TOKEN" in secrets["review"]
+        review = env_of_run(rows, "review")
+        assert review[token] == "${{ github.token }}" and env_of_run(rows, "talk")[token] == "${{ secrets.GH_TOKEN }}"
+        assert "AH_GIT_COMMENT_TOKEN" in review
         for item in steps.values():
             assert item["steps"][0]["with"]["ref"] == "${{ github.event.repository.default_branch }}"
             assert "contents" in item["permissions"]
@@ -92,8 +97,7 @@ def git_of_job(ci, row, *args, **given):
     env = {"PATH": os.environ["PATH"], "HOME": str(ci.root.parent / "empty"), "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0", **given}
     lines = []
     if ci.server.name == "github":
-        step = run_file(ci)["jobs"][row]["steps"][4]["env"]
-        env |= {name: value.replace("${{ github.server_url }}", server) for name, value in step.items() if name.startswith("GIT_")}
+        env |= {name: value.replace("${{ github.server_url }}", server) for name, value in env_of_run(ci, row).items() if name.startswith("GIT_")}
     else:
         env |= {"CI_SERVER_URL": server, "CI_PROJECT_URL": f"{server}/team/app", "GITLAB_USER_NAME": "Ann", "GITLAB_USER_EMAIL": "ann@example.com"}
         lines = [line for line in run_file(ci)[".ah-run"]["before_script"] if line.startswith("export ")]
@@ -102,12 +106,16 @@ def git_of_job(ci, row, *args, **given):
                           input="protocol=https\nhost=hub.example.com\n\n").stdout
 
 
-# Агент получает среду задания без токена записи, поэтому входа у его git нет.
-def test_git_of_a_job_has_an_author_and_a_login(rows):
+def test_git_of_a_job_has_an_author(rows):
     rows.ask("sync", SYNC, token=False)
-    rows.git("remote", "add", "origin", "https://job:short@hub.example.com/team/app.git")
     for ident in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
         assert "@" in git_of_job(rows, "talk", "var", ident)
+
+
+# Агент получает среду задания без токена записи, поэтому входа у его git нет.
+def test_git_of_a_job_has_a_login(rows):
+    rows.ask("sync", SYNC, token=False)
+    rows.git("remote", "add", "origin", "https://job:short@hub.example.com/team/app.git")
     assert "password=t0ken\n" in git_of_job(rows, "talk", "credential", "fill", **{rows.server.env: "t0ken"})
     assert "password=\n" in git_of_job(rows, "talk", "credential", "fill")
     assert "t0ken" not in git_of_job(rows, "talk", "config", "--list", **{rows.server.env: "t0ken"})
