@@ -6,6 +6,7 @@ from typing import Any
 from core.lib.refusal import INVALID, Refusal
 from core.registry.declarations import Owner
 
+from ..definition.inputs import task_inputs
 from ..journal.log import STARTED, WITH_BRANCH, Reader, Record, records_in, unfinished
 from ..messages import msg
 from .state import Run
@@ -83,8 +84,7 @@ def by_id(found: Sequence[Run], name: str | None, branch: str, workflow: Callabl
 
 def _of_task(workflow: Owner, known: Mapping[str, Any]) -> dict[str, Any]:
     """Returns the inputs with task: true that have a value."""
-    return {name: known[name] for name, spec in workflow.data.get("inputs", {}).items()
-            if isinstance(spec, dict) and spec.get("task") and known.get(name) not in (None, "")}
+    return {name: known[name] for name in task_inputs(workflow.data.get("inputs", {})) if known.get(name) not in (None, "")}
 
 
 def _with_data(workflow: Owner, inputs: Mapping[str, Any], data: Mapping[str, Any]) -> dict[str, Any]:

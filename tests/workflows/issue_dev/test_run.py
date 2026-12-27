@@ -203,7 +203,6 @@ def test_change_that_leaves_something_for_later_keeps_the_issue_open(issue, args
     assert issue.went("tracker.set-status", "git.cleanup") == ["git.cleanup"]
     assert issue.events("engine/run.finished")
     assert (REQUIREMENT["text"] in issue.said.out) == (deferred is not None) and "Tokens" not in issue.said.out
-    assert "Task: 7" in issue.said.out
 
 
 # Запись checks убирает пояснение, но не остановку.

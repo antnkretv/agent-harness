@@ -36,6 +36,11 @@ def apart(inputs: Mapping[str, Any]) -> str | None:
     return next((name for name, spec in inputs.items() if _rule(spec).get("apart")), None)
 
 
+def task_inputs(inputs: Mapping[str, Any]) -> list[str]:
+    """Returns the names of the inputs that name the task of a run."""
+    return [name for name, spec in inputs.items() if _rule(spec).get("task")]
+
+
 # shown - как вход называет человек.
 def input_problem(inputs: Mapping[str, Any], name: str, value: object, shown: str) -> str | None:
     """Checks a value of an input of a workflow or a stage."""

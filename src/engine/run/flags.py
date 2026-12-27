@@ -9,7 +9,7 @@ from core.config.effective import Config
 from core.lib.refusal import INVALID, Refusal
 
 from ..api.types import InputsSource
-from ..definition.inputs import input_problem, short_flags, short_type, typed
+from ..definition.inputs import input_problem, short_flags, short_type, task_inputs, typed
 from ..definition.places import find_workflow, workflow_named
 from ..journal.machine import Message, told
 from ..messages import msg
@@ -76,5 +76,4 @@ def _check(declared: Mapping[str, Any], given: Mapping[str, Any]) -> None:
 def _elsewhere(message: Message, declared: Mapping[str, Any], flags: Mapping[str, object], stage: str | None) -> bool:
     if stage is not None and message["stage"] != stage:
         return True
-    tasks = [name for name, spec in declared.items() if isinstance(spec, dict) and spec.get("task")]
-    return any(name in flags and str(message["flags"].get(name, flags[name])) != str(flags[name]) for name in tasks)
+    return any(name in flags and str(message["flags"].get(name, flags[name])) != str(flags[name]) for name in task_inputs(declared))

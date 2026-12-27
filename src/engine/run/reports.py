@@ -46,10 +46,8 @@ def _read(live: Live, attempt: str, text: str) -> dict[str, Any]:
         raise Refusal(INVALID, msg("report_not_json", error)) from None
     step = live.run.step
     assert step
-    wrong = report_problem(live.config, report, contract(live.config, step.input["prompt"]))
+    wrong = report_problem(live.config, report, contract(live.config, step.input["prompt"])) or _steps_problem(live, report)
     if wrong:
-        raise Refusal(INVALID, msg("report_wrong", wrong))
-    if wrong := _steps_problem(live, report):
         raise Refusal(INVALID, msg("report_wrong", wrong))
     if report["attempt"] != attempt:
         raise Refusal(INVALID, msg("report_wrong", msg("report_attempt", report["attempt"], attempt)))

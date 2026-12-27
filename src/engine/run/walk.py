@@ -347,7 +347,7 @@ def _leave(live: Live, visit: Visit, how: str) -> bool:
     if how == _END:
         live.emit(Draft("engine/stage.finished", live.versioned(writes), place))
     else:
-        failed = next((step for step in reversed(visit.steps) if isinstance(step, StepRun) and step.status == "failure"), visit.last)
+        failed = visit.failed or visit.last
         assert failed
         reason = failed.cause or msg("step_fail", f"{place}.{failed.step}")
         if kind := scope.kind_name("failure"):
@@ -408,11 +408,10 @@ def _agent(live: Live, visit: Visit, item: Mapping[str, Any], step: StepRun) -> 
     raise Headless
 
 
-# После упавшего шага другие могли пройти.
 def _step_limit(live: Live, visit: Visit, step: str, visits: int) -> str:
     """Returns why a step may not begin again, with the last failure or rejection in the place."""
-    failed = (item.cause for item in reversed(visit.steps) if isinstance(item, StepRun) and item.status == "failure")
-    cause = live.run.rejected.message if live.run.rejected else next(failed, None)
+    rejected, failed = live.run.rejected, visit.failed
+    cause = rejected.message if rejected else failed.cause if failed else None
     return msg("step_limit", f"{visit.place}.{step}", visits) + (f": {cause}" if cause else "")
 
 

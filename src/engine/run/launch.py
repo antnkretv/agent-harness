@@ -15,7 +15,7 @@ from core.registry.typecheck import problem
 from ..definition import data
 from ..definition.checks import problems
 from ..definition.expressions import input_of, is_expression, paths
-from ..definition.inputs import apart, input_expects, input_needs, input_problem, input_values, short_type, typed
+from ..definition.inputs import apart, input_expects, input_needs, input_problem, input_values, short_type, task_inputs, typed
 from ..definition.places import section, stage_of, stages, steps
 from ..messages import msg
 
@@ -198,7 +198,7 @@ def _place_values(config: Config, workflow: Owner, place: Mapping[str, Any], sta
     first |= {name: last[name] for name in past}
     first = {name: value for name, value in first.items() if value not in (None, "")}
     # Задачи у запуска одного места нет: выражение посчитало бы умолчание ее входа, а место приняло бы его за выбор человека.
-    tasks = {name for name, spec in workflow.data.get("inputs", {}).items() if isinstance(spec, dict) and spec.get("task")} - same.keys()
+    tasks = set(task_inputs(workflow.data.get("inputs", {}))) - same.keys()
     unset = []
     for name, spec in inputs.items():
         value = passed.get(name)

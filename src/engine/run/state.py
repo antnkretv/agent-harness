@@ -65,6 +65,12 @@ class Visit:
         """Step that is not finished."""
         return self.last if self.last and self.last.status is None else None
 
+    # После упавшего шага другие могли пройти.
+    @property
+    def failed(self) -> StepRun | None:
+        """Last step that failed."""
+        return next((run for run in reversed(self.steps) if isinstance(run, StepRun) and run.status == "failure"), None)
+
     def runs(self, step: str) -> list[StepRun]:
         """Returns every visit to a step."""
         return [run for run in self.steps if isinstance(run, StepRun) and run.step == step]
