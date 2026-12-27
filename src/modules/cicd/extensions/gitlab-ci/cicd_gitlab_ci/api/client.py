@@ -16,6 +16,10 @@ TOKEN = "GITLAB_TOKEN"
 _PAGE = 100
 
 
+class Denied(ApiError):
+    """Refusal for want of rights, for which GitLab also answers that nothing is there."""
+
+
 # path - от проекта
 def get(path: str, **query: Any) -> Any:
     """Returns what an address of the project keeps."""
@@ -42,7 +46,8 @@ def answer(method: str, path: str, body: Any = None, **query: Any) -> HttpRespon
             cause = data.get("message") or data.get("error") or "-"
         except (ValueError, AttributeError):
             cause = "-"
-        raise ApiError(msg("gitlab_refused", found["status"], method, path or project(), cause))
+        kind = Denied if found["status"] in (401, 403, 404) else ApiError
+        raise kind(msg("gitlab_refused", found["status"], method, path or project(), cause))
     return found
 
 

@@ -9,7 +9,7 @@ from urllib.parse import quote
 from core.api import config, process
 from core.api.types import ApiError
 
-from ..files import runs
+from ..files import project, runs
 from ..messages import msg
 from . import client
 
@@ -29,9 +29,10 @@ def ensure() -> list[str]:
         except ApiError as error:
             refused.append(str(error))
     try:
-        return refused + clean(spare())
+        refused += clean(spare())
     except ApiError as error:
-        return [*refused, str(error)]
+        refused.append(str(error))
+    return list(dict.fromkeys(refused))
 
 
 # Кончается на первом отказе: без токена триггера оставшийся вебхук уже не узнать.
@@ -74,8 +75,9 @@ def spare() -> list[tuple[str, str]]:
 # Вебхук и расписания одни на команду: отставшая копия и чужая ветка не знают, какие строки у нее есть.
 def on_base() -> bool:
     """Tells whether the rows are those of the base branch at the server."""
-    head = process.run(["git", "rev-parse", "HEAD"])["output"].strip()
-    edited = process.run(["git", "status", "--porcelain", "--", ":/.ah/config.yaml"])["output"].strip()
+    clone = str(project.main_clone())
+    head = process.run(["git", "rev-parse", "HEAD"], cwd=clone)["output"].strip()
+    edited = process.run(["git", "status", "--porcelain", "--", ".ah/config.yaml"], cwd=clone)["output"].strip()
     return not edited and client.get(f"repository/branches/{quote(client.base(), safe='')}")["commit"]["id"] == head
 
 

@@ -38,9 +38,11 @@ def _dropped(now: bool) -> list[Finding]:
         try:
             if setup.on_base():
                 return [_found(cause) for cause in setup.clean(setup.spare())]
-        except ApiError as error:
+        except client.Denied as error:
             # Без снятых строк проекту от сервера ничего не нужно, и токен в нем бывает без прав.
             return [_found(str(error))] if now else []
+        except ApiError as error:
+            return [_found(str(error))]
     return [_found(msg("gitlab_left_later", client.TOKEN))] if now else []
 
 

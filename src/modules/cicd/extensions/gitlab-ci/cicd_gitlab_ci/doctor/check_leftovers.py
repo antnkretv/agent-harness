@@ -3,7 +3,6 @@
 from collections.abc import Iterator
 
 from core.api import Finding
-from core.api.types import ApiError
 
 from ..api import client, setup
 from ..files import runs
@@ -16,7 +15,7 @@ def check() -> Iterator[Finding]:
         return
     try:
         names = [name for name, _ in setup.spare()]
-    except ApiError:
+    except client.Denied:
         if runs.triggers():
             raise
         return

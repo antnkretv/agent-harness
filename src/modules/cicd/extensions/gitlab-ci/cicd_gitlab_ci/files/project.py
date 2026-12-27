@@ -17,10 +17,13 @@ _HOLE = re.compile(r"\{\{([\w#/:-]+)\}\}")
 
 def root() -> Path:
     """Returns the root of the working copy."""
-    done = process.run(["git", "rev-parse", "--show-toplevel"])
-    if done["exitCode"]:
-        raise ApiError(done["output"].strip())
-    return Path(done["output"].strip())
+    return _git("--show-toplevel")
+
+
+def main_clone() -> Path:
+    """Returns the clone the config of the project is read from."""
+    common = _git("--git-common-dir")
+    return common.parent if common.name == ".git" else root()
 
 
 def checked() -> bool:
@@ -57,6 +60,13 @@ def filled(text: str, values: Mapping[str, Any]) -> str:
         depth = len(line) - len(line.lstrip())
         lines.append(_HOLE.sub(lambda hole: _block(values[hole[1]], depth + 2), line))
     return re.sub(r" +$", "", "".join(lines), flags=re.MULTILINE)
+
+
+def _git(question: str) -> Path:
+    done = process.run(["git", "rev-parse", "--path-format=absolute", question])
+    if done["exitCode"]:
+        raise ApiError(done["output"].strip())
+    return Path(done["output"].strip())
 
 
 def _block(value: Any, depth: int) -> str:
