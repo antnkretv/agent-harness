@@ -69,11 +69,11 @@ def environment(config: Config, owner: str | None, env: Mapping[str, str] = os.e
     return {**env, "PATH": os.pathsep.join([*found, env.get("PATH", os.defpath)])}
 
 
-def absent(config: Config, owner: str | None, command: str) -> bool:
-    """Tells whether the program of a command is pinned and its version is not in the cache."""
+def absent(config: Config, owner: str | None, command: str) -> Program | None:
+    """Returns the pinned program of a command when its version is not in the cache."""
     name = process.program(command)
     pin = next((program for program in _for(config, owner) if program.name == name), None)
-    return pin is not None and not pin.ready
+    return None if pin is None or pin.ready else pin
 
 
 def missing(config: Config, owner: str | None, command: str, directory: Path) -> str | None:

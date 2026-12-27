@@ -17,7 +17,7 @@ from ..context.git import default_branch, files, git
 from ..context.masks import matching
 from ..doctor.shared import finding, gate_commands
 from ..gates.gates import preset_gates
-from ..lib import process, yaml
+from ..lib import yaml
 from ..lib.refusal import INVALID, UNAVAILABLE, Refusal
 from ..messages import msg
 from ..registry.calls import invoke
@@ -125,7 +125,8 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
     draft |= {module: _section(found, modules[module]) for module, found in names.items()}
     # Пароль в адресе origin модулям не нужен, а свое расширение получает вход чужим процессом.
     shown = re.sub(r"//[^/]*@", "//", origin)
-    writes, findings, failed = _module_questions(project, draft, chosen, answers, {"origin": shown, "extensions": names}, mode)
+    detected = {"origin": shown, "extensions": names}
+    writes, findings, failed = _module_questions(project, draft, chosen, answers, detected, mode)
     owners = [*(modules[name] for name in names), *chosen]
     labels = [label for name in names if modules[name].works_in(mode) for label in modules[name].data.get("labels", [])]
     checks = {gate: {"on": labels} if labels else {} for gate in preset_gates(owners).get(replies["preset"], {})}
@@ -136,10 +137,17 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
     return mode, draft, writes, findings, failed
 
 
+# Программы разных расширений с одним именем различает каталог в кеше.
 def _absent(config: Config, failed: programs.Failures) -> list[Finding]:
-    """Returns findings about programs that were not installed, except the ones ah doctor names with their gate."""
-    named = {process.program(command) for _, owner, command, _ in gate_commands(config) if absent(config, owner, command)}
-    return [finding("core/init", cause, fix="ah install") for program, cause in failed if program.name not in named]
+    """Returns one finding per program that was not installed, except the ones ah doctor names with their gate."""
+    named = {program.directory for _, owner, command, _ in gate_commands(config)
+             if (program := absent(config, owner, command))}
+    found: list[Finding] = []
+    for program, cause in failed:
+        if program.directory not in named:
+            named.add(program.directory)
+            found.append(finding("core/init", cause, fix="ah install"))
+    return found
 
 
 # Путь вне проекта и файл, который уже есть, - отказ.
@@ -232,7 +240,8 @@ def _module_questions(project: Project, draft: dict[str, Any], chosen: Sequence[
             if result["status"] != "success":
                 cause = f"{extension.id}: {result['cause']}" if result["status"] == "error" else \
                     msg("action_no_result", extension.id, "init", result["status"])
-                raise Refusal(UNAVAILABLE, "; ".join([cause, *(text for program, text in failed if program.owner == extension.id)]))
+                causes = [text for program, text in failed if program.owner == extension.id]
+                raise Refusal(UNAVAILABLE, "; ".join([cause, *causes]))
             questions: list[Question] = [item for item in result["data"]["questions"] if item["id"] not in replies]
             if not questions:
                 break
