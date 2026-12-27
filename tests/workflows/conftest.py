@@ -52,9 +52,9 @@ class WorkflowProject(EngineProject):
     def unattended(self, workflow: str, inputs: Mapping[str, Any], stage: str | None = None) -> None:
         """Runs a workflow or one place of it the way a CI job does and keeps what it prints."""
         code = f"from engine.api import workflows; workflows.start({workflow!r}, {inputs!r}, source='ci:job', attended=False, stage={stage!r})"
-        done = subprocess.run([sys.executable, "-c", code], cwd=self.root, check=True, text=True, stdout=subprocess.PIPE,
+        done = subprocess.run([sys.executable, "-c", code], cwd=self.root, check=True, text=True, stderr=subprocess.PIPE,
                               env={**self.machine.env(), "PYTHONPATH": str(self.machine.cache / "kit" / VERSION)})
-        self.said, self.log = Result(done.returncode, done.stdout, ""), []
+        self.said, self.log = Result(done.returncode, "", done.stderr), []
 
     # Форма у каждого шага своя, и чужой отчет движок не примет: порядок шагов проверяет сама сдача.
     def work(self, *steps: str, code: int = 0, **fields: Any) -> None:

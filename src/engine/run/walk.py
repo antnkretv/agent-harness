@@ -408,13 +408,6 @@ def _agent(live: Live, visit: Visit, item: Mapping[str, Any], step: StepRun) -> 
     raise Headless
 
 
-def _step_limit(live: Live, visit: Visit, step: str, visits: int) -> str:
-    """Returns why a step may not begin again, with the rejection of its report or the last failure in the place."""
-    name, rejected, failed = f"{visit.place}.{step}", live.run.rejected, visit.failed
-    cause = rejected.message if rejected and rejected.step == name else failed.cause if failed else None
-    return msg("step_limit", name, visits) + (f": {cause}" if cause else "")
-
-
 # Условие шага wait считают при каждом опросе.
 def _given(live: Live, visit: Visit, item: Mapping[str, Any]) -> dict[str, Any]:
     """Returns the computed parameters of a step."""
@@ -434,3 +427,10 @@ def _start(live: Live, place: str, step: str, uses: str, iteration: int, given: 
     assert found
     found.input = given
     return found
+
+
+def _step_limit(live: Live, visit: Visit, step: str, visits: int) -> str:
+    """Returns why a step may not begin again, with the rejection of its report or the last failure in the place."""
+    name, rejected, failed = f"{visit.place}.{step}", live.run.rejected, visit.failed
+    cause = rejected.message if rejected and rejected.step == name else failed.cause if failed else None
+    return msg("step_limit", name, visits) + (f": {cause}" if cause else "")

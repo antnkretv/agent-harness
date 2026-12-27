@@ -301,8 +301,8 @@ def from_code(workflow: str, inputs: Mapping[str, object], *, inputs_source: Inp
                 renew(live, "run", call)
 
         live = service.lead(name, act)
-        if not attended and (told := of(live).text):   # журнал задания CI читают вместо терминала
-            print(told)
+        if not attended and (told := of(live).text):   # терминала нет, ответ читают в журнале задания
+            warn(told)
         return live.run.status
     finally:
         os.chdir(here)

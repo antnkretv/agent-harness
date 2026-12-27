@@ -121,37 +121,6 @@ def blocked(live: Live, cause: str, reason: str, place: str | None, step: str | 
         **({"change": run.change} if run.change is not None else {})}, place, step)
 
 
-# Журнал задания CI на машину не попадает, и resume там нечего продолжать. Влитое новым запуском не повторить: оставшиеся
-# места идут по одному.
-def _anew(live: Live, place: str | None) -> str:
-    """Returns the commands that lead a run of a CI job on without its journal."""
-    run, scope = live.run, live.scope
-    if run.merged and run.stage is None and place in scope.ids:
-        with suppress(ExpressionError):
-            return f"; {msg('run_then')}: ".join(
-                _command(run.workflow, name, {**scope.inputs(name), **{key: run.data.get(key) for key in scope.part(name, "reads")}})
-                for name in _ahead(scope, place))
-    given = {name: value for name, value in run.inputs.items() if run.sources.get(name) != "config"}
-    return _command(run.workflow, run.stage, given | {name: run.data.get(name) for name in run.flagged} | {"skip": ",".join(run.skip)})
-
-
-def _ahead(scope: Scope, place: str) -> Iterator[str]:
-    """Returns the places a run has to go through from a place to its end."""
-    for way in scope.places[scope.ids.index(place):]:
-        name = way.item["id"]
-        off = name in scope.run.skip or scope.change(name).get("enabled") is False
-        if not off and scope.holds(way.item.get("if"), scope.outside()):
-            yield name
-        if "end" in way.next:
-            return
-
-
-def _command(workflow: str, stage: str | None, flags: Mapping[str, Any]) -> str:
-    words = [word for name, value in flags.items() if value not in (None, "")
-             for word in (f"--{name}", value if isinstance(value, str) else json.dumps(value, ensure_ascii=False))]
-    return shlex.join(["ah", "workflow", "run", workflow, *(["--stage", stage] if stage else []), *words])
-
-
 # params - посчитанные, None - гейт не идет.
 def entries(scope: Scope, visit: Visit, step: str) -> Iterator[tuple[str, dict[str, Any] | None, str | None]]:
     """Returns the acceptance of a step: a gate or checks, its parameters and the condition that turned it off."""
@@ -225,3 +194,34 @@ def _untracked(live: Live) -> list[str]:
         file = live.workdir / path
         found += [path, hashlib.sha256(file.read_bytes()).hexdigest() if file.is_file() else ""]
     return found
+
+
+# Журнал задания на машину не попадает, и resume там нечего продолжать. Влитое новым запуском не повторить: оставшиеся
+# места идут по одному.
+def _anew(live: Live, place: str | None) -> str:
+    """Returns the commands that lead the run of a job on without its journal."""
+    run, scope = live.run, live.scope
+    if run.merged and run.stage is None and place in scope.ids:
+        with suppress(ExpressionError):
+            return f"; {msg('run_then')}: ".join(
+                _command(run.workflow, name, {**scope.inputs(name), **{key: run.data.get(key) for key in scope.part(name, "reads")}})
+                for name in _ahead(scope, place))
+    given = {name: value for name, value in run.inputs.items() if run.sources.get(name) != "config"}
+    return _command(run.workflow, run.stage, given | {name: run.data.get(name) for name in run.flagged} | {"skip": ",".join(run.skip)})
+
+
+def _command(workflow: str, stage: str | None, flags: Mapping[str, Any]) -> str:
+    words = [word for name, value in flags.items() if value not in (None, "")
+             for word in (f"--{name}", value if isinstance(value, str) else json.dumps(value, ensure_ascii=False))]
+    return shlex.join(["ah", "workflow", "run", workflow, *(["--stage", stage] if stage else []), *words])
+
+
+def _ahead(scope: Scope, place: str) -> Iterator[str]:
+    """Returns the places a run has to go through from a place to its end."""
+    for way in scope.places[scope.ids.index(place):]:
+        name = way.item["id"]
+        off = name in scope.run.skip or scope.change(name).get("enabled") is False
+        if not off and scope.holds(way.item.get("if"), scope.outside()):
+            yield name
+        if "end" in way.next:
+            return
