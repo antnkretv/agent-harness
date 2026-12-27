@@ -104,7 +104,6 @@ def test_init_has_spec_kit_set_up_the_project_for_the_agent(fresh):
     assert result.code in (0, 1), result.err
     assert json.loads((fresh.root / STATE).read_text(encoding="utf-8"))["installed_integrations"] == ["fake"]
     assert len(calls(fresh)) == 1
-    assert ".specify/" in result.out
 
 
 def test_init_adds_the_agent_to_a_project_that_has_spec_kit(fresh):
@@ -123,12 +122,17 @@ def test_init_keeps_templates_of_a_project_without_the_state(fresh):
     assert calls(fresh) == ["integration install fake"]
 
 
-def test_init_leaves_spec_kit_of_the_agent_alone(fresh):
+@pytest.mark.parametrize("committed", [False, True])
+def test_init_leaves_spec_kit_of_the_agent_alone_and_names_files_out_of_git(fresh, committed):
     specify(fresh)
     installed(fresh, "fake")
+    if committed:
+        fresh.git("add", ".specify")
+        fresh.git("commit", "-qm", "spec kit")
     result = init(fresh)
     assert result.code in (0, 1), result.err
     assert calls(fresh) == []
+    assert (".specify/" in result.out) != committed
 
 
 def test_init_without_the_program_is_refused(fresh):
