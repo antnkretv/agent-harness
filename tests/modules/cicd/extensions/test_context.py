@@ -63,6 +63,13 @@ def test_job_of_the_project_is_not_trusted(ci):
     assert not ci.ask("context", job=ci.server.foreign_job())["trusted"]
 
 
+# На отзыв GitHub исполняет файл из PR.
+def test_job_with_the_file_of_a_pr_is_not_trusted(github):
+    github.configure(DEFINED)
+    job = github.server.labeled("go") | {"GITHUB_EVENT_NAME": "pull_request_review"}
+    assert not github.ask("context", job=job)["trusted"]
+
+
 def test_check_on_another_event_of_a_pr_has_no_event(github):
     job = github.server.foreign_job()
     job["PAYLOAD"] = json.dumps({"action": "opened", "pull_request": github.server.pull()})

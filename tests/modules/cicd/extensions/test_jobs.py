@@ -112,10 +112,11 @@ def test_journals_are_those_of_the_pr_and_of_its_issue(ci):
 
 
 # Артефакт с таким именем может оставить и задание из PR.
-def test_journal_of_another_workflow_is_not_taken(github):
+@pytest.mark.parametrize("run", [{"event": "pull_request"}, {"event": "pull_request_review"}, {"event": "workflow_dispatch", "head_branch": "x"}])
+def test_journal_of_a_job_with_the_code_of_a_pr_is_not_taken(github, run):
     github.configure({"row": ROW})
     github.server.keep("row", 12, "forged")
-    github.server.routes["GET", "actions/runs/1"] = {"path": github.server.run_file, "event": "pull_request"}
+    github.server.routes["GET", "actions/runs/1"] = {"path": github.server.run_file, **run}
     assert github.ask("logs", {"change": 12})["states"] == []
 
 

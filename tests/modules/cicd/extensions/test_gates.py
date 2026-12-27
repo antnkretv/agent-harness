@@ -39,6 +39,15 @@ def test_shell_without_errexit_covers_only_its_step(github):
     assert gate(github, "ci-shell", first + "      - run: found=$(grep a b)\n")[0] == 1
 
 
+# Пустая строка и оболочка другого шага блок defaults не продолжают.
+def test_default_shell_is_that_of_its_block(github):
+    steps = "    steps:\n" + "      - run: make x\n" * 20 + "      - run: found=$(grep a b)\n"
+    other = "      - run: make\n        shell: bash {0}\n"
+    assert gate(github, "ci-shell", "defaults:\n  run:\n    shell: bash\n\njobs:\n  one:\n" + steps + other)[0] == 1
+    assert gate(github, "ci-shell", "defaults:\n  run:\n    shell: bash {0}\n\njobs:\n  one:\n" + steps)[0] == 0
+    assert gate(github, "ci-shell", "jobs:\n  one:\n    defaults:\n      run:\n        shell: bash {0}\n" + steps)[0] == 0
+
+
 @pytest.mark.parametrize("value, code", [
     ("github.event.pull_request.title", 1), ("github.head_ref", 1), ("github.event.comment.body", 1),
     ("github.sha", 0), ("github.event.pull_request.number", 0),

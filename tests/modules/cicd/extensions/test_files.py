@@ -188,17 +188,63 @@ def test_sync_makes_what_the_rows_need_once(served):
     assert writes(served) == before
 
 
-# Расписание снятой строки запускало бы pipeline дальше.
-def test_sync_takes_away_what_no_row_needs(served):
+def left(ci):
+    """What the kit has at the server for events and schedules."""
+    kept = ci.server.kept
+    return len(kept["hooks"]), len(kept["triggers"]), [item["description"] for item in kept["pipeline_schedules"]]
+
+
+@pytest.fixture
+def dropped(served):
+    """Project whose base branch has given up its rows after a sync, with a schedule of its own."""
     served.ask("sync", SYNC)
-    kept = served.server.kept
-    kept["pipeline_schedules"].append({"id": 1, "description": "ah-own", "active": True, "cron": "0 0 * * *", "ref": "main"})
+    served.server.kept["pipeline_schedules"].append({"id": 1, "description": "ah-own", "active": True, "cron": "0 0 * * *", "ref": "main"})
     served.server.routes["GET", "pipeline_schedules/1"] = {"id": 1, "variables": []}
-    served.ask("sync", {**SYNC, "remove": True})   # строки в конфиге команды есть
-    assert len(kept["hooks"]) == 1 and len(kept["pipeline_schedules"]) == 2
-    served.configure({"hand": ROWS["hand"]})
-    assert served.ask("sync", SYNC)["findings"][1:] == []
-    assert (kept["hooks"], kept["triggers"], [item["description"] for item in kept["pipeline_schedules"]]) == ([], [], ["ah-own"])
+    served.configure()
+    return served
+
+
+# Расписание снятой строки запускало бы pipeline дальше.
+def test_sync_takes_away_what_no_row_needs(dropped):
+    assert len(dropped.doctor("leftovers")) == 1
+    assert dropped.ask("sync", SYNC)["findings"] == []
+    assert left(dropped) == (0, 0, ["ah-own"])
+    assert not dropped.doctor("leftovers")
+
+
+# Файл запусков убирает и разработчик без токена, и команда, которой сервер отказал.
+def test_what_is_left_at_the_server_goes_with_the_next_sync(dropped):
+    routes = dropped.server.routes
+    assert len(dropped.ask("sync", SYNC, token=False)["findings"]) == 1
+    [hook] = dropped.server.kept["hooks"]
+    remove = routes["DELETE", f"hooks/{hook['id']}"]
+    routes["DELETE", f"hooks/{hook['id']}"] = (502, {})
+    assert len(dropped.ask("sync", SYNC)["findings"]) == 1
+    routes["DELETE", f"hooks/{hook['id']}"] = remove
+    assert dropped.ask("sync", SYNC)["findings"] == []
+    assert left(dropped) == (0, 0, ["ah-own"])
+
+
+# Вебхук и расписания одни на команду, их строки - в базовой ветке.
+def test_only_the_base_branch_takes_away(dropped):
+    dropped.git("switch", "-qc", "feature/x")
+    before = left(dropped)
+    dropped.ask("sync", SYNC)
+    assert left(dropped) == before and not dropped.doctor("leftovers")
+
+
+def test_removal_of_files_leaves_the_server_to_the_team(served):
+    served.ask("sync", SYNC)
+    before = left(served)
+    served.ask("sync", {**SYNC, "remove": True})
+    assert left(served) == before
+
+
+# Чужой токен GitLab отдает обрезанным, и вебхук по нему не узнать.
+def test_webhook_of_another_maintainer_is_named(dropped):
+    dropped.server.kept["triggers"][0]["token"] = "ffff"
+    [finding] = dropped.ask("sync", SYNC)["findings"]
+    assert "robot" in finding["message"]["text"] and left(dropped)[0] == 1
 
 
 # Вебхук проекта на тот же адрес - чужой.
@@ -266,6 +312,6 @@ def test_doctor_names_what_the_server_lacks(served):
 
 
 def test_server_is_not_asked_without_rows(ci):
-    for check in ("default-branch", "actions-workflows-token", "protected-branches", "schedule", "webhook", "include", "run-drift"):
+    for check in ("default-branch", "actions-workflows-token", "protected-branches", "schedule", "webhook", "leftovers", "include", "run-drift"):
         assert not ci.doctor(check, token=False)
     assert not ci.server.requests
