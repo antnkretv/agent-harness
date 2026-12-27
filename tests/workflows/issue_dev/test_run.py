@@ -2,11 +2,10 @@
 
 import pytest
 
-from tests.workflows.issue_dev.conftest import BRANCH, BUILT, ISSUE, PUSHED, SQUASH
+from tests.workflows.issue_dev.conftest import BRANCH, BUILT, CHANGES, FINDING, ISSUE, PUSHED, REQUIREMENT, SQUASH
 
 CODE = ("plan", "implement", "simplify")
 RUN = ("run", "issue-dev", "--issue", "7")
-FINDING = {"ruleId": "review/code", "message": {"text": "Notes are lost"}}
 REVIEW = {"id": "1", "body": "", "findings": []}
 
 
@@ -30,7 +29,7 @@ def test_plan_goes_on_only_after_a_human_accepts_it(issue):
     issue.work("plan", "brief")
     assert issue.waited() == ["plan-accept.reply"]
     issue.tell("accept", "--changes", "Name the file")
-    issue.work("plan", plan="Write notes.txt")
+    issue.work("plan", plan="Write notes.txt", findings=[{"quote": "Name the file", "kind": "defect", "requirement": 1}])
     issue.work("brief")
     issue.tell("accept")
     assert issue.went("plan", "brief", "reply", "implement") == ["plan", "brief", "reply", "plan", "brief", "reply", "implement"]
@@ -53,17 +52,16 @@ def test_corrections_of_a_human_become_one_commit_with_the_change(issue):
 
 
 def test_findings_are_fixed_and_the_approval_outlives_new_commits(issue):
-    verdicts = {"code": "changes", "requirements": "approve"}
-    issue.reply("issue-dev.review", "verdict-approved", {"status": "failure", "findings": [FINDING]})
     issue.tell(*RUN)
-    issue.work(*CODE, "round", verdict="changes", verdicts=verdicts, findings=[FINDING])
-    issue.reply("issue-dev.review", "verdict-approved", {"status": "success"})
+    issue.work(*CODE, "round", **CHANGES)
     issue.reply("tracker.fake", "get-issue", {"status": "success", "data": {**ISSUE, "body": "Keep notes sorted", "editedByHuman": True}})
-    issue.work("fix", "round", *CODE, "verify", "ready")
+    issue.work("fix", "round")
+    issue.work("plan", requirements=[{**REQUIREMENT, "quote": "Keep notes sorted"}])
+    issue.work("implement", "simplify", "verify", "ready")
     assert issue.went(*CODE, "round", "fix", "verify", "ready", "git.open-change") == [
         *CODE, "round", "fix", "round", *CODE, "verify", "ready", "git.open-change", "git.open-change"]
     assert issue.given("fix")[0]["findings"] == [FINDING]
-    assert [review["verdicts"] for review in issue.given("round")] == [None, verdicts]
+    assert [review["verdicts"] for review in issue.given("round")] == [None, CHANGES["verdicts"]]
     assert "Keep notes sorted" in issue.given("plan")[1]["task"]
 
 
@@ -72,12 +70,12 @@ def test_verdict_of_the_round_in_ci_leads_the_run(issue_ci):
     issue_ci.tell(*RUN, "--review", "ci", "--checks", "none")
     issue_ci.work(*CODE)
     assert issue_ci.waited() == ["review.wait-ci"]
-    issue_ci.reply("issue-dev.review", "verdict-approved", {"status": "failure", "findings": [FINDING]})
     issue_ci.reply("git.fake", "get-review", {"status": "success", "data": {**REVIEW, "verdict": "changes", "findings": [finding]}})
     issue_ci.tell("next")
-    issue_ci.reply("issue-dev.review", "verdict-approved", {"status": "success"})
     issue_ci.reply("git.fake", "get-review", {"status": "success", "data": {**REVIEW, "verdict": "approve"}})
-    issue_ci.work("fix", "verify", "ready")
+    issue_ci.refused("fix", "issue-dev.fix/findings-resolved", "T1")
+    issue_ci.work("fix", findings=[{"id": "1", "resolution": "rejected", "reason": "A test keeps them", "thread": "T1", "body": "A test keeps them"}])
+    issue_ci.work("verify", "ready")
     assert issue_ci.went("git.open-change", "round", "wait-ci", "fix", "git.reply-thread", "verify", "ready") == [
         "git.open-change", "wait-ci", "fix", "git.reply-thread", "wait-ci", "verify", "ready", "git.open-change", "git.open-change"]
     assert [label["add"] for label in issue_ci.given("git.label")] == [[], ["run-review"]] * 2
@@ -86,9 +84,9 @@ def test_verdict_of_the_round_in_ci_leads_the_run(issue_ci):
 
 
 def test_findings_without_end_stop_the_run_until_a_human_resumes_it(issue):
-    issue.reply("issue-dev.review", "verdict-approved", {"status": "failure", "findings": [FINDING]})
     issue.tell(*RUN, "--rounds", "2")
-    issue.work(*CODE, "round", "fix", "round")
+    issue.work(*CODE, "round", **CHANGES)
+    issue.work("fix", "round", **CHANGES)
     issue.work("fix", code=1)
     [blocked] = issue.events("engine/run.blocked")
     assert (blocked["stage"], blocked["data"]["cause"]) == ("review", "maxIterations")
@@ -101,9 +99,8 @@ def test_findings_without_end_stop_the_run_until_a_human_resumes_it(issue):
 def test_review_on_its_own_takes_the_task_and_the_base_from_the_change(issue):
     issue.git("branch", "release/1")
     issue.change(base="release/1", issue="7")
-    issue.reply("issue-dev.review", "verdict-approved", {"status": "failure", "findings": [FINDING]})
     issue.tell("run", "issue-dev", "--stage", "review")
-    issue.work("round", code=1)
+    issue.work("round", code=1, **CHANGES)
     [review] = issue.given("round")
     assert (review["base"], review["task"]) == ("release/1", "Notes\n\nKeep notes in a file")
     assert [stage["stage"] for stage in issue.events("engine/stage.started")] == ["review"]

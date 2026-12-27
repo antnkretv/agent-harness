@@ -1,0 +1,195 @@
+"""Gates of issue-dev: which reports they reject on the way of a task, runs of test_run.py show the ones they take."""
+
+import hashlib
+import json
+
+import pytest
+
+from tests.workflows.issue_dev.conftest import CHANGES, DONE, MESSAGE, REQUIREMENT, REVIEWERS
+
+RUN = ("run", "issue-dev", "--issue", "7")
+CODE = ("plan", "implement", "simplify")
+SORT = {"quote": "Sort the notes", "kind": "missed", "requirement": 2}
+SORTED = {"text": "Notes are sorted", "quote": "Sort the notes"}
+
+
+# Одна задача с ответом человека: по каждому гейту требований - отказ, затем принятый отчет.
+@pytest.mark.parametrize("before, step, gate, word, fields", [
+    ((), "plan", "issue-dev/requirements-traced", "diary", {"requirements": [{**REQUIREMENT, "quote": "Keep a diary"}]}),
+    ((), "plan", "issue-dev/requirements-covered", "Notes", {"context": []}),
+    ((), "plan", "issue-dev/requirements-covered", "file", {"requirements": [{**REQUIREMENT, "quote": "Keep notes in a"}]}),
+    ((), "plan", "issue-dev/requirements-covered", "requirement", {"requirements": [], "context": ["Notes", "Keep notes in a file"]}),
+    (("plan",), "implement", "issue-dev/requirements-reported", "1", {"requirements": []}),
+    (("plan",), "implement", "issue-dev/requirements-reported", "1", {"requirements": [{**DONE, "evidence": []}]}),
+    (CODE, "brief", "issue-dev.accept/criteria-listed", "Notes are kept", {"criteria": []}),
+], ids=["foreign quote", "line without a place", "part of a line", "no requirements", "no status", "no evidence", "no check"])
+def test_requirements_are_kept_from_the_task_to_the_acceptance(issue, before, step, gate, word, fields):
+    issue.tell(*RUN, "--accept", "change")
+    if before:
+        issue.work(*before)
+    issue.refused(step, gate, word, **fields)
+    issue.work(step)
+
+
+def test_line_of_the_task_may_be_split_between_requirements(issue):
+    issue.tell(*RUN)
+    issue.work("plan", requirements=[{**REQUIREMENT, "quote": "Keep notes"}, {**REQUIREMENT, "id": 2, "quote": "in a file"}])
+    assert issue.went("implement")
+
+
+@pytest.mark.parametrize("gate, word, fields", [
+    ("issue-dev/feedback-resolved", "Sort the notes", {"findings": []}),
+    ("issue-dev/feedback-resolved", "missed", {"findings": [SORT]}),
+    ("issue-dev/feedback-resolved", "question", {"findings": [{**SORT, "kind": "question"}]}),
+    ("issue-dev/feedback-resolved", "outside", {"findings": [{**SORT, "kind": "outside"}]}),
+    ("issue-dev/requirements-traced", "Print", {"added": [{**SORTED, "quote": "Print the notes"}]}),
+], ids=["no answer", "no new requirement", "question", "outside", "foreign quote"])
+def test_remark_of_a_human_is_answered_by_its_kind(issue, gate, word, fields):
+    issue.tell(*RUN, "--accept", "change")
+    issue.work(*CODE, "brief")
+    issue.tell("accept", "--changes", "Sort the notes")
+    issue.refused("revise", gate, word, **fields)
+    issue.work("revise", findings=[SORT], added=[SORTED])
+    issue.refused("brief", "issue-dev.accept/criteria-listed", "Notes are sorted")
+
+
+# Требование из прошлого ответа гейты следующих заходов с новым ответом не сверяют.
+def test_requirement_from_an_earlier_remark_stays(issue):
+    issue.tell(*RUN, "--accept", "all")
+    issue.work("plan", "brief")
+    issue.tell("accept", "--changes", "Sort the notes")
+    both = [REQUIREMENT, {**REQUIREMENT, "id": 2, "text": "Notes are sorted", "quote": "Sort the notes"}]
+    issue.work("plan", requirements=both, findings=[SORT])
+    checks = [{"requirement": number, "check": "Open the file"} for number in (1, 2)]
+    issue.work("brief", criteria=checks)
+    issue.tell("accept", "--changes", "Name the file")
+    issue.work("plan", requirements=both, findings=[{"quote": "Name the file", "kind": "defect", "requirement": 1}])
+    issue.work("brief", criteria=checks)
+    assert issue.waited() == ["plan-accept.reply"] * 3
+
+
+def test_conflict_is_quoted_from_rules_of_the_changed_files(issue):
+    text = "Notes live in a file.\nNames are short.\n"
+    rules = {"notes": "**/*.py", "pages": "**/*.html"}
+    for name in rules:
+        issue.write(f"rules/{name}.md", text)
+    issue.write(".ah/registry.yaml", json.dumps({"schema": 2, "rules": [
+        {"id": name, "path": f"rules/{name}.md", "paths": [mask], "hash": hashlib.sha256(text.encode()).hexdigest()}
+        for name, mask in rules.items()]}))
+    issue.commit("rules")
+    issue.git("branch", "-f", "main")
+    issue.write("notes.py", "NOTES = []\n")
+    issue.write("rules/notes.md", "Notes live in memory.\n")
+    issue.tell(*RUN)
+    issue.work("plan")
+
+    def conflict(path, quote):
+        side = {"path": "contract:issue-dev.implement/implement", "quote": "Написать код по требованиям"}
+        return [{"rule": {"path": path, "quote": quote}, "other": side}]
+
+    issue.refused("implement", "issue-dev/conflicts-traced", "memory", conflicts=conflict("rules/notes.md", "Notes live in memory."))
+    issue.refused("implement", "issue-dev/conflicts-traced", "rules/pages.md", conflicts=conflict("rules/pages.md", "Names are short."))
+    issue.work("implement", conflicts=conflict("rules/notes.md", "Notes live in a file. Names are short."))
+
+
+FIXED = {"id": "1", "resolution": "fixed", "evidence": [{"kind": "file", "path": "notes.py"}]}
+
+
+def test_finding_of_the_review_is_fixed_in_the_diff_or_rejected_with_a_reason(issue):
+    issue.tell(*RUN)
+    issue.work(*CODE, "round", **CHANGES)
+    issue.refused("fix", "issue-dev.fix/findings-resolved", "Notes are lost", findings=[{"id": "1", "resolution": "rejected", "reason": " "}])
+    issue.refused("fix", "issue-dev.fix/findings-resolved", "Notes are lost", findings=[FIXED])
+    issue.write("notes.py", "NOTES = []\n")
+    issue.work("fix", findings=[FIXED])
+    assert issue.went("fix", "round") == ["round", "fix", "round"]
+
+
+def test_reviewer_without_a_verdict_has_not_approved(issue):
+    issue.tell(*RUN)
+    issue.work(*CODE, "round", verdicts=dict.fromkeys(REVIEWERS[1:], "approve"))
+    [failed] = issue.data("engine/stage.failed")
+    assert failed["step"] == "verdict" and REVIEWERS[0] in failed["reason"]
+
+
+def test_review_that_did_not_happen_stops_the_run(issue):
+    issue.tell(*RUN)
+    issue.work(*CODE)
+    issue.work("round", code=3, verdict="blocked", body="No access to the code")
+    [blocked] = issue.data("engine/run.blocked")
+    assert blocked["cause"] == "error" and "No access to the code" in blocked["reason"]
+
+
+@pytest.mark.parametrize("requirements", [[], [{**DONE, "status": "partial"}], [{**DONE, "evidence": []}]],
+                         ids=["not told", "partial", "no evidence"])
+def test_open_requirement_does_not_reach_the_change(issue, requirements):
+    issue.tell(*RUN, "--skip", "review")
+    issue.work(*CODE)
+    issue.refused("verify", "issue-dev.verify/definition-of-done", "Notes are kept", requirements=requirements)
+    issue.tell("requirement", "drop", "1", "--reason", "not needed")
+    issue.work("verify", requirements=[])
+    assert issue.went("ready")
+
+
+# Команда читает адрес стенда и падает, пока файла нет.
+@pytest.mark.parametrize("args, word", [((), "https://own.x"), (("-e", "demo"), "https://demo.x")], ids=["own", "of the task"])
+def test_command_kind_runs_against_its_stand(issue_stand, args, word):
+    run = "python3 -c \"import os, sys; sys.exit(0 if os.path.exists('done.txt') else os.environ['AH_URL'])\""
+    issue_stand.settle(
+        environments={name: {"use": "web", "modes": ["change"], "url": f"https://{name}.x"} for name in ("demo", "own")},
+        workflows={"issue-dev": {"settings": {"tests": {"e2e": {"run": run, "format": "exit-code", "env": "own"}, "slow": {"run": "false", "format": "exit-code"}}}}})
+    issue_stand.tell(*RUN, "--skip", "review", "--tests", "e2e", *args)
+    issue_stand.work(*CODE)
+    issue_stand.refused("verify", "issue-dev.verify/tests-passed", word)
+    issue_stand.done()
+    issue_stand.work("verify")
+
+
+def test_scenarios_of_a_kind_all_have_results(issue):
+    for name in ("login", "logout"):
+        issue.write(f"scenarios/{name}.yaml", json.dumps({"name": name, "steps": ["Open"], "expected": "Shown"}))
+    issue.settle(workflows={"issue-dev": {"settings": {"tests": {"ui": {"agent": {"scenarios": "scenarios/"}}}}}})
+    issue.tell(*RUN, "--skip", "review", "--tests", "ui")
+    issue.work(*CODE)
+    login = {"kind": "ui", "id": "login", "status": "passed", "evidence": []}
+    failed = {"kind": "ui", "id": "logout", "status": "failed", "evidence": []}
+    issue.refused("verify", "issue-dev.verify/scenarios-reported", "logout", scenarios=[login])
+    issue.refused("verify", "issue-dev.verify/scenarios-reported", "logout", scenarios=[login, failed])
+    issue.work("verify", scenarios=[login, {**failed, "evidence": [{"kind": "read", "path": "scenarios/logout.yaml"}]}])
+
+
+def test_kind_the_project_does_not_have_stops_the_run(issue):
+    issue.tell(*RUN, "--skip", "review", "--tests", "load")
+    issue.work(*CODE)
+    issue.work("verify", code=3)
+    assert "load" in issue.data("engine/run.blocked")[0]["reason"]
+
+
+def test_accepted_advice_is_closed_after_the_review(issue):
+    issue.write("old.py", "OLD = 1\n")
+    issue.commit("old")
+    issue.tell(*RUN)
+    issue.work(*CODE, "round", "verify")
+    issue.refused("ready", "issue-dev.ready/accepted-advice", "Rename", advice=[{"advice": "Rename it", "files": ["old.py"]}])
+    issue.write("old.py", "NEW = 1\n")
+    issue.work("ready", advice=[{"advice": "Rename it", "files": ["old.py"]}])
+
+
+LATER = {**MESSAGE, "slots": {"summary": "Sorting goes in a separate PR"}}
+
+
+@pytest.mark.parametrize("policy, deferred, taken", [("same-pr", False, False), ("report", False, True), ("same-pr", True, True)],
+                         ids=["fix here", "only report", "a human has deferred"])
+def test_change_puts_off_only_what_the_project_or_a_human_lets(issue, policy, deferred, taken):
+    issue.settle(workflows={"issue-dev": {"settings": {"findings": policy}}})
+    issue.tell(*RUN, "--skip", "review")
+    issue.work("plan", "implement")
+    issue.work("simplify", message=LATER)
+    if deferred:
+        issue.tell("requirement", "defer", "1", "--reason", "next PR")
+    issue.work("verify")
+    if taken:
+        issue.work("ready")
+    else:
+        issue.refused("ready", "issue-dev.ready/findings-in-pr", "separate PR")
+    assert bool(issue.went("git.open-change")) == taken
