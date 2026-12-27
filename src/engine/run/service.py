@@ -25,7 +25,7 @@ from ..messages import msg
 from . import select
 from .accept import blocked, headless
 from .ahead import check_steps
-from .answer import warn
+from .answer import of, warn
 from .copy import branch_of, enter
 from .launch import check, check_base, check_code, check_release, place_flags
 from .live import Live, contents, delivered, note, restored
@@ -300,7 +300,10 @@ def from_code(workflow: str, inputs: Mapping[str, object], *, inputs_source: Inp
             if not started:
                 renew(live, "run", call)
 
-        return service.lead(name, act).run.status
+        live = service.lead(name, act)
+        if not attended and (told := of(live).text):   # журнал задания CI читают вместо терминала
+            print(told)
+        return live.run.status
     finally:
         os.chdir(here)
 
@@ -440,7 +443,7 @@ def _return(live: Live, before: Run, changes: Mapping[str, Change]) -> None:
         try:
             goes = not changes or condition is None or scope.holds(condition, _entered(live).outside())
         except ExpressionError as error:
-            live.emit(blocked(run, "error", f"{place}: {error}", place))
+            live.emit(blocked(live, "error", f"{place}: {error}", place))
             return
         if not goes:
             skip_place(live, place, "condition", str(condition))

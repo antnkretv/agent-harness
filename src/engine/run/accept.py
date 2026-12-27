@@ -3,7 +3,9 @@
 import hashlib
 import json
 import os
+import shlex
 from collections.abc import Iterator, Mapping, Sequence
+from contextlib import suppress
 from typing import Any
 
 from core.api.types import GateResult
@@ -13,6 +15,7 @@ from core.registry import calls
 
 from ..api.types import Requirement, RoleMode, RoleServersIn, RunIn
 from ..context import step as context
+from ..definition.values import ExpressionError
 from ..journal.log import Draft, new_id
 from ..journal.machine import ATTEMPT_ENV
 from ..messages import msg
@@ -20,7 +23,7 @@ from .copy import head_of
 from .gates import agent_of, judged, new_findings, steady, turned_on, unseen, verdict
 from .live import Live
 from .scope import Scope
-from .state import Run, StepRun, Visit, reported, summary
+from .state import StepRun, Visit, reported, summary
 from .steps import invoked
 
 
@@ -77,7 +80,7 @@ def receive(live: Live, report: Mapping[str, Any]) -> None:
     drafts = [*skipped, *(Draft("engine/gate.finished", result, place, name) for result in results)]
     outcome = verdict(results)
     if outcome["status"] == "error":
-        live.emit(*drafts, blocked(run, "error", outcome["cause"], place, name))
+        live.emit(*drafts, blocked(live, "error", outcome["cause"], place, name))
         return
     if outcome["status"] == "failure":
         gate = next(result["gate"] for result in results if new_findings(result))
@@ -106,14 +109,45 @@ def reject(live: Live, gate: str, message: str, report: Mapping[str, Any], befor
         marks={"finding": _hash(gate, steady(message)), "state": state, "requirements": mask_json(proposed, live.config.secret_values())}))
     old = live.run.rejected
     if old and old.count >= live.scope.engine_limit("sameFinding"):
-        live.emit(blocked(live.run, "sameFinding", msg("same_finding", old.count, message), visit.place, step.step))
+        live.emit(blocked(live, "sameFinding", msg("same_finding", old.count, message), visit.place, step.step))
 
 
-def blocked(run: Run, cause: str, reason: str, place: str | None, step: str | None = None) -> Draft:
+def blocked(live: Live, cause: str, reason: str, place: str | None, step: str | None = None) -> Draft:
     """Returns the event of a run that only a human leads on."""
+    run = live.run
     return Draft("engine/run.blocked", {
-        "cause": cause, "reason": " ".join(reason.split()), "resume": f"ah workflow resume --id {run.id}",
+        "cause": cause, "reason": " ".join(reason.split()),
+        "resume": f"ah workflow resume --id {run.id}" if run.source == "local" else _anew(live, place),
         **({"change": run.change} if run.change is not None else {})}, place, step)
+
+
+# Журнал задания CI на машину не попадает, и resume там нечего продолжать. Влитое новым запуском не повторить: оставшиеся
+# места идут по одному.
+def _anew(live: Live, place: str | None) -> str:
+    """Returns the commands that lead a run of a CI job on without its journal."""
+    run, scope = live.run, live.scope
+    if run.merged and run.stage is None and place in scope.ids:
+        with suppress(ExpressionError):
+            return f"; {msg('run_then')}: ".join(
+                _command(run.workflow, name, {**scope.inputs(name), **{key: run.data.get(key) for key in scope.part(name, "reads")}})
+                for name in _ahead(scope, place))
+    given = {name: value for name, value in run.inputs.items() if run.sources.get(name) != "config"}
+    return _command(run.workflow, run.stage, given | {name: run.data.get(name) for name in run.flagged})
+
+
+def _ahead(scope: Scope, place: str) -> Iterator[str]:
+    """Returns the places a run has to go through from a place to its end."""
+    for way in scope.places[scope.ids.index(place):]:
+        if scope.holds(way.item.get("if"), scope.outside()):
+            yield way.item["id"]
+        if "end" in way.next:
+            return
+
+
+def _command(workflow: str, stage: str | None, flags: Mapping[str, Any]) -> str:
+    words = [word for name, value in flags.items() if value not in (None, "")
+             for word in (f"--{name}", value if isinstance(value, str) else json.dumps(value, ensure_ascii=False))]
+    return shlex.join(["ah", "workflow", "run", workflow, *(["--stage", stage] if stage else []), *words])
 
 
 # params - посчитанные, None - гейт не идет.

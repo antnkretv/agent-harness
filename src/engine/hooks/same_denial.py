@@ -13,7 +13,7 @@ def rule(event: HookIn, run: RunView | None) -> HookOut | None:
     with alone() as here:
         reason = _reason(here) if here else None
         if here and reason:
-            here.emit(blocked(here.run, "sameDenial", reason, *here.run.at))
+            here.emit(blocked(here, "sameDenial", reason, *here.run.at))
     return None
 
 

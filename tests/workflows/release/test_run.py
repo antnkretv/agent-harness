@@ -114,7 +114,7 @@ def test_release_that_has_failed_in_ci_goes_on_by_its_stages(shipped):
     shipped.unattended("release", {"environment": "prod"})
     [stopped] = shipped.data("engine/run.blocked")
     assert "Build is broken" in shipped.said.out and stopped["resume"] in shipped.said.out
-    shutil.rmtree(shipped.root / ".ah" / "worktrees")
+    shutil.rmtree(shipped.root / ".ah" / "state")
     shipped.reply("environments", "deploy", {"status": "success"})
     commands = re.findall(r"ah workflow (run [^;]+)", stopped["resume"])
     assert [re.findall(r"--stage (\S+)", command) for command in commands] == [["deploy"], ["back-merge"], ["finished"]]

@@ -159,6 +159,7 @@ class Run:
         self.paths: list[str] = []                 # пути, которые назвал отчет, пока диффа нет
         self.moved = False                         # ветку создал сам запуск
         self.change: int | None = None             # открытый PR
+        self.merged = False                        # запуск влил PR
         self.procedures: set[tuple[str, str]] = set()   # процедуры, которые запуск прошел
         self.apply(records)
 
@@ -320,7 +321,7 @@ class Run:
             change = cast(ChangeArtifact, output)
             self.change = change["number"] if change.get("state", "open") == "open" else None
         elif data.get("artifact") == "merge":
-            self.change = None
+            self.change, self.merged = None, True
 
     def _step_failed(self, data: dict[str, Any], record: Record) -> None:
         self.standing = record.marks.get("standing", self.standing)

@@ -197,11 +197,14 @@ def _place_values(config: Config, workflow: Owner, place: Mapping[str, Any], sta
     past = [name for name, value in last.items() if name in declared and name not in given and value is not None]
     first |= {name: last[name] for name in past}
     first = {name: value for name, value in first.items() if value not in (None, "")}
+    # Задачи у запуска одного места нет: выражение посчитало бы умолчание ее входа, а место приняло бы его за выбор человека.
+    tasks = {name for name, spec in workflow.data.get("inputs", {}).items() if isinstance(spec, dict) and spec.get("task")} - same.keys()
     unset = []
     for name, spec in inputs.items():
         value = passed.get(name)
-        if name not in given and "default" not in spec and (value is None or any(
-                path.root in ("stages", "data") or (path.root == "inputs" and run.get(path.name) is None) for path in paths(value))):
+        guessed = input_of(value) is None and any(path.root == "inputs" and path.name in tasks for path in paths(value))
+        if name not in given and (guessed or "default" not in spec and (value is None or any(
+                path.root in ("stages", "data") or (path.root == "inputs" and run.get(path.name) is None) for path in paths(value)))):
             unset.append(name)
         # Значение выражения посчитает запуск.
         values[name] = spec.get("default") if value is None else run.get(input_of(value) or "") if is_expression(value) else value

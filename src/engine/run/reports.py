@@ -1,6 +1,7 @@
 """Reports as the command takes them."""
 
 import json
+from collections.abc import Mapping
 from typing import Any
 
 from core.lib.refusal import INVALID, NOT_CLEAN, Refusal
@@ -48,7 +49,20 @@ def _read(live: Live, attempt: str, text: str) -> dict[str, Any]:
     wrong = report_problem(live.config, report, contract(live.config, step.input["prompt"]))
     if wrong:
         raise Refusal(INVALID, msg("report_wrong", wrong))
+    if wrong := _steps_problem(live, report):
+        raise Refusal(INVALID, msg("report_wrong", wrong))
     if report["attempt"] != attempt:
         raise Refusal(INVALID, msg("report_wrong", msg("report_attempt", report["attempt"], attempt)))
     found: dict[str, Any] = report
     return found
+
+
+# Требование с областью видят только шаги из нее.
+def _steps_problem(live: Live, report: Mapping[str, Any]) -> str | None:
+    """Returns the first requirement no agent step would get."""
+    scope = live.scope
+    known = [f"{place}.{way.item['id']}" for place in scope.ids for way in scope.steps(place) if way.item.get("uses") == "agent"]
+    for number, item in enumerate(report.get("data", {}).get("requirements") or []):
+        if "steps" in item and (not item["steps"] or not set(item["steps"]) <= set(known)):
+            return msg("report_steps", f"data.requirements.{number}.steps", ", ".join(known))
+    return None

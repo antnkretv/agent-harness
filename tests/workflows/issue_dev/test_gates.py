@@ -44,12 +44,11 @@ def test_mark_of_an_acceptance_does_not_replace_the_quote_of_a_human(issue):
 
 
 # С областью, которой нет, требование пропало бы из всех следующих заданий.
-@pytest.mark.parametrize("steps", [[], ["implement.nope"]])
-def test_requirement_names_steps_of_the_workflow(issue, steps):
+@pytest.mark.parametrize("steps, code", [([], 2), (["implement.nope"], 2), (["implement.implement"], 0)])
+def test_requirement_names_steps_of_the_workflow(issue, steps, code):
     issue.tell(*RUN)
-    issue.work("plan", code=2, requirements=[{**REQUIREMENT, "steps": steps}])
-    assert "requirements.0.steps" in issue.said.err and "implement.implement" in issue.said.err
-    issue.work("plan", requirements=[{**REQUIREMENT, "steps": ["implement.implement"]}])
+    issue.work("plan", code=code, requirements=[{**REQUIREMENT, "steps": steps}])
+    assert ("requirements.0.steps" in issue.said.err and "implement.implement" in issue.said.err) == bool(code)
 
 
 def test_line_of_the_task_may_be_split_between_requirements(issue):

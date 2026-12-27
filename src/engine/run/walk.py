@@ -138,7 +138,7 @@ def _step(live: Live) -> bool:
                 return False
             return _enter(live, visit, item)
     except ExpressionError as error:
-        live.emit(blocked(live.run, "error", f"{visit.place}: {error}", visit.place))
+        live.emit(blocked(live, "error", f"{visit.place}: {error}", visit.place))
         return False
     return _leave(live, visit, at)
 
@@ -150,7 +150,7 @@ def _place(live: Live) -> bool:
         place, via = (run.to, None) if run.to else _next_place(live)
     except ExpressionError as error:
         assert run.left
-        live.emit(blocked(run, "error", f"{run.left[0]}: {error}", run.left[0]))
+        live.emit(blocked(live, "error", f"{run.left[0]}: {error}", run.left[0]))
         return False
     if place is None:   # место упало, и идти некуда
         assert run.left
@@ -178,16 +178,16 @@ def _place(live: Live) -> bool:
         limit = scope.limit(scope.change(place).get("maxIterations", item.get("maxIterations")), scope.outside())
         if limit is not None and run.counted[place] >= limit:
             why = f": {run.causes[place]}" if place in run.causes else ""
-            live.emit(blocked(run, "maxIterations", msg("place_limit", place, run.counted[place]) + why, place))
+            live.emit(blocked(live, "maxIterations", msg("place_limit", place, run.counted[place]) + why, place))
             return False
         scope.inputs(place)
     except ExpressionError as error:
-        live.emit(blocked(run, "error", f"{place}: {error}", place))
+        live.emit(blocked(live, "error", f"{place}: {error}", place))
         return False
     reads = scope.part(place, "reads")
     empty = next((name for name, need in reads.items() if need == "required" and run.data.get(name) in (None, "")), None)
     if empty:
-        live.emit(blocked(run, "error", msg("data_empty", place, empty), place))
+        live.emit(blocked(live, "error", msg("data_empty", place, empty), place))
         return False
     versions = {name: run.versions[name] for name in reads if name in run.versions}
     live.emit(Draft("engine/stage.started", {"iteration": run.entries[place] + 1, **({"reads": versions} if versions else {})}, place))
@@ -273,7 +273,7 @@ def _close(live: Live, visit: Visit, step: StepRun, result: Mapping[str, Any]) -
         live.emit(Draft("engine/step.failed", {"status": "failure", "findings": result["findings"]}, place, name, marks))
         return True
     live.emit(Draft("engine/step.failed", {"status": "error", "cause": result["cause"]}, place, name, marks),
-              blocked(live.run, "error", f"{place}.{name}: {result['cause']}", place, name))
+              blocked(live, "error", f"{place}.{name}: {result['cause']}", place, name))
     return False
 
 
@@ -317,9 +317,7 @@ def _enter(live: Live, visit: Visit, item: Mapping[str, Any]) -> bool:
     iteration, repeated = visit.next_iteration(name)
     limit = scope.limit(item.get("maxIterations"), roots)
     if not repeated and limit is not None and visit.counted[name] >= limit:
-        last = visit.last
-        why = f": {last.cause}" if last and last.status == "failure" and last.cause else ""
-        live.emit(blocked(run, "maxIterations", msg("step_limit", f"{visit.place}.{name}", visit.counted[name]) + why, visit.place, name))
+        live.emit(blocked(live, "maxIterations", _step_limit(live, visit, name, visit.counted[name]), visit.place, name))
         return False
     if "uses" not in item:
         way, following = _way(scope.steps(visit.place), name)
@@ -343,7 +341,7 @@ def _leave(live: Live, visit: Visit, how: str) -> bool:
             if wrong:
                 raise ExpressionError(wrong)
     except ExpressionError as error:
-        live.emit(blocked(run, "error", f"{place}.writes: {error}", place))
+        live.emit(blocked(live, "error", f"{place}.writes: {error}", place))
         return False
     branch = run.branch
     if how == _END:
@@ -369,7 +367,7 @@ def _finish(live: Live, how: str) -> None:
     try:
         found = live.scope.render(outputs, live.scope.outside())
     except ExpressionError as error:
-        live.emit(blocked(live.run, "error", f"outputs: {error}", None))
+        live.emit(blocked(live, "error", f"outputs: {error}", None))
         return
     live.emit(Draft("engine/run.finished", {"output": found} if outputs else {}))
 
@@ -397,8 +395,7 @@ def _agent(live: Live, visit: Visit, item: Mapping[str, Any], step: StepRun) -> 
     if step.attempt is None:
         limit = live.scope.limit(item.get("maxIterations"), live.scope.inside(visit, step.step))
         if limit is not None and visit.counted[step.step] > limit:
-            place = f"{visit.place}.{step.step}"
-            live.emit(blocked(live.run, "maxIterations", msg("step_limit", place, limit), visit.place, step.step))
+            live.emit(blocked(live, "maxIterations", _step_limit(live, visit, step.step, limit), visit.place, step.step))
             return False
         try:
             patch = context.patch(live, step)
@@ -409,6 +406,14 @@ def _agent(live: Live, visit: Visit, item: Mapping[str, Any], step: StepRun) -> 
     if step.mode != "headless" or live.only:
         return False
     raise Headless
+
+
+# После упавшего шага другие могли пройти.
+def _step_limit(live: Live, visit: Visit, step: str, visits: int) -> str:
+    """Returns why a step may not begin again, with the last failure or rejection in the place."""
+    failed = (item.cause for item in reversed(visit.steps) if isinstance(item, StepRun) and item.status == "failure")
+    cause = live.run.rejected.message if live.run.rejected else next(failed, None)
+    return msg("step_limit", f"{visit.place}.{step}", visits) + (f": {cause}" if cause else "")
 
 
 # Условие шага wait считают при каждом опросе.
