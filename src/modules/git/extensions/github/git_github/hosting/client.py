@@ -38,6 +38,7 @@ class Client:
         self.repo = self.settings.get("repo") or _path(address)
         tokens = [self.settings.get("token"), self.settings.get("commentToken")]
         self.token = next(filter(None, reversed(tokens) if talk else tokens), "")
+        self._stands_in = talk and not tokens[1]   # говорит токен записи: своего у отзывов и комментариев нет
         public = urlsplit(self.url).hostname in ("github.com", "www.github.com")
         self._rest = "https://api.github.com" if public else f"{self.url}/api/v3"
         self._graphql = "https://api.github.com/graphql" if public else f"{self.url}/api/graphql"
@@ -48,12 +49,12 @@ class Client:
 
     def call(self, method: str, path: str, body: Any = None) -> Any:
         """Returns the answer to a request that has to succeed."""
-        return parsed(method, path, self.send(method, path, body))
+        return self._parsed(method, path, self.send(method, path, body))
 
     def find(self, path: str) -> Any:
         """Returns the answer to a read, None when there is no such thing."""
         answer = self.send("GET", path)
-        return None if answer["status"] == 404 else parsed("GET", path, answer)
+        return None if answer["status"] == 404 else self._parsed("GET", path, answer)
 
     def pages(self, path: str) -> list[Any]:
         """Returns all items of a list."""
@@ -71,7 +72,7 @@ class Client:
         answer = self._queried({"query": query, "variables": variables})
         if answer["status"] == 403 and b"/ccr/" in answer["body"]:
             return instead()
-        found = parsed("POST", "graphql", answer)
+        found = self._parsed("POST", "graphql", answer)
         if found.get("errors"):
             raise ApiError(msg("github_refused", answer["status"], "POST", "graphql", "; ".join(item["message"] for item in found["errors"])))
         return found["data"]
@@ -79,10 +80,18 @@ class Client:
     def login(self) -> str:
         """Returns the account of the token as REST names it."""
         def user() -> Any:
-            found = parsed("GET", "user", self._send("GET", f"{self._rest}/user", None))
+            found = self._parsed("GET", "user", self._send("GET", f"{self._rest}/user", None))
             return {"viewer": {"__typename": found["type"], "login": found["login"]}}
 
         return account(self.graphql(_VIEWER, {}, user)["viewer"])
+
+    def _parsed(self, method: str, path: str, answer: HttpResponse) -> Any:
+        try:
+            return parsed(method, path or self.repo, answer)
+        except Refused as refused:
+            if self._stands_in and refused.status in (401, 403):
+                raise Refused(refused.status, msg("github_comment_token", refused)) from None
+            raise
 
     # Запрос GraphQL идет методом POST, который http.request не повторяет, даже если это чтение.
     def _queried(self, body: Mapping[str, Any]) -> HttpResponse:

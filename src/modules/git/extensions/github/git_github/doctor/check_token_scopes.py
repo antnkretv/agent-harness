@@ -17,7 +17,7 @@ def check() -> Iterator[Finding]:
         yield {"ruleId": _RULE, "message": {"text": msg("github_token_absent")}, "properties": {"fix": "ah config set git.token"}}
         return
     answer = client.send("GET", "")
-    repository = parsed("GET", "", answer)
+    repository = parsed("GET", client.repo, answer)
     # Области есть только у классического токена, у остальных заголовок пуст.
     scopes = answer["headers"].get("x-oauth-scopes")
     if scopes and not {"repo", "public_repo"} & {scope.strip() for scope in scopes.split(",")}:

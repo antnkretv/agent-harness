@@ -36,10 +36,11 @@ class Client:
         self.project = self.settings.get("project") or _path(address, self.url)
         tokens = [self.settings.get("token"), self.settings.get("commentToken")]
         self.token = next(filter(None, reversed(tokens) if talk else tokens), "")
+        self._stands_in = talk and not tokens[1]   # говорит токен записи: своего у отзывов и комментариев нет
 
     def call(self, method: str, path: str, body: Any = None) -> Any:
         """Returns the answer to a request about the project, which has to succeed."""
-        return _data(method, path, self._about(method, path, body))
+        return self._data(method, path, self._about(method, path, body))
 
     def find(self, path: str) -> Any:
         """Returns the answer to a read, None when there is no such thing."""
@@ -57,7 +58,7 @@ class Client:
         page = 1
         while True:
             answer = self._about("GET", f"{path}{'&' if '?' in path else '?'}{urlencode({'per_page': _PAGE, 'page': page})}")
-            items = _data("GET", path, answer)
+            items = self._data("GET", path, answer)
             found += items
             if not answer["headers"].get("x-next-page", len(items) == _PAGE):
                 return found
@@ -66,7 +67,15 @@ class Client:
     @cached_property
     def user(self) -> Any:
         """Returns the account of the token."""
-        return _data("GET", "/user", self._send("GET", "/user", None))
+        return self._data("GET", "/user", self._send("GET", "/user", None))
+
+    def _data(self, method: str, path: str, answer: HttpResponse) -> Any:
+        try:
+            return _data(method, path or self.project, answer)
+        except Refused as refused:
+            if self._stands_in and refused.status in (401, 403):
+                raise Refused(refused.status, msg("gitlab_comment_token", refused)) from None
+            raise
 
     def _about(self, method: str, path: str, body: Any = None) -> HttpResponse:
         return self._send(method, f"/projects/{segment(self.project)}{path}", body)
