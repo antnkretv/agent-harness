@@ -10,6 +10,7 @@ from .messages import msg
 
 # Остальных агентов Spec Kit зовет так же, как комплект.
 _NAMES = {"claude-code": "claude", "cursor": "cursor-agent"}
+_FILES = (":/.specify", ":(top,glob)**/skills/speckit-*/**")
 
 
 def detect(i: DetectIn) -> ActionResult[DetectOut]:
@@ -26,8 +27,8 @@ def init(i: InitIn) -> ActionResult[InitOut]:
         if name not in _known():
             _run(_command(name))
     findings: list[Finding] = []
-    # Прерванная установка могла поставить файлы раньше.
-    if process.run(["git", "status", "--porcelain", "--", ":/.specify"])["output"]:
+    # Отдельная рабочая копия задачи получает только файлы из git, поэтому игнорируемые тоже названы.
+    if process.run(["git", "status", "--porcelain", "--ignored", "--untracked-files=all", "--", *_FILES])["output"]:
         findings.append({"ruleId": "methodology.speckit/init", "message": {"text": msg("speckit_files")}, "level": "note"})
     return {"status": "success", "data": {"questions": [], "files": [], "findings": findings, "config": {}}}
 
