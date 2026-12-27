@@ -228,6 +228,7 @@ def test_what_is_left_at_the_server_goes_with_the_next_sync(dropped):
 # Вебхук и расписания одни на команду, их строки - в базовой ветке.
 def test_only_the_base_branch_takes_away(dropped):
     dropped.git("switch", "-qc", "feature/x")
+    dropped.commit("work")
     before = left(dropped)
     dropped.ask("sync", SYNC)
     assert left(dropped) == before and not dropped.doctor("leftovers")
