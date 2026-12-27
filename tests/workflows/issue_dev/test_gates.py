@@ -31,6 +31,16 @@ def test_requirements_are_kept_from_the_task_to_the_acceptance(issue, before, st
     issue.work(step)
 
 
+def test_mark_of_an_acceptance_does_not_replace_the_quote_of_a_human(issue):
+    issue.tell(*RUN, "--accept", "all")
+    issue.work("plan", "brief")
+    issue.tell("accept", "--changes", "Sort the notes")
+    new = {"id": 2, "text": "Notes are sorted", "status": "open", "source": "acceptance"}
+    remark = [{"quote": "Sort the notes", "kind": "missed", "requirement": 2}]
+    issue.refused("plan", "issue-dev/requirements-traced", "Print them", requirements=[REQUIREMENT, {**new, "quote": "Print them"}], findings=remark)
+    issue.work("plan", requirements=[REQUIREMENT, {**new, "quote": "Sort the notes"}], findings=remark)
+
+
 def test_line_of_the_task_may_be_split_between_requirements(issue):
     issue.tell(*RUN)
     issue.work("plan", requirements=[{**REQUIREMENT, "quote": "Keep notes"}, {**REQUIREMENT, "id": 2, "quote": "in a file"}])

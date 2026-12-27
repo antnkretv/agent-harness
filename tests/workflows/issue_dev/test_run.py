@@ -207,6 +207,12 @@ def test_change_closed_without_a_merge_fails_the_run(issue):
     assert not issue.went("tracker.set-status", "git.cleanup")
 
 
+@pytest.mark.parametrize("flags, named", [(("--skill", "nope"), ".ah/registry.yaml"), (("--plan", "superpowers"), "methodology")])
+def test_skill_and_methodology_the_project_does_not_have_refuse_the_task_before_the_work(issue, flags, named):
+    issue.tell(*RUN, *flags, code=2)
+    assert flags[1] in issue.said.err and named in issue.said.err
+
+
 def test_threads_of_the_open_change_are_answered_before_it_is_ready(issue):
     thread = {"id": "T1", "resolved": False, "comments": [{"id": "1", "author": "ann", "body": "Why a file?"}]}
     issue.change(threads=[thread])

@@ -52,7 +52,9 @@ def test_version_is_merged_deployed_tagged_and_merged_back(shipped, kind):
     assert [ref["kind"] for ref in shipped.given("git.render-ref")] == [f"{kind}-branch", "commit-title", "back-merge-branch", "commit-title"]
     assert shipped.given("environments.deploy") == [{"name": "prod", "mode": "release", "ref": "main", "sha": merged, "version": "1.3.0"}]
     assert shipped.given("git.create-tag") == [{"name": "v1.3.0", "sha": merged}]
-    assert [change["base"] for change in shipped.given("git.open-change")] == ["main", "main"]
+    opened = shipped.given("git.open-change")
+    assert [change["base"] for change in opened] == ["main", "main"]
+    assert ["1.3.0" in change["slots"].get("Body", "") for change in opened] == [True, True]
     assert shipped.data("release/release.finished") == [{"version": "1.3.0", "tag": "v1.3.0", "prerelease": False, "change": 5}]
     assert shipped.events("engine/run.finished")
 

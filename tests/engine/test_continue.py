@@ -100,6 +100,7 @@ def test_branch_of_an_unfinished_run_takes_another_run(tasked):
     assert begun(result) != first
     [advice] = result.err.splitlines()
     assert first in advice and "--worktree" in advice
+    assert not run(tasked, "--issue", "C", "--worktree").err
     assert begun(tasked.ah("workflow", "run", "t-flow")) != first
     assert not tasked.events("engine/run.cancelled")
 
@@ -122,6 +123,22 @@ def test_run_with_a_worktree_leaves_the_main_clone_free(flow):
     tree = flow.root.parent / "task-A"
     assert begun(flow.machine.ah("workflow", "run", "t-task", cwd=tree)) == first
     assert flow.machine.ah("workflow", "next", cwd=tree).code == 0
+
+
+def test_step_that_removes_the_working_copy_of_the_run_lets_it_end(flow):
+    place = flow.root.parent / "task"
+    flow.workflow("t-clean", {
+        "start": {"writes": {"branch": '${{ "task" }}'}, "steps": [
+            {"id": "make", "uses": "shell", "with": {"run": f"git worktree add -q -b task {place}"}}]},
+        "finish": [{"id": "reply", "uses": "wait", "with": {"event": "engine/human.reply"}},
+                   {"id": "clean", "uses": "shell", "with": {
+                       "run": f"cd {flow.root} && git worktree remove --force {place} && git branch -q -D task"}}],
+    }, data={"branch": {"type": "string", "kind": "branch"}})
+    name = begun(flow.ah("workflow", "run", "t-clean"))
+    done = flow.machine.ah("workflow", "accept", cwd=place)
+    assert (done.code, done.err) == (0, "")
+    assert name in done.out
+    assert flow.events("engine/run.finished")
 
 
 def changes(project):

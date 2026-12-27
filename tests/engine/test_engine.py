@@ -292,10 +292,12 @@ def test_repeated_report_edits_requirements_and_only_a_human_drops_them(flow):
     assert flow.report(flow.start("t-req"), data={"requirements": first}).code == 0
     assert flow.ah("workflow", "requirement", "drop", "3", "--reason", "obsolete").code == 0
     flow.ah("workflow", "accept", "--changes", "more")
-    again = [requirement(1, "one more"), requirement(3, "three"), requirement(4, "four")]
+    again = [requirement(1, "one more"), requirement(3, "three"), {**requirement(4, "more"), "source": "acceptance"}]
     assert flow.report(flow.attempt(), data={"requirements": again}).code == 0
     assert [(found["id"], found["text"], found["status"]) for found in given(flow)["requirements"]] == [
-        (1, "one more", "open"), (2, "two", "open"), (3, "three", "dropped"), (4, "four", "open")]
+        (1, "one more", "open"), (2, "two", "open"), (3, "three", "dropped"), (4, "more", "open")]
+    assert given(flow)["requirements"][-1]["source"] == "acceptance"
+    assert [added["number"] for added in flow.data("engine/requirement.added")] == [1, 2, 3, 4]
 
 
 def test_task_text_reaches_the_step_and_its_gates(flow, in_project):
@@ -687,11 +689,13 @@ def test_emit_of_undeclared_event_fails_before_first_step(flow):
 
 
 def test_wait_asks_an_action_until_the_condition_holds(flow):
-    flow.reply("git.fake", "get-change", {"status": "success", "data": CHANGE})
+    flow.reply("git.fake", "get-change", {"status": "error", "cause": "no answer"})
     flow.workflow("t-merge", {"main": [{"id": "hold", "uses": "wait", "with": {
         "action": "git.get-change", "input": {"number": 7}, "if": "${{ .last.output.state == \"merged\" }}"}}]})
-    assert flow.ah("workflow", "run", "t-merge").code == 0
-    assert not flow.events("engine/run.finished")
+    assert "no answer" in flow.ah("workflow", "run", "t-merge").out
+    flow.reply("git.fake", "get-change", {"status": "success", "data": CHANGE})
+    waits = flow.ah("workflow", "next")
+    assert "main.hold" in waits.out and "no answer" not in waits.out
     flow.reply("git.fake", "get-change", {"status": "success", "data": {**CHANGE, "state": "merged"}})
     assert flow.ah("workflow", "next").code == 0
     assert flow.events("engine/run.finished")
