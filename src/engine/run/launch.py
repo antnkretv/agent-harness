@@ -125,9 +125,10 @@ def check_base(config: Config, workflow: Owner, launch: Launch, stage: str | Non
     base = launch.inputs.get("base") or git.base_branch(config)
     if _has_kit(project.workdir, base):
         return
-    # .ah/ могли влить в базу, а клон об этом еще не знает.
-    execute([*"git fetch --quiet origin".split(), base], cwd=str(project.workdir), timeout=_FETCH)
-    if not _has_kit(project.workdir, base):
+    # Клон может не знать ни самой базы, ни того, что .ah/ в нее уже влили.
+    execute([*"git fetch --quiet -- origin".split(), base], cwd=str(project.workdir), timeout=_FETCH)
+    # О базе, которой нет вовсе, скажет шаг, который от нее ветвится.
+    if git.base_refs(project.workdir, base) and not _has_kit(project.workdir, base):
         raise Refusal(INVALID, msg("base_no_kit", base))
 
 
@@ -259,8 +260,7 @@ def _without_code(config: Config, step: Mapping[str, Any]) -> str | None:
     return None if owner is None or has_code(owner, action) else name
 
 
-# О базе, которой нет вовсе, скажет шаг, который от нее ветвится.
 def _has_kit(workdir: Path, base: str) -> bool:
     """Tells whether a base has the config of the kit."""
     refs = git.base_refs(workdir, base)
-    return not refs or git.read_at(workdir, refs[0], _CONFIG) is not None
+    return bool(refs) and git.read_at(workdir, refs[0], _CONFIG) is not None

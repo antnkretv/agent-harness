@@ -228,8 +228,12 @@ def test_skill_and_methodology_the_project_does_not_have_refuse_the_task_before_
 
 
 # Ветку задачи начинают от базы: .ah/ в ней нет, и следующая команда не нашла бы проекта.
-def test_base_without_the_kit_refuses_the_task_before_the_work(issue):
-    issue.git("branch", "old", issue.git("rev-list", "--max-parents=0", "HEAD").strip())
+def test_base_without_the_kit_refuses_the_task_before_the_work(issue, tmp_path):
+    first = issue.git("rev-list", "--max-parents=0", "HEAD").strip()
+    issue.git("init", "-q", "--bare", str(tmp_path / "origin.git"))
+    issue.git("remote", "add", "origin", str(tmp_path / "origin.git"))
+    issue.git("push", "-q", "origin", f"{first}:refs/heads/old")
+    issue.git("update-ref", "-d", "refs/remotes/origin/old")   # клон о базе еще не знает
     issue.tell(*RUN, "--base", "old", code=2)
     assert ".ah/" in issue.said.err and "--base" in issue.said.err
     issue.git("rm", "-rq", "--cached", ".ah")

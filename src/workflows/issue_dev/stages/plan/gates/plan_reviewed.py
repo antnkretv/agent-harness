@@ -14,11 +14,13 @@ def gate(input: StepGateInput) -> GateResult:
     return result(input["gate"], _problems(input))
 
 
-# Проверяющих шага меняет проект, поэтому их называет вход шага.
+# Проверяющих шага меняет проект, поэтому их называет вход шага. В форме отчета методологии ответов проверяющих нет.
 def _problems(input: StepGateInput) -> Iterator[str]:
     given = input["report"]["data"]
     if not given["plan"].strip():
         yield msg("plan_empty")
+    if "review" not in given:
+        return
     [*_, started] = journal.read(types=["engine/step.started"], step=input["step"])
     for prompt in started["data"]["input"].get("reviewers") or []:
         name = prompt.rpartition("/")[2]
