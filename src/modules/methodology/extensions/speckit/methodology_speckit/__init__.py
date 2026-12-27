@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from core.api import ActionResult, config, data, process
+from core.api import ActionResult, Finding, config, data, process
 from core.api.types import ApiError, DataError, InitIn, InitOut
 from engine.api.types import DetectIn, DetectOut
 
@@ -22,15 +22,20 @@ def detect(i: DetectIn) -> ActionResult[DetectOut]:
 
 # Конфига еще нет, выбранных агентов называет ядро.
 def init(i: InitIn) -> ActionResult[InitOut]:
+    findings: list[Finding] = []
     for name in map(_name, i["detected"]["extensions"]["agents"]):
         if name not in _known():
             _run(_command(name))
-    return {"status": "success", "data": {"questions": [], "files": [], "findings": [], "config": {}}}
+            findings = [{"ruleId": "methodology.speckit/init", "message": {"text": msg("speckit_files")}, "level": "note"}]
+    return {"status": "success", "data": {"questions": [], "files": [], "findings": findings, "config": {}}}
 
 
 def top() -> Path:
     """Returns the root of the working copy."""
-    return Path(process.run(["git", "rev-parse", "--show-toplevel"])["output"].removesuffix("\n"))
+    done = process.run(["git", "rev-parse", "--show-toplevel"])
+    if done["exitCode"]:
+        raise ApiError(f"git rev-parse: {done['output'].strip()}")
+    return Path(done["output"].removesuffix("\n"))
 
 
 def _name(agent: str) -> str:
