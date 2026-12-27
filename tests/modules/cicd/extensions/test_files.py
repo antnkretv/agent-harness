@@ -163,7 +163,7 @@ def test_row_that_cannot_name_a_job_is_refused(ci):
     assert not (ci.root / ci.server.run_file).exists()
 
 
-# Обращение проверяют по API, а токена у задания ревью нет.
+# Токена записи у задания ревью нет, поэтому обращение его не начинает.
 def test_review_by_a_mention_is_refused(ci):
     ci.configure({"row": {key: value for key, value in {**REVIEW, "on": "mention"}.items() if key != "label"}})
     result = ci.tried("sync", SYNC, token=False)
