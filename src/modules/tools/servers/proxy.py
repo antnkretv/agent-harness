@@ -116,7 +116,7 @@ class Proxy:
         if self._name in declared.configured():
             return declared.mcp(self._name)
         if self._configured:
-            raise ApiError(msg("server_unknown", self._name, ""))
+            raise declared.unknown(self._name)
         return self._server
 
     def _refuse(self, id: Any, reason: str) -> None:

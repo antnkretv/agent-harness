@@ -4,7 +4,7 @@
   "extensions": {"min": 0, "max": null},
   "types": "types.py",
   "settings": {
-    "*": {"type": "map", "schema": "Server", "description": "MCP or LSP server"}
+    "*": {"type": "map", "schema": "Server", "description": "MCP or LSP server, or an extension in use"}
   },
   "actions": {
     "mcp-add":    {"in": "McpAddIn", "out": "McpAddOut", "by": "module"},

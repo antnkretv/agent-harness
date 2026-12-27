@@ -1,5 +1,8 @@
 """Servers of the config and of all modules."""
 
+from collections.abc import Iterable
+from pathlib import Path
+
 from core.api import call_each, config, data
 from core.api.types import ApiError
 
@@ -7,6 +10,7 @@ from ..messages import msg
 from ..types import McpServer, Server
 
 CONFIG = "config"
+_EXTENSIONS = Path(__file__).parents[1] / "extensions"
 
 
 def configured() -> dict[str, tuple[str, Server]]:
@@ -35,11 +39,17 @@ def mcp(name: str) -> McpServer:
     own = configured()
     found, wrong = (own, []) if name in own else collect()   # ради записи конфига остальных владельцев не спрашивают
     if name not in found:
-        raise ApiError(msg("server_unknown", name, "".join(f"; {text}" for text in wrong)))
+        raise unknown(name, wrong)
     server = found[name][1]
     if server["kind"] != "mcp":
         raise ApiError(msg("server_not_mcp", name))
     return server
+
+
+def unknown(name: str, wrong: Iterable[str] = ()) -> ApiError:
+    """Returns the refusal of a server nobody declares, with the entry to add."""
+    entry = f"use: {name}" if (_EXTENSIONS / name).is_dir() else "kind: mcp, run: <command>"
+    return ApiError(msg("server_unknown", name, "".join(f"; {text}" for text in wrong), name, entry))
 
 
 def allows(server: Server, role: str) -> bool:
