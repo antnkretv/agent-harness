@@ -183,6 +183,8 @@ WIDE = 'export default [\n  { files: ["src/**"], rules: { "no-var": "off" } },\n
      '{ ignores: [C], rules: { "no-var": "warn" } }];\n',
      'export default [{ files: [A], rules: { "no-var": "error" } }, { ignores: [B], rules: { "no-var": "warn" } }, '
      '{ ignores: [C], rules: { "no-var": "warn" } }, { files: [D], rules: { "no-var": "warn" } }];\n', 1),
+    ('export default [{ files: ["src/**"], rules: { "no-var": "error" } }];\n',
+     'export default [{ files: ["src/**"], rules: { "no-var": "error" } }, { files: ["app/[user-id]/**"], rules: { "no-var": "warn" } }];\n', 0),
     ('export default [{ files: ["app/[user-id]/**"], rules: { "no-var": "off" } }];\n',
      'export default [{ files: ["app/[user-id]/api/**"], rules: { "no-var": "off", "no-eval": "error" } }];\n', 0),
     ('export default [{ rules: { "ts/no-shadow": "error", "no-shadow": "off" } }];\n',
