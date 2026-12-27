@@ -63,5 +63,5 @@ def _diagnostic(entry: Mapping[str, Any]) -> Finding | None:
             _BY_ANALYZER.fullmatch(item.get("properties", {}).get("suppressionType", "")) for item in suppressions)):
         return None
     found = finding(entry.get("ruleId", "?"), entry["message"].get("text", ""), uri, place.get("region", {}).get("startLine", 0))
-    found["level"] = entry.get("level", "warning")
+    found["level"] = "error" if entry.get("level") == "error" else "warning"   # note - совет, а сборка проходит без диагностик любого уровня
     return found
