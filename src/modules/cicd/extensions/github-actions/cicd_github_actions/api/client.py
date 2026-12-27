@@ -14,7 +14,7 @@ from ..messages import msg
 _PAGE = 100
 
 
-# path - от репозитория
+# path - от репозитория, косую черту внутри имени кодирует вызывающий
 def get(path: str, **query: Any) -> Any:
     """Returns what an address of the repository keeps."""
     return json.loads(answer("GET", path, **query)["body"])
@@ -46,7 +46,7 @@ def send(method: str, path: str, body: Any = None, **query: Any) -> HttpResponse
     token = config.settings("cicd.github-actions").get("token")
     headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
                **({"Authorization": f"Bearer {token}"} if token else {})}
-    address = f"{_api()}/repos/{repo()}" + (f"/{quote(path)}" if path else "") + (f"?{urlencode(query)}" if query else "")
+    address = f"{_api()}/repos/{repo()}" + (f"/{quote(path, safe='/%')}" if path else "") + (f"?{urlencode(query)}" if query else "")
     return http.request(method, address, headers=headers, body=body)
 
 

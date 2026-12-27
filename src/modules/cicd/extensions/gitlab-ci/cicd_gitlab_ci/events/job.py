@@ -65,7 +65,8 @@ def event(payload: Mapping[str, Any]) -> TriggerEvent | None:
     return {"on": "release", "author": author} if source() == "push" and os.environ.get("CI_COMMIT_TAG") else None
 
 
-# Опоздавший ответ GitLab считает отказом и шлет вебхук снова. У метки повтор отсекает сам этап ревью: вердикт новее метки уже есть.
+# Опоздавший ответ GitLab считает отказом и шлет вебхук снова. Повтор метки второго отзыва не даст: готовый отзыв новее
+# метки git.submit-review не дублирует.
 def _repeated(payload: Mapping[str, Any]) -> bool:
     """Tells whether an earlier pipeline has got the same event."""
     since = _time(payload["object_attributes"]["created_at"]) - timedelta(minutes=1)   # часы серверов GitLab расходятся
