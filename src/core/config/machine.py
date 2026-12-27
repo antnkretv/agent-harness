@@ -25,6 +25,11 @@ def tools() -> Path:
     return cache() / "tools"
 
 
+def system() -> str:
+    """Returns the name of this system in declarations."""
+    return {"linux": "linux", "darwin": "macos", "win32": "windows"}.get(sys.platform, sys.platform)
+
+
 def config_file() -> Path:
     """Returns the machine config."""
     return Path.home() / ".config" / "agent-harness" / "config.yaml"

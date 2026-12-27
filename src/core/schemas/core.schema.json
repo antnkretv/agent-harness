@@ -25,7 +25,7 @@
       "properties": {
         "usage": {"type": "string"},
         "description": {"type": "string"},
-        "runner": {"enum": ["launcher", "latest", "lock"], "description": "Release that runs the command"},
+        "runner": {"enum": ["launcher", "latest", "lock", "install"], "$comment": "install: the launcher puts the release of lock.json into the cache, then this release runs the command", "description": "Release that runs the command"},
         "args": {
           "type": "object",
           "propertyNames": {"pattern": "^(--)?([a-z][a-z0-9-]*|<[a-z][a-z0-9-]*>)$"},
