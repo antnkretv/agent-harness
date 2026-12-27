@@ -24,7 +24,7 @@ def test_version_follows_the_last_release_and_the_commits_after_it(released, tit
 
 
 def test_hotfix_takes_a_version_when_its_branch_has_the_fix(released):
-    assert "already exists" in released.call("next-version", kind="hotfix", version="1.2.0").err
+    assert "already exists" in released.call("next-version", kind="hotfix", version="1.2.0").out
     asked = {"kind": "hotfix", "versionFile": "setup.cfg", "versionField": r"version = (\S+)"}
     absent = released.call("next-version", **asked)
     released.git("push", "-q", "origin", "v1.2.0^{commit}:refs/heads/hotfix/1.2.1")
@@ -38,7 +38,8 @@ def test_hotfix_takes_a_version_when_its_branch_has_the_fix(released):
 
 def test_version_of_a_human_is_taken_unless_its_tag_exists(released):
     assert released.done("next-version", kind="release", version="2.0.0")["tag"] == "v2.0.0"
-    assert released.refuses("next-version", kind="release", version="1.2.0")
+    taken = released.call("next-version", kind="release", version="1.2.0")
+    assert (taken.code, json.loads(taken.out)["status"]) == (1, "failure")   # с error запуск встал бы и советовал resume
 
 
 def test_repeated_release_keeps_the_version_file_of_its_branch(released):
