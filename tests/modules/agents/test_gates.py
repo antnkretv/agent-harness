@@ -40,6 +40,19 @@ def test_last_run_of_the_command_of_the_evidence_has_its_exit_code(agents, comma
     assert not agents.rejected(**report)
 
 
+# Вызовы субагента расшифровка отдает после вызовов сессии, даже если он запускал команду раньше.
+def test_last_run_in_a_transcript_is_the_latest_one(agents):
+    agents.step(COMMANDS)
+    agents.manifest("agents.fake", capabilities={"hooks": {"events": {"tool.after": None}}})
+    call = {"tool": "Bash", "input": {"command": "make test"}}
+    report = {"requirements": [{"id": 1, "status": "done", "evidence": [{"kind": "command", "command": "make test", "exitCode": 0}]}]}
+    earlier = "2998-01-01T00:00:00Z"
+    agents.transcript({**call, "exitCode": 1, "time": LATER}, {**call, "exitCode": 0, "time": earlier, "subagent": "a"})
+    assert agents.rejected(**report)
+    agents.transcript({**call, "exitCode": 0, "time": LATER}, {**call, "exitCode": 1, "time": earlier, "subagent": "a"})
+    assert not agents.rejected(**report)
+
+
 # Следующий круг ревью читает одну разницу с прошлым.
 @pytest.mark.parametrize("gate, again", [(COMMANDS, True), (READ, False)])
 def test_step_run_again_needs_new_commands_and_keeps_its_reads(agents, gate, again):

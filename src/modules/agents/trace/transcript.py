@@ -13,7 +13,7 @@ from .step import at
 
 # Чья сессия, знает сам агент: чужую он не найдет. Без одной из сессий ответ неполон, и судить по нему нельзя.
 def told(events: Sequence[Event]) -> TranscriptOut | None:
-    """Returns the calls and subagents of the run since the first of the events, nothing when no agent can tell them."""
+    """Returns the calls in order of time and the subagents of the run since the first of the events, nothing when no agent can tell them."""
     since = at(events[0]["time"])
     known: list[TranscriptOut] = []
     for session in dict.fromkeys(_leading(since)):
@@ -28,7 +28,9 @@ def told(events: Sequence[Event]) -> TranscriptOut | None:
         known += found
     if not known:
         return None
-    return {"calls": [call for transcript in known for call in transcript["calls"] if at(call["time"]) >= since],
+    # Агент отдает вызовы субагентов после вызовов самой сессии, а гейту нужен последний по времени.
+    calls = sorted((call for transcript in known for call in transcript["calls"]), key=lambda call: at(call["time"]))
+    return {"calls": [call for call in calls if at(call["time"]) >= since],
             "subagents": [span for transcript in known for span in transcript["subagents"] if at(span["start"]) >= since]}
 
 
