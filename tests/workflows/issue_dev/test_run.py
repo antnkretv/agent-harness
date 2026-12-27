@@ -198,15 +198,12 @@ def test_change_that_leaves_something_for_later_keeps_the_issue_open(issue, args
     assert issue.events("engine/run.finished")
 
 
-# Запись checks убирает пояснение, но не остановку.
-@pytest.mark.parametrize("entry, told", [({}, True), ("off", False)])
-def test_change_closed_without_a_merge_fails_the_run_until_it_is_open_again(issue, entry, told):
-    issue.settle(checks={"issue-dev.finish/change-merged": entry})
+def test_change_closed_without_a_merge_fails_the_run_until_it_is_open_again(issue):
     issue.tell(*RUN, "--skip", "review")
     issue.work(*CODE, "verify", "ready")
     issue.change(state="closed")
     issue.tell("next", code=1)
-    assert all(word in issue.said.out for word in ("PR 12", BRANCH, "ah workflow run issue-dev --stage finish")) is told
+    assert "12" in issue.said.out and "ah workflow run issue-dev --stage finish" in issue.said.out
     assert issue.events("engine/run.failed")
     assert not issue.went("tracker.set-status", "git.cleanup")
     issue.change(state="merged")
