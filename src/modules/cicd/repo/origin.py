@@ -20,7 +20,7 @@ def require_server(origin: str, url: str, setting: str) -> None:
     """Refuses a server that is not the one of origin, setting is the one that names the repository."""
     there = _server(origin, url)
     if there not in ("", url) and not (config.get(f"git.{setting}") and _url_given()):
-        raise ApiError(msg("server_differs", there, url, setting))
+        raise ApiError(msg("ci_server_differs", there, url, setting))
 
 
 # ssh.github.com и altssh.gitlab.com - те же серверы. Адрес бывает URL и вида git@host:path, у пути в файловой системе
