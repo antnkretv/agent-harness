@@ -16,6 +16,8 @@ from ..api import client, pipelines
 from ..events import hook
 from ..files import runs
 
+_STATE = ".ah/state/"
+
 
 def logs(i: LogsIn) -> ActionResult[LogsOut]:
     changes = list(_changes(i))
@@ -64,8 +66,11 @@ def _downloaded(job: Any) -> RemoteState:
     data = client.answer("GET", f"jobs/{job['id']}/artifacts")["body"]
     place = tempfile.mkdtemp(prefix="ah-logs-")
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        archive.extractall(place)
-    return {"source": f"ci:{job['name'].removeprefix('ah-')}/{job['id']}", "path": f"{place}/.ah/state"}
+        for entry in archive.infolist():
+            if entry.filename.startswith(_STATE) and entry.filename != _STATE:
+                entry.filename = entry.filename.removeprefix(_STATE)
+                archive.extract(entry, place)
+    return {"source": f"ci:{job['name'].removeprefix('ah-')}/{job['id']}", "path": place}
 
 
 def _time(item: Any) -> datetime:

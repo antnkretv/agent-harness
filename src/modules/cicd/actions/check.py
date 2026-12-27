@@ -8,6 +8,8 @@ from ..jobs.calls import ask
 from ..jobs.label import labelled
 from ..types import CheckOut, JobContext
 
+_ADVICE = ("note", "none")   # уровни SARIF, с которыми находка - совет
+
 
 def check(i: Empty) -> ActionResult[CheckOut]:
     job: JobContext = ask("cicd.context", {})
@@ -16,15 +18,17 @@ def check(i: Empty) -> ActionResult[CheckOut]:
     if _has_gates():
         apps.prepare()
     results = gates.run(on="ci", base=job["base"])
-    findings = [finding for result in results if result["status"] == "failure" for finding in result["findings"]]
+    failed = [result["findings"] for result in results if result["status"] == "failure"]
+    findings = [finding for found in failed for finding in found]
     notes = _annotate(results, findings)
     causes = [f"{result['gate']}: {result['cause']}" for result in results if result["status"] == "error"]
     if causes:
         causes += [f"{found['ruleId']}: {found['message']['text']}" for found in [*findings, *notes]]
         raise ApiError("; ".join(causes))
-    if findings:
+    # Гейт на Python может отказать без находок: это не совет.
+    if any(not found or any(finding.get("level") not in _ADVICE for finding in found) for found in failed):
         return {"status": "failure", "findings": [*findings, *notes]}
-    return {"status": "success", "data": {"skipped": False, "findings": notes}}
+    return {"status": "success", "data": {"skipped": False, "findings": [*findings, *notes]}}
 
 
 def _has_gates() -> bool:
