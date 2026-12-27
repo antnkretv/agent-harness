@@ -485,7 +485,7 @@
         },
         "branch": {
           "type": "string",
-          "description": "Branch of a change outside of the working copy"
+          "description": "Branch of a change outside the working copy"
         },
         "paths": {
           "oneOf": [
