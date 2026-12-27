@@ -26,6 +26,7 @@ def sync(i: SyncIn) -> ActionResult[SyncOut]:
     records: list[SyncRecord] = [{"path": path, "kind": "file", "sha256": _hash(text)} for path, text in layout.texts.items()]
     records += [{"path": str(exclude), "kind": "entry", "key": line, "sha256": _hash(line)} for line in hidden]
     findings: list[Finding] = [finding("agents/sync", msg("hooks_entry_missing", agent)) for agent in silent]
+    others = i.get("others", [])
     for path in dict.fromkeys([*hooks, *(record["path"] for record in old if record["path"] != str(exclude))]):
         mine = [record for record in old if record["path"] == path]
         now = list(entries.records(path, hooks.get(path, {})))
@@ -33,7 +34,7 @@ def sync(i: SyncIn) -> ActionResult[SyncOut]:
             content = entries.read(path)
             before = copy.deepcopy(content)
             for record in reversed(mine):   # обязательные поля файла стоят первыми, а уходят последними
-                if record not in now:
+                if record not in now and record not in others:
                     entries.drop(content, record)
             entries.put(content, hooks.get(path, {}))
         except ValueError:
