@@ -1,7 +1,6 @@
 """What every built-in source of the observability module does the same way."""
 
 import json
-import subprocess
 
 import pytest
 

@@ -44,6 +44,14 @@ def test_series_of_a_metric_query_are_cut_too(connect):
     assert 0 < len(answer["result"]["data"]["result"]) < 500 and answer["truncated"]
 
 
+# Свой шаг Loki дает до 250 точек на ряд, такой ответ не помещается в контекст агента.
+def test_step_grows_with_the_window(connect):
+    source = connect("loki", logs)
+    source.query(op="query", signal="logs", expr="{}", start="2026-11-26T11:00:00Z")
+    _, asked = source.request()
+    assert 30 * 86400 / float(asked["step"][0]) <= 100
+
+
 def test_labels_of_the_window(connect):
     source = connect("loki", lambda path, asked: {"status": "success", "data": ["app", "level", "pod"]})
     assert source.query(op="labels", signal="logs", limit=2) == {
