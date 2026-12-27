@@ -352,7 +352,7 @@ class GetReviewIn(TypedDict):
 
 
 class ReviewFinding(Finding):
-    thread: NotRequired[str]          # тред замечания, вход reply-thread
+    thread: NotRequired[str]          # id треда замечания для reply-thread
 
 
 class GetReviewOut(TypedDict):

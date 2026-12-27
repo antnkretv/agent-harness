@@ -52,7 +52,7 @@ def write_file(i: WriteFileIn) -> ActionResult[WriteFileOut]:
 def file_url(i: FileUrlIn) -> ActionResult[FileUrlOut]:
     client = Client()
     ref = i.get("ref") or config.get("base") or "HEAD"
-    line = f"#L{i['line']}" if "line" in i else ""
+    line = f"?plain=1#L{i['line']}" if "line" in i else ""   # готовую страницу Markdown GitHub показывает без строк
     return {"status": "success", "data": {"url": f"{client.url}/{client.repo}/blob/{quote(ref)}/{quote(i['path'])}{line}"}}
 
 
