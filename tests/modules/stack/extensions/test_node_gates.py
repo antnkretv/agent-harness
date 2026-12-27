@@ -142,11 +142,12 @@ OLD = """export default [
     ('"no-undef": "error", ', "", 1),
     ('"no-console": "off"', "", 0),
     ("export default [", 'export default [\n  { ignores: ["src/domain/"] },', 1),
-    ("export default [", 'export default [\n  { ignores: ["dist/**"] },', 0),
+    ("export default [", 'export default [\n  { "ignores": ["dist/**", "*.config.js", "src/**", "!src/domain/**"] },', 0),
 ])
 def test_eslint_config_weaker_than_at_the_base_is_a_finding(node, old, new, count):
     node.write("web/eslint.config.js", OLD)
     node.write("web/src/domain/quote.ts", "export {};\n")
+    node.write("web/vite.config.js", "export default {};\n")
     node.commit()
     node.git("switch", "-qc", "task")
     node.write("web/eslint.config.js", OLD.replace(old, new) if old else OLD)
@@ -154,15 +155,17 @@ def test_eslint_config_weaker_than_at_the_base_is_a_finding(node, old, new, coun
 
 
 # Конфиг под другим расширением - тот же конфиг.
-@pytest.mark.parametrize("renamed, count", [(None, 1), (OLD, 0), (OLD.replace('"no-undef": "error"', '"no-undef": "off"'), 1)])
-def test_eslint_config_that_is_gone_is_a_finding(node, renamed, count):
+@pytest.mark.parametrize("path, renamed, count", [
+    ("", "", 1), ("web/eslint.config.mjs", OLD, 0), ("web/eslint.config.mjs", OLD.replace('"no-undef": "error"', '"no-undef": "off"'), 1),
+    ("eslint.config.js", 'export default [{ rules: { "no-undef": "error" } }];\n', 0)])
+def test_eslint_config_that_is_gone_is_a_finding(node, path, renamed, count):
     node.write("web/eslint.config.js", OLD)
     node.write("web/src/quote.ts", "export {};\n")
     node.commit()
     node.git("switch", "-qc", "task")
     (node.root / "web/eslint.config.js").unlink()
-    if renamed:
-        node.write("web/eslint.config.mjs", renamed)
+    if path:
+        node.write(path, renamed)
     assert len(node.gate("diagnostic-integrity", "web")) == count
 
 
@@ -207,6 +210,8 @@ WIDE = 'export default [\n  { files: ["src/**"], rules: { "no-var": "off" } },\n
     ('export default [{ files: ["app/[user-id]/**"], rules: { "no-var": "off" } }];\n',
      'export default [{ files: ["app/[user-id]/api/**"], rules: { "no-var": "off", "no-eval": "error" } }];\n', 0),
     ('export default [{ rules: { "no-var": "error" } }];\n', 'export default [{ ignores: ["src/domain/**"], rules: { "no-var": "error" } }];\n', 1),
+    ('export default [{ rules: { "max-lines": ["error", { "max": 2 }], "no-eval": dev ? "warn" : "error" } }];\n',
+     'export default [{ rules: { "max-lines": "error", "no-eval": "error" } }];\n', 0),
     ('export default [{ rules: { "ts/no-shadow": "error", "no-shadow": "off" } }];\n',
      'export default [{ rules: { "ts/no-shadow": "off", "no-shadow": "off" } }];\n', 1),
 ])

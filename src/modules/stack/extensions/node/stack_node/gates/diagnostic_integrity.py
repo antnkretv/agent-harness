@@ -24,7 +24,7 @@ _BARE_RULE = re.compile(rf"""(?<=[{{,\s])(?P<name>[a-z][\w$]*){_LEVEL}""")
 _QUOTED = r"""(?:"[^"]*"|'[^']*'|`[^`]*`)"""
 _LIST = rf"""\[(?:[^\[\]"'`]|{_QUOTED}|\[(?:[^\[\]"'`]|{_QUOTED})*\])*\]"""
 _ITEM = re.compile(rf"{_QUOTED}|(?:\.\.\.)?[\w$.]+")
-_FILES, _IGNORES = (re.compile(rf"\b{name}\s*:\s*({_LIST}[^,}}\n]*|[^,}}\n]+)") for name in ("files", "ignores"))
+_FILES, _IGNORES = (re.compile(rf"\b{name}[\"']?\s*:\s*({_LIST}[^,}}\n]*|[^,}}\n]+)") for name in ("files", "ignores"))
 _GLOBAL_IGNORES = re.compile(rf"\bglobalIgnores\(\s*({_LIST})")
 _KEY = re.compile(r"""(?:\bfiles|\brules|\bplugins|\bsettings|\blanguageOptions|\blinterOptions|\bextends|\bprocessor|\blanguage)["']?\s*:|\.\.\.""")
 _RULES = re.compile(r"\brules[\"']?\s*:\s*$")
@@ -64,7 +64,7 @@ def _findings(gate: str, path: str, base: str) -> Iterator[Finding]:
 
 def _gone(gate: str, path: str, base: str) -> Iterator[Finding]:
     """Names a deleted config whose directory still has sources."""
-    if path in _configs(folder(path)) and _before(path, base) and not listed(*_configs(folder(path))) and _sources(folder(path)):
+    if path in _configs(folder(path)) and _before(path, base) and _sources(folder(path)) and not _moved(path, base):
         yield finding(gate, msg("node_config_gone"), path)
 
 
@@ -82,7 +82,7 @@ def _weaker(text: str, before: str, directory: str) -> list[str]:
     known, unknown = _places([*old, *new], directory)
     weaker = {entry.rule for entry in new if not entry.placed and _spread(entry, old, new)}
     kept = {_former(name, {entry.rule for entry in old}, names) for name in names}
-    weaker |= {entry.rule for entry in old if entry.level == _LEVELS["error"] and entry.rule not in kept}
+    weaker |= {entry.rule for entry in old if entry.placed and entry.level == _LEVELS["error"] and entry.rule not in kept}
     sources = _sources(directory)
     for name in names:
         former = _former(name, {entry.rule for entry in old}, names)
@@ -102,11 +102,15 @@ def _ignored(text: str, directory: str) -> set[str]:
     lists = [found[1] for found in _GLOBAL_IGNORES.finditer(code)]
     for found in _IGNORES.finditer(code):
         start = _opening(code, found.start())
-        if not _KEY.search(_IGNORES.sub("", _block(code, start))):
+        # Такое же поле бывает у параметров правила.
+        if not _KEY.search(_IGNORES.sub("", _block(code, start))) and not _RULES.search(code[:max(_opening(code, start), 0)]):
             lists.append(found[1])
-    masks = [mask for value in lists for mask in _values(value) if not mask.startswith("!")]
-    sources = _sources(directory)
-    return {path for mask in masks for one in (mask, f"{mask.rstrip('/')}/**") for path in _matching(sources, one) or []}
+    sources, hidden = _sources(directory), set[str]()
+    for mask in (mask for value in lists for mask in _values(value)):
+        name = mask.removeprefix("!").rstrip("/")
+        matched = {path for one in (name, f"{name}/**") for path in _matching(sources, one) or []}
+        hidden = hidden - matched if mask.startswith("!") else hidden | matched
+    return hidden
 
 
 def _configs(directory: str) -> list[str]:
@@ -120,16 +124,27 @@ def _before(path: str, base: str) -> str:
 
 
 def _sources(directory: str) -> list[str]:
-    """Returns written sources of a directory by their paths from it, its config aside."""
-    files = [path for path in listed(within(directory, "**")) if path.endswith(_SOURCES) and path not in _configs(directory)]
+    """Returns written sources of a directory by their paths from it, without configs of tools and declarations."""
+    files = [path for path in listed(within(directory, "**"))
+             if path.endswith(_SOURCES) and not path.endswith(".d.ts") and ".config." not in path.rpartition("/")[2]]
     generated = set(context.matching(files, GENERATED))
     return [PurePosixPath(path).relative_to(directory).as_posix() for path in files if path not in generated]
+
+
+def _moved(path: str, base: str) -> bool:
+    """Tells whether the change gives the directory of a deleted config another one, in it, above or below."""
+    place = PurePosixPath(folder(path))
+    others = [other for other in listed("**") if other in _configs(folder(other))]
+    return any(folder(other) == str(place) or (place.is_relative_to(folder(other)) or PurePosixPath(folder(other)).is_relative_to(place))
+               and text(other) != _before(other, base) for other in others)
 
 
 def _entries(text: str) -> list[_Entry]:
     code = _uncommented(text)
     found = []
     for match in sorted((*_RULE.finditer(code), *_BARE_RULE.finditer(code)), key=lambda match: match.start()):
+        if code[:match.start()].rstrip()[-1:] not in ("{", ","):   # ветвь условия, а не поле
+            continue
         start = _opening(code, match.start())
         placed = bool(_RULES.search(code[:max(start, 0)]))
         # Без кавычек так же выглядит любое поле, правило выдает только его место.
