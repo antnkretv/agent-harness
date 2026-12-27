@@ -488,10 +488,17 @@
           "description": "Branch of the change when the working copy stands on another one"
         },
         "paths": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "$ref": "#/$defs/expr"
+            }
+          ],
           "description": "Files of such a change"
         }
       },
