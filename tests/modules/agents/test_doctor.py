@@ -1,6 +1,7 @@
 """Doctor checks of the agents module."""
 
 import json
+import shutil
 
 import pytest
 
@@ -54,6 +55,12 @@ def test_file_only_other_agents_read_is_unreachable(project):
     assert len(found.splitlines()) == 2
     project.write(".fake-agent/rules/style.md", "rule\n")
     project.write(".fake-agent/skills/lint/SKILL.md", "skill\n")
+    assert not findings(project, "rules-unreachable")
+    project.write(".agents/skills/test/SKILL.md", "skill\n")
+    assert len(findings(project, "rules-unreachable")) == 1
+    shutil.move(project.root / ".fake-agent/skills/lint", project.root / ".agents/skills/lint")
+    (project.root / ".fake-agent/skills").rmdir()
+    (project.root / ".fake-agent/skills").symlink_to("../.agents/skills")
     assert not findings(project, "rules-unreachable")
 
 
