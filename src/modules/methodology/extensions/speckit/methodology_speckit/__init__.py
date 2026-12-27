@@ -10,7 +10,9 @@ from .messages import msg
 
 # Остальных агентов Spec Kit зовет так же, как комплект.
 _NAMES = {"claude-code": "claude", "cursor": "cursor-agent"}
-_FILES = (":/.specify", ":(top,glob)**/skills/speckit-*/**")
+# Общие файлы: остальное в .specify/ Spec Kit сам прячет от git, как текущий трек.
+_FILES = (":/.specify/integration.json", ":/.specify/memory", ":/.specify/scripts", ":/.specify/templates",
+          ":(top,glob).*/skills/speckit-*/**")
 
 
 def detect(i: DetectIn) -> ActionResult[DetectOut]:

@@ -6,7 +6,7 @@
   "tools": {
     "specify": {
       "version": "1.5.1",
-      "install": "uv venv --relocatable --no-project . && uv pip install --python . specify-cli=={version}"
+      "install": "uv venv --python \">=3.11\" --relocatable --no-project . && uv pip install --python . specify-cli=={version}"
     }
   },
   "procedures": {
