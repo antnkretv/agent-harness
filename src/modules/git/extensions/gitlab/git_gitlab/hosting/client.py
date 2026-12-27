@@ -83,7 +83,8 @@ def _origin(url: str) -> str:
     done = process.run(["git", "remote", "get-url", "origin"])
     address = done["output"].strip() if done["exitCode"] == 0 else ""
     path = urlsplit(address).path if "://" in address else address.partition(":")[2]
-    path = path.strip("/").removeprefix(urlsplit(url).path.strip("/") + "/").removesuffix(".git")
+    folder = f"{urlsplit(url).path.strip('/')}/" if address.startswith("http") else ""
+    path = path.strip("/").removeprefix(folder).removesuffix(".git")
     if not re.fullmatch(r"[\w.-]+(?:/[\w.-]+)+", path):
         raise ApiError(msg("gitlab_project_unknown"))
     return path

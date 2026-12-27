@@ -84,7 +84,7 @@ def close_change(i: CloseChangeIn) -> ActionResult[Empty]:
         raise ApiError(msg("github_not_open", number, state))
     if state == "open":
         text = texts.fill("close-change", i["slots"])
-        if text != texts.SIGNATURE:   # без причины в комментарии нечего читать
+        if text not in ("", texts.SIGNATURE):   # без причины в комментарии нечего читать
             comments.post(Client(talk=True), number, texts.signed(text))
         client.call("PATCH", f"/pulls/{number}", {"state": "closed"})
     return {"status": "success", "data": {}}
@@ -126,7 +126,8 @@ def label(i: LabelIn) -> ActionResult[Empty]:
             try:
                 client.call("DELETE", f"/issues/{number}/labels/{segment(name)}")
             except Refused as refused:
-                if refused.status != 404:   # метку только что сняли
+                # 404 - метку только что сняли или токену нельзя писать
+                if refused.status != 404 or name in _labels(client.call("GET", f"/pulls/{number}")):
                     raise
     return {"status": "success", "data": {}}
 
