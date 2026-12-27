@@ -44,8 +44,9 @@ def _channel(settings: Mapping[str, Any], type_: str) -> str:
     return str(settings.get("channels", {}).get(type_) or settings["channel"])
 
 
+# Журнал отдает события вне этапа и своего этапа: сообщения других этапов здесь не видны.
 def _thread(settings: Mapping[str, Any], run: str, channel: str) -> str | None:
-    """Returns the first message of the run in the channel."""
+    """Returns the first message of the run in the channel the stage sees."""
     with suppress(NoRun):
         for sent in journal.read(run=run, types=["notify/notify.sent"]):
             data = sent["data"]
