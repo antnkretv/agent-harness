@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from tests.conftest import write_extension
 
 CALLER = "agents.fake"
@@ -29,3 +31,15 @@ def test_servers_of_every_stack_come_as_declared(project):
 
 def test_stack_without_language_server_gives_none(project):
     assert servers(project, ("stack.plain", {})) == {}
+
+
+@pytest.mark.parametrize(("stack", "server"), [("dotnet", "csharp-ls"), ("node", "typescript-language-server")])
+def test_language_server_is_installed_only_for_the_bridge(project, stack, server):
+    program = project.machine.home / "bin" / server
+    project.machine.env()
+    program.write_text("#!/bin/sh\n", encoding="utf-8")
+    program.chmod(0o755)
+    config = {"stack": [{"use": stack, "dir": "."}], "checks": {"project/server": {"run": server, "format": "exit-code"}}}
+    for tools, found in ({}, False), ({"tools": "lsp"}, True):
+        project.config({**config, **tools})
+        assert ("core/gate-tools" in project.ah("doctor").findings()) == found
