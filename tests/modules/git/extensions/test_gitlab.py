@@ -17,7 +17,8 @@ def test_text_keeps_its_lines_and_runs_no_commands(gitlab):
 
 
 # Команда из текста закрыла бы или влила MR от имени комплекта.
-@pytest.mark.parametrize("before", ["```x``` is wrong", "```\n~~~\n```", "````\n```\n````", "    ```", "```\nnot closed", "text\n   "])
+@pytest.mark.parametrize("before", ["```x``` is wrong", "```\n~~~\n```", "````\n```\n````", "    ```", "```\nnot closed", "text\n   ",
+                                    "- item\n\n  ```\n\nend\n```\n\n```"])
 def test_command_after_what_only_looks_like_code_is_not_run(gitlab, before):
     gitlab.done("open-change", branch=BRANCH, base="main", title="feat: 7 Notes", slots={"Body": f"{before}\n/close"}, draft=True)
     assert "\\/close" in gitlab.server.changes[12]["body"]
