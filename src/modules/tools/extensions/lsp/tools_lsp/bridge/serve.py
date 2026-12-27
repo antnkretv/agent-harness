@@ -15,7 +15,7 @@ from typing import Any
 from core.api import call_each, config, data, process
 from modules.tools.types import LspServer, Server
 
-from .messages import msg
+from ..messages import msg
 
 BRIDGE = "lsp-mcp-server"
 _PATCH = Path(__file__).with_name("patch.mjs")
@@ -41,6 +41,18 @@ def run() -> None:
         sys.exit(subprocess.run([program], cwd=place, env=env, check=False).returncode)
 
 
+# Негодную запись называет ah doctor.
+def declared() -> dict[str, LspServer]:
+    """Returns language servers of the config and of all modules by name."""
+    found: dict[str, Server] = dict(config.settings("tools"))
+    for result in call_each("servers", {}).values():
+        if result["status"] == "success":
+            for name, server in result["data"].items():
+                if not data.problem(server, Server, name):
+                    found.setdefault(name, server)
+    return {name: server for name, server in found.items() if server["kind"] == "lsp"}
+
+
 def _environment() -> dict[str, str]:
     """Returns the environment of the bridge and of the language servers."""
     # Закрепленные программы ядро ставит в PATH только своим командам.
@@ -64,18 +76,6 @@ def _servers() -> list[dict[str, Any]]:
         found.append({"id": name, "extensions": _extensions(server["paths"]), "languageIds": [],
                       "command": shell[0], "args": [*shell[1:], server["run"]], "rootPatterns": _ROOTS.get(name, [])})
     return found
-
-
-# Негодную запись называет ah doctor.
-def declared() -> dict[str, LspServer]:
-    """Returns language servers of the config and of all modules by name."""
-    found: dict[str, Server] = dict(config.settings("tools"))
-    for result in call_each("servers", {}).values():
-        if result["status"] == "success":
-            for name, server in result["data"].items():
-                if not data.problem(server, Server, name):
-                    found.setdefault(name, server)
-    return {name: server for name, server in found.items() if server["kind"] == "lsp"}
 
 
 def _refusal(server: LspServer) -> str | None:

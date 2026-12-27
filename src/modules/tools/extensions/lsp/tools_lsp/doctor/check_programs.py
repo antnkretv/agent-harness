@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from core.api import Finding, process
 
-from ..bridge import BRIDGE, declared
+from ..bridge.serve import BRIDGE, declared
 from ..messages import msg
 
 

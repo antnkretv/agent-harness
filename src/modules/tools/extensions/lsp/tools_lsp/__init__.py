@@ -11,7 +11,7 @@ from modules.tools.types import Server
 
 _CODE = Path(__file__).resolve().parent
 _PLACES = [str(_CODE.parents[4]), str(_CODE.parent)]   # выпуск и каталог расширения
-_START = f"import sys; sys.path[:0] = {_PLACES!r}; from tools_lsp import bridge; bridge.run()"
+_START = f"import sys; sys.path[:0] = {_PLACES!r}; from tools_lsp.bridge import serve; serve.run()"
 
 
 # Без exec прокси дождется конца оболочки, а не моста, и оборвет его уборку.
