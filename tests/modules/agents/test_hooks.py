@@ -25,6 +25,15 @@ def test_coordinator_edits_no_files_of_the_project(agents, tmp_path):
     assert agents.tell("tool.before", tool="read", input={"path": "notes.txt"}) is None
 
 
+# Копия задачи лежит в .ah/ основного клона, а сессия стоит в клоне.
+def test_coordinator_edits_no_files_in_the_working_copy_of_the_task(agents):
+    agents.step(parallel="2")
+    task = agents.root / ".ah/worktrees/feature/7"
+    agents.git("worktree", "add", "-q", "-b", "feature/7", str(task / "tree"))
+    assert edits(agents, task / "tree/notes.txt")
+    assert not edits(agents, task / "report.json") and not edits(agents, task / "tree/.ah/report.json")
+
+
 def test_limit_counts_subagents_that_work(agents):
     agents.step(parallel="1")
     assert [starts(agents, name) for name in ("a", "b", "c")] == [False, True, True]

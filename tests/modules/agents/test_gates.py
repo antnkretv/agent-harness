@@ -29,10 +29,11 @@ def edit(path, time=LATER, **fields):
 
 # Длинную команду журнал хранит ссылкой.
 @pytest.mark.parametrize("command", ["make test", f"make {'x' * 3000}"], ids=["short", "long"])
-def test_command_of_the_evidence_ran_with_its_exit_code(agents, command):
+def test_last_run_of_the_command_of_the_evidence_has_its_exit_code(agents, command):
     agents.step(COMMANDS)
     report = {"requirements": [{"id": 1, "status": "done", "evidence": [{"kind": "command", "command": command, "exitCode": 0}]}]}
     assert agents.rejected(**report)
+    ran(agents, command)
     ran(agents, command, 1)
     assert agents.rejected(**report)
     ran(agents, command)
