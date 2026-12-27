@@ -33,6 +33,7 @@ class StepRun:
     mode: RoleMode = "session"
     text: Any = None                    # ссылка на задание
     head: str = ""                      # HEAD первого задания
+    session: str | None = None          # сессия, которая взяла запуск после выдачи задания
     waiting: dict[str, Any] | None = None
 
 
@@ -354,6 +355,7 @@ class Run:
     def _agent_task_assigned(self, data: dict[str, Any], record: Record) -> None:
         self.continues = 0   # о новом задании хук stop напоминает снова
         if self.step:
+            self.step.session = None
             self.step.attempt, self.step.mode, self.step.head = data["attempt"], data["mode"], self.step.head or data["head"]
             self.step.text = data["text"]
 
@@ -381,6 +383,8 @@ class Run:
     def _session_bound(self, data: dict[str, Any], record: Record) -> None:
         self.agent = record.event.get("agent", self.agent)
         self.sessions = [*(session for session in self.sessions if session != data["session"]), data["session"]]
+        if self.step:
+            self.step.session = data["session"]
 
     def _session_called(self, data: dict[str, Any], record: Record) -> None:
         if data["command"] == "run":
