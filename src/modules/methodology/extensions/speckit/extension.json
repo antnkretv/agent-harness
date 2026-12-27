@@ -14,6 +14,9 @@
     "spec-tracks": {"run": "methodology_speckit/gates/spec_tracks.py", "format": "sarif", "paths": ["specs/**"]}
   },
   "capabilities": {
-    "writes": [".specify/**", "specs/**"]
+    "writes": [
+      ".specify/**", "specs/**",
+      ".claude/skills/speckit-*/**", ".agents/skills/speckit-*/**", ".cursor/skills/speckit-*/**"
+    ]
   }
 }
