@@ -31,5 +31,6 @@ def test_cloud_session_makes_a_draft_ready(proxied):
 def test_classic_token_needs_the_scope_of_repositories(github):
     github.server.scopes = "read:org"
     assert len(github.finds("token-scopes")) == 1
-    github.server.scopes = None   # у токена приложения областей нет
-    assert not github.finds("token-scopes")
+    for scopes in (None, ""):   # у токена приложения областей нет
+        github.server.scopes = scopes
+        assert not github.finds("token-scopes")
