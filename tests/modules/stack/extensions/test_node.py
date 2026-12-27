@@ -141,6 +141,22 @@ def test_prepare_installs_the_pinned_node_once(pinned, monkeypatch):
     assert prepared("web")["status"] == "success" and not asked
 
 
+def test_prepare_takes_node_that_another_process_installed_meanwhile(pinned, monkeypatch):
+    from core.api import http
+
+    releases(pinned.machine, monkeypatch)
+    served = http.request
+    home = pinned.machine.home / ".local" / "node" / "v24.2.0"
+
+    def request(method, url, **given):
+        put(pinned.machine, home / "bin" / "node", 'print("v24.2.0")\n')
+        return served(method, url, **given)
+
+    monkeypatch.setattr(http, "request", request)
+    result = prepared("web")
+    assert result["status"] == "success", result
+
+
 # Облачный образ дает оболочке агента Node из алиаса NVM.
 def test_prepare_makes_the_pinned_node_the_default_of_nvm(pinned, monkeypatch):
     nvm = pinned.machine.home / ".nvm"

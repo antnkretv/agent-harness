@@ -2,13 +2,14 @@
 
 import hashlib
 import json
+import os
 import re
 
 import pytest
 
 from core.config import current
 from core.registry.calls import invoke
-from tests.modules.stack.extensions.conftest import PLATFORMS, archive
+from tests.modules.stack.extensions.conftest import PLATFORMS, archive, put
 
 SDK = """
 if args == ["--version"]:
@@ -144,6 +145,21 @@ def test_prepare_installs_the_sdk_of_global_json_and_missing_runtimes(pinned, mo
     assert ["src", "restore"] in pinned.calls("dotnet")
     asked.clear()
     assert prepared("src")["status"] == "success" and not asked
+
+
+# SDK системы принадлежит root, а среду исполнения для net8.0 она не дала.
+def test_prepare_leaves_an_sdk_it_cannot_write_to(pinned, monkeypatch):
+    from core.api import process
+
+    system = pinned.machine.home / "system"
+    put(pinned.machine, system / "dotnet", 'if args == ["--version"]:\n    print("9.0.100")\n')
+    monkeypatch.setenv("DOTNET_ROOT", str(system))
+    access = os.access
+    monkeypatch.setattr(os, "access", lambda path, mode: str(path) != str(system) and access(path, mode))
+    releases(pinned.machine, monkeypatch)
+    assert prepared("src")["status"] == "success"
+    assert [path.name for path in system.iterdir()] == ["dotnet"]
+    assert "8.0.1" in process.run(["dotnet", "--list-runtimes"])["output"]
 
 
 def test_sdk_with_a_wrong_sum_is_not_installed(pinned, monkeypatch):

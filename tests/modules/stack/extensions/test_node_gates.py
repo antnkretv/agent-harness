@@ -5,24 +5,25 @@ import json
 import pytest
 
 DOMAIN, APPLICATION = {"regex": "/(application|ui)/"}, {"regex": "/ui/"}
-# Собранный конфиг ESLint: слои видны у любого файла, правило - у файлов слоя.
+# Играет ESLint: файл получает слои конфига и правило каталога, самого длинного из подходящих.
 ESLINT = """
 rules, layers = json.loads({rules!r}), json.loads({layers!r})
-file = args[-1]
-found = next((rule for name, rule in rules.items() if file.startswith(name + "/")), None)
-print(json.dumps({{"settings": {{"ah/layer-boundaries": layers}} if layers else {{}},
-                  "rules": {{"no-restricted-imports": found}} if found else {{}}}}))
+found = {{}}
+for file in json.loads(Path(args[-1]).read_text()):
+    name = max((name for name in rules if file.startswith(name)), key=len, default=None)
+    found[file] = {{"layers": layers, "rule": rules.get(name)}}
+print(json.dumps(found))
 """
 
 
-def layered(node, layers, rules):
-    """App with these layers whose config gives these rules to files of a directory."""
+def layered(node, layers, rules, config="web", files=("src/domain/quote.ts", "src/application/quote.ts")):
+    """App with these layers whose config gives these rules to files that start with a path from the config."""
     node.write("web/package.json", "{}")
-    node.write("web/eslint.config.js", "export default [];\n")
+    node.write(f"{config}/eslint.config.js", "export default [];\n")
     node.write("web/node_modules/eslint/bin/eslint.js", "")
     node.write(".gitignore", "node_modules/\n.fake-ext/\n.fake/\n")
-    for name in ("domain", "application"):
-        node.write(f"web/src/{name}/quote.ts", "export {};\n")
+    for file in files:
+        node.write(f"web/{file}", "export {};\n")
     node.program("node", ESLINT.format(rules=json.dumps(rules), layers=json.dumps(layers)))
 
 
@@ -38,13 +39,22 @@ RULES = {"src/domain": rule(DOMAIN), "src/application": rule(APPLICATION, {"rege
     (LAYERS, RULES, 0),
     (LAYERS, {**RULES, "src/domain": rule(APPLICATION)}, 1),
     (LAYERS, {**RULES, "src/domain": rule(DOMAIN, level=1)}, 1),
+    (LAYERS, {**RULES, "src/domain/quote.ts": rule({"regex": "lodash"})}, 1),
     (LAYERS, {"src/domain": rule(DOMAIN)}, 1),
+    ({"src": [DOMAIN], **LAYERS}, RULES, 0),
     ({**LAYERS, "src/ui": []}, {**RULES, "src/ui": rule()}, 1),
     ({}, {}, 1),
 ])
-def test_layer_without_its_rule_is_a_finding(node, layers, rules, count):
+def test_file_of_a_layer_without_its_rule_is_a_finding(node, layers, rules, count):
     layered(node, layers, rules)
     assert len(node.gate("architecture", "web")) == count
+
+
+# ESLint считает пути от каталога конфига.
+def test_layers_of_a_config_above_the_app(node):
+    layers = {"web/src/domain": [DOMAIN], "admin/src/domain": [DOMAIN]}
+    layered(node, layers, {"web/src/domain": rule(DOMAIN)}, config=".", files=["src/domain/quote.ts"])
+    assert not node.gate("architecture", "web")
 
 
 def test_command_of_the_project_checks_boundaries_too(node):
@@ -55,8 +65,7 @@ def test_command_of_the_project_checks_boundaries_too(node):
 
 def test_app_without_eslint_is_not_a_pass(node):
     node.write("web/package.json", "{}")
-    node.apps("web", checks={"stack.node/architecture": {}})
-    assert node.ah("gate", "stack.node/architecture").code == 3
+    assert node.refused("architecture", "web")
 
 
 @pytest.mark.parametrize("line, found", [
@@ -72,6 +81,13 @@ def test_directive_that_suppresses_a_diagnostic_is_a_finding(node, line, found):
     node.write("web/src/quote.vue" if line.startswith("<") else "web/src/quote.ts", f"export {{}};\n{line}\n")
     lines = node.gate("diagnostic-integrity", "web")
     assert [":2" in item for item in lines] == [True] * found
+
+
+@pytest.mark.parametrize("path, attributes", [("web/src/routes.gen.ts", ""), ("web/src/client.ts", "client.ts linguist-generated\n")])
+def test_generated_file_is_left_alone(node, path, attributes):
+    node.write(path, "/* eslint-disable */\n")
+    node.write(".gitattributes", attributes)
+    assert not node.gate("diagnostic-integrity", "web")
 
 
 OLD = """export default [
@@ -90,6 +106,7 @@ OLD = """export default [
     ('"ts/no-shadow"', '"@typescript-eslint/no-shadow"', 0),
     ('"no-console": "off"', '"plugin/no-console": "off"', 0),
     ('{ files: ["src/legacy/**"], rules', "{ rules", 1),
+    ('["src/legacy/**"]', '[\n    "src/legacy/old/**",\n  ]', 0),
     ('"no-undef": "error"', '/* "no-alert": "off" */ "no-undef": "error"', 0),
 ])
 def test_eslint_config_weaker_than_at_the_base_is_a_finding(node, old, new, count):

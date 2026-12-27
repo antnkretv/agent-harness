@@ -60,6 +60,14 @@ class Apps(Project):
         config = yaml.load((self.root / ".ah" / "config.yaml").read_text(encoding="utf-8"))
         return config["stack"], "\n".join(line for line in result.lines() if line.startswith(f"stack.{self.stack}/init"))
 
+    def refused(self, name: str, *directories: str, **settings: Any) -> str:
+        """Why a gate of the stack cannot check."""
+        gate = f"stack.{self.stack}/{name}"
+        self.apps(*directories, checks={gate: {}}, **settings)
+        result = self.ah("gate", gate)
+        assert result.code == 3, result.out
+        return result.out
+
     def gate(self, name: str, *directories: str, **settings: Any) -> list[str]:
         """Finding lines of a gate of the stack."""
         gate = f"stack.{self.stack}/{name}"
