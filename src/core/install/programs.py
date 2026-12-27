@@ -20,9 +20,15 @@ from . import release
 _VERSION = r"[0-9A-Za-z][0-9A-Za-z.+-]*"
 
 
+def install(config: Config) -> None:
+    """Puts programs of enabled extensions into the cache unless they are there."""
+    if failed := put(config):
+        raise Refusal(UNAVAILABLE, "; ".join(cause for _, cause in failed))
+
+
 # Отказ одной программы не мешает остальным.
-def install(config: Config, owners: Container[str] | None = None) -> None:
-    """Puts programs of enabled extensions, all or the named ones, into the cache unless they are there."""
+def put(config: Config, owners: Container[str] | None = None) -> list[tuple[Program, str]]:
+    """Installs absent programs of enabled extensions, all or the named ones, and returns causes of failures."""
     # Сценарии чужих пакетов секретов расширений не получают.
     secrets = {setting.get("env") for setting in config.secret_paths().values()}
     environment = {name: value for name, value in os.environ.items() if name not in secrets}
@@ -32,9 +38,8 @@ def install(config: Config, owners: Container[str] | None = None) -> None:
             try:
                 _install(program, environment)
             except (Refusal, OSError) as error:
-                failed.append(msg("program_not_installed", program.name, program.owner, error))
-    if failed:
-        raise Refusal(UNAVAILABLE, "; ".join(failed))
+                failed.append((program, msg("program_not_installed", program.name, program.owner, error)))
+    return failed
 
 
 # Каталог источника появляется переименованием готового, поэтому оборванной установки в кеше не видно.

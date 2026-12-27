@@ -10,12 +10,14 @@ from urllib.parse import urlsplit
 from ..api.types import FileWrite, Finding, InitIn, InstallMode, Question
 from ..config import current, machine
 from ..config.edit import write_whole
-from ..config.effective import Values
+from ..config.effective import Config, Values
+from ..config.programs import Program, absent
 from ..config.project import Project, write_lock
 from ..context.git import default_branch, files, git
 from ..context.masks import matching
+from ..doctor.shared import finding, gate_commands
 from ..gates.gates import preset_gates
-from ..lib import yaml
+from ..lib import process, yaml
 from ..lib.refusal import INVALID, UNAVAILABLE, Refusal
 from ..messages import msg
 from ..registry.calls import invoke
@@ -64,13 +66,14 @@ def set_up(project: Project, registry: Registry, given: dict[str, str], prompt: 
         raise Refusal(UNAVAILABLE, msg("release_no_sum", kit.name, kit, "init"))
     findings: list[Finding] = []
     if not project.config_file.exists():
-        mode, draft, writes, findings = _collect(project, registry, _Answers(given, prompt))
+        mode, draft, writes, findings, failed = _collect(project, registry, _Answers(given, prompt))
         text = yaml.dump(draft)
         config = current.load({project.config_file: text}, mode)
         # Нарушения своих слоев разработчика видит doctor, а в новом файле их быть не может: там бывает секрет.
         own = [problem for problem in config.violations if problem.startswith(f"{project.config_file}:")]
         for problem in (*config.problems, *own):
             raise Refusal(INVALID, problem)
+        findings += _absent(config, failed)
         targets = [*_targets(project, writes), (project.config_file, text)]
         # Повтор прерванной установки узнает режим по этой записи, поэтому она появляется раньше конфига.
         if mode == "local":
@@ -87,7 +90,7 @@ def set_up(project: Project, registry: Registry, given: dict[str, str], prompt: 
 
 
 def _collect(project: Project, registry: Registry, answers: _Answers) \
-        -> tuple[InstallMode, dict[str, Any], list[FileWrite], list[Finding]]:
+        -> tuple[InstallMode, dict[str, Any], list[FileWrite], list[Finding], list[tuple[Program, str]]]:
     modules = registry.release.modules
     questions: Mapping[str, Any] = registry.release.core.data["commands"]["init"]["questions"]
     replies: dict[str, str] = {}
@@ -122,7 +125,7 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
     draft |= {module: _section(found, modules[module]) for module, found in names.items()}
     # Пароль в адресе origin модулям не нужен, а свое расширение получает вход чужим процессом.
     shown = re.sub(r"//[^/]*@", "//", origin)
-    writes, findings = _module_questions(project, draft, chosen, answers, {"origin": shown, "extensions": names}, mode)
+    writes, findings, failed = _module_questions(project, draft, chosen, answers, {"origin": shown, "extensions": names}, mode)
     owners = [*(modules[name] for name in names), *chosen]
     labels = [label for name in names if modules[name].works_in(mode) for label in modules[name].data.get("labels", [])]
     checks = {gate: {"on": labels} if labels else {} for gate in preset_gates(owners).get(replies["preset"], {})}
@@ -130,7 +133,7 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
         draft["checks"] = checks
     draft |= settings
     answers.refuse(sorted(answers.given.keys() - answers.used))
-    return mode, draft, writes, findings
+    return mode, draft, writes, findings, failed
 
 
 # Путь вне проекта и файл, который уже есть, - отказ.
@@ -205,13 +208,14 @@ def _section(names: Sequence[str], module: Module) -> Any:
 
 # Их настройки попадают в черновик конфига.
 def _module_questions(project: Project, draft: dict[str, Any], chosen: Sequence[Extension], answers: _Answers,
-                      detected: dict[str, Any], mode: InstallMode) -> tuple[list[FileWrite], list[Finding]]:
+                      detected: dict[str, Any], mode: InstallMode) \
+        -> tuple[list[FileWrite], list[Finding], list[tuple[Program, str]]]:
     """Runs init of chosen extensions until they have no questions."""
     writes: list[FileWrite] = []
     findings: list[Finding] = []
     config = current.load({project.config_file: yaml.dump(draft)}, mode)
     asking = [item for item in chosen if "init" in item.module.actions and "init" in item.actions]
-    programs.install(config, {extension.id for extension in asking})
+    failed = programs.put(config, {extension.id for extension in asking})
     for extension in asking:
         module = extension.module
         replies: dict[str, str] = {}
@@ -220,8 +224,9 @@ def _module_questions(project: Project, draft: dict[str, Any], chosen: Sequence[
             with current.drafted(config):
                 result = invoke(config, extension, "init", data)
             if result["status"] != "success":
-                raise Refusal(UNAVAILABLE, f"{extension.id}: {result['cause']}" if result["status"] == "error" else
-                              msg("action_no_result", extension.id, "init", result["status"]))
+                cause = f"{extension.id}: {result['cause']}" if result["status"] == "error" else \
+                    msg("action_no_result", extension.id, "init", result["status"])
+                raise Refusal(UNAVAILABLE, "; ".join([cause, *(text for program, text in failed if program.owner == extension.id)]))
             questions: list[Question] = [item for item in result["data"]["questions"] if item["id"] not in replies]
             if not questions:
                 break
@@ -234,7 +239,13 @@ def _module_questions(project: Project, draft: dict[str, Any], chosen: Sequence[
         writes += out["files"]
         if out["config"]:
             _add_settings(draft, extension, out["config"])
-    return writes, findings
+    return writes, findings, failed
+
+
+def _absent(config: Config, failed: Sequence[tuple[Program, str]]) -> list[Finding]:
+    """Returns findings about programs that were not installed, except the ones ah doctor names with their gate."""
+    named = {process.program(command) for _, owner, command, _ in gate_commands(config) if absent(config, owner, command)}
+    return [finding("core/init", cause, fix="ah install") for program, cause in failed if program.name not in named]
 
 
 def _holds(file: Path, text: str) -> bool:

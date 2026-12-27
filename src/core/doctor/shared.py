@@ -1,5 +1,8 @@
 """Functions shared by doctor checks."""
 
+from collections.abc import Iterator
+from pathlib import Path
+
 from ..api.types import Finding
 from ..config.effective import Config
 from ..gates import gates
@@ -29,3 +32,10 @@ def owners(config: Config) -> list[Owner]:
 def enabled_gates(config: Config) -> list[gates.Gate]:
     """Returns gates turned on by checks entries that can run."""
     return gates.sound(config, (name for name, entry in config.checks().items() if entry != "off"))
+
+
+def gate_commands(config: Config) -> Iterator[tuple[gates.Gate, str | None, str, Path]]:
+    """Iterates over shell commands of enabled gates: the gate, its owner, the command and its directory."""
+    for gate in enabled_gates(config):
+        for command, directory in [] if gate.is_python else gates.commands(config, gate):
+            yield gate, gate.owner.id if gate.owner else None, command, directory
