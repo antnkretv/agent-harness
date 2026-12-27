@@ -1,5 +1,7 @@
 """git.gitlab: what only GitLab needs."""
 
+import pytest
+
 from tests.modules.git.conftest import BRANCH
 from tests.modules.git.extensions.products import HEAD
 
@@ -12,6 +14,13 @@ def test_text_keeps_its_lines_and_runs_no_commands(gitlab):
     stored = gitlab.server.changes[12]["body"]
     assert "First line\\\nsecond line" in stored and "\n/close" not in stored and "```\na\n/etc/x\n```" in stored
     assert gitlab.done("get-change", number=12)["body"].startswith(BODY)
+
+
+# Команда из текста закрыла бы или влила MR от имени комплекта.
+@pytest.mark.parametrize("before", ["```x``` is wrong", "```\n~~~\n```", "````\n```\n````", "    ```", "```\nnot closed", "text\n   "])
+def test_command_after_what_only_looks_like_code_is_not_run(gitlab, before):
+    gitlab.done("open-change", branch=BRANCH, base="main", title="feat: 7 Notes", slots={"Body": f"{before}\n/close"}, draft=True)
+    assert "\\/close" in gitlab.server.changes[12]["body"]
 
 
 def test_remark_whose_text_changes_in_storage_is_not_doubled(gitlab):
