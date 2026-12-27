@@ -1,9 +1,9 @@
 """Commit messages by the templates of the module."""
 
-import typing
 from collections.abc import Mapping
 from typing import Any
 
+from core.api import data
 from core.api.types import ApiError
 
 from ..messages import msg
@@ -27,11 +27,8 @@ def compose(fields: Mapping[str, Any], branch: str, issue: str = "") -> str:
 
 def wrong(fields: Mapping[str, Any], issue: str = "") -> list[str]:
     """Returns what differs in commit fields from their form, the template of a title and the limits."""
-    hints = typing.get_type_hints(CommitFields)
-    found = [msg("field_absent", name) for name in hints if name in CommitFields.__required_keys__ and name not in fields]
-    found += [msg("field_unknown", name) if name not in hints else msg("field_type", name, hints[name].__name__)
-              for name, value in fields.items() if name not in hints or not isinstance(value, hints[name])]
-    return found or problems(title(fields, issue), fields.get("body", "").strip())
+    found = data.problem(fields, CommitFields)
+    return [found] if found else problems(title(fields, issue), fields.get("body", "").strip())
 
 
 def problems(head: str, body: str) -> list[str]:

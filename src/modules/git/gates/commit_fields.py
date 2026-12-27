@@ -28,5 +28,5 @@ def _problems(input: StepGateInput) -> Iterator[tuple[str, str]]:
     title = data.get("message", {}).get("title")
     if title is not None:
         yield from (("message.title", problem) for problem in message.problems(title, ""))
-    elif "squash" in data:
+    elif "squash" in data and "message" in data:
         yield "message", msg("field_absent", "title")
