@@ -117,7 +117,8 @@ def test_init_adds_the_agent_to_a_project_that_has_spec_kit(fresh):
 def test_init_keeps_templates_of_a_project_without_the_state(fresh):
     specify(fresh)
     fresh.write(".specify/templates/spec-template.md", "# Ours\n")
-    init(fresh)
+    result = init(fresh)
+    assert result.code in (0, 1), result.err
     assert calls(fresh) == ["integration install fake"]
 
 
