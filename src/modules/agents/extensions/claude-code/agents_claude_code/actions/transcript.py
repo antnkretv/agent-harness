@@ -45,9 +45,10 @@ def total(spent: Collection[Mapping[str, Any]], *names: str) -> int:
 
 
 # Последнюю строку живой сессии агент мог не дописать.
+# splitlines здесь не годится: внутри строки JSON бывает U+2028.
 def _rows(file: Path) -> Iterator[_Row]:
     """Returns messages of a transcript."""
-    for line in file.read_text(encoding="utf-8", errors="replace").splitlines():
+    for line in file.read_text(encoding="utf-8", errors="replace").split("\n"):
         try:
             row = json.loads(line)
         except ValueError:

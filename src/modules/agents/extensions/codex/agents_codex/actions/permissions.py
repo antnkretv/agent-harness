@@ -12,7 +12,7 @@ from modules.agents.types import Permission, PermissionsIn, PermissionsOut
 
 from ..messages import msg
 
-_COMMAND = re.compile(r"Bash\((.+?)(?::\*| ?\*)?\)")
+_COMMAND = re.compile(r"Bash\((.+?)(?::\*| \*)?\)")
 _NOT_PLAIN = re.compile(r"[*?\[;&|<>`$\n]")
 _REPORT = ["ah", "workflow", "report"]
 

@@ -17,7 +17,7 @@ _TOKENS: dict[Permission, tuple[str, ...]] = {
     "read": ("Read(**)",), "search": ("Read(**)",), "edit": ("Write(**)",), "shell": ("Shell(*)",), "network": ("WebFetch(*)",),
     "subagent": (), "mcp": (),
 }
-_COMMAND = re.compile(r"Bash\((\S+?)(?: (.+?))?(:\*| ?\*)?\)")
+_COMMAND = re.compile(r"Bash\((\S+?)(?: (.+?))?(:\*| \*)?\)")
 _NOT_PLAIN = re.compile(r"[:;&|<>`$\n]")
 
 
@@ -61,7 +61,7 @@ def _token(entry: str) -> str | None:
     if entry == "WebFetch":
         return "WebFetch(*)"
     command = _COMMAND.fullmatch(entry)
-    if command is None or _NOT_PLAIN.search(f"{command[1]}{command[2] or ''}"):
+    if command is None or "*" in command[1] or _NOT_PLAIN.search(f"{command[1]}{command[2] or ''}"):
         return None
     if command[2] is None:
         return f"Shell({command[1]})"

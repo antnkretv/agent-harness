@@ -32,7 +32,8 @@ def run(i: RunIn) -> ActionResult[RunOut]:
     with tempfile.TemporaryDirectory(prefix="ah-") as place:
         home, prompt = Path(place) / "home", Path(place) / "prompt.md"
         _link(Path.home(), home, [".cursor"])
-        _link(directory(), home / ".cursor", files)
+        for source in dict.fromkeys([Path.home() / ".cursor", directory()]):   # хуки комплекта лежат в первом
+            _link(source, home / ".cursor", files)
         for name, text in files.items():
             (home / ".cursor" / name).write_text(text, encoding="utf-8")
         env |= {"HOME": str(home), "CURSOR_CONFIG_DIR": str(home / ".cursor")}
@@ -50,10 +51,10 @@ def _environment() -> dict[str, str]:
 
 # Права и серверы CLI читает только из домашнего каталога, а файлы человека менять нельзя, поэтому каталог у запуска свой.
 def _link(source: Path, target: Path, own: Container[str]) -> None:
-    """Makes a directory with links to everything in another one but its own files."""
-    target.mkdir(parents=True)
+    """Makes a directory with links to everything in another one but its own files and what it already has."""
+    target.mkdir(parents=True, exist_ok=True)
     for entry in source.iterdir() if source.is_dir() else ():
-        if entry.name not in own:
+        if entry.name not in own and not (target / entry.name).is_symlink():
             (target / entry.name).symlink_to(entry)
 
 
@@ -71,9 +72,10 @@ def _outcome(code: int, output: str) -> ActionResult[RunOut]:
     return {"status": "success", "data": out, "events": [{"type": "agents/usage", "data": dict(usage)}]}
 
 
+# splitlines здесь не годится: внутри строки JSON бывает U+2028.
 def _result(output: str) -> dict[str, Any] | None:
     """Returns the last event of the stream that tells the result."""
-    for line in reversed(output.splitlines()):
+    for line in reversed(output.split("\n")):
         try:
             event = json.loads(line)
         except ValueError:

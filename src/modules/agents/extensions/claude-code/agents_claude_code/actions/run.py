@@ -64,9 +64,10 @@ def _environment() -> dict[str, str]:
     return {name: value for name, value in os.environ.items() if name not in secrets}
 
 
+# splitlines здесь не годится: внутри строки JSON бывает U+2028.
 def _result(output: str) -> dict[str, Any] | None:
     """Returns the last event of the stream that tells the result."""
-    for line in reversed(output.splitlines()):
+    for line in reversed(output.split("\n")):
         try:
             event = json.loads(line)
         except ValueError:

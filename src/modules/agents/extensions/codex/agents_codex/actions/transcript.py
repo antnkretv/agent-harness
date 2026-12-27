@@ -29,9 +29,10 @@ def transcript(i: TranscriptIn) -> ActionResult[TranscriptOut]:
 
 
 # Рядом с событиями в выводе есть строки stderr, а последнюю строку журнала живой сессии агент мог не дописать.
+# splitlines здесь не годится: внутри строки JSON бывает U+2028.
 def events(text: str) -> Iterator[dict[str, Any]]:
     """Returns the JSON objects among the lines of a text."""
-    for line in text.splitlines():
+    for line in text.split("\n"):
         try:
             event = json.loads(line)
         except ValueError:

@@ -9,6 +9,8 @@ from typing import Any, cast
 from core.api import ActionResult
 from engine.api.types import HookCall, HookIn, HookReply, RenderHookIn
 
+from .transcript import events
+
 _PATCHED = re.compile(r"^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$", re.MULTILINE)
 
 
@@ -56,8 +58,8 @@ def _event(event: str, given: dict[str, Any]) -> dict[str, Any]:
     return done
 
 
-# Файлов в патче бывает несколько, а путь у события один. Файл вне рабочей копии идет первым, чтобы запрет не обошли им: общий
-# с каталогом сессии путь у него короче всех.
+# Файлов в патче бывает несколько, а путь у события один. Файл вне рабочей копии идет первым, чтобы его не прикрыли файлом
+# внутри: общий с каталогом сессии путь у него короче всех. Файлы рабочей копии из такого патча правила не видят.
 def _path(patch: str, cwd: str) -> str:
     """Returns the file a patch is judged by."""
     paths = [os.path.normpath(os.path.join(cwd, path)) for path in _PATCHED.findall(patch)]
@@ -75,12 +77,13 @@ def _path(patch: str, cwd: str) -> str:
 def _exit_code(log: str | None, call: str) -> int | None:
     """Returns the exit code of a command, nothing when the log of the session does not tell it."""
     try:
-        lines = Path(log or "").read_text(encoding="utf-8", errors="replace").splitlines()
+        lines = Path(log or "").read_text(encoding="utf-8", errors="replace").split("\n")
     except OSError:
         return None
     for line in reversed(lines):
         if call in line and "CommandExecution" in line:
-            item = json.loads(line)["payload"].get("item", {})
-            if item.get("id") == call and isinstance(item.get("exit_code"), int):
-                return int(item["exit_code"])
+            for row in events(line):
+                item = row["payload"].get("item", {})
+                if item.get("id") == call and isinstance(item.get("exit_code"), int):
+                    return int(item["exit_code"])
     return None
