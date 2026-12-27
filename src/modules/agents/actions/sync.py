@@ -21,12 +21,13 @@ def sync(i: SyncIn) -> ActionResult[SyncOut]:
     hooks, silent = ({}, []) if i["remove"] else entries.wanted()
     hidden = [f"/{path}" for path in layout.texts if not Path(path).is_absolute()]
     old: list[SyncEntry] = [record for record in i["previous"] if record["kind"] == "entry"]
-    _hide(exclude, hidden, {record["key"] for record in old if record["path"] == str(exclude)})
+    others = i.get("others", [])
+    # Копии голого репозитория делят один exclude, а проекты это разные.
+    _hide(exclude, hidden, {record["key"] for record in old if record["path"] == str(exclude) and record not in others})
     _lay(root, layout, [record["path"] for record in i["previous"] if record["kind"] == "file"])
     records: list[SyncRecord] = [{"path": path, "kind": "file", "sha256": _hash(text)} for path, text in layout.texts.items()]
     records += [{"path": str(exclude), "kind": "entry", "key": line, "sha256": _hash(line)} for line in hidden]
     findings: list[Finding] = [finding("agents/sync", msg("hooks_entry_missing", agent)) for agent in silent]
-    others = i.get("others", [])
     for path in dict.fromkeys([*hooks, *(record["path"] for record in old if record["path"] != str(exclude))]):
         mine = [record for record in old if record["path"] == path]
         now = list(entries.records(path, hooks.get(path, {})))
