@@ -25,6 +25,8 @@ def _run(command: Sequence[str], root: Path) -> str:
     """Returns the output of a command that did not fail."""
     env = {**os.environ, "NO_COLOR": "1", "GITLEAKS_CONFIG": "", "GITLEAKS_CONFIG_TOML": ""}
     done = process.run(command, cwd=str(root), env=env)
+    if done["exitCode"] == 127 and command[0] == "gitleaks":
+        raise ApiError(msg("gitleaks_not_started"))
     if done["exitCode"]:
         raise ApiError(msg("gitleaks_failed", " ".join(command[:2]), done["exitCode"], _tail(done["output"])))
     return done["output"]
