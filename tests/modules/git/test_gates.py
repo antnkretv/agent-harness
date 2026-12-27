@@ -33,6 +33,20 @@ def test_commit_outside_the_format_is_a_finding(task, message, count):
     assert len(findings(task, "commit-format")) == count
 
 
+@pytest.mark.parametrize("title, count", [("chore(release): 1.3.0", 0), ("Release 1.3.0", 1)])
+@pytest.mark.parametrize("branch", ["release/1.3.0", "back-merge/v1.3.0"])
+def test_change_of_a_release_answers_for_its_own_commits(repo, branch, title, count):
+    repo.git("switch", "-qc", branch)
+    repo.git("commit", "-q", "--allow-empty", "-m", "Fix by hand")
+    repo.git("commit", "-q", "--allow-empty", "-m", f"{title}\n\nTask-Branch: release/1.3.0")
+    assert len(findings(repo, "commit-format")) == count
+    # Задание CI стоит на слиянии базы и головы PR, ветки у копии нет.
+    repo.git("push", "-q", "origin", branch)
+    repo.git("switch", "-q", "--detach", "main")
+    repo.git("merge", "-q", "--no-ff", "-m", "Merge", branch)
+    assert len(repo.ah("gate", "git/commit-format").lines()) == count
+
+
 @pytest.mark.parametrize("limits, count", [({}, 0), ({"files": 3}, 0), ({"files": 2}, 1), ({"lines": 30}, 1)])
 def test_diff_over_a_limit_is_a_finding(task, limits, count):
     task.work("a.txt", "1\n2\n3\n")
