@@ -1,6 +1,7 @@
 """Transcripts of the built-in agents in the common form."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -94,6 +95,29 @@ def test_codex_session(built):
 
 
 # Пустой ответ означал бы, что сессия ничего не делала.
-def test_session_the_agent_cannot_tell_about_is_an_error(built):
+def test_session_the_agent_knows_nothing_about_is_a_failure(built):
     result = built.call("transcript", {"session": "no-such-session"})
-    assert result.refused(3)
+    assert (result.code, json.loads(result.out)["status"]) == (1, "failure")
+
+
+@pytest.mark.parametrize("dialect", ["claude-code", "codex"], indirect=True)
+def test_damaged_transcript_is_an_error(built):
+    path = built.machine.home / f".claude/projects/-tmp-repo/{SESSION}.jsonl" if built.dialect.name == "claude-code" else Path(built.rollout())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('{"type": "session_meta", "payload": {}}\n{cut\n{"type": "session_meta", "payload": {}}\n', encoding="utf-8")
+    assert built.call("transcript", {"session": SESSION}).refused(3)
+
+
+# Правку координатора у Cursor держит хук, а сверить ее после шага нечем.
+@pytest.mark.parametrize("dialect", ["cursor"], indirect=True)
+def test_parallel_step_of_cursor_is_accepted_next_to_another_agent(session):
+    session.config({"agents": ["cursor", "claude-code"]})
+    session.commit("two agents")
+    assert session.ah("sync").code == 0
+    session.leads("agents/parallel", parallel="2")
+    given = {"parent_conversation_id": SESSION, "subagent_id": "a", "subagent_type": "Explore"}
+    assert session.report(session.attempt()).code == 1
+    for event in ("subagentStart", "subagentStop"):
+        session.send(event, given)
+    assert session.report(session.attempt()).code == 0
+    assert session.events("engine/agent.report.accepted")

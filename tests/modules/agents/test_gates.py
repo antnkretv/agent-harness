@@ -98,6 +98,16 @@ def test_agent_without_reads_shows_them_by_its_commands(agents):
     assert not agents.rejected()
 
 
+# Инструмент чтения агент называет по-своему.
+def test_agent_without_hooks_of_its_tools_shows_reads_by_its_transcript(agents):
+    agents.step(READ)
+    agents.write("notes.txt", "note\n")
+    agents.manifest("agents.fake", capabilities={"hooks": {"events": {"file.read": None, "tool.after": None}}})
+    assert "notes.txt" in agents.rejected()
+    agents.transcript({"tool": "Read", "input": {"file_path": str(agents.root / "notes.txt")}, "time": LATER})
+    assert not agents.rejected()
+
+
 def test_parallel_step_needs_a_subagent(agents):
     agents.step(PARALLEL, parallel="2")
     assert PARALLEL in agents.rejected()
