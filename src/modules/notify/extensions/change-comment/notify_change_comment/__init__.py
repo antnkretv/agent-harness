@@ -9,14 +9,17 @@ from modules.notify.types import SendOut
 
 def send(i: EventIn) -> ActionResult[SendOut]:
     event = i["event"]
-    number = event["data"].get("change")
-    if not number:
-        if not event.get("branch"):
-            return {"status": "failure", "findings": []}
+    if "change" in event["data"]:
+        number = event["data"]["change"]   # 0 - у события нет PR
+    elif event.get("branch"):
         found = call("git.get-change", {"branch": event["branch"]})
         if found["status"] != "success":
             return found
         number = found["data"]["number"]
+    else:
+        number = None
+    if not number:
+        return {"status": "failure", "findings": []}
     # Блок описания следующее событие заменяет. Комментарий - нет: об обновленном комментарии никто не узнал бы.
     marker = f"ah-notify-{event['type']}"
     described = config.settings("notify.change-comment")["mode"] == "description"
