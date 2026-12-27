@@ -162,12 +162,23 @@ WIDE = 'export default [\n  { files: ["src/**"], rules: { "no-var": "off" } },\n
      'const legacy = { "no-var": "off" };\nexport default [{ rules: { "no-var": "error" } }, { files: ["src/**"], rules: legacy }];\n', 1),
     ('export default [{ rules: { "no-var": "off" } }];\n',
      'const legacy = { "no-var": "off" };\nexport default [{ rules: legacy }];\n', 0),
+    ('export default [{ rules: { "no-var": "error" } }];\n',
+     'const legacy = { "no-var": "warn" };\nexport default [{ rules: { "no-var": "error" } }, { files: ["src/**"], rules: legacy }];\n', 1),
+    ('export default [{ files: ["tests/**"], rules: { "no-var": "off" } }];\n',
+     'const legacy = { "no-var": "off" };\nexport default [{ rules: legacy }];\n', 1),
+    ('const legacy = { "no-var": "off" };\nexport default [{ rules: legacy }];\n',
+     'const legacy = { "no-var": "off" };\nexport default [{ rules: legacy }, { files: ["src/**"], rules: { "no-eval": "error" } }];\n', 0),
+    (WIDE.replace("src/**", "**/*.vue"), WIDE.replace("src/**", "**/*.vue").replace(
+        "\n];", '\n  { files: ["**/*.vue"], rules: { "no-var": "off" } },\n];'), 1),
+    ('export default [{ files: dirs.map((dir) => `${dir}/**`), rules: { "no-var": "error" } }];\n',
+     'export default [{ files: ["src/**"], rules: { "no-var": "error" } }];\n', 0),
     ('export default [{ rules: { "ts/no-shadow": "error", "no-shadow": "off" } }];\n',
      'export default [{ rules: { "ts/no-shadow": "off", "no-shadow": "off" } }];\n', 1),
 ])
 def test_level_of_a_rule_is_compared_in_every_directory(node, old, new, count):
     node.write("web/eslint.config.js", old)
-    node.write("web/src/domain/quote.ts", "export {};\n")
+    for file in ("quote.ts", "quote.vue"):
+        node.write(f"web/src/domain/{file}", "export {};\n")
     node.commit()
     node.git("switch", "-qc", "task")
     node.write("web/eslint.config.js", new)
