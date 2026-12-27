@@ -38,6 +38,8 @@ def wrong(fields: Mapping[str, Any], issue: str = "") -> list[str]:
 
 def problems(head: str, body: str) -> list[str]:
     """Returns what differs from the template of a title and the limits."""
+    if not head.strip():
+        return [msg("title_empty")]
     values, parsed = refs.settings(), refs.parse("commit-title", head)
     found = [] if parsed["valid"] else list(parsed["errors"])
     if len(head) > values["commitTitleMax"]:

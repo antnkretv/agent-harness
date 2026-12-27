@@ -4,7 +4,7 @@ import re
 from typing import NamedTuple
 
 from core.api import ActionResult
-from core.api.types import ApiError
+from core.api.types import ActionFailure, ApiError
 
 from ..messages import msg
 from ..repo import history, local, refs, version
@@ -37,14 +37,13 @@ def next_version(i: NextVersionIn) -> ActionResult[NextVersionOut]:
         number = given or _following(i, last, sha)
         taken = f"v{number}" in tags
     if taken:
-        raise ApiError(msg("tag_taken", f"v{number}"))
+        return _failure(msg("tag_taken", f"v{number}"))
     source = sha
     if i["kind"] != "prerelease":
         branch = refs.render(f"{i['kind']}-branch", {"Version": number})
         source = local.remote(branch) or sha   # файл версии могли поправить в ветке выпуска
         if i["kind"] == "hotfix" and local.attempt("diff", "--quiet", sha, source)[0]:
-            return {"status": "failure", "findings": [
-                {"ruleId": "git/next-version", "message": {"text": msg("hotfix_no_fix", branch)}}]}
+            return _failure(msg("hotfix_no_fix", branch))
     data: NextVersionOut = {"version": number, "tag": f"v{number}", "fromSha": sha}
     if file := i.get("versionFile"):
         text = local.raw("show", f"{source}:{file}")
@@ -53,6 +52,11 @@ def next_version(i: NextVersionIn) -> ActionResult[NextVersionOut]:
             raise ApiError(msg("version_unsure", file))
         data["content"] = version.replaced(text, file, i.get("versionField", ""), number)
     return {"status": "success", "data": data}
+
+
+# С находкой запуск кончается, а с error он предложил бы повторить тот же шаг.
+def _failure(text: str) -> ActionFailure:
+    return {"status": "failure", "findings": [{"ruleId": "git/next-version", "message": {"text": text}}]}
 
 
 def _tags() -> dict[str, str]:
@@ -70,7 +74,7 @@ def _prerelease(tags: dict[str, str], given: str | None) -> tuple[str, str]:
     branch = given or local.current()
     ref = refs.parse("branch", branch)
     if not ref["valid"] or ref["template"] not in ("release-branch", "hotfix-branch"):
-        raise ApiError(msg("release_branch_none", branch or "HEAD"))
+        raise ApiError(msg("release_branch_none", branch or "HEAD", "--branch"))
     sha, start = local.remote(branch) or local.head_of(branch), f"v{ref['version']}-rc."
     made = {int(tag.removeprefix(start)): commit for tag, commit in tags.items() if re.fullmatch(re.escape(start) + r"\d+", tag)}
     number = next((number for number, commit in made.items() if commit == sha), max(made, default=0) + 1)
