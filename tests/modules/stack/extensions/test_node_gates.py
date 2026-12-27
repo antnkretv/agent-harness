@@ -66,6 +66,14 @@ def test_layers_of_a_nested_app_belong_to_its_own_config(node):
     assert not node.gate("architecture", "web")
 
 
+# Пустой конфиг в каталоге слоя снял бы с его файлов запрет.
+def test_config_inside_a_layer_does_not_take_its_files_out(node):
+    files = ["src/domain/quote.ts", "src/domain/legacy/quote.ts", "src/application/quote.ts"]
+    layered(node, LAYERS, {**RULES, "src/domain/legacy": None}, files=files)
+    node.write("web/src/domain/legacy/eslint.config.js", "export default [];\n")
+    assert "src/domain/legacy/quote.ts" in "\n".join(node.gate("architecture", "web"))
+
+
 def test_command_of_the_project_checks_boundaries_too(node):
     layered(node, LAYERS, RULES)
     [line] = node.gate("architecture", "web", architecture="echo cycle; exit 1")
@@ -107,6 +115,8 @@ def test_only_code_marked_as_generated_at_the_base_is_left_alone(node, path, bef
 OLD = """export default [
   { rules: { "no-undef": "error", "ts/no-shadow": ["error", { hoist: "all" }], "no-console": "off" } },
   { files: ["src/legacy/**"], rules: { "no-var": 0 } },
+  { files: ["app/[id]/**"], ignores: ["app/[id]/api/**"], rules: { "no-eval": "off" } },
+  { files: ["src/domain/**"], rules: { "no-console": "error" } },
 ];
 """
 
@@ -123,6 +133,10 @@ OLD = """export default [
     ('["src/legacy/**"]', '[\n    "src/legacy/old/**",\n  ]', 0),
     ('["src/legacy/**"]', '["src/legacy/**", "src/domain/**"]', 1),
     ('["src/legacy/**"]', '["**/*.ts"]', 1),
+    ('["app/[id]/**"]', '["app/[id]/**", "src/**"]', 1),
+    (' ignores: ["app/[id]/api/**"],', "", 1),
+    ('"no-console": "error"', '"no-console": "off"', 1),
+    ('"no-undef": "error"', '"no-undef": "error", "plugin/no-undef": "off"', 1),
     ('"no-undef": "error"', '/* "no-alert": "off" */ "no-undef": "error"', 0),
 ])
 def test_eslint_config_weaker_than_at_the_base_is_a_finding(node, old, new, count):

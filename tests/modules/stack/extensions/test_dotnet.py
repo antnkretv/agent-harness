@@ -167,6 +167,22 @@ def test_prepare_leaves_an_sdk_it_cannot_write_to(pinned, monkeypatch):
     assert prepared("src")["status"] == "success" and not asked
 
 
+# SDK 8 от другого проекта цель net9.0 не соберет.
+def test_prepare_does_not_take_an_older_sdk_of_the_user(pinned, monkeypatch):
+    from core.api import process
+
+    (pinned.root / "global.json").unlink()
+    system, own = pinned.machine.home / "system", pinned.machine.home / ".dotnet"
+    put(pinned.machine, system / "dotnet", 'if args == ["--version"]:\n    print("9.0.100")\n')
+    put(pinned.machine, own / "dotnet", 'new = Path(__file__).with_name("sdk") / "9.0.100"\n'
+                                        'if args == ["--version"]:\n    print("9.0.100" if new.exists() else "8.0.100")\n')
+    monkeypatch.setenv("DOTNET_ROOT", str(system))
+    monkeypatch.setattr(os, "access", lambda path, mode: str(path) != str(system))
+    releases(pinned.machine, monkeypatch)
+    assert prepared("src")["status"] == "success"
+    assert process.run(["dotnet", "--version"])["output"].strip() == "9.0.100"
+
+
 def test_sdk_with_a_wrong_sum_is_not_installed(pinned, monkeypatch):
     releases(pinned.machine, monkeypatch, spoiled=True)
     assert prepared("src")["status"] == "error"
