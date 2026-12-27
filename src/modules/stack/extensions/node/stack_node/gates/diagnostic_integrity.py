@@ -7,7 +7,7 @@ from pathlib import PurePosixPath
 from typing import NamedTuple
 
 from core.api import Finding, GateResult, context, process
-from core.api.types import ApiError, GateInput
+from core.api.types import GateInput
 
 from ..messages import msg
 from ..repo.files import GENERATED, SUFFIXES, folder, listed, marked, root, text, within
@@ -83,14 +83,18 @@ def _entries(text: str) -> list[_Entry]:
     return found
 
 
-# Файлы с одним набором масок для правил одинаковы. Маска, под которую файлов пока нет, - тоже место.
+# Файлы с одним набором масок для правил одинаковы. Маска, под которую файлов пока нет, - тоже место. Файлы переменной могут
+# лежать в любом месте.
 def _places(entries: list[_Entry], directory: str) -> set[frozenset[str]]:
     """Returns the sets of masks that files of the config match."""
-    masks = {mask for entry in entries for mask in (*entry.files, *entry.ignores)}
+    named = {mask for entry in entries for mask in (*entry.files, *entry.ignores)}
+    unknown = {mask for mask in named if mask.startswith("=")}
+    masks = named - unknown
     files = [PurePosixPath(path).relative_to(directory).as_posix() for path in listed(within(directory, "**"))]
-    matched = {mask: set(_matching(files, mask)) for mask in masks}
-    return {frozenset(), *(frozenset(mask for mask in masks if file in matched[mask]) for file in files),
-            *(frozenset(other for other in masks if _inside(mask, other)) for mask in masks)}
+    matched = {mask: set(context.matching(files, [mask])) for mask in masks}
+    known = {frozenset(), *(frozenset(mask for mask in masks if file in matched[mask]) for file in files),
+             *(frozenset(other for other in masks if _inside(mask, other)) for mask in masks)}
+    return {place | extra for place in known for extra in (frozenset(), frozenset(unknown), *(frozenset({mask}) for mask in unknown))}
 
 
 # Где применяется переменная, по тексту не узнать, поэтому новая запись в ней ослабляет правило, если оно не было так же
@@ -133,10 +137,10 @@ def _object(code: str, position: int) -> str:
     return code[start:end]
 
 
-# Переменная в списке и выражение вместо списка сравниваются как текст.
+# Переменную, выражение и шаблон с подстановкой по тексту не вычислить: знак = впереди отличает их от маски.
 def _masks(key: re.Pattern[str], block: str) -> list[str]:
     """Returns file masks under a key of a config object."""
-    return [item.strip("\"'`") for value in key.findall(block)
+    return [item.strip("\"'`") if item[0] in "\"'`" and "${" not in item else f"={item}" for value in key.findall(block)
             for item in (_ITEM.findall(value) if value[0] in "[\"'`" else [value.strip()])]
 
 
@@ -148,14 +152,6 @@ def _opening(code: str, position: int) -> int:
         if depth < 0:
             return index
     return -1
-
-
-def _matching(files: list[str], mask: str) -> list[str]:
-    """Returns files of a mask, none for the text of an expression."""
-    try:
-        return context.matching(files, [mask])
-    except ApiError:
-        return []
 
 
 def _inside(mask: str, old: str) -> bool:
