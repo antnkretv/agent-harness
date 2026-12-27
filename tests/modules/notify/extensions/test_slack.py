@@ -64,6 +64,15 @@ def test_message_goes_to_the_channel_of_the_event_in_the_markup_of_slack(project
     assert "<https://ci.example.com/1|the *log*> &lt;!channel&gt;" in first["text"]
 
 
+# Конфиг и содержимое файлов движок кладет в свои события для журнала. Те же имена в событии проекта - его данные.
+def test_only_engine_events_lose_their_config_and_files(project, slack):
+    messages = slack()
+    data = {"config": "one", "snapshot": "two", "files": "three", "url": "four"}
+    for type_ in ("engine/run.started", "t-flow/deployed"):
+        send(project, type=type_, data=data)
+    assert [[value in message["text"] for value in data.values()] for _, message in messages] == [[False, False, False, True], [True] * 4]
+
+
 def test_refusal_of_slack_is_an_error_with_its_cause(project, slack):
     messages = slack(lambda: {"ok": False, "error": "not_in_channel"})
     result = call(project)
@@ -110,7 +119,6 @@ def test_messages_of_a_run_go_to_the_thread_of_their_channel(project, slack):
     assert done.code == 0, done.err
     assert [(message["channel"], message.get("thread_ts")) for _, message in messages] == \
         [("#dev", None), ("#stages", None), ("#dev", "1.0")]
-    assert "sha256" not in messages[0][1]["text"]
 
 
 # Slack ждет корень треда, а не ответ в нем. Второй этап видит только ответ о снятии блокировки.
