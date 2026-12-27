@@ -2,6 +2,7 @@
   "id": "cicd",
   "required": false,
   "extensions": {"min": 0, "max": 1},
+  "ask": "CI extension",
   "modes": ["project"],
   "layer": "project",
   "types": "types.py",
