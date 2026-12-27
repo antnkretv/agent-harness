@@ -65,7 +65,7 @@ def test_every_row_has_a_job(rows):
     assert "production" in job(rows, "ship") and "environment" not in job(rows, "talk")
 
 
-# Модель доверия: проверяющий токенов записи не получает, задачу он читает токеном задания, код PR доверенное задание не берет.
+# Модель доверия: проверяющий токенов записи не получает, задачу он читает токеном задания или комментариев, код PR доверенное задание не берет.
 def test_review_job_has_no_write_token_and_no_job_takes_the_code_of_the_pr(rows):
     rows.ask("sync", SYNC, token=False)
     token = rows.server.env
@@ -80,7 +80,8 @@ def test_review_job_has_no_write_token_and_no_job_takes_the_code_of_the_pr(rows)
         assert steps["review"]["permissions"] == {"contents": "read", "issues": "read", "pull-requests": "read"}
         assert run_file(rows)["permissions"] == {}
     else:
-        assert f"env -u {token} ah cicd ci review" in job(rows, "review") and "env -u" not in job(rows, "talk")
+        assert run_file(rows)["ah-review"]["script"] == [f'env {token}="$AH_GIT_COMMENT_TOKEN" ah cicd ci review']
+        assert run_file(rows)["ah-talk"]["script"] == ["ah cicd ci talk"]
         for row in ROWS:
             assert all("$CI_COMMIT_REF_PROTECTED" in rule["if"] for rule in run_file(rows)[f"ah-{row}"]["rules"])
 
