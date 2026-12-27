@@ -17,6 +17,6 @@ def check() -> Iterator[Finding]:
     if not client.settings.get("token"):
         yield {"ruleId": _RULE, "message": {"text": msg("gitlab_token_absent")}, "properties": {"fix": "ah config set git.token"}}
         return
-    member = client.find(f"/members/all/{client.user()['id']}") or {}
+    member = client.find(f"/members/all/{client.user['id']}") or {}
     if member.get("access_level", 0) < _MAINTAINER:
         yield {"ruleId": _RULE, "message": {"text": msg("gitlab_token_role", source, client.project)}}

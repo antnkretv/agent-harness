@@ -55,7 +55,7 @@ def get_review(i: GetReviewIn) -> ActionResult[GetReviewOut]:
 def reply_thread(i: ReplyThreadIn) -> ActionResult[CommentOut]:
     client, number = Client(talk=True), i["number"]
     known = {item["id"]: item for item in notes.threads(client, number)}
-    own = client.user()["username"]
+    own = client.user["username"]
     last: CommentOut = {"id": "", "url": ""}
     for answer in i["answers"]:
         text = texts.signed(answer["body"])
@@ -89,11 +89,13 @@ def _last(client: Client, number: int, head: str, after: str, before: datetime |
 
 def _remarks(client: Client, number: int, head: str, findings: list[Finding]) -> tuple[list[str], list[Finding]]:
     """Opens threads on lines of the diff and returns them with findings that have no line there."""
+    if not findings:
+        return [], []
     refs = client.call("GET", f"/merge_requests/{number}")["diff_refs"] or {}
     if refs.get("head_sha") != head:
         return [], findings
     renamed = {item["new_path"]: item["old_path"] for item in client.pages(f"/merge_requests/{number}/diffs")}
-    own = client.user()["username"]
+    own = client.user["username"]
     # Обрыв до заметки с вердиктом оставляет открытые треды.
     known = {(item.get("path"), item.get("line"), item["comments"][0]["body"]): item["id"] for item in notes.threads(client, number)
              if not item["resolved"] and item["comments"][0]["author"] == own}
@@ -120,7 +122,7 @@ def _remarks(client: Client, number: int, head: str, findings: list[Finding]) ->
 # Повторное одобрение GitLab отклоняет тем же кодом, что и запрет одобрять.
 def _approve(client: Client, number: int, head: str, wanted: bool) -> None:
     """Approves an MR or takes the approval back."""
-    own = client.user()["username"]
+    own = client.user["username"]
     approved = own in [item["user"]["username"] for item in client.call("GET", f"/merge_requests/{number}/approvals")["approved_by"]]
     if wanted and not approved:
         client.call("POST", f"/merge_requests/{number}/approve", {"sha": head})

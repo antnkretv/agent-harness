@@ -43,12 +43,12 @@ class Client:
 
     def call(self, method: str, path: str, body: Any = None) -> Any:
         """Returns the answer to a request that has to succeed."""
-        return _data(method, path, self.send(method, path, body))
+        return parsed(method, path, self.send(method, path, body))
 
     def find(self, path: str) -> Any:
         """Returns the answer to a read, None when there is no such thing."""
         answer = self.send("GET", path)
-        return None if answer["status"] == 404 else _data("GET", path, answer)
+        return None if answer["status"] == 404 else parsed("GET", path, answer)
 
     def pages(self, path: str) -> list[Any]:
         """Returns all items of a list."""
@@ -66,7 +66,7 @@ class Client:
         answer = self._send("POST", self._graphql, {"query": query, "variables": variables})
         if answer["status"] == 403 and b"/ccr/" in answer["body"]:
             return instead()
-        found = _data("POST", "graphql", answer)
+        found = parsed("POST", "graphql", answer)
         if found.get("errors"):
             raise ApiError(msg("github_refused", answer["status"], "POST", "graphql", "; ".join(item["message"] for item in found["errors"])))
         return found["data"]
@@ -74,7 +74,7 @@ class Client:
     def login(self) -> str:
         """Returns the account of the token as REST names it."""
         def user() -> Any:
-            found = _data("GET", "user", self._send("GET", f"{self._rest}/user", None))
+            found = parsed("GET", "user", self._send("GET", f"{self._rest}/user", None))
             return {"viewer": {"__typename": found["type"], "login": found["login"]}}
 
         return account(self.graphql(_VIEWER, {}, user)["viewer"])
@@ -96,16 +96,8 @@ def segment(name: str) -> str:
     return quote(name, safe="")
 
 
-def _origin() -> str:
-    """Returns owner/name from the address of origin."""
-    done = process.run(["git", "remote", "get-url", "origin"])
-    found = re.search(r"([\w.-]+/[\w.-]+?)(?:\.git)?/?$", done["output"].strip()) if done["exitCode"] == 0 else None
-    if not found:
-        raise ApiError(msg("github_repo_unknown"))
-    return found[1]
-
-
-def _data(method: str, path: str, answer: HttpResponse) -> Any:
+def parsed(method: str, path: str, answer: HttpResponse) -> Any:
+    """Returns the body of an answer, which has to be a success."""
     status, text = answer["status"], answer["body"].decode("utf-8", "replace")
     if status < 300:
         return json.loads(text) if text.strip() else {}
@@ -116,3 +108,12 @@ def _data(method: str, path: str, answer: HttpResponse) -> Any:
     except (ValueError, AttributeError):
         text = text[:300]
     raise Refused(status, msg("github_refused", status, method, path, text))
+
+
+def _origin() -> str:
+    """Returns owner/name from the address of origin."""
+    done = process.run(["git", "remote", "get-url", "origin"])
+    found = re.search(r"([\w.-]+/[\w.-]+?)(?:\.git)?/?$", done["output"].strip()) if done["exitCode"] == 0 else None
+    if not found:
+        raise ApiError(msg("github_repo_unknown"))
+    return found[1]

@@ -2,7 +2,7 @@
 
 import time
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlencode
 
 from core.api import ActionResult, EmittedEvent, process
@@ -144,8 +144,9 @@ def _failure(action: str, text: str) -> ActionFailure:
     return {"status": "failure", "findings": [{"ruleId": f"git.github/{action}", "message": {"text": text}}]}
 
 
-def _state(pull: Any) -> Any:
-    return "merged" if pull["merged_at"] else pull["state"]
+def _state(pull: Any) -> Literal["open", "closed", "merged"]:
+    state: Literal["open", "closed"] = pull["state"]
+    return "merged" if pull["merged_at"] else state
 
 
 def _labels(pull: Any) -> list[str]:

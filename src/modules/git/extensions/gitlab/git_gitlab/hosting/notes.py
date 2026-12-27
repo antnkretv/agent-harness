@@ -51,7 +51,7 @@ def post(client: Client, number: int, text: str, marker: str = "") -> CommentOut
     known = read(client, number)
     known = [item for item in known if marker in item["body"]] if marker else \
         [item for item in known[-1:] if item["body"].strip() == text]
-    own = client.user()["username"] if known else ""
+    own = client.user["username"] if known else ""
     mine = next((item for item in known if item["author"]["username"] == own), None)
     if mine is None:
         mine = client.call("POST", path, {"body": markdown.written(text)})

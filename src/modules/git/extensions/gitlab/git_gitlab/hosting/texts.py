@@ -96,7 +96,7 @@ def _template(setting: str) -> str:
     try:
         return (Path(root) / str(source["value"])).read_text(encoding="utf-8")
     except (OSError, ValueError) as error:
-        raise ApiError(msg("gitlab_template_unreadable", error)) from None
+        raise ApiError(msg("gitlab_template_unreadable", setting, error)) from None
 
 
 def _line(value: Any) -> str:

@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from core.api import Finding, config
 
-from ..hosting.client import Client
+from ..hosting.client import Client, parsed
 from ..messages import msg
 
 _RULE = "git.github/token-scopes"
@@ -16,9 +16,10 @@ def check() -> Iterator[Finding]:
     if not client.settings.get("token"):
         yield {"ruleId": _RULE, "message": {"text": msg("github_token_absent")}, "properties": {"fix": "ah config set git.token"}}
         return
-    repository = client.call("GET", "")
+    answer = client.send("GET", "")
+    repository = parsed("GET", "", answer)
     # Области есть только у классического токена, у остальных заголовок пуст.
-    scopes = client.send("GET", "")["headers"].get("x-oauth-scopes")
+    scopes = answer["headers"].get("x-oauth-scopes")
     if scopes and not {"repo", "public_repo"} & {scope.strip() for scope in scopes.split(",")}:
         yield {"ruleId": _RULE, "message": {"text": msg("github_token_scope", source, scopes)}}
     elif not repository.get("permissions", {}).get("push", True):

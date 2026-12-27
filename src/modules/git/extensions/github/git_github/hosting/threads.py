@@ -2,10 +2,8 @@
 
 from typing import Any
 
-from core.api.types import ApiError
 from modules.git.types import Comment, Thread
 
-from ..messages import msg
 from .client import Client, account
 
 _THREADS = """query($owner: String!, $name: String!, $number: Int!, $after: String) {
@@ -33,14 +31,6 @@ def threads(client: Client, number: int) -> list[Thread]:
         if not page["pageInfo"]["hasNextPage"]:
             return found
         after = page["pageInfo"]["endCursor"]
-
-
-def thread(client: Client, number: int, id_: str) -> Thread:
-    """Returns a thread of a PR, which has to exist."""
-    found = next((item for item in threads(client, number) if item["id"] == id_), None)
-    if not found:
-        raise ApiError(msg("github_no_thread", number, id_))
-    return found
 
 
 # В облачной сессии id треда - id его первого комментария.

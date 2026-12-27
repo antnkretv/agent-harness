@@ -3,14 +3,15 @@
 import re
 from typing import Any
 
-from core.api import ActionResult, Finding, context
-from core.api.types import Empty
+from core.api import ActionResult, context
+from core.api.types import ApiError, Empty
 from modules.git.types import (
     CommentIn, CommentOut, GetReviewIn, GetReviewOut, ReplyThreadIn, ResolveThreadIn, SubmitReviewIn, SubmitReviewOut, Verdict,
 )
 
 from ..hosting import comments, texts, threads
 from ..hosting.client import Client
+from ..messages import msg
 
 _MARK = "<!-- ah-review -->"
 _EVENTS = {"approve": "APPROVE", "changes": "REQUEST_CHANGES"}
@@ -30,7 +31,7 @@ def submit_review(i: SubmitReviewIn) -> ActionResult[SubmitReviewOut]:
     client, number = Client(talk=True), i["number"]
     done = _last(client, number, i["headSha"], i.get("after", ""))
     if not done:
-        shown = _shown(client, number, i["headSha"])
+        shown = _shown(client, number, i["headSha"]) if i["findings"] else {}
         inline, rest = [], []
         for finding in i["findings"]:
             place = texts.place(finding)
@@ -52,10 +53,9 @@ def get_review(i: GetReviewIn) -> ActionResult[GetReviewOut]:
         return {"status": "success", "data": {"id": "", "verdict": "", "body": "", "findings": []}}
     remarks = [texts.finding(item["body"], item["path"], item.get("line") or item.get("original_line") or 1)
                for item in client.pages(f"/pulls/{number}/comments") if item["pull_request_review_id"] == found["id"]]
-    findings: list[Finding] = [item for item in remarks if item]
     return {"status": "success", "data": {
         "id": str(found["id"]), "verdict": _VERDICTS[found["state"]], "body": found["body"].partition(_MARK)[0].strip(),
-        "findings": findings}}
+        "findings": [item for item in remarks if item]}}
 
 
 def reply_thread(i: ReplyThreadIn) -> ActionResult[CommentOut]:
@@ -65,10 +65,12 @@ def reply_thread(i: ReplyThreadIn) -> ActionResult[CommentOut]:
     last: CommentOut = {"id": "", "url": ""}
     for answer in i["answers"]:
         text = texts.signed(answer["body"])
-        thread = known.get(answer["thread"]) or threads.thread(client, number, answer["thread"])
-        made = next((item["id"] for item in thread["comments"] if item["author"] == own and item["body"].strip() == text), "")
+        if answer["thread"] not in known:
+            raise ApiError(msg("github_no_thread", number, answer["thread"]))
+        said = known[answer["thread"]]["comments"]
+        made = next((item["id"] for item in said if item["author"] == own and item["body"].strip() == text), "")
         if not made:
-            made = str(client.call("POST", f"/pulls/{number}/comments/{thread['comments'][0]['id']}/replies", {"body": text})["id"])
+            made = str(client.call("POST", f"/pulls/{number}/comments/{said[0]['id']}/replies", {"body": text})["id"])
         last = {"id": made, "url": f"{client.url}/{client.repo}/pull/{number}#discussion_r{made}"}
     return {"status": "success", "data": last}
 

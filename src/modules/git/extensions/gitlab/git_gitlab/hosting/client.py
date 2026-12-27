@@ -3,6 +3,7 @@
 import json
 import re
 from collections.abc import Mapping
+from functools import cached_property
 from typing import Any
 from urllib.parse import quote, urlencode, urlsplit
 
@@ -56,6 +57,7 @@ class Client:
             if len(items) < _PAGE:
                 return found
 
+    @cached_property
     def user(self) -> Any:
         """Returns the account of the token."""
         return _data("GET", "/user", self._send("GET", "/user", None))
