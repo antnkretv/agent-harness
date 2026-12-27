@@ -124,6 +124,13 @@ def test_language_server_gets_the_directory_of_dotnet(lsp, monkeypatch):
     assert answer(lsp)["said"]["cs"] == str(lsp.machine.home / "bin")
 
 
+def test_doctor_names_programs_of_language_servers_that_are_not_installed(declared):
+    program(declared, "pyls")
+    declared.section(python=LSP, go={"kind": "lsp", "run": "gols --stdio", "paths": ["**/*.go"]})
+    found = [line for line in declared.ah("doctor").lines() if "tools.lsp/programs" in line]
+    assert [name in line for line, name in zip(found, ("lsp-mcp-server", "gols"), strict=True)] == [True, True]
+
+
 def test_bridge_that_is_not_installed_is_named(declared):
     with subprocess.Popen(declared.machine.command("tools", "mcp", "serve", "lsp"), cwd=declared.root, env=declared.machine.env(),
                           text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proxy:
