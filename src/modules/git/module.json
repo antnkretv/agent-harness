@@ -73,6 +73,11 @@
       "format": "sarif",
       "params": {"scope": {"type": "list[string]"}}
     },
+    "commit-fields": {
+      "run": "gates/commit_fields.py",
+      "format": "sarif",
+      "params": {"issue": {"type": "string"}}
+    },
     "commit-format": {
       "run": "gates/commit_format.py",
       "format": "sarif",

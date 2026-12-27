@@ -1,5 +1,9 @@
 """Commit messages by the templates of the module."""
 
+import typing
+from collections.abc import Mapping
+from typing import Any
+
 from core.api.types import ApiError
 
 from ..messages import msg
@@ -7,20 +11,27 @@ from ..types import CommitFields
 from . import refs, texts
 
 
-def title(fields: CommitFields, issue: str = "") -> str:
+def title(fields: Mapping[str, Any], issue: str = "") -> str:
     """Returns the title of a commit."""
     return refs.render("commit-title", {"Type": fields["type"], "Scope": fields.get("scope", ""), "IssueKey": issue,
                                         "Breaking": "!" if fields.get("breaking") else "", "Summary": " ".join(fields["summary"].split())})
 
 
-def compose(fields: CommitFields, branch: str, issue: str = "") -> str:
+def compose(fields: Mapping[str, Any], branch: str, issue: str = "") -> str:
     """Returns the whole message of a commit that keeps to the settings."""
-    head, body = title(fields, issue), fields.get("body", "").strip()
-    wrong = problems(head, body)
-    if wrong:
-        raise ApiError("; ".join(wrong))
-    values = {"Title": head, "Body": body, "Branch": branch, "IssueKey": issue}
+    if found := wrong(fields, issue):
+        raise ApiError("; ".join(found))
+    values = {"Title": title(fields, issue), "Body": fields.get("body", "").strip(), "Branch": branch, "IssueKey": issue}
     return texts.compose("commit-message", values.get)
+
+
+def wrong(fields: Mapping[str, Any], issue: str = "") -> list[str]:
+    """Returns what differs in commit fields from their form, the template of a title and the limits."""
+    hints = typing.get_type_hints(CommitFields)
+    found = [msg("field_absent", name) for name in hints if name in CommitFields.__required_keys__ and name not in fields]
+    found += [msg("field_unknown", name) if name not in hints else msg("field_type", name, hints[name].__name__)
+              for name, value in fields.items() if name not in hints or not isinstance(value, hints[name])]
+    return found or problems(title(fields, issue), fields.get("body", "").strip())
 
 
 def problems(head: str, body: str) -> list[str]:

@@ -13,16 +13,16 @@ from ..types import CommitIn, CommitOut
 def commit(i: CommitIn) -> ActionResult[CommitOut]:
     branch, issue = i["branch"], i.get("issue", "")
     local.require_here(branch)
-    title = message.title(i["message"], issue)
     top, merge = local.top(), merging.begun()
     if merge and (left := _unresolved(top)):
         raise ApiError(msg("merge_unresolved", ", ".join(left)))
     local.git("add", "--all", cwd=top)
     if not merge and local.attempt("diff", "--cached", "--quiet")[0]:
-        return {"status": "success", "data": {"commit": "", "title": title, "files": []}}
-    local.git("commit", "--quiet", "--message", message.compose(i["message"], branch, issue))
+        return {"status": "success", "data": {"commit": "", "title": "", "files": []}}
+    fields = i.get("message", {})
+    local.git("commit", "--quiet", "--message", message.compose(fields, branch, issue))
     files = local.names("diff", "--name-only", "--no-renames", "-z", "HEAD^", "HEAD")
-    return {"status": "success", "data": {"commit": local.head_of(branch), "title": title, "files": files}}
+    return {"status": "success", "data": {"commit": local.head_of(branch), "title": message.title(fields, issue), "files": files}}
 
 
 # Агент правит файлы, а в индексе они остаются с конфликтом до коммита.
