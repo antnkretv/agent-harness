@@ -1,7 +1,6 @@
 """Checks before the first step of a run: what the workflow, one place or a skip of places needs."""
 
 from collections.abc import Collection, Iterator, Mapping, Sequence
-from pathlib import Path
 from typing import Any, NamedTuple
 
 from core.config.effective import Config
@@ -125,11 +124,12 @@ def check_base(config: Config, workflow: Owner, launch: Launch, stage: str | Non
             git.read_at(project.workdir, "HEAD", _CONFIG) is None:
         return
     base = launch.inputs.get(chosen) or git.base_branch(config)
-    if _kit_at(project.workdir, base)[:1] == [True]:
+    if git.read_at(project.workdir, f"refs/remotes/origin/{base}", _CONFIG) is not None:
         return
-    # Клон может не знать ни самой базы, ни того, что .ah/ в нее уже влили.
+    # Клон может не знать ни самой базы в origin, ни того, что .ah/ в нее уже влили.
     execute([*"git fetch --quiet -- origin".split(), base], cwd=str(project.workdir), timeout=_FETCH)
-    found = _kit_at(project.workdir, base)
+    # Ветка задачи начинается от первой из ссылок: от базы в origin, а без нее - от локальной.
+    found = [git.read_at(project.workdir, ref, _CONFIG) is not None for ref in git.base_refs(project.workdir, base)]
     if found == [False, True]:
         raise Refusal(INVALID, msg("base_not_pushed", base, base))
     if found[:1] == [False]:   # о базе, которой нет вовсе, скажет шаг, который от нее ветвится
@@ -191,7 +191,8 @@ def _place_values(config: Config, workflow: Owner, place: Mapping[str, Any], sta
     same = {name: given[key] for key, value in passed.items() if key in given and (name := input_of(value))}
     same |= {spec["input"]: given[name] for name, spec in declared.items() if name in given and "input" in spec}
     run = input_values(config, workflow, same)
-    first = {name: run.get(spec.get("input", "")) for name, spec in declared.items()}
+    # У PR, с которым место работает, база бывает своя: умолчание проекта ее не называет.
+    first = {name: run.get(spec.get("input", "")) for name, spec in declared.items() if spec.get("kind") != "base"}
     first |= {name: value for name, value in given.items() if name in declared}
     values: dict[str, Any] = dict(first)   # данные прошлого запуска образцу не засчитываются
     past = [name for name, value in last.items() if name in declared and name not in given and value is not None]
@@ -262,9 +263,3 @@ def _without_code(config: Config, step: Mapping[str, Any]) -> str | None:
         return None
     owner = module if module.actions[action]["by"] == "module" else calls.provider(config, module, action)
     return None if owner is None or has_code(owner, action) else name
-
-
-# Ветка задачи начинается от первой из ссылок: от базы в origin, а без нее - от локальной.
-def _kit_at(workdir: Path, base: str) -> list[bool]:
-    """Tells for each ref of a base whether it has the config of the kit."""
-    return [git.read_at(workdir, ref, _CONFIG) is not None for ref in git.base_refs(workdir, base)]

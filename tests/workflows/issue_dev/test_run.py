@@ -237,6 +237,7 @@ def test_base_without_the_kit_refuses_the_task_before_the_work(issue, tmp_path):
     issue.tell(*RUN, "--base", "old", code=2)
     assert ".ah/" in issue.said.err and "--base" in issue.said.err
     issue.git("push", "-q", "origin", f"{first}:refs/heads/main")
+    issue.git("update-ref", "-d", "refs/remotes/origin/main")
     issue.tell(*RUN, code=2)
     assert "push" in issue.said.err   # в локальной базе .ah/ есть
     issue.git("rm", "-rq", "--cached", ".ah")
@@ -248,10 +249,11 @@ def test_base_without_the_kit_refuses_the_task_before_the_work(issue, tmp_path):
 
 def test_threads_of_the_open_change_are_answered_before_it_is_ready(issue):
     thread = {"id": "T1", "resolved": False, "comments": [{"id": "1", "author": "ann", "body": "Why a file?"}]}
-    issue.change(threads=[thread])
+    issue.change(threads=[thread], base="release/1")
+    issue.settle(workflows={"issue-dev": {"inputs": {"base": "main"}}})   # база этого PR другая, менять ее нельзя
     issue.tell("run", "issue-dev", "--stage", "ready", "--change", "12", "--branch", BRANCH)
     assert issue.given("ready")[0]["threads"] == [thread]
-    issue.work("ready", threads=[{"thread": "T1", "body": "It outlives the process"}])
+    issue.work("ready", threads=[{"thread": "T1", "body": "It outlives the process"}], message=MESSAGE)
     assert issue.given("git.reply-thread") == [{"number": 12, "answers": [{"thread": "T1", "body": "It outlives the process"}]}]
     assert issue.went("git.reply-thread", "git.mark-ready", "git.open-change") == ["git.reply-thread", "git.mark-ready"]
 
