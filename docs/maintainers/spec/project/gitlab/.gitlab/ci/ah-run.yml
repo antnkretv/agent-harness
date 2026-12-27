@@ -33,7 +33,7 @@ ah-review:
     - if: $CI_PIPELINE_SOURCE == "api" && $AH_ROW == "review" && $CI_COMMIT_REF_PROTECTED == "true"
   resource_group: ah-review          # один запуск строки за раз
   script:
-    - env -u GITLAB_TOKEN ah cicd ci review     # исполняет строку, если событие ей подходит и у MR есть метка ah
+    - env GITLAB_TOKEN="$AH_GIT_COMMENT_TOKEN" ah cicd ci review     # исполняет строку, если событие ей подходит и у MR есть метка ah
 
 ah-issue-dev:
   extends: .ah-run

@@ -33,16 +33,14 @@ def text() -> str | None:
     wrong = next((name for name in rows if not _NAME.fullmatch(name)), None)
     if wrong:
         raise ApiError(msg("gitlab_row_name", wrong))
-    # Автора и PR обращения называет только API, а токена у задания ревью нет.
     asked = next((name for name, row in rows.items() if row["on"] == "mention" and row.get("stage") == "review"), None)
     if asked:
         raise ApiError(msg("gitlab_row_review", asked))
     head, block = template("files/ah-run.yml").split("#: {{#rows}}\n")
     block = block.partition("#: {{/rows}}")[0]
-    unset = "".join(f"-u {name} " for name in _write_tokens())
     return filled(head, {"image": config.settings("cicd.gitlab-ci")["image"], "form": _form()}) + "".join(filled(block, {
         "row": name, "source": _source(name, row), "protection": _protection(row),
-        "unset": f"env {unset}" if unset and row.get("stage") == "review" else ""}) for name, row in rows.items())
+        "env": _review_env() if row.get("stage") == "review" else ""}) for name, row in rows.items())
 
 
 def cron(row: Trigger) -> str:
@@ -55,11 +53,16 @@ def typed(env: Mapping[str, str]) -> dict[str, str]:
     return {name: env[key] for name in _typed() if env.get(key := _variable(name))}
 
 
-# Проверяющему токен записи не дают.
-def _write_tokens() -> list[str]:
-    """Returns variables of the tokens of the git server except the one for comments."""
-    return sorted({setting["env"] for extension in config.extensions("git").values()
-                   for name, setting in extension.get("settings", {}).items() if setting.get("secret") and name != "commentToken"})
+# Проверяющему токен записи не дают: на его месте токен комментариев, прочие секреты git сняты.
+def _review_env() -> str:
+    """Returns the command that starts a review without the write token of the git server."""
+    secrets = {name: setting["env"] for extension in config.extensions("git").values()
+               for name, setting in extension.get("settings", {}).items() if setting.get("secret")}
+    comment, write = secrets.pop("commentToken", None), secrets.get("token")
+    if comment and write:
+        del secrets["token"]
+    parts = [*(f"-u {name}" for name in sorted(secrets.values())), *([f'{write}="${comment}"'] if comment and write else [])]
+    return f"env {' '.join(parts)} " if parts else ""
 
 
 # Умолчаний в форме нет: пришедшее из нее значение сильнее умолчания проекта.
