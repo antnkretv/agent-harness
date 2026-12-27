@@ -14,6 +14,7 @@ from engine.api.types import RunIn, RunOut, Usage
 
 from ..messages import msg
 from .permissions import arguments
+from .transcript import total
 
 _TAIL = 2000
 """Characters of the output that tell why the program has ended without a result."""
@@ -66,22 +67,18 @@ def _environment() -> dict[str, str]:
 def _result(output: str) -> dict[str, Any] | None:
     """Returns the last event of the stream that tells the result."""
     for line in reversed(output.splitlines()):
-        if line.startswith("{") and '"result"' in line:
-            try:
-                event = json.loads(line)
-            except ValueError:
-                continue
-            if event.get("type") == "result":
-                found: dict[str, Any] = event
-                return found
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict) and event.get("type") == "result":
+            return event
     return None
 
 
 # Поле usage результата не считает субагентов.
 def _usage(spent: Mapping[str, Any], cost: float) -> Usage:
     """Returns the usage of all models of a session."""
-    def total(*names: str) -> int:
-        return sum(model.get(name, 0) for model in spent.values() for name in names)
-
-    return {"inputTokens": total("inputTokens"), "outputTokens": total("outputTokens"),
-            "cacheTokens": total("cacheReadInputTokens", "cacheCreationInputTokens"), "cost": cost}
+    models = spent.values()
+    return {"inputTokens": total(models, "inputTokens"), "outputTokens": total(models, "outputTokens"),
+            "cacheTokens": total(models, "cacheReadInputTokens", "cacheCreationInputTokens"), "cost": cost}

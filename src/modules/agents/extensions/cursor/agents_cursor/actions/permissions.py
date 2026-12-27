@@ -23,11 +23,13 @@ _NOT_PLAIN = re.compile(r"[:;&|<>`$\n]")
 
 # Запрет, который Cursor не удержит, - отказ: молча снятый запрет опаснее.
 def permissions(i: PermissionsIn) -> ActionResult[PermissionsOut]:
-    denied = {entry: _token(entry) for entry in i.get("deny", [])}
-    if lost := next((entry for entry, token in denied.items() if token is None), None):
-        return {"status": "error", "cause": msg("cursor_denial", lost)}
-    text = settings(i["allow"], [token for token in denied.values() if token])
-    return {"status": "success", "data": {"args": [], "files": {str(directory() / "cli-config.json"): text}}}
+    denied = []
+    for entry in i.get("deny", []):
+        token = _token(entry)
+        if token is None:
+            return {"status": "error", "cause": msg("cursor_denial", entry)}
+        denied.append(token)
+    return {"status": "success", "data": {"args": [], "files": {str(directory() / "cli-config.json"): settings(i["allow"], denied)}}}
 
 
 def directory() -> Path:
@@ -61,4 +63,6 @@ def _token(entry: str) -> str | None:
     command = _COMMAND.fullmatch(entry)
     if command is None or _NOT_PLAIN.search(f"{command[1]}{command[2] or ''}"):
         return None
-    return f"Shell({command[1]}{f':{command[2]}' if command[2] else ''}{'*' if command[2] and command[3] else ''})"
+    if command[2] is None:
+        return f"Shell({command[1]})"
+    return f"Shell({command[1]}:{command[2]}{'*' if command[3] else ''})"

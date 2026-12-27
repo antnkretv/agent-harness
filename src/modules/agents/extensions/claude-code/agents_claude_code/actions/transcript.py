@@ -3,7 +3,7 @@
 import json
 import os
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Collection, Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -23,10 +23,9 @@ def transcript(i: TranscriptIn) -> ActionResult[TranscriptOut]:
     file = next((home / "projects").glob(f"*/{i['session']}.jsonl"), None)
     if file is None:
         return {"status": "error", "cause": msg("claude_no_session", i["session"])}
-    main = list(_rows(file))
     subagents = {path.stem.removeprefix("agent-"): list(_rows(path))
                  for path in sorted((file.with_suffix("") / "subagents").glob("agent-*.jsonl"))}
-    everything = [*main, *(row for rows in subagents.values() for row in rows)]
+    everything = [*_rows(file), *(row for rows in subagents.values() for row in rows)]
     ended = _ended(everything)
     out: TranscriptOut = {
         "calls": _calls(everything), "subagents": [_span(name, rows, name in ended) for name, rows in subagents.items() if rows]}
@@ -34,14 +33,15 @@ def transcript(i: TranscriptIn) -> ActionResult[TranscriptOut]:
     answers = {row["message"]["id"]: row["message"] for row in everything if row["type"] == "assistant"}
     if answers:
         spent = [message["usage"] for message in answers.values()]
-
-        def total(*names: str) -> int:
-            return sum(usage.get(name, 0) for usage in spent for name in names)
-
-        out["usage"] = {"inputTokens": total("input_tokens"), "outputTokens": total("output_tokens"),
-                        "cacheTokens": total("cache_read_input_tokens", "cache_creation_input_tokens")}
+        out["usage"] = {"inputTokens": total(spent, "input_tokens"), "outputTokens": total(spent, "output_tokens"),
+                        "cacheTokens": total(spent, "cache_read_input_tokens", "cache_creation_input_tokens")}
         out["model"] = next(iter(answers.values()))["model"]
     return {"status": "success", "data": out}
+
+
+def total(spent: Collection[Mapping[str, Any]], *names: str) -> int:
+    """Returns the sum of counters over several usages."""
+    return sum(usage.get(name, 0) for usage in spent for name in names)
 
 
 # Последнюю строку живой сессии агент мог не дописать.

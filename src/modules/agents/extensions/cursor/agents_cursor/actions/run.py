@@ -4,7 +4,7 @@ import json
 import os
 import shlex
 import tempfile
-from collections.abc import Iterable
+from collections.abc import Container
 from pathlib import Path
 from typing import Any
 
@@ -49,7 +49,7 @@ def _environment() -> dict[str, str]:
 
 
 # Права и серверы CLI читает только из домашнего каталога, а файлы человека менять нельзя, поэтому каталог у запуска свой.
-def _link(source: Path, target: Path, own: Iterable[str]) -> None:
+def _link(source: Path, target: Path, own: Container[str]) -> None:
     """Makes a directory with links to everything in another one but its own files."""
     target.mkdir(parents=True)
     for entry in source.iterdir() if source.is_dir() else ():

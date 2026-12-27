@@ -4,7 +4,7 @@ import json
 import os
 import re
 import shlex
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from pathlib import Path
 
 from core.api import ActionResult
@@ -19,14 +19,20 @@ _REPORT = ["ah", "workflow", "report"]
 
 # Запрет, который Codex не удержит, - отказ: молча снятый запрет опаснее.
 def permissions(i: PermissionsIn) -> ActionResult[PermissionsOut]:
-    rules = [_rule(_REPORT, "allow")]
+    denied = []
     for entry in i.get("deny", []):
         command = _COMMAND.fullmatch(entry)
         if command is None or _NOT_PLAIN.search(command[1]):
             return {"status": "error", "cause": msg("codex_denial", entry)}
-        rules.append(_rule(shlex.split(command[1]), "forbidden"))
-    path = home() / "rules" / f"ah-{i['role']}.rules"
-    return {"status": "success", "data": {"args": _arguments(i["allow"]), "files": {str(path): "".join(f"{rule}\n" for rule in rules)}}}
+        denied.append(_rule(shlex.split(command[1]), "forbidden"))
+    return {"status": "success", "data": rights(i["role"], i["allow"], denied)}
+
+
+def rights(role: str, allow: Collection[Permission], denied: Iterable[str] = ()) -> PermissionsOut:
+    """Returns the arguments and the file of rules of a role."""
+    rules = [_rule(_REPORT, "allow"), *denied]
+    path = home() / "rules" / f"ah-{role}.rules"
+    return {"args": _arguments(allow), "files": {str(path): "".join(f"{rule}\n" for rule in rules)}}
 
 
 def home() -> Path:

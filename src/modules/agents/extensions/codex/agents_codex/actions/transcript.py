@@ -17,11 +17,7 @@ def transcript(i: TranscriptIn) -> ActionResult[TranscriptOut]:
     if file is None:
         return {"status": "error", "cause": msg("codex_no_session", i["session"])}
     out: TranscriptOut = {"calls": [], "subagents": []}
-    for line in file.read_text(encoding="utf-8", errors="replace").splitlines():
-        try:
-            row = json.loads(line)
-        except ValueError:   # последнюю строку живой сессии агент мог не дописать
-            continue
+    for row in events(file.read_text(encoding="utf-8", errors="replace")):
         payload = row["payload"]
         if row["type"] == "turn_context":
             out["model"] = payload["model"]
@@ -30,6 +26,18 @@ def transcript(i: TranscriptIn) -> ActionResult[TranscriptOut]:
         elif payload.get("type") == "token_count" and payload.get("info"):
             out["usage"] = usage(payload["info"]["total_token_usage"])   # счет от начала сессии
     return {"status": "success", "data": out}
+
+
+# Рядом с событиями в выводе есть строки stderr, а последнюю строку журнала живой сессии агент мог не дописать.
+def events(text: str) -> Iterator[dict[str, Any]]:
+    """Returns the JSON objects among the lines of a text."""
+    for line in text.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict):
+            yield event
 
 
 # Во входе Codex считает и токены кеша.
