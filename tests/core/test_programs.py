@@ -1,6 +1,7 @@
 """Programs pinned by extensions: ah install, their place before PATH, ah doctor."""
 
 import hashlib
+import json
 import platform
 import shlex
 import shutil
@@ -13,6 +14,7 @@ import pytest
 
 from core.api import process
 from tests.conftest import VERSION
+from tests.core.conftest import write_files
 
 SYSTEM = {"linux": "linux", "darwin": "macos", "win32": "windows"}[sys.platform]
 MACHINE = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64", "arm64": "arm64"}[platform.machine().lower()]
@@ -195,3 +197,62 @@ def test_mirror_replaces_the_address_of_a_program(project, mirror, archive, pinn
     project.manifest("hub.fake", tools={"checker": pinned})
     assert project.ah("install").code == 0
     assert places(project) == ["1.2.0"]
+
+
+INIT = """\
+from core.api import process
+
+
+def init(i):
+    found = process.missing("checker") or process.run(["checker"])["output"].strip()
+    return {"status": "success", "data": {"questions": [], "files": [], "config": {}, "findings": [
+        {"ruleId": "hub.site/init", "level": "note", "message": {"text": f"checker is {found}"}}]}}
+"""
+RUN = """\
+import json
+import subprocess
+
+found = subprocess.run(["checker"], capture_output=True, text=True).stdout.strip()
+print(json.dumps({"status": "success", "data": {"questions": [], "files": [], "config": {}, "findings": [
+    {"ruleId": "hub.site/init", "level": "note", "message": {"text": f"checker is {found}"}}]}}))
+"""
+
+
+@pytest.fixture
+def init(bare, cached):
+    """Runs ah init with hub.site, whose init starts checker, and bots.plain, which has no init."""
+    script(bare.machine.home / "bin" / "checker", "other")
+    bare.git("remote", "add", "origin", "https://hub.example.com/x.git")
+    modules = cached / "modules"
+    module = json.loads((modules / "hub" / "module.json").read_text(encoding="utf-8"))
+    module["actions"]["init"] = {"in": "InitIn", "out": "InitOut", "by": "extension"}
+    write_files(modules, {"hub/module.json": module, "bots/extensions/plain/extension.json": {
+        "id": "bots.plain", "implements": "bots", "tools": {"unready": {"version": "1.0"}}}})
+
+    def run(tool, custom=False):
+        manifest = {"id": "hub.site", "implements": "hub", "actions": ["init"], "tools": {"checker": tool},
+                    "detect": {"remote": "hub.example.com"}}
+        if custom:
+            write_files(bare.root / ".ah" / "extensions" / "hub.site",
+                        {"extension.json": {**manifest, "run": "ext.py"}, "ext.py": RUN})
+        else:
+            write_files(modules / "hub" / "extensions" / "site",
+                        {"extension.json": manifest, "hub_site/__init__.py": INIT})
+        given = {"mode": "project", "bots": "plain", "board": "none", "language": "en", "preset": "minimal"}
+        return bare.ah("init", *(arg for key, value in given.items() for arg in ("--answer", f"{key}={value}")))
+
+    return run
+
+
+@pytest.mark.parametrize("custom", [False, True], ids=["built-in", "custom"])
+def test_init_of_an_extension_finds_its_pinned_program(bare, init, pinned, custom):
+    result = init(pinned, custom)
+    assert result.code in (0, 1), result.err
+    assert "checker is pinned" in result.out
+    assert places(bare) == ["1.2.0"]
+
+
+def test_init_without_a_program_of_its_extension_is_refused_and_writes_nothing(bare, init):
+    result = init({"version": "1.0"})
+    assert result.refused(3) and "checker of hub.site" in result.err
+    assert not bare.root.joinpath(".ah").exists()
