@@ -54,11 +54,6 @@ def next_version(i: NextVersionIn) -> ActionResult[NextVersionOut]:
     return {"status": "success", "data": data}
 
 
-# С находкой запуск кончается, а с error он предложил бы повторить тот же шаг.
-def _failure(text: str) -> ActionFailure:
-    return {"status": "failure", "findings": [{"ruleId": "git/next-version", "message": {"text": text}}]}
-
-
 def _tags() -> dict[str, str]:
     """Returns the commits of version tags at origin."""
     found: dict[str, str] = {}
@@ -99,3 +94,8 @@ def _following(i: NextVersionIn, last: _Last | None, sha: str) -> str:
                for ref in (refs.parse("commit-title", title) for title in titles)):
             return f"{major}.{minor + 1}.0"
     return f"{major}.{minor}.{patch + 1}"
+
+
+# С находкой запуск кончается, а с error он предложил бы повторить тот же шаг.
+def _failure(text: str) -> ActionFailure:
+    return {"status": "failure", "findings": [{"ruleId": "git/next-version", "message": {"text": text}}]}
