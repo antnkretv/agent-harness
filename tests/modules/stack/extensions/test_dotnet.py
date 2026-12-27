@@ -89,7 +89,7 @@ def test_prepare_names_the_command_that_failed(dotnet):
 
 
 def releases(machine, monkeypatch, spoiled=False):
-    """Serves the SDK 9.0.100 and the runtime 8.0.1, returns the addresses asked for."""
+    """Serves the SDK 9.0.100 and runtimes of the channels, returns the addresses asked for."""
     from core.api import http
 
     runtimes = '\nif args == ["--list-runtimes"]:\n' \
@@ -98,22 +98,23 @@ def releases(machine, monkeypatch, spoiled=False):
     packed = {
         "sdk": archive(machine, ("./dotnet", 'if args == ["--version"]:\n    print("9.0.100")\n' + runtimes),
                        ("./sdk/9.0.100/dotnet.dll", ""), ("./shared/Microsoft.AspNetCore.App/9.0.0/a.dll", "")),
-        "aspnetcore-runtime": archive(machine, ("./dotnet", ""), ("./shared/Microsoft.AspNetCore.App/8.0.1/a.dll", "")),
+        **{f"runtime-{channel}": archive(machine, ("./dotnet", ""), (f"./shared/Microsoft.AspNetCore.App/{channel}.1/a.dll", ""))
+           for channel in ("7.0", "8.0", "9.0")},
     }
     asked = []
 
     def record(kind, version):
         sum_ = hashlib.sha512(packed[kind] + (b"x" if spoiled else b"")).hexdigest()
-        name = {"sdk": "dotnet-sdk"}.get(kind, kind)
+        name = "dotnet-sdk" if kind == "sdk" else "aspnetcore-runtime"
         return {"version": version, "files": [
             {"name": f"{name}-{rid}.tar.gz", "rid": rid, "url": f"https://dotnet.test/{kind}", "hash": sum_} for rid in PLATFORMS]}
 
     def request(method, url, **_):
         asked.append(url)
-        kind = url.rpartition("/")[2]
+        kind, channel = url.rpartition("/")[2], url.split("/")[-2]
         body = packed.get(kind) or json.dumps({"releases": [{
             "sdk": record("sdk", "9.0.100"), "sdks": [record("sdk", "9.0.100")],
-            "aspnetcore-runtime": record("aspnetcore-runtime", "8.0.1")}]}).encode()
+            "aspnetcore-runtime": record(f"runtime-{channel}", f"{channel}.1")}]}).encode()
         return {"status": 200, "headers": {}, "body": body}
 
     monkeypatch.setattr(http, "request", request)

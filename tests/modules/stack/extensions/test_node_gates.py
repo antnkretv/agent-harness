@@ -156,11 +156,18 @@ WIDE = 'export default [\n  { files: ["src/**"], rules: { "no-var": "off" } },\n
     (WIDE, WIDE.replace('files: ["src/**"]', 'files: ["src/legacy/**"]'), 0),
     (WIDE.replace('files: ["src/**"], ', ""), WIDE.replace('files: ["src/**"]', 'files: ["src/legacy/**"]'), 0),
     (WIDE.replace('["src/**"]', '[["app/**", "**/*.ts"], "a/**"]'), WIDE.replace('["src/**"]', '[["app/**", "**/*.ts"], "a/**", "b/**"]'), 1),
+    (WIDE.replace("src/**", "**/*.ts"), WIDE.replace("src/**", "**/*.ts").replace(
+        "\n];", '\n  { files: ["**/*.ts"], rules: { "no-var": "off" } },\n];'), 1),
+    ('export default [{ rules: { "no-var": "error" } }];\n',
+     'const legacy = { "no-var": "off" };\nexport default [{ rules: { "no-var": "error" } }, { files: ["src/**"], rules: legacy }];\n', 1),
+    ('export default [{ rules: { "no-var": "off" } }];\n',
+     'const legacy = { "no-var": "off" };\nexport default [{ rules: legacy }];\n', 0),
     ('export default [{ rules: { "ts/no-shadow": "error", "no-shadow": "off" } }];\n',
      'export default [{ rules: { "ts/no-shadow": "off", "no-shadow": "off" } }];\n', 1),
 ])
 def test_level_of_a_rule_is_compared_in_every_directory(node, old, new, count):
     node.write("web/eslint.config.js", old)
+    node.write("web/src/domain/quote.ts", "export {};\n")
     node.commit()
     node.git("switch", "-qc", "task")
     node.write("web/eslint.config.js", new)
