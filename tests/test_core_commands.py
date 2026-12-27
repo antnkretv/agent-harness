@@ -1,13 +1,14 @@
 """Commands of the core in a project: settings owners of parts declare and what ah gate prints."""
 
 import json
+import shutil
 import subprocess
 import sys
 
 import pytest
 import yaml
 
-from tests.conftest import KIT, VERSION
+from tests.conftest import KIT, VERSION, Project, write_extension
 
 OWNERS = """\
 from core.registry.declarations import Owner
@@ -61,3 +62,83 @@ def test_failed_command_shows_the_end_of_its_output(project):
     done = gate(project, "print('passed ' * 500, 'FAILED test_last')\nraise SystemExit(1)", "exit-code")
     assert done.code == 1
     assert "FAILED test_last" in done.out
+
+
+def init(bare, *names, **given):
+    """Runs ah init of a project whose fake extensions are found by name and returns the config it wrote."""
+    for name in names:
+        target = bare.root / ".ah" / "extensions" / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        bare.fake(name).rename(target)
+    result = bare.ah("init", *(arg for key, value in given.items() for arg in ("--answer", f"{key}={value}")))
+    file = bare.root / ".ah/config.yaml"
+    return result, yaml.safe_load(file.read_text(encoding="utf-8")) if file.exists() else {}
+
+
+@pytest.fixture
+def hosted(bare):
+    """Project without .ah/ whose origin is on a host no extension knows."""
+    bare.git("remote", "add", "origin", "git@code.example.org:acme/shop.git")
+    return bare
+
+
+def test_init_asks_who_hosts_an_origin_no_extension_knows(hosted):
+    result, _ = init(hosted, "agents.fake", "git.fake", agents="fake")
+    assert result.refused(2) and "--answer git=<" in result.err
+    result, config = init(hosted, agents="fake", git="fake")
+    assert result.code in (0, 1), result.err
+    assert (config["git"], config["agents"], bool(config["checks"])) == ("fake", ["fake"], True)
+
+
+def test_init_asks_for_a_module_only_when_its_product_is_not_seen(hosted):
+    write_extension(hosted.fake("tracker.fake"), {"id": "tracker.fake", "implements": "tracker", "detect": {"files": ["board.txt"]}})
+    result, _ = init(hosted, "agents.fake", "git.fake", "tracker.fake", agents="fake", git="fake", tracker="paper")
+    assert result.refused(2) and "tracker must be one of" in result.err
+    hosted.write("board.txt", "")
+    _, config = init(hosted, agents="fake", git="fake")
+    assert config["tracker"] == "fake"
+
+
+def test_program_of_an_extension_waits_for_the_one_that_uses_it(project):
+    program = project.machine.home / "bin" / "checker"
+    project.machine.env()
+    program.write_text("#!/bin/sh\n", encoding="utf-8")
+    program.chmod(0o755)
+    project.manifest("agents.fake", tools={"checker": {"version": "1", "install": "true", "usedBy": "tools.lsp"}})
+    checks = {"project/check": {"run": "checker", "format": "exit-code"}}
+    server = {"shop": {"kind": "mcp", "run": "shop"}}
+    project.config({"checks": checks, "tools": server})
+    assert not {"core/config", "core/gate-tools"} & project.ah("doctor").findings()
+    project.config({"checks": checks, "tools": {**server, "lsp": {"use": "lsp"}}})
+    found = project.ah("doctor").findings()
+    assert "core/gate-tools" in found and "core/config" not in found
+
+
+SYNC = """\
+import json
+
+
+def sync(input):
+    records = [{"path": "~/hooks.json", "kind": "entry", "key": "stop", "sha256": "0"}]
+    return {"status": "success", "data": {"records": records, "findings": [{"ruleId": "agents/sync", "message": {
+        "text": str(len(input.get("others", [])))}}]}}
+"""
+
+
+def test_sync_gets_the_records_of_other_projects_that_still_exist(project, tmp_path):
+    actions = project.machine.cache / "kit" / VERSION / "modules/agents/actions"
+    actions.mkdir(exist_ok=True)
+    (actions / "sync.py").write_text(SYNC, encoding="utf-8")
+    other = Project(tmp_path / "other", project.machine)
+    shutil.copytree(project.root, other.root)
+    others = [one.ah("sync").out.split()[-1] for one in (project, other, project)]
+    shutil.rmtree(other.root)
+    assert [*others, project.ah("sync", "--remove").out.split()[-1]] == ["0", "1", "1", "0"]
+
+
+def test_broken_lock_is_replaced_without_git(project):
+    project.write(".ah/lock.json", "{")
+    assert "delete it and run: ah init" in project.ah("gate").err
+    (project.root / ".ah/lock.json").unlink()
+    assert project.ah("init").code in (0, 1)
+    assert project.ah("gate").code == 0
