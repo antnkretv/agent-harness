@@ -386,7 +386,9 @@ def test_sync_without_a_token_says_nothing_and_without_rights_names_what_is_left
 def test_file_of_the_project_has_to_include_the_runs(gitlab):
     gitlab.configure(ROWS, environments=ENVIRONMENTS)
     gitlab.write(".gitlab-ci.yml", "build:\n  script: [make]\n")
-    assert len(gitlab.ask("sync", SYNC, token=False)["findings"]) == len(gitlab.doctor("include")) == 1
+    [found] = gitlab.ask("sync", SYNC, token=False)["findings"]
+    # Подключение маской проверка не видит, и находка остановила бы задание самого ah-run.yml.
+    assert found["level"] == "note" and len(gitlab.doctor("include")) == 1
     gitlab.write(".gitlab-ci.yml", "include: [{local: /.gitlab/ci/ah-run.yml}]\n")
     assert not gitlab.ask("sync", SYNC, token=False)["findings"] and not gitlab.doctor("include")
 
