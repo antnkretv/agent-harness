@@ -1,7 +1,6 @@
 """Installation of programs that extensions pin."""
 
 import os
-import platform
 import re
 import sys
 import tarfile
@@ -10,6 +9,7 @@ import zipfile
 from collections.abc import Mapping
 from pathlib import Path
 
+from ..config import machine
 from ..config.effective import Config
 from ..config.programs import Program, pinned
 from ..lib.process import TAIL, execute
@@ -18,7 +18,6 @@ from ..messages import msg
 from . import release
 
 _VERSION = r"[0-9A-Za-z][0-9A-Za-z.+-]*"
-_MACHINES = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64"}
 
 
 # Отказ одной программы не мешает остальным.
@@ -43,9 +42,8 @@ def _install(program: Program, env: Mapping[str, str]) -> None:
     version = program.spec["version"]
     if not re.fullmatch(_VERSION, version):
         raise Refusal(UNAVAILABLE, msg("program_no_version", version))
-    parent = program.directory.parent
-    parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=parent, prefix=".download-") as temp:
+    machine.tools().mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=machine.tools(), prefix=".download-") as temp:
         tree = Path(temp) / "tree"
         tree.mkdir()
         if "install" in program.spec:
@@ -55,7 +53,7 @@ def _install(program: Program, env: Mapping[str, str]) -> None:
         else:
             tree = _unpacked(program, Path(temp) / "archive", tree)
         _expose(program.name, tree)
-        (tree / ".source").write_text(program.source, encoding="utf-8")
+        program.directory.parent.mkdir(parents=True, exist_ok=True)
         try:
             if program.directory.exists():
                 program.directory.rename(Path(temp) / "old")
@@ -68,18 +66,15 @@ def _install(program: Program, env: Mapping[str, str]) -> None:
 
 def _unpacked(program: Program, archive: Path, tree: Path) -> Path:
     """Downloads the archive for this machine and returns the directory with its files."""
-    archives = program.spec.get("archives")
-    if archives is None:
+    if "archives" not in program.spec:
         raise Refusal(UNAVAILABLE, msg("program_no_source"))
-    machine = platform.machine().lower()
-    here = f"{release.system()}-{_MACHINES.get(machine, machine)}"
-    if here not in archives:
-        raise Refusal(UNAVAILABLE, msg("program_no_archive", here))
+    if program.archive is None:
+        raise Refusal(UNAVAILABLE, msg("program_no_archive", program.platform))
     version = program.spec["version"]
-    url = archives[here]["url"].replace("{version}", version)
+    url = program.archive["url"].replace("{version}", version)
     if mirror := release.mirror():
         url = f"{mirror}/tools/{program.name}/{version}/{url.rpartition('/')[2]}"
-    release.fetch(url, archive, archives[here]["sha256"])
+    release.fetch(url, archive, program.archive["sha256"])
     try:
         # Оглавление zip ищут с конца файла, поэтому tar с архивом zip внутри похож на zip.
         if tarfile.is_tarfile(archive):

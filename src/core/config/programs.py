@@ -1,7 +1,8 @@
 """Programs pinned by enabled extensions and their place in the machine cache."""
 
-import json
+import hashlib
 import os
+import platform
 import shutil
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
@@ -11,6 +12,8 @@ from typing import Any
 from ..lib import process
 from . import machine
 from .effective import Config
+
+_MACHINES = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64"}
 
 
 @dataclass(frozen=True)
@@ -22,8 +25,23 @@ class Program:
     spec: Mapping[str, Any]
 
     @property
+    def platform(self) -> str:
+        """Key of this machine in archives."""
+        kind = platform.machine().lower()
+        return f"{machine.system()}-{_MACHINES.get(kind, kind)}"
+
+    @property
+    def archive(self) -> Mapping[str, str] | None:
+        """Archive for this machine."""
+        found: Mapping[str, str] | None = self.spec.get("archives", {}).get(self.platform)
+        return found
+
+    # Кеш общий для проектов машины, поэтому одна версия из разных источников лежит в разных каталогах.
+    @property
     def directory(self) -> Path:
-        return machine.tools() / self.name / str(self.spec["version"])
+        source = self.archive["sha256"] if self.archive else self.spec.get("install", "")
+        mark = hashlib.sha256(source.encode()).hexdigest()[:12]
+        return machine.tools() / self.name / str(self.spec["version"]) / mark
 
     # Рядом с программой лежат и чужие, например Python ее окружения: в PATH им нельзя.
     @property
@@ -32,19 +50,9 @@ class Program:
         return self.directory / ".path"
 
     @property
-    def source(self) -> str:
-        """Declaration the cached program is compared with."""
-        return json.dumps(self.spec, sort_keys=True)
-
-    # Кеш общий для проектов машины: та же версия из другого источника - другая программа.
-    @property
     def ready(self) -> bool:
-        """Tells whether the cache has the program from this very source."""
-        try:
-            same = (self.directory / ".source").read_text(encoding="utf-8") == self.source
-        except OSError:
-            return False
-        return same and shutil.which(self.name, path=str(self.entry)) is not None
+        """Tells whether the program is in the cache."""
+        return shutil.which(self.name, path=str(self.entry)) is not None
 
 
 def pinned(config: Config) -> Iterator[Program]:

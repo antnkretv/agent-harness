@@ -89,8 +89,8 @@ def usable(release: Path) -> None:
     needed = kit["python"].removeprefix(">=")
     if sys.version_info[:2] < tuple(map(int, needed.split("."))):
         raise Refusal(UNAVAILABLE, msg("release_needs_python", version, needed))
-    if system() not in kit["platforms"]:
-        raise Refusal(UNAVAILABLE, msg("release_wrong_system", version, system()))
+    if machine.system() not in kit["platforms"]:
+        raise Refusal(UNAVAILABLE, msg("release_wrong_system", version, machine.system()))
 
 
 def install(version: str, expected: str) -> Path:
@@ -131,11 +131,6 @@ def fetch(url: str, archive: Path, expected: str) -> None:
             out.write(chunk)
     if digest.hexdigest() != expected:
         raise Refusal(UNAVAILABLE, msg("archive_sum", url.rpartition("/")[2], digest.hexdigest(), expected))
-
-
-def system() -> str:
-    """Returns the name of this system in declarations."""
-    return {"linux": "linux", "darwin": "macos", "win32": "windows"}.get(sys.platform, sys.platform)
 
 
 def mirror() -> str | None:
