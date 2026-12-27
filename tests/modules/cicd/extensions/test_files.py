@@ -123,6 +123,17 @@ def test_git_of_a_job_has_a_login(rows):
         assert git_of_job(rows, "talk", "remote", "get-url", "--push", "origin") == "https://hub.example.com/team/app.git\n"
 
 
+# Гейты агента судят по его хукам, а на чистой машине задания их нет. Сервер задание не меняет.
+def test_job_puts_the_hooks_of_the_agent_without_a_token(rows):
+    rows.ask("sync", SYNC, token=False)
+    if rows.server.name == "github":
+        for row in ROWS:
+            steps = run_file(rows)["jobs"][row]["steps"]
+            assert steps.index({"run": "ah sync"}) == steps.index({"run": "ah install"}) + 1
+    else:
+        assert run_file(rows)[".ah-run"]["before_script"][-2:] == ["ah install", "env -u GITLAB_TOKEN ah sync"]
+
+
 # Задание dispatch и задание по расписанию исполняют только свою строку.
 def test_events_choose_their_rows(github):
     github.configure(ROWS, environments=ENVIRONMENTS)
