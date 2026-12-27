@@ -1,0 +1,113 @@
+"""Installation of Node from nodejs.org and of npm."""
+
+import hashlib
+import io
+import os
+import platform
+import re
+import shutil
+import sys
+import tarfile
+import tempfile
+import zipfile
+from pathlib import Path
+
+from core.api import http, process
+from core.api.types import ApiError
+
+from ..messages import msg
+from ..repo.files import nearest, text
+from ..repo.packages import npm, place
+
+_RELEASES = "https://nodejs.org/dist/v{0}/"
+_SECONDS = 600
+
+
+# Следующие команды этого процесса находят Node и npm по PATH.
+def ensure(directory: str) -> list[str]:
+    """Makes Node and npm of an app available, returns what is there."""
+    file = nearest(directory, ".node-version")
+    wanted = text(file).strip().removeprefix("v") if file else ""
+    nvm = Path(os.environ.get("NVM_DIR") or Path.home() / ".nvm")
+    alias = nvm / "alias" / "default"
+    if not _fits(wanted):
+        if not re.fullmatch(r"\d+\.\d+\.\d+", wanted):
+            raise ApiError(msg("node_absent", directory))
+        home = nvm / "versions" / "node" / f"v{wanted}" if alias.exists() else Path.home() / ".local" / "node" / f"v{wanted}"
+        if not home.is_dir():
+            _install(wanted, home)
+        _prepend(home if sys.platform == "win32" else home / "bin")
+        # Оболочки агента в облачном образе берут Node из алиаса NVM.
+        if alias.exists():
+            alias.write_text(f"{wanted}\n", encoding="utf-8")
+    _ensure_npm(npm(place(directory)))
+    return [msg("node_step", _version("node"), shutil.which("node")), f"npm {_version('npm')}"]
+
+
+def call(*command: str, cwd: Path) -> str:
+    """Runs a command that has to succeed, returns its output."""
+    # На Windows npm - файл .cmd, по голому имени он не запускается.
+    done = process.run([shutil.which(command[0]) or command[0], *command[1:]], cwd=str(cwd))
+    if done["exitCode"]:
+        raise ApiError(msg("node_failed", " ".join(command), done["output"].strip()[-2000:]))
+    return done["output"]
+
+
+def _fits(wanted: str) -> bool:
+    current = _version("node")
+    return bool(current) and (not wanted or f"{current}.".startswith(f"{wanted}."))
+
+
+def _install(version: str, home: Path) -> None:
+    system = {"linux": "linux", "darwin": "darwin"}.get(sys.platform, "win")
+    arch = "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x64"
+    name = f"node-v{version}-{system}-{arch}"
+    file = f"{name}.{'zip' if system == 'win' else 'tar.gz'}"
+    base = _RELEASES.format(version)
+    sums = _download(f"{base}SHASUMS256.txt").decode().splitlines()
+    body = _download(base + file)
+    if f"{hashlib.sha256(body).hexdigest()}  {file}" not in sums:
+        raise ApiError(msg("node_sum", base + file))
+    home.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=home.parent) as unpacked:
+        if system == "win":
+            zipfile.ZipFile(io.BytesIO(body)).extractall(unpacked)
+        else:
+            with tarfile.open(fileobj=io.BytesIO(body)) as packed:
+                packed.extractall(unpacked, filter="data")
+        (Path(unpacked) / name).rename(home)
+
+
+def _prepend(directory: Path) -> None:
+    """Puts a directory first in PATH."""
+    os.environ["PATH"] = os.pathsep.join(dict.fromkeys([str(directory), *os.environ.get("PATH", "").split(os.pathsep)]))
+
+
+# Соседние major npm по-разному пишут lock-файл, поэтому major один на все машины.
+def _ensure_npm(wanted: str) -> None:
+    """Installs npm of another major version."""
+    major = re.search(r"\d+", wanted)
+    if not major or _version("npm").partition(".")[0] == major[0]:
+        return
+    prefix = Path(shutil.which("npm") or "").parent.parent
+    if not os.access(prefix, os.W_OK):
+        prefix = Path.home() / ".local"
+    call("npm", "install", "-g", "--no-audit", "--no-fund", "--prefix", str(prefix), f"npm@{wanted}", cwd=Path.home())
+    _prepend(prefix if sys.platform == "win32" else prefix / "bin")
+    if _version("npm").partition(".")[0] != major[0]:
+        raise ApiError(msg("node_npm_unfit", _version("npm"), wanted))
+
+
+# Из каталога проекта npm другой версии отказывает, если devEngines требует свою.
+def _version(name: str) -> str:
+    """Returns the version of a program in PATH, nothing without it."""
+    program = shutil.which(name)
+    done = process.run([program, "--version"], cwd=str(Path.home())) if program else None
+    return done["output"].strip().removeprefix("v") if done and done["exitCode"] == 0 else ""
+
+
+def _download(url: str) -> bytes:
+    answer = http.request("GET", url, timeout=_SECONDS)
+    if answer["status"] != 200:
+        raise ApiError(msg("node_download", url, answer["status"]))
+    return answer["body"]
