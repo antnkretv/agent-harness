@@ -25,7 +25,7 @@ def sync(i: SyncIn) -> ActionResult[SyncOut]:
     file.write_bytes(text.encode())
     record: SyncRecord = {"kind": "file", "path": runs.RUN_FILE, "sha256": hashlib.sha256(text.encode()).hexdigest()}
     findings: list[Finding] = [] if entry.includes_runs() else [{
-        "ruleId": _RULE, "message": {"text": msg("gitlab_include_missing", entry.include())}, "locations": [
+        "ruleId": _RULE, "level": "note", "message": {"text": msg("gitlab_include_missing", entry.include())}, "locations": [
             {"physicalLocation": {"artifactLocation": {"uri": project.FILE}}}]}]
     findings += _served()
     return {"status": "success", "data": {"records": [record], "findings": findings}}
