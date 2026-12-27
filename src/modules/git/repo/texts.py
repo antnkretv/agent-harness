@@ -20,6 +20,7 @@ _VARIABLE = re.compile(r"\$\{(\w+)\}")
 _OF_KIT = ("IssueLink", "IssueKey", "Signature")
 _BLOCK = re.compile(r"<!-- (\S.*?) -->\n.*?\n<!-- /\1 -->", re.DOTALL)
 _FINDING = re.compile(r"\n\n<!-- ah-finding: (\{.*\}) -->$")
+_REST = re.compile(r"\n\n<!-- ah-findings: (\[.*\]) -->$")
 _LINK = re.compile(r"^(?:Closes|Refs) (?:#(\d+)|([A-Z][A-Z0-9_]*-\d+))\s*$", re.MULTILINE)
 _MENTION = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs):?\s+#(\d+)\b", re.IGNORECASE)
 
@@ -126,14 +127,24 @@ def finding(text: str, path: str, line: int, thread: str | None) -> ReviewFindin
         {"physicalLocation": {"artifactLocation": {"uri": path}, "region": {"startLine": line}}}]}
 
 
+# Скрытая строка несет замечания целиком: из текста списка их поля не восстановить.
 def listed(body: str, findings: list[Finding]) -> str:
     """Returns the text of a review with findings that have no line in the diff."""
+    if not findings:
+        return body.strip()
     lines = []
     for item in findings:
         where = place(item)
         text = item["message"]["text"].replace("\n", "\n  ")
         lines.append(f"- {where[0]}:{where[1]} - {text}" if where else f"- {text}")
-    return "\n\n".join(filter(None, [body.strip(), "\n".join(lines)]))
+    kept = json.dumps(findings, ensure_ascii=False).replace(">", "\\u003e")   # конец комментария в тексте закрыл бы строку раньше
+    return "\n\n".join(filter(None, [body.strip(), "\n".join(lines), f"<!-- ah-findings: {kept} -->"]))
+
+
+def unlisted(text: str) -> tuple[str, list[ReviewFinding]]:
+    """Returns the text of a review without its hidden line and the findings the line keeps."""
+    found = _REST.search(text)
+    return (text[:found.start()], json.loads(found[1])) if found else (text, [])
 
 
 # Вид значений задает core.api.types.Slots.

@@ -360,7 +360,7 @@ class GetReviewOut(TypedDict):
     id: str                           # пусто - отзыва нет
     verdict: Verdict | Literal[""]    # пусто - отзыва нет
     body: str
-    findings: list[ReviewFinding]     # построчные замечания отзыва
+    findings: list[ReviewFinding]     # замечания отзыва; у замечания без строки в диффе треда нет
 
 
 class ThreadAnswer(TypedDict):

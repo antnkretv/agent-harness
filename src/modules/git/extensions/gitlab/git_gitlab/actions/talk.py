@@ -51,9 +51,10 @@ def get_review(i: GetReviewIn) -> ActionResult[GetReviewOut]:
     ids = mark[3].split(",")
     remarks = [texts.finding(item["comments"][0]["body"], item.get("path", ""), item.get("line", 1), item["id"])
                for item in notes.threads(client, number) if item["id"] in ids]
+    body, rest = texts.unlisted(found["body"][:mark.start()].strip())
     return {"status": "success", "data": {
         "id": str(found["id"]), "verdict": "approve" if mark[1] == "approve" else "changes",
-        "body": found["body"][:mark.start()].strip(), "findings": [item for item in remarks if item]}}
+        "body": body, "findings": [*filter(None, remarks), *rest]}}
 
 
 def reply_thread(i: ReplyThreadIn) -> ActionResult[CommentOut]:
