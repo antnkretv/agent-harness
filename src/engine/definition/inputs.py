@@ -94,7 +94,7 @@ def input_expects(inputs: Mapping[str, Any], values: Mapping[str, Any]) -> Itera
         expects = _rule(spec).get("expects")
         for other, pattern in expects.get(values.get(name), {}).items() if expects else ():
             if not re.search(pattern, str(values.get(other) or "")):
-                yield msg("input_or", name, other) if values.get(name) == "" else msg("input_expected", f"--{other}", pattern, name, values[name])
+                yield msg("input_or", name, other) if values[name] == "" and not values.get(other) else msg("input_expected", f"--{other}", pattern, name, values[name])
 
 
 # Краткая форма - только тип.
