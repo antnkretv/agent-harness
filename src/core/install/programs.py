@@ -17,6 +17,9 @@ from ..lib.refusal import UNAVAILABLE, Refusal
 from ..messages import msg
 from . import release
 
+Failures = list[tuple[Program, str]]
+"""Programs that were not installed, each with the text of the cause."""
+
 _VERSION = r"[0-9A-Za-z][0-9A-Za-z.+-]*"
 
 
@@ -27,12 +30,12 @@ def install(config: Config) -> None:
 
 
 # Отказ одной программы не мешает остальным.
-def put(config: Config, owners: Container[str] | None = None) -> list[tuple[Program, str]]:
+def put(config: Config, owners: Container[str] | None = None) -> Failures:
     """Installs absent programs of enabled extensions, all or the named ones, and returns causes of failures."""
     # Сценарии чужих пакетов секретов расширений не получают.
     secrets = {setting.get("env") for setting in config.secret_paths().values()}
     environment = {name: value for name, value in os.environ.items() if name not in secrets}
-    failed = []
+    failed: Failures = []
     for program in pinned(config):
         if not program.ready and (owners is None or program.owner in owners):
             try:

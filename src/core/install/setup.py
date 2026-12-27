@@ -11,7 +11,7 @@ from ..api.types import FileWrite, Finding, InitIn, InstallMode, Question
 from ..config import current, machine
 from ..config.edit import write_whole
 from ..config.effective import Config, Values
-from ..config.programs import Program, absent
+from ..config.programs import absent
 from ..config.project import Project, write_lock
 from ..context.git import default_branch, files, git
 from ..context.masks import matching
@@ -90,7 +90,7 @@ def set_up(project: Project, registry: Registry, given: dict[str, str], prompt: 
 
 
 def _collect(project: Project, registry: Registry, answers: _Answers) \
-        -> tuple[InstallMode, dict[str, Any], list[FileWrite], list[Finding], list[tuple[Program, str]]]:
+        -> tuple[InstallMode, dict[str, Any], list[FileWrite], list[Finding], programs.Failures]:
     modules = registry.release.modules
     questions: Mapping[str, Any] = registry.release.core.data["commands"]["init"]["questions"]
     replies: dict[str, str] = {}
@@ -134,6 +134,12 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
     draft |= settings
     answers.refuse(sorted(answers.given.keys() - answers.used))
     return mode, draft, writes, findings, failed
+
+
+def _absent(config: Config, failed: programs.Failures) -> list[Finding]:
+    """Returns findings about programs that were not installed, except the ones ah doctor names with their gate."""
+    named = {process.program(command) for _, owner, command, _ in gate_commands(config) if absent(config, owner, command)}
+    return [finding("core/init", cause, fix="ah install") for program, cause in failed if program.name not in named]
 
 
 # Путь вне проекта и файл, который уже есть, - отказ.
@@ -209,7 +215,7 @@ def _section(names: Sequence[str], module: Module) -> Any:
 # Их настройки попадают в черновик конфига.
 def _module_questions(project: Project, draft: dict[str, Any], chosen: Sequence[Extension], answers: _Answers,
                       detected: dict[str, Any], mode: InstallMode) \
-        -> tuple[list[FileWrite], list[Finding], list[tuple[Program, str]]]:
+        -> tuple[list[FileWrite], list[Finding], programs.Failures]:
     """Runs init of chosen extensions until they have no questions."""
     writes: list[FileWrite] = []
     findings: list[Finding] = []
@@ -240,12 +246,6 @@ def _module_questions(project: Project, draft: dict[str, Any], chosen: Sequence[
         if out["config"]:
             _add_settings(draft, extension, out["config"])
     return writes, findings, failed
-
-
-def _absent(config: Config, failed: Sequence[tuple[Program, str]]) -> list[Finding]:
-    """Returns findings about programs that were not installed, except the ones ah doctor names with their gate."""
-    named = {process.program(command) for _, owner, command, _ in gate_commands(config) if absent(config, owner, command)}
-    return [finding("core/init", cause, fix="ah install") for program, cause in failed if program.name not in named]
 
 
 def _holds(file: Path, text: str) -> bool:
