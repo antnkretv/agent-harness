@@ -38,9 +38,10 @@ def _downloaded(row: str, artifact: Any) -> RemoteState:
     return {"source": f"ci:{row}/{artifact['workflow_run']['id']}", "path": place}
 
 
-# Workflow из PR и ручной запуск чужой ветки могут оставить артефакт с тем же именем.
+# Workflow из PR, ручной запуск чужой ветки и выпуск чужого тега могут оставить артефакт с тем же именем. Номера PR у
+# запуска по выпуску нет.
 def _ours(artifact: Any) -> bool:
     """Tells whether a trusted job of ah-run.yml has kept an artifact."""
     run = client.get(f"actions/runs/{artifact['workflow_run']['id']}")
-    return run["path"].partition("@")[0] == payload.RUN_FILE and run["event"] in payload.EVENTS and (
+    return run["path"].partition("@")[0] == payload.RUN_FILE and run["event"] in payload.EVENTS and run["event"] != "release" and (
         run["event"] != "workflow_dispatch" or run["head_branch"] == client.default_branch())

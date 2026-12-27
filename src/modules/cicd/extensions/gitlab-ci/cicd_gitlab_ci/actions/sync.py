@@ -3,6 +3,7 @@
 import hashlib
 
 from core.api import ActionResult, Finding, SyncIn, SyncOut, SyncRecord
+from core.api.types import ApiError
 
 from ..api import client, setup
 from ..files import entry, project, runs
@@ -33,11 +34,20 @@ def sync(i: SyncIn) -> ActionResult[SyncOut]:
 # Повторяется при каждом ah sync, пока на сервере что-то осталось.
 def _dropped(now: bool) -> list[Finding]:
     """Takes away what the rows of the project had at the server."""
-    if client.token() and setup.on_base():
-        return _served()
-    return [{"ruleId": _RULE, "message": {"text": msg("gitlab_left_later", client.TOKEN)}}] if now else []
+    if client.token():
+        try:
+            if setup.on_base():
+                return [_found(cause) for cause in setup.clean(setup.spare())]
+        except ApiError as error:
+            # Без снятых строк проекту от сервера ничего не нужно, и токен в нем бывает без прав.
+            return [_found(str(error))] if now else []
+    return [_found(msg("gitlab_left_later", client.TOKEN))] if now else []
 
 
 def _served() -> list[Finding]:
     """Brings the server to the rows and returns what it refused."""
-    return [{"ruleId": _RULE, "message": {"text": cause}} for cause in setup.ensure()] if client.token() else []
+    return [_found(cause) for cause in setup.ensure()] if client.token() else []
+
+
+def _found(text: str) -> Finding:
+    return {"ruleId": _RULE, "message": {"text": text}}

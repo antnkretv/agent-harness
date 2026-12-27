@@ -22,13 +22,29 @@ _EVENTS = {"merge_requests_events": True, "note_events": True, "issues_events": 
 def ensure() -> list[str]:
     """Makes what the rows lack, takes away what no row needs and returns what is left to do."""
     refused = []
-    parts: tuple[Callable[[], None], ...] = (_hook, _schedules, _branches, _clean) if runs.triggers() else (_clean,)
+    parts: tuple[Callable[[], None], ...] = (_hook, _schedules, _branches)
     for part in parts:
         try:
             part()
         except ApiError as error:
             refused.append(str(error))
-    return refused
+    try:
+        return refused + clean(spare())
+    except ApiError as error:
+        return [*refused, str(error)]
+
+
+# Кончается на первом отказе: без токена триггера оставшийся вебхук уже не узнать.
+def clean(found: list[tuple[str, str]]) -> list[str]:
+    """Removes what no row needs and returns what is left."""
+    foreign = [msg("gitlab_left", name) for name, path in found if not path]
+    try:
+        for _, path in found:
+            if path:
+                client.answer("DELETE", path)
+    except ApiError as error:
+        return [*foreign, str(error)]
+    return foreign
 
 
 def hooked() -> bool:
@@ -39,11 +55,9 @@ def hooked() -> bool:
     return any(item["url"].startswith(target) and all(item.get(name) == value for name, value in _EVENTS.items()) for item in client.items("hooks"))
 
 
-# Вебхук и расписания одни на команду, поэтому нужное считается по базовой ветке. Без строк и без прав владельца спрашивать
-# не о чем: комплект в этом проекте мог ничего не заводить.
 def spare() -> list[tuple[str, str]]:
     """Returns what no row needs with its address, empty for what only its owner can remove."""
-    if not on_base() or not runs.triggers() and client.send("GET", f"{client.place()}/triggers")["status"] in (401, 403, 404):
+    if not on_base():
         return []
     found = []
     if not _listens():
@@ -57,9 +71,12 @@ def spare() -> list[tuple[str, str]]:
     return found
 
 
+# Вебхук и расписания одни на команду: отставшая копия и чужая ветка не знают, какие строки у нее есть.
 def on_base() -> bool:
-    """Tells whether the working copy is on the base branch."""
-    return process.run(["git", "branch", "--show-current"])["output"].strip() == client.base()
+    """Tells whether the rows are those of the base branch at the server."""
+    head = process.run(["git", "rev-parse", "HEAD"])["output"].strip()
+    edited = process.run(["git", "status", "--porcelain", "--", ":/.ah/config.yaml"])["output"].strip()
+    return not edited and client.get(f"repository/branches/{quote(client.base(), safe='')}")["commit"]["id"] == head
 
 
 def unprotected() -> list[str]:
@@ -109,15 +126,6 @@ def _schedules() -> None:
 def _branches() -> None:
     for mask in unprotected():
         client.answer("POST", "protected_branches", {"name": mask, "push_access_level": 40, "merge_access_level": 30})
-
-
-def _clean() -> None:
-    found = spare()
-    for _, path in found:
-        if path:
-            client.answer("DELETE", path)
-    if foreign := [name for name, path in found if not path]:
-        raise ApiError(msg("gitlab_left", ", ".join(foreign)))
 
 
 def _listens() -> bool:
