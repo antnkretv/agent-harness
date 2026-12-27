@@ -138,12 +138,31 @@ OLD = """export default [
     ('"no-console": "error"', '"no-console": "off"', 1),
     ('"no-undef": "error"', '"no-undef": "error", "plugin/no-undef": "off"', 1),
     ('"no-undef": "error"', '/* "no-alert": "off" */ "no-undef": "error"', 0),
+    ('"no-undef": "error"', '"no-undef": "error", eqeqeq: "off"', 1),
+    ('"no-undef": "error", ', "", 1),
+    ('"no-console": "off"', "", 0),
+    ("export default [", 'export default [\n  { ignores: ["src/domain/"] },', 1),
+    ("export default [", 'export default [\n  { ignores: ["dist/**"] },', 0),
 ])
 def test_eslint_config_weaker_than_at_the_base_is_a_finding(node, old, new, count):
     node.write("web/eslint.config.js", OLD)
+    node.write("web/src/domain/quote.ts", "export {};\n")
     node.commit()
     node.git("switch", "-qc", "task")
     node.write("web/eslint.config.js", OLD.replace(old, new) if old else OLD)
+    assert len(node.gate("diagnostic-integrity", "web")) == count
+
+
+# Конфиг под другим расширением - тот же конфиг.
+@pytest.mark.parametrize("renamed, count", [(None, 1), (OLD, 0), (OLD.replace('"no-undef": "error"', '"no-undef": "off"'), 1)])
+def test_eslint_config_that_is_gone_is_a_finding(node, renamed, count):
+    node.write("web/eslint.config.js", OLD)
+    node.write("web/src/quote.ts", "export {};\n")
+    node.commit()
+    node.git("switch", "-qc", "task")
+    (node.root / "web/eslint.config.js").unlink()
+    if renamed:
+        node.write("web/eslint.config.mjs", renamed)
     assert len(node.gate("diagnostic-integrity", "web")) == count
 
 
@@ -187,6 +206,7 @@ WIDE = 'export default [\n  { files: ["src/**"], rules: { "no-var": "off" } },\n
      'export default [{ files: ["src/**"], rules: { "no-var": "error" } }, { files: ["app/[user-id]/**"], rules: { "no-var": "warn" } }];\n', 0),
     ('export default [{ files: ["app/[user-id]/**"], rules: { "no-var": "off" } }];\n',
      'export default [{ files: ["app/[user-id]/api/**"], rules: { "no-var": "off", "no-eval": "error" } }];\n', 0),
+    ('export default [{ rules: { "no-var": "error" } }];\n', 'export default [{ ignores: ["src/domain/**"], rules: { "no-var": "error" } }];\n', 1),
     ('export default [{ rules: { "ts/no-shadow": "error", "no-shadow": "off" } }];\n',
      'export default [{ rules: { "ts/no-shadow": "off", "no-shadow": "off" } }];\n', 1),
 ])
