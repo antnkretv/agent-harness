@@ -23,8 +23,8 @@ if (isMainThread) register(import.meta.url);
 
 export async function load(url, context, next) {
   const loaded = await next(url, context);
-  const edits = EDITS[url.split("/lsp-mcp-server/dist/")[1]] ?? [];
-  if (!edits.length) return loaded;
+  const edits = EDITS[url.split("/lsp-mcp-server/dist/")[1]];
+  if (!edits) return loaded;
   let source = String(loaded.source);
   for (const [from, to] of edits) {
     if (!source.includes(from)) throw new Error(`${url}: ${from}`);

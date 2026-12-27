@@ -6,7 +6,6 @@ import os
 import subprocess
 import sys
 import tarfile
-import time
 
 import pytest
 
@@ -23,8 +22,8 @@ import json, os, subprocess, sys, time
 
 for line in sys.stdin:
     config = json.load(open(".lsp-mcp.json", encoding="utf-8"))
-    said = {{server["id"]: subprocess.run([server["command"], *server["args"]], env={{**os.environ, **server.get("env", {{}})}},
-                                       capture_output=True, text=True).stdout.strip() for server in config["servers"]}}
+    said = {{server["id"]: subprocess.run([server["command"], *server["args"]], capture_output=True, text=True).stdout.strip()
+            for server in config["servers"]}}
     print(json.dumps({{"jsonrpc": "2.0", "id": json.loads(line)["id"], "result": {{
         "config": config, "said": said, "root": os.environ["LSP_WORKSPACE_ROOT"], "pid": os.getpid(), "dir": os.getcwd()}}}}), flush=True)
 time.sleep(60)
@@ -102,15 +101,20 @@ def test_language_server_that_is_not_installed_is_named_and_left_out(lsp):
 
 # В репозитории несколько приложений: сервер от корня репозитория находит ссылки только в первом решении.
 def test_dotnet_and_typescript_servers_start_in_the_directory_of_the_app(lsp):
-    program(lsp, "dotnet")
-    program(lsp, "csharp-ls", "echo $DOTNET_ROOT")
+    program(lsp, "csharp-ls")
     program(lsp, "typescript-language-server")
     lsp.section(cs={"kind": "lsp", "run": "csharp-ls", "paths": ["**/*.cs"]},
                 ts={"kind": "lsp", "run": "typescript-language-server --stdio", "paths": ["**/*.ts"]})
-    found = answer(lsp)
-    roots = {server["id"]: server["rootPatterns"] for server in found["config"]["servers"]}
+    roots = {server["id"]: server["rootPatterns"] for server in answer(lsp)["config"]["servers"]}
     assert "*.sln" in roots["cs"] and "package.json" in roots["ts"]
-    assert found["said"]["cs"] == str(lsp.machine.home / "bin")
+
+
+# csharp-ls не ищет .NET по PATH.
+def test_language_server_gets_the_directory_of_dotnet(lsp):
+    program(lsp, "dotnet")
+    program(lsp, "csharp-ls", "echo $DOTNET_ROOT")
+    lsp.section(cs={"kind": "lsp", "run": "csharp-ls", "paths": ["**/*.cs"]})
+    assert answer(lsp)["said"]["cs"] == str(lsp.machine.home / "bin")
 
 
 def test_bridge_that_is_not_installed_is_named(declared):
@@ -129,9 +133,6 @@ def test_bridge_ends_with_the_agent_and_leaves_no_files(lsp):
         assert os.path.isdir(found["dir"])
         proxy.stdin.close()
         assert proxy.wait(30) == 0
-    until = time.monotonic() + 5
-    while os.path.exists(found["dir"]) and time.monotonic() < until:
-        time.sleep(0.05)
     assert not os.path.exists(found["dir"])
     with pytest.raises(ProcessLookupError):
         os.kill(found["pid"], 0)
