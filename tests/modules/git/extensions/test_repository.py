@@ -62,11 +62,15 @@ def test_server_that_is_not_the_one_of_origin_gets_no_request(hosting):
     ("git@hub.example.com:acme/shop.git", "https://hub.example.com"),
     ("http://127.0.0.1:1/acme/shop.git", "http://127.0.0.1:1"),
     ("git@ssh.{use}.com:acme/shop.git", None),
+    ("git@{use}.com-Work:acme/shop.git", None),   # псевдоним из настроек ssh
 ])
 def test_setup_writes_the_server_of_origin(hosting, origin, url):
     use = hosting.server.settings["use"]
     hosting.config({"git": {"path": None, "use": use}})
     origin = origin.format(use=use)
+    ssh = hosting.machine.home / "bin" / "ssh"
+    ssh.write_text(f'#!/bin/sh\n[ "$3" = {use}.com-Work ] && echo "hostname {use}.com" || echo "hostname $3"\n', encoding="utf-8")
+    ssh.chmod(0o755)
     hosting.git("remote", "set-url", "origin", origin)
     hosting.tokens = {}
     assert hosting.done("init", mode="project", answers={}, detected={"origin": origin})["config"] == ({"url": url} if url else {})
