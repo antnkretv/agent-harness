@@ -21,15 +21,21 @@ _EVENTS = {"merge_requests_events": True, "note_events": True, "issues_events": 
 def ensure() -> list[str]:
     """Makes what is absent and returns what the server refused."""
     refused = []
-    parts: list[Callable[[], None]] = [_schedules, _branches]
-    if any(row["on"] in ("label", "mention") for row in runs.triggers().values()):
-        parts.insert(0, _hook)
+    parts: tuple[Callable[[], None], ...] = (_hook, _schedules, _branches)
     for part in parts:
         try:
             part()
         except ApiError as error:
             refused.append(str(error))
     return refused
+
+
+def hooked() -> bool:
+    """Tells whether the events the rows need start pipelines."""
+    if not any(row["on"] in ("label", "mention") for row in runs.triggers().values()):
+        return True
+    target = _target()
+    return any(item["url"].startswith(target) and all(item.get(name) == value for name, value in _EVENTS.items()) for item in client.items("hooks"))
 
 
 def unprotected() -> list[str]:
@@ -51,6 +57,21 @@ def schedule_name(line: str) -> str:
     return f"ah-{line}"
 
 
+# Адрес вебхука хранит токен триггера, поэтому в сообщениях адреса нет. Чужой вебхук на тот же адрес не правится: свой
+# узнается по токену триггера комплекта.
+def _hook() -> None:
+    if hooked():
+        return
+    known = [item for item in client.items("triggers") if item.get("description") == _NAME and len(item.get("token") or "") >= _WHOLE_TOKEN]
+    trigger = known[0] if known else json.loads(client.answer("POST", "triggers", {"description": _NAME})["body"])
+    body = {"url": f"{_target()}{trigger['token']}", **_EVENTS}
+    own = next((item for item in client.items("hooks") if item["url"].endswith(f"/trigger/pipeline?token={trigger['token']}")), None)
+    if own:
+        client.answer("PUT", f"hooks/{own['id']}", body)
+    else:
+        client.answer("POST", "hooks", body)
+
+
 def _schedules() -> None:
     for line, cron, found in _planned():
         wanted = {"cron": cron, "ref": client.base(), "active": True}
@@ -67,21 +88,9 @@ def _branches() -> None:
         client.answer("POST", "protected_branches", {"name": mask, "push_access_level": 40, "merge_access_level": 30})
 
 
-# Адрес вебхука хранит токен триггера, поэтому в сообщениях адреса нет.
-def _hook() -> None:
-    whole = f"{client.api()}/projects/{client.get('')['id']}/ref/"
-    target = f"{whole}{quote(client.base(), safe='')}/trigger/pipeline?token="
-    triggers = [item for item in client.items("triggers") if item.get("description") == _NAME and len(item.get("token") or "") >= _WHOLE_TOKEN]
-    ends = tuple(f"/trigger/pipeline?token={item['token']}" for item in triggers)
-    hooks = [item for item in client.items("hooks") if item["url"].startswith(target) or item["url"].startswith(whole) and item["url"].endswith(ends)]
-    if any(item["url"].startswith(target) and all(item.get(name) == value for name, value in _EVENTS.items()) for item in hooks):
-        return
-    trigger = triggers[0] if triggers else json.loads(client.answer("POST", "triggers", {"description": _NAME})["body"])
-    body = {"url": f"{target}{trigger['token']}", **_EVENTS}
-    if hooks:
-        client.answer("PUT", f"hooks/{hooks[0]['id']}", body)
-    else:
-        client.answer("POST", "hooks", body)
+def _target() -> str:
+    """Returns the address of the webhook without the token."""
+    return f"{client.api()}/projects/{client.get('')['id']}/ref/{quote(client.base(), safe='')}/trigger/pipeline?token="
 
 
 def _covers(present: str, mask: str) -> bool:

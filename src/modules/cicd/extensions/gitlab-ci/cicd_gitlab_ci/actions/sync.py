@@ -11,7 +11,7 @@ from ..messages import msg
 _RULE = "cicd.gitlab-ci/sync"
 
 
-# ah sync запускает и разработчик без токена. О расписании и защите веток ему скажет ah doctor, вебхук он не проверяет.
+# ah sync запускает и разработчик без токена. Чего нет на сервере, ему скажет ah doctor.
 def sync(i: SyncIn) -> ActionResult[SyncOut]:
     text = None if i["remove"] else runs.text()
     file = project.root() / runs.RUN_FILE
