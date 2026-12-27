@@ -1,0 +1,39 @@
+"""Gate issue-dev.verify/tests-passed: commands of the chosen test kinds pass."""
+
+import os
+
+from core.api import GateResult, config, gates, process, secrets
+from core.api.types import ApiError
+from engine.api import context
+from engine.api.types import StepGateInput
+
+from ....gates.kinds import chosen
+from ....gates.result import result
+from ....messages import msg
+from ....types import RunKind
+
+
+def gate(input: StepGateInput) -> GateResult:
+    texts: list[str] = []
+    for name, kind in chosen().items():
+        if "run" not in kind:
+            continue
+        done = process.run(kind["run"], env=_environment(kind))
+        found = gates.parse(input["gate"], kind["format"], secrets.mask(done["output"]), done["exitCode"])
+        if found["status"] == "error":
+            return {"gate": input["gate"], "status": "error", "cause": f"{name}: {found['cause']}"}
+        if found["status"] == "failure":
+            texts += (f"{name}: {finding['message']['text']}" for finding in found["findings"])
+    return result(input["gate"], texts)
+
+
+# Стенд, на котором стоит ветка, сильнее окружения вида.
+def _environment(kind: RunKind) -> dict[str, str]:
+    """Returns the environment of a command with the address of its stand."""
+    if "env" not in kind:
+        return dict(os.environ)
+    name = context.current()["inputs"]["environment"] or kind["env"]
+    url = config.get(f"environments.{name}.url")
+    if not url or "${" in url:
+        raise ApiError(msg("stand_no_address", name))
+    return {**os.environ, "AH_URL": url}

@@ -1,21 +1,19 @@
 """Test kinds of the tests setting match their types and their scenarios and programs exist."""
 
 from collections.abc import Iterator
-from pathlib import PurePosixPath
 
-from core.api import Finding, config, context, data, process
+from core.api import Finding, config, data, process
 from core.api.types import DataError
 
+from ..gates.kinds import SETTING, scenarios
 from ..messages import msg
 from ..types import AgentKind, RunKind, Scenario, TestKind
-
-_SETTING = "workflows.issue-dev.settings.tests"
 
 
 def check() -> Iterator[Finding]:
     """Names test kinds that cannot run."""
-    for name, kind in (config.get(_SETTING) or {}).items():
-        where = f"{_SETTING}.{name}"
+    for name, kind in (config.get(SETTING) or {}).items():
+        where = f"{SETTING}.{name}"
         run = isinstance(kind, dict) and "run" in kind
         text = data.problem(kind, RunKind if run else AgentKind, where)
         for found in [text] if text else _kind(kind, where):
@@ -40,9 +38,7 @@ def _scenarios(directory: str, where: str) -> Iterator[str]:
     # Внешний источник сверяет только роль tester.
     if "://" in directory:
         return
-    # Каталог сравнивается как путь: в маске [1] стало бы набором знаков, а ./ и // не совпали бы ни с чем.
-    place = PurePosixPath(directory.strip("/"))
-    files = [name for name in context.files(["**/*.yaml"]) if PurePosixPath(name).parent == place]
+    files = scenarios(directory)
     if not files:
         yield msg("scenarios_missing", where, directory)
     for name in files:
