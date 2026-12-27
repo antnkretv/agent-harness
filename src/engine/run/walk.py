@@ -177,7 +177,8 @@ def _place(live: Live) -> bool:
                 return True
         limit = scope.limit(scope.change(place).get("maxIterations", item.get("maxIterations")), scope.outside())
         if limit is not None and run.counted[place] >= limit:
-            live.emit(blocked(run.id, "maxIterations", msg("place_limit", place, run.counted[place]), place))
+            why = f": {run.causes[place]}" if place in run.causes else ""
+            live.emit(blocked(run.id, "maxIterations", msg("place_limit", place, run.counted[place]) + why, place))
             return False
         scope.inputs(place)
     except ExpressionError as error:
