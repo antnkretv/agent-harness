@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.workflows.issue_dev.conftest import BRANCH, BUILT, CHANGES, FINDING, ISSUE, PUSHED, REQUIREMENT, SQUASH
+from tests.workflows.issue_dev.conftest import BRANCH, BUILT, CHANGES, FINDING, ISSUE, MESSAGE, PUSHED, REQUIREMENT, SQUASH
 
 CODE = ("plan", "implement", "simplify")
 RUN = ("run", "issue-dev", "--issue", "7")
@@ -151,10 +151,24 @@ def test_corrected_text_of_the_change_outlives_another_try(issue):
     issue.work(*CODE, "verify")
     issue.work("ready", message=corrected)
     assert issue.given("ready")[1]["message"] == corrected
-    issue.refused("ready", "issue-dev.ready/findings-in-pr", "message")
+    issue.refused("ready", "issue-dev.ready/findings-in-pr", corrected["title"])
     issue.reply("git.fake", "mark-ready", {"status": "success", "data": {}})
     issue.work("ready", message=corrected)
     assert [change["title"] for change in issue.given("git.open-change")] == [corrected["title"]] * 3
+
+
+def test_corrected_text_of_the_change_outlives_a_new_flag(issue_ci):
+    corrected = {"title": "feat: Keep notes", "slots": {"summary": "Notes are kept in a file. " * 100}}
+    issue_ci.reply("cicd.fake", "get-checks", {"status": "success", "data": {"state": "pending", "jobs": []}})
+    issue_ci.tell(*RUN, "--skip", "review", "--checks", "ci")
+    issue_ci.work(*CODE, "verify")
+    issue_ci.work("ready", message=corrected)
+    assert issue_ci.waited() == ["ready.wait-ci"]
+    issue_ci.tell(*RUN, "--checks", "local")
+    issue_ci.work("ready", code=1, message=MESSAGE)
+    assert corrected["title"] in issue_ci.said.out and corrected["slots"]["summary"] in issue_ci.said.out
+    issue_ci.work("ready", message=corrected)
+    assert [change["title"] for change in issue_ci.given("git.open-change")] == [corrected["title"]] * 2
 
 
 def test_agent_merges_itself_and_after_a_refusal_makes_the_change_ready_again(issue):

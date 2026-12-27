@@ -1,9 +1,18 @@
-"""Verbatim quotes in the texts of people."""
+"""Texts of people and verbatim quotes of them."""
 
 import re
 from collections.abc import Iterable
 
+from core.api.types import TextRef
+from engine.api import journal
+
 _MARKER = re.compile(r"^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?")
+
+
+# Длинный текст журнал отдает ссылкой.
+def whole(text: str | TextRef) -> str:
+    """Returns a text of a journal event."""
+    return text if isinstance(text, str) else journal.text(text)
 
 
 # Перенос строки и отступ цитату не меняют.

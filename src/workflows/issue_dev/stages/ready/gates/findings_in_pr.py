@@ -1,13 +1,16 @@
 """Gate issue-dev.ready/findings-in-pr: the PR puts nothing off when its findings are fixed in it."""
 
+import json
 import re
 from collections.abc import Iterable, Iterator
+from typing import Any
 
 from core.api import GateResult, config, context
 from core.api import data as values
 from engine.api import data, journal
 from engine.api.types import StepGateInput
 
+from ....gates.quotes import whole
 from ....gates.result import result
 from ....messages import msg
 from ....types import ChangeText
@@ -27,8 +30,8 @@ def _problems(input: StepGateInput) -> Iterator[str]:
         return
     if given["message"] and not given["message"]["title"].strip():
         yield msg("message_no_title")
-    if not given["message"] and _corrected():
-        yield msg("message_lost")
+    if (corrected := _corrected()) and corrected != data.read("message") and given["message"] in ({}, data.read("message")):
+        yield msg("message_lost", json.dumps(corrected, ensure_ascii=False))
     if config.get("workflows.issue-dev.settings.findings") != "same-pr" or any(item["status"] == "deferred" for item in input["requirements"]):
         return
     message: ChangeText | None = given["message"] or data.read("message")
@@ -43,16 +46,17 @@ def _problems(input: StepGateInput) -> Iterator[str]:
         yield from (msg("finding_put_off", phrase, text) for phrase in phrases if any(_puts_off(phrase, sentence, human) for sentence in own))
 
 
-# Исправленный текст этап отдает в данные только в конце, а до него возможен новый заход на шаг.
-def _corrected() -> bool:
-    """Tells whether the last accepted report of this visit to the stage has corrected the text of the PR."""
-    found = False
+# Исправленный текст этап отдает в данные только в конце. До него возможен новый заход на шаг, а после возврата запуска прежний отчет
+# выражениям не виден, поэтому текст помнит журнал.
+def _corrected() -> dict[str, Any]:
+    """Returns the last text of the PR an accepted report of this visit to the stage has corrected."""
+    found: dict[str, Any] = {}
     for event in journal.read(types=["engine/stage.started", "engine/step.finished"]):
         if event["type"] == "engine/stage.started":
-            found = False
+            found = {}
         elif event.get("step") == "ready":
-            found = bool(event["data"]["output"]["message"])
-    return found
+            found = event["data"]["output"]["message"] or found
+    return {**found, "title": whole(found["title"]), "slots": {name: whole(text) for name, text in found["slots"].items()}} if found else {}
 
 
 # Знаки внутри предложения не важны: "follow-up" и "follow up" - одно.

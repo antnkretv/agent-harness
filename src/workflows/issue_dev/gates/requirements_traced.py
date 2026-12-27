@@ -7,7 +7,7 @@ from engine.api import journal
 from engine.api.types import StepGateInput
 
 from ..messages import msg
-from .quotes import quoted
+from .quotes import quoted, whole
 from .requirements import kept
 from .result import result
 
@@ -29,8 +29,7 @@ def _problems(input: StepGateInput) -> Iterator[str]:
             yield msg("requirement_not_quoted", item["id"], item["quote"])
 
 
-# Длинный ответ журнал отдает ссылкой.
 def _replies() -> list[str]:
     """Returns every remark of a human the steps of the place have taken."""
     given = [event["data"].get("input", {}).get("feedback") for event in journal.read(types=["engine/step.started"])]
-    return [text if isinstance(text, str) else journal.text(text) for text in given if text]
+    return [whole(text) for text in given if text]

@@ -34,9 +34,11 @@ def _environment(kind: RunKind) -> dict[str, str] | None:
         return None
     stand = context.current()["inputs"]["environment"]
     name = stand or kind["env"]
-    # Отдельному запуску этапа адрес в данных оставил прошлый запуск, и стенд там мог быть другой.
+    # Отдельный запуск этапа без флага --task берет данные прошлого запуска, а там стенд мог быть другой.
     [started] = journal.read(types=["engine/run.started"])
-    url = data.read("address") if stand and "stage" not in started["data"] else config.get(f"environments.{name}.url")
+    own = "stage" not in started["data"] or started["data"]["sources"]["text"] != "config"
+    url = data.read("address") if stand and own else None
+    url = url or config.get(f"environments.{name}.url")
     # У стенда без адреса в данных стоит его имя.
     if not url or url == name or "${" in url:
         raise ApiError(msg("stand_no_address", name))
