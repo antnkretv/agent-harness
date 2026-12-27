@@ -3,9 +3,10 @@
 from typing import Any
 
 from core.api import InitIn, InitOut, Question
+from modules.tracker.setup.origin import server
 
 from ..messages import msg
-from .api import located, path_on
+from .api import path_on
 
 _PUBLIC = "https://gitlab.com"
 
@@ -18,9 +19,7 @@ def answers(i: InitIn) -> InitOut:
     url = given.get("url", _PUBLIC).rstrip("/")
     if not path_on(origin, _PUBLIC):
         if "url" not in given:
-            host, _ = located(origin)
-            questions.append({"id": "url", "text": msg("gitlab_issues_ask_url"),
-                              "default": f"https://{host}" if "gitlab" in host else _PUBLIC})
+            questions.append({"id": "url", "text": msg("gitlab_issues_ask_url"), "default": server(i, "gitlab", _PUBLIC)})
         elif "project" not in given and not path_on(origin, url):
             questions.append({"id": "project", "text": msg("gitlab_issues_ask_project")})
     settings: dict[str, Any] = {"url": url} if url != _PUBLIC else {}

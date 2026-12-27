@@ -3,6 +3,7 @@
 from typing import Any
 
 from core.api import InitIn, InitOut, Question
+from modules.tracker.setup.origin import server
 
 from ..messages import msg
 from .api import path_on
@@ -18,7 +19,7 @@ def answers(i: InitIn) -> InitOut:
     url = given.get("url", _PUBLIC).rstrip("/")
     if not path_on(origin, _PUBLIC):
         if "url" not in given:
-            questions.append({"id": "url", "text": msg("github_issues_ask_url"), "default": _PUBLIC})
+            questions.append({"id": "url", "text": msg("github_issues_ask_url"), "default": server(i, "github", _PUBLIC)})
         elif "repo" not in given and not path_on(origin, url):
             questions.append({"id": "repo", "text": msg("github_issues_ask_repo")})
     settings: dict[str, Any] = {"url": url} if url != _PUBLIC else {}
