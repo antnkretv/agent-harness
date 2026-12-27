@@ -33,7 +33,7 @@ class Telemetry(Project):
         found: dict[str, Any] = json.loads(result.out)["data"]
         return found
 
-    def talk(self, *calls: tuple[str, Mapping[str, Any]]) -> list[dict[str, Any]]:
+    def talk(self, *calls: tuple[str, Mapping[str, Any]], noise: str = "") -> list[dict[str, Any]]:
         """Replies of the server, started by its own command, to requests after the MCP handshake."""
         [server] = self.servers().values()
         start = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}
@@ -43,9 +43,12 @@ class Telemetry(Project):
         shim.write_text(f'#!/bin/sh\nexec {shlex.join(self.machine.command())} "$@"\n', encoding="utf-8")
         shim.chmod(0o755)
         done = subprocess.run(server["run"], shell=True, cwd=self.root, env=self.machine.env(), text=True, capture_output=True,
-                              input="".join(json.dumps({"jsonrpc": "2.0", **message}) + "\n" for message in messages), timeout=60)
+                              input=noise + "".join(json.dumps({"jsonrpc": "2.0", **message}) + "\n" for message in messages), timeout=60)
         assert done.returncode == 0, done.stderr
         replies = [json.loads(line) for line in done.stdout.splitlines()]
+        broken = [reply["error"]["code"] for reply in replies if reply["id"] is None]
+        assert broken == [-32700] * len(noise.splitlines())
+        replies = replies[len(broken):]
         assert [reply["id"] for reply in replies] == list(range(len(calls) + 1))
         return replies[1:]
 
@@ -71,7 +74,7 @@ def test_no_server_without_sources(telemetry):
 
 def test_server_offers_only_what_the_sources_implement(telemetry):
     telemetry.enable("metrics")
-    [reply] = telemetry.talk(("tools/list", {}))
+    [reply] = telemetry.talk(("tools/list", {}), noise="not json\n")
     assert [tool["name"] for tool in reply["result"]["tools"]] == ["query"]
 
 
