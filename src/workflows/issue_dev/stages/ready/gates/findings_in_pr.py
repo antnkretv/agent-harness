@@ -1,13 +1,12 @@
 """Gate issue-dev.ready/findings-in-pr: the PR puts nothing off when its findings are fixed in it."""
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
 from core.api import GateResult, config, context
 from engine.api import data
 from engine.api.types import StepGateInput
 
-from ....gates.quotes import plain
 from ....gates.result import result
 from ....messages import msg
 from ....types import ChangeText
@@ -28,14 +27,22 @@ def _problems(input: StepGateInput) -> Iterator[str]:
     texts += (item.get("answer", "") for item in input["report"]["data"]["threads"])
     # Шаблон, а не код: проект, который пишет PR на другом языке, дает свои слова.
     phrases = [phrase.casefold() for phrase in context.render("issue-dev.ready/deferral", {}).splitlines() if phrase]
-    # Те же слова в задаче называют ее предмет.
-    task = " ".join((input.get("task", ""), *(item["text"] for item in input["requirements"])))
-    phrases = [phrase for phrase in phrases if not _said(phrase, task)]
+    # Своими словами агент отсрочку себе не разрешит: цитаты требований сверены с задачей и ответами человека.
+    human = [sentence for text in (input.get("task", ""), *(item["quote"] for item in input["requirements"])) for sentence in _sentences(text)]
     for text in texts:
-        yield from (msg("finding_put_off", phrase, text) for phrase in phrases if _said(phrase, _CODE.sub(" ", text)))
+        own = _sentences(_CODE.sub(" ", text))
+        yield from (msg("finding_put_off", phrase, text) for phrase in phrases if any(_puts_off(phrase, sentence, human) for sentence in own))
 
 
-# По границам слов: "separate pr" - еще и начало "separate process".
-def _said(phrase: str, text: str) -> bool:
-    """Tells whether a text has a phrase as whole words."""
-    return re.search(rf"(?<!\w){re.escape(phrase)}(?!\w)", plain(text).casefold()) is not None
+# Знаки внутри предложения не важны: "follow-up" и "follow up" - одно.
+def _sentences(text: str) -> list[str]:
+    """Returns the sentences of a text as lowercase words."""
+    return [" ".join(re.findall(r"\w+", part.casefold())) for part in re.split(r"[.!?]+(?=\s|$)|\n\s*\n|\n(?=\s*[-*+#|])", text)]
+
+
+# Предмет задачи - фраза вместе со словом после нее: "follow-up emails". Без этого слова задача фразу могла и запретить.
+def _puts_off(phrase: str, sentence: str, human: Iterable[str]) -> bool:
+    """Tells whether a sentence has a phrase that does not name the subject of the task."""
+    words = " ".join(re.findall(r"\w+", phrase))
+    subjects = [found[0] for found in re.finditer(rf"\b{words}\b(?: \w+)?", sentence)]
+    return any(subject == words or not any(f" {subject} " in f" {said} " for said in human) for subject in subjects)

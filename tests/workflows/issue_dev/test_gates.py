@@ -182,11 +182,13 @@ def test_kind_the_project_does_not_have_stops_the_run(issue):
     assert "load" in issue.data("engine/run.blocked")[0]["reason"]
 
 
-def test_accepted_advice_is_closed_in_the_branch(issue):
+def test_accepted_advice_is_closed_after_the_review(issue):
+    issue.write("old.py", "OLD = 1\n")
+    issue.commit("old")
     issue.tell(*RUN)
     issue.work(*CODE, "round", "verify")
     issue.refused("ready", "issue-dev.ready/accepted-advice", "Rename", advice=[{"advice": "Rename it", "files": ["old.py"]}])
-    issue.write("old.py", "OLD = 1\n")
+    issue.write("old.py", "NEW = 1\n")
     issue.work("ready", advice=[{"advice": "Rename it", "files": ["old.py"]}])
 
 
@@ -210,11 +212,23 @@ def test_change_puts_off_only_what_the_project_or_a_human_lets(issue, policy, de
     assert bool(issue.went("git.open-change")) == taken
 
 
-def test_words_of_the_task_put_nothing_off(issue):
-    issue.reply("tracker.fake", "get-issue", {"status": "success", "data": {**ISSUE, "body": "Keep notes of every separate issue"}})
+# Слова отсрочки в задаче называют ее предмет, но своего текста агенту не разрешают.
+@pytest.mark.parametrize("summary, taken", [
+    ("Users get follow-up emails", True),
+    ("Loss of emails on restart is out of scope", False),
+    ("Loss of emails goes in a separate PR", False),
+    ("Loss of emails is left as a follow-up", False),
+], ids=["subject", "section of the task", "ban of the task", "same word"])
+def test_words_of_the_task_put_off_no_finding(issue, summary, taken):
+    body = "Send follow-up emails. Nothing goes in a separate PR\n\n## Out of scope\n\nPrinting"
+    issue.reply("tracker.fake", "get-issue", {"status": "success", "data": {**ISSUE, "body": body}})
     issue.tell(*RUN, "--skip", "review")
-    issue.work("plan", requirements=[{**REQUIREMENT, "quote": "Keep notes of every separate issue"}])
+    issue.work("plan", context=["Notes", "Nothing goes in a separate PR", "Out of scope", "Printing"], requirements=[
+        {**REQUIREMENT, "text": "Emails are sent, the rest goes in a separate PR", "quote": "Send follow-up emails"}])
     issue.work("implement")
-    issue.work("simplify", message={**MESSAGE, "title": "feat: Add notes of a separate issue"})
-    issue.work("verify", "ready")
-    assert issue.went("git.open-change")
+    issue.work("simplify", message={**MESSAGE, "slots": {"summary": summary}})
+    issue.work("verify")
+    if taken:
+        issue.work("ready")
+    else:
+        issue.refused("ready", "issue-dev.ready/findings-in-pr", summary)
