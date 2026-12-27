@@ -17,7 +17,7 @@ inputs:
       hotfix:   {version: "^([0-9]+\\.[0-9]+\\.[0-9]+)?$"}
       rollback: {version: ".+", environment: ".+"}
   rc:          {type: boolean, default: false, task: true, description: Prerelease of a release branch}
-  branch:      {type: string, default: "", task: true, description: "Release branch of a prerelease, the current one by default"}   # у задания CI - из формы
+  branch:      {type: string, default: "", task: true, description: Release branch of a prerelease}   # пусто - текущая; у задания CI - из формы
   environment: {type: string, default: "", alias: e, description: Environment to deploy to}   # пусто - без деплоя; откату нужно
 
 data:     # общие данные этапов в хранилище проекта: кто их пишет и читает, говорят writes и reads этапов
