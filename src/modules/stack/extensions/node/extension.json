@@ -30,6 +30,6 @@
     }
   },
   "tools": {
-    "typescript-language-server": {"version": "6.0.2"}
+    "typescript-language-server": {"version": "6.0.2", "install": "npm install --global --no-audit --no-fund --prefix . typescript-language-server@{version} typescript@6.0.3"}
   }
 }
