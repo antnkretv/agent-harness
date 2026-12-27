@@ -156,10 +156,15 @@ def test_prepare_leaves_an_sdk_it_cannot_write_to(pinned, monkeypatch):
     monkeypatch.setenv("DOTNET_ROOT", str(system))
     access = os.access
     monkeypatch.setattr(os, "access", lambda path, mode: str(path) != str(system) and access(path, mode))
-    releases(pinned.machine, monkeypatch)
+    asked = releases(pinned.machine, monkeypatch)
+    path = os.environ["PATH"]
     assert prepared("src")["status"] == "success"
     assert [path.name for path in system.iterdir()] == ["dotnet"]
     assert "8.0.1" in process.run(["dotnet", "--list-runtimes"])["output"]
+    asked.clear()
+    monkeypatch.setenv("PATH", path)
+    monkeypatch.setenv("DOTNET_ROOT", str(system))
+    assert prepared("src")["status"] == "success" and not asked
 
 
 def test_sdk_with_a_wrong_sum_is_not_installed(pinned, monkeypatch):

@@ -11,7 +11,8 @@ rules, layers = json.loads({rules!r}), json.loads({layers!r})
 found = {{}}
 for file in json.loads(Path(args[-1]).read_text()):
     name = max((name for name in rules if file.startswith(name)), key=len, default=None)
-    found[file] = {{"layers": layers, "rule": rules.get(name)}}
+    own = {{"src/pages": []}} if file.startswith("admin/") else layers
+    found[file] = {{"layers": own, "rule": rules.get(name)}}
 print(json.dumps(found))
 """
 
@@ -57,6 +58,14 @@ def test_layers_of_a_config_above_the_app(node):
     assert not node.gate("architecture", "web")
 
 
+# ESLint берет конфиг, ближайший к файлу.
+def test_layers_of_a_nested_app_belong_to_its_own_config(node):
+    layered(node, LAYERS, RULES)
+    node.write("web/admin/eslint.config.js", "export default [];\n")
+    node.write("web/admin/src/pages/page.ts", "export {};\n")
+    assert not node.gate("architecture", "web")
+
+
 def test_command_of_the_project_checks_boundaries_too(node):
     layered(node, LAYERS, RULES)
     [line] = node.gate("architecture", "web", architecture="echo cycle; exit 1")
@@ -83,11 +92,16 @@ def test_directive_that_suppresses_a_diagnostic_is_a_finding(node, line, found):
     assert [":2" in item for item in lines] == [True] * found
 
 
-@pytest.mark.parametrize("path, attributes", [("web/src/routes.gen.ts", ""), ("web/src/client.ts", "client.ts linguist-generated\n")])
-def test_generated_file_is_left_alone(node, path, attributes):
-    node.write(path, "/* eslint-disable */\n")
-    node.write(".gitattributes", attributes)
-    assert not node.gate("diagnostic-integrity", "web")
+# Пометка из самого изменения сняла бы с него проверку, а конфиг ESLint программа не пишет.
+@pytest.mark.parametrize("path, before, count", [("routes.gen.ts", False, 0), ("client.ts", True, 0), ("client.ts", False, 1),
+                                                 ("eslint.config.js", True, 1)])
+def test_only_code_marked_as_generated_at_the_base_is_left_alone(node, path, before, count):
+    node.write(".gitattributes", "* linguist-generated\n")
+    if before:
+        node.commit()
+    node.git("switch", "-qc", "task")
+    node.write(f"web/{path}", '/* eslint-disable */\n' if path != "eslint.config.js" else 'export default [{ rules: { "no-undef": "off" } }];\n')
+    assert len(node.gate("diagnostic-integrity", "web")) == count
 
 
 OLD = """export default [
@@ -107,6 +121,8 @@ OLD = """export default [
     ('"no-console": "off"', '"plugin/no-console": "off"', 0),
     ('{ files: ["src/legacy/**"], rules', "{ rules", 1),
     ('["src/legacy/**"]', '[\n    "src/legacy/old/**",\n  ]', 0),
+    ('["src/legacy/**"]', '["src/legacy/**", "src/domain/**"]', 1),
+    ('["src/legacy/**"]', '["**/*.ts"]', 1),
     ('"no-undef": "error"', '/* "no-alert": "off" */ "no-undef": "error"', 0),
 ])
 def test_eslint_config_weaker_than_at_the_base_is_a_finding(node, old, new, count):
