@@ -61,6 +61,13 @@ def test_source_that_hangs_does_not_hide_the_others(host):
     assert workloads["containers"]["error"] and workloads["pods"] == {"app": "kubectl says", "jobs": "kubectl says"}
 
 
+def test_many_sources_that_answer_at_once_are_all_read(host):
+    spaces = [f"app-{number}" for number in range(60)]
+    host.settings(kubernetes={"command": ["kubectl"], "namespaces": spaces})
+    workloads = json.loads(host.read("stand_status", section="workloads")["output"])
+    assert workloads["pods"] == dict.fromkeys(spaces, "kubectl says")
+
+
 @pytest.mark.parametrize(("args", "command"), [
     (DOCKER, ["docker", "logs", "--tail", "200", "--since", "1h", "web"]),
     ({**DOCKER, "lines": "5", "since": "30m"}, ["docker", "logs", "--tail", "5", "--since", "30m", "web"]),
