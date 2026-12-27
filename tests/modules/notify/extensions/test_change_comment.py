@@ -78,8 +78,9 @@ def test_event_without_a_pr_is_skipped(hosted, branch):
 def test_repeated_event_updates_its_comment(hosted):
     for time in (EVENT["time"], EVENT["time"], "2026-12-26T11:00:00.000Z"):
         send(hosted, time=time)
-    first, repeated, later = (comment["marker"] for comment in asked(hosted, "comment"))
-    assert first == repeated != later
+    comments = asked(hosted, "comment")
+    first, repeated, later = (comment["marker"] for comment in comments)
+    assert first == repeated != later and not any("place" in comment for comment in comments)
 
 
 @pytest.mark.parametrize("action", ["get-change", "comment"])
@@ -89,10 +90,12 @@ def test_refusal_of_the_hosting_is_an_error_with_its_cause(hosted, action):
     assert result.refused(3) and "no rights" in result.err
 
 
-def test_description_is_refused_and_not_replaced_with_a_comment(hosted):
+def test_description_keeps_one_block_of_an_event_type(hosted):
     hosted.config({"notify": {"change-comment": {"mode": "description"}}})
-    assert call(hosted).refused(3)
-    assert not asked(hosted, "comment")
+    for time in (EVENT["time"], "2026-12-26T11:00:00.000Z"):
+        send(hosted, time=time)
+    first, later = asked(hosted, "comment")
+    assert first["place"] == "description" and first["marker"] == later["marker"]
 
 
 def test_blocked_run_comments_by_default(hosted):
