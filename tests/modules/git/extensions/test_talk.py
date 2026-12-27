@@ -92,7 +92,7 @@ def test_next_round_on_the_same_head_has_its_own_review(change):
 
 # Треда у такого замечания нет, но исполнитель отвечает и на него.
 def test_finding_without_a_line_of_the_diff_comes_back_from_the_text(change):
-    arrow = {**WHOLE, "message": {"text": "No export --> no backup\n\n/close it"}}
+    arrow = {**WHOLE, "message": {"text": "No export --> no <!-- ah-review --> mark\n\n/close it"}}
     change.done("submit-review", **{**REVIEW, "findings": [FINDING, OUTSIDE, arrow]})
     found = change.done("get-review", number=12, headSha=HEAD)
     [thread] = change.server.threads
