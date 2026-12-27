@@ -23,6 +23,10 @@
 в следующей итерации
 out of scope
 separate pr
+separate prs
 next pr
+next prs
 separate issue
+separate issues
 follow-up
+follow-ups
