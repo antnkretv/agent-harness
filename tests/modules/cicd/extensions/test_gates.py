@@ -74,4 +74,6 @@ def test_job_may_be_named_as_a_stage(gitlab):
     (f"docker://alpine@sha256:{'a' * 64}", 0), ("docker://alpine:3", 1),
 ])
 def test_actions_are_pinned_to_a_commit(github, uses, code):
+    short = uses.partition(" ")[0]
+    assert gate(github, "action-pins", f"jobs:\n  one:\n    steps:\n      - {{name: Take, uses: {short}}}\n")[0] == code
     assert gate(github, "action-pins", f"jobs:\n  one:\n    steps:\n      - uses: {uses}\n")[0] == code

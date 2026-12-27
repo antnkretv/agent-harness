@@ -92,7 +92,8 @@ def test_item_that_gives_no_input_is_refused(ci):
 def test_dispatch_takes_the_row_of_its_job(ci):
     ci.configure({"row": {"on": "schedule", "workflow": "t-talk"}})
     given = {"workflow": "t-talk", "items": [{"alert": "a1"}], "inputs": {}}
-    assert ci.tried("dispatch", given).refused(3)
+    by_hand = ci.tried("dispatch", given)
+    assert by_hand.refused(3) and "--alert" in by_hand.err
     assert ci.tried("dispatch", {**given, "workflow": "t-other"}, ci.server.scheduled()).refused(3)
     assert not ci.server.sent("POST")
     ci.ask("dispatch", given, ci.server.scheduled())
@@ -129,6 +130,20 @@ def test_secrets_are_named(ci):
 ])
 def test_refusal_of_the_server_is_an_error(ci, action, given):
     assert ci.tried(action, given, token=False).refused(3)
+
+
+# Токен своего сервера ушел бы на общий.
+def test_server_that_is_not_the_one_of_origin_gets_no_request(ci):
+    ci.git("remote", "add", "origin", "git@hub.example.com:team/app.git")
+    ci.server.checks(("build", "success"))
+    assert state(ci)[0] == "success"   # сервер и репозиторий назвал человек
+    ci.server.requests.clear()
+    [setting] = ci.server.git
+    ci.config({"git": {"path": None, "use": ci.server.name, "url": ci.url}, "cicd": ci.server.use,
+               "stack": [{"path": str(ci.fake("stack.caller")), "dir": "."}]})
+    refused = ci.tried("get-checks", {"headSha": HEAD})
+    assert refused.refused(3) and "git.url" in refused.err and f"git.{setting}" in refused.err
+    assert not ci.server.requests
 
 
 def test_secrets_of_environments_and_of_the_organization_are_named(github):
