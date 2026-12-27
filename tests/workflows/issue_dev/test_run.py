@@ -51,7 +51,7 @@ def test_corrections_of_a_human_become_one_commit_with_the_change(issue):
     assert issue.given("git.squash")[0]["message"] == SQUASH
 
 
-def test_commit_fields_are_judged_on_every_step_that_hands_them_in(issue):
+def test_report_with_wrong_commit_fields_comes_back(issue):
     def judged(step):
         issue.reply("git", "commit-fields", {"status": "failure", "findings": [FINDING]})
         issue.refused(step, "git/commit-fields", FINDING["message"]["text"])
