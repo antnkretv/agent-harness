@@ -82,7 +82,7 @@ steps:
       verdicts: "${{ .data.verdicts }}"
       base: "${{ .steps.prepare != null ? .steps.prepare.output.base : .data.base }}"   # отдельный запуск базы PR не знает
       branch: "${{ .data.branch == null ? .steps.prepare.output.head : null }}"   # и стоит он не на ветке PR
-      head: '${{ .data.branch == null ? .steps.prepare.output.headSha : "HEAD" }}'
+      head: '${{ .data.branch == null ? .steps.prepare.output.headSha : .run.attended ? null : "HEAD" }}'   # сессия задачи снимает дифф сама
       paths: "${{ .data.branch == null ? .steps.prepare.output.files : null }}"
       task: '${{ .steps.issue != null ? .steps.issue.output.title + "\n\n" + .steps.issue.output.body : .data.task }}'
     report: issue-dev.review/round

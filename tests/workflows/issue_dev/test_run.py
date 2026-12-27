@@ -146,7 +146,7 @@ def test_findings_without_end_stop_the_run_until_a_human_resumes_it(issue):
 
 def test_review_on_its_own_takes_the_task_and_the_base_from_the_change(issue):
     issue.git("branch", "release/1")
-    issue.change(base="release/1", issue="7")
+    issue.change(base="release/1", issue="7", headSha=issue.git("rev-parse", "HEAD").strip())
     issue.tell("run", "issue-dev", "--stage", "review")
     issue.work("round", code=1, **CHANGES)
     [review] = issue.given("round")

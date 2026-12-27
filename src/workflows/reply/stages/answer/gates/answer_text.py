@@ -5,6 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 from core.api import Finding, GateResult
+from core.api import context as changes
 from engine.api import context, journal
 from engine.api.types import StepGateInput
 
@@ -26,8 +27,9 @@ def _problems(input: StepGateInput) -> Iterator[str]:
     for item in given["evidence"]:
         if item["kind"] in ("file", "read") and not (workdir / item["path"]).is_file():
             yield msg("evidence_no_file", item["path"])
+    # Входные files - файлы PR, а не рабочей копии.
     began = [event["time"] for event in journal.read(types=["engine/step.started"], step=input["step"])][0]
-    yield from (msg("file_changed", path) for path in input["files"] if _changed(workdir / path) >= datetime.fromisoformat(began).timestamp())
+    yield from (msg("file_changed", path) for path in changes.diff(input["base"]) if _changed(workdir / path) >= datetime.fromisoformat(began).timestamp())
 
 
 # Файлы, которые человек изменил до запуска, тоже есть в диффе. Об удаленном говорит его каталог.

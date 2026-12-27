@@ -401,7 +401,8 @@ def _agent(live: Live, visit: Visit, item: Mapping[str, Any], step: StepRun) -> 
         try:
             patch = context.patch(live, step)
         except Refusal as error:
-            return _close(live, visit, step, {"status": "error", "cause": str(error)})
+            result = {"status": "error", "cause": str(error)}
+            return _retried(live, visit, item, step, result) or _close(live, visit, step, result)
         assign(live, patch)
     if step.mode != "headless" or live.only:
         return False

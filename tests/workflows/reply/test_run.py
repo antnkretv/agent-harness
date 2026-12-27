@@ -52,9 +52,14 @@ def test_answer_goes_where_the_mention_is(mentioned, args, action, where):
 def test_answer_to_a_change_sees_the_mention_and_the_diff(mentioned):
     head = mentioned.proposed("notes.py", "NOTES = []\n")
     mentioned.reply("git.fake", "get-change", {"status": "success", "data": {**CHANGE, "headSha": head, "comments": [MENTION]}})
-    mentioned.unattended("reply", {"comment": "c1", "change": 12}, stage="answer")
-    asked = mentioned.requests("agents.fake", "run")[0]
-    assert MENTION["body"] in asked["input"]["prompt"] and "+NOTES = []" in asked["input"]["prompt"]
+    mentioned.tell("run", "reply", "--comment", "c1", "--change", "12")
+    assert MENTION["body"] in mentioned.said.out and "+NOTES = []" in mentioned.said.out
+
+
+def test_answer_waits_for_a_human_when_the_diff_does_not_come_twice(mentioned):
+    mentioned.reply("git.fake", "get-change", {"status": "success", "data": {**CHANGE, "headSha": "f" * 40}})
+    mentioned.tell("run", "reply", "--comment", "c1", "--change", "12", code=3)
+    assert len(mentioned.events("engine/step.retried")) == len(mentioned.events("engine/run.blocked")) == 1
 
 
 def test_answer_to_an_issue_sees_its_text_and_the_mention(mentioned):
@@ -76,7 +81,7 @@ def test_answer_stands_on_evidence(mentioned, word, fields):
 def test_answer_changes_no_files(mentioned):
     mentioned.write("draft.md", "Left by a human\n")
     mentioned.tell("run", "reply", "--comment", "c1", "--change", "12")
-    mentioned.write("notes.py", "NOTES = []\n")
-    mentioned.refused("answer", "reply.answer/answer-text", "notes.py")
-    (mentioned.root / "notes.py").unlink()
+    mentioned.write("other.py", "NOTES = []\n")
+    mentioned.refused("answer", "reply.answer/answer-text", "other.py")
+    (mentioned.root / "other.py").unlink()
     mentioned.work("answer")
