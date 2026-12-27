@@ -22,11 +22,13 @@ def detect(i: DetectIn) -> ActionResult[DetectOut]:
 
 # Конфига еще нет, выбранных агентов называет ядро.
 def init(i: InitIn) -> ActionResult[InitOut]:
-    findings: list[Finding] = []
     for name in map(_name, i["detected"]["extensions"]["agents"]):
         if name not in _known():
             _run(_command(name))
-            findings = [{"ruleId": "methodology.speckit/init", "message": {"text": msg("speckit_files")}, "level": "note"}]
+    findings: list[Finding] = []
+    # Прерванная установка могла поставить файлы раньше.
+    if process.run(["git", "status", "--porcelain", "--", ":/.specify"])["output"]:
+        findings.append({"ruleId": "methodology.speckit/init", "message": {"text": msg("speckit_files")}, "level": "note"})
     return {"status": "success", "data": {"questions": [], "files": [], "findings": findings, "config": {}}}
 
 
