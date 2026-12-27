@@ -1,6 +1,8 @@
 """Runs a journal command asks for with the ones of the same tasks on other machines."""
 
-from collections.abc import Sequence
+import shutil
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 
 from core.config.effective import Config
 from core.lib.mask import mask
@@ -12,10 +14,16 @@ from .log import Warn, of_project
 from .records import Recorded, chosen
 
 
-def everywhere(config: Config, run: str | None, take: int, warn: Warn) -> list[Recorded]:
-    """Returns the runs a command asks for, each with the runs of its task outside this machine."""
-    own = chosen(config.project, [], run=run, take=take, warn=warn)
-    return chosen(config.project, _of_tasks(config, own, warn), run=run, take=take, warn=warn)
+# Скачанные каталоги живут, пока их читают.
+@contextmanager
+def everywhere(config: Config, run: str | None, take: int, warn: Warn) -> Iterator[list[Recorded]]:
+    """Gives the runs a command asks for, each with the runs of its task outside this machine."""
+    states = _of_tasks(config, chosen(config.project, [], run=run, take=take, warn=warn), warn)
+    try:
+        yield chosen(config.project, states, run=run, take=take, warn=warn)
+    finally:
+        for state in states:
+            shutil.rmtree(state["path"], ignore_errors=True)
 
 
 # Чужие запуски - дополнение к своим: их отказ команду не останавливает.

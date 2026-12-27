@@ -23,6 +23,8 @@ from ..api.types import AgentCapabilities
 from ..messages import msg
 from .live import Live
 
+_ADVICE = ("note", "none")   # уровни SARIF, с которыми находка - совет
+
 
 # labels - место и шаг, None - итоговый прогон: все включенные гейты.
 def turned_on(live: Live, labels: Collection[str] | None, base: str) -> list[str]:
@@ -56,12 +58,12 @@ def judged(live: Live, wanted: Mapping[str, Mapping[str, Any]], since: str, base
     return found
 
 
-# Находки базы задачу не держат.
+# Находки базы и советы задачу не держат.
 def new_findings(result: GateResult) -> list[Finding]:
-    """Returns the findings the base branch does not have."""
+    """Returns the findings the change has to answer for."""
     if result["status"] != "failure":
         return []
-    return [finding for finding in result["findings"] if finding.get("baselineState") != "unchanged"]
+    return [finding for finding in result["findings"] if finding.get("baselineState") != "unchanged" and finding.get("level") not in _ADVICE]
 
 
 def verdict(results: Iterable[GateResult]) -> dict[str, Any]:

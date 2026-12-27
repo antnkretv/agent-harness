@@ -11,7 +11,7 @@ from ...journal.remote import everywhere
 
 
 def run(invocation: Invocation) -> int:
-    runs = everywhere(current.valid(), invocation.text("id"), invocation.number("take", 1) or 1, warn)
-    for _, printed in made(runs, lambda recorded: list(lines(recorded)), warn):
-        sys.stdout.writelines(f"{line}\n" for line in printed)
+    with everywhere(current.valid(), invocation.text("id"), invocation.number("take", 1) or 1, warn) as runs:
+        for _, printed in made(runs, lambda recorded: list(lines(recorded)), warn):
+            sys.stdout.writelines(f"{line}\n" for line in printed)
     return 0

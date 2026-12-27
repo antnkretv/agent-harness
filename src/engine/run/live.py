@@ -1,5 +1,6 @@
 """Run in work: its state, its files with the present config and its events."""
 
+import os
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from functools import partial
@@ -121,6 +122,13 @@ class Live:
         if told:
             self.warn(told)
         self._take(current.valid())
+
+    # Уборка после мержа удаляет копию, в которой идет запуск.
+    def stand(self) -> None:
+        """Goes to the main clone when a step has removed the working copy."""
+        if not self.workdir.is_dir():
+            os.chdir(self.config.project.root)
+            self._take(current.valid())
 
     def _deliver(self, written: Sequence[Written], shared: Callable[[Writer], dict[str, Any]]) -> None:
         """Tells the subscribers of events and takes their answers."""

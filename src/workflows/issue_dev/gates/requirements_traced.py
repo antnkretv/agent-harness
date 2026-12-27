@@ -3,7 +3,7 @@
 from collections.abc import Iterator
 
 from core.api import GateResult
-from engine.api import journal
+from engine.api import context, journal
 from engine.api.types import StepGateInput
 
 from ..messages import msg
@@ -24,8 +24,10 @@ def _problems(input: StepGateInput) -> Iterator[str]:
             yield msg("reply_not_quoted", new["quote"])
     if "requirements" not in report.get("data", {}):
         return
+    before = {item["id"] for item in context.current()["requirements"]}
     for item in kept(input["requirements"]):
-        if item.get("source") != "acceptance" and not any(quoted(item["quote"], text) for text in (input.get("task", ""), *replies)):
+        checked = item.get("source") == "acceptance" and item["id"] in before
+        if not checked and not any(quoted(item["quote"], text) for text in (input.get("task", ""), *replies)):
             yield msg("requirement_not_quoted", item["id"], item["quote"])
 
 

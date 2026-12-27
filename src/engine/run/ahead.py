@@ -11,6 +11,7 @@ from core.registry import calls
 from core.registry.declarations import Module, Owner
 from core.registry.typecheck import problem, short
 
+from ..context.rules import known_skill
 from ..definition.expressions import is_expression, paths
 from ..definition.places import Way
 from ..definition.values import ExpressionError
@@ -41,8 +42,10 @@ def check_steps(config: Config, workflow: Owner, launch: Launch, *, stage: str |
             raise Refusal(INVALID, msg("step_needs_module", step, action, action.partition(".")[0]))
         if module and (wrong := _with_problem(module, action.partition(".")[2], given)):
             raise Refusal(INVALID, msg("step_with", step, action, wrong))
-        if uses == "agent" and "procedure" in given and (procedure := _rendered(scope, place, given["procedure"])):
+        if uses == "agent" and "procedure" in given and (procedure := _procedure(scope, place, given["procedure"])):
             asked.setdefault((procedure["from"], procedure["name"]), step)
+        if uses == "agent" and "skill" in given and (skill := _rendered(scope, place, given["skill"])) and not known_skill(config, skill):
+            raise Refusal(INVALID, msg("skill_unknown", step, skill))
         if uses != "agent" or source != _LOCAL:
             continue
         mode = given.get("mode") or config.values.at(("roles", given["role"], "mode"))
@@ -92,14 +95,19 @@ def _with_problem(module: Module, action: str, given: Mapping[str, Any]) -> str 
     return problem({**known, unknown: ""} if unknown else known, TypedDict(hint.__name__, fields))  # type: ignore[operator]
 
 
-# Имя, которое даст только запуск, проверит шаг.
-def _rendered(scope: Scope, place: str, given: Mapping[str, Any]) -> Mapping[str, Any] | None:
+def _procedure(scope: Scope, place: str, given: Mapping[str, Any]) -> Mapping[str, Any] | None:
     """Returns the procedure of a step if the inputs of the run tell it."""
+    found = _rendered(scope, place, given)
+    return found if found and found.get("from") and found.get("name") else None
+
+
+# Имя, которое даст только запуск, проверит шаг.
+def _rendered(scope: Scope, place: str, given: Any) -> Any:
+    """Returns a parameter of a step if the inputs of the run tell it."""
     try:
-        found = scope.render(given, scope.inside(Visit(place, 1)))
+        return scope.render(given, scope.inside(Visit(place, 1)))
     except ExpressionError:
         return None
-    return found if found.get("from") and found.get("name") else None
 
 
 # Действие detect есть не у каждого модуля, чье расширение дает процедуру.
@@ -107,6 +115,10 @@ def _check_procedure(config: Config, step: str, name: str, procedure: str, agent
     """Refuses a run whose procedure has no extension or whose extension does not find its product."""
     owner = declaring(config, name, procedure)
     if owner is None:
+        for module in config.registry.release.modules.values():
+            extension = config.registry.available(module).get(name)
+            if extension and procedure in extension.data.get("procedures", {}):
+                raise Refusal(INVALID, msg("procedure_off", step, procedure, name, name, module.id))
         raise Refusal(INVALID, msg("procedure_missing", step, procedure, name))
     if "detect" not in owner.actions:
         return

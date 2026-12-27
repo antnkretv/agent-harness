@@ -106,8 +106,8 @@ class Service:
                 "requirements": mask_json(launch["requirements"], secrets), "hidden": [path for path, text in texts.items() if mask(text, secrets) != text]})])
         delivered(self.config, self.journal, written, lambda group: shared, self._warn)
         taken = next((run for run in runs if run.branch == branch and run.moved), None)
-        if taken and branch:
-            apart = next((key for key, spec in declared.items() if isinstance(spec, dict) and spec.get("apart")), None)
+        apart = next((key for key, spec in declared.items() if isinstance(spec, dict) and spec.get("apart")), None)
+        if taken and branch and not (apart and started["inputs"].get(apart)):
             self._warn(msg("branch_taken_apart", branch, taken.id, apart) if apart else msg("branch_taken", branch, taken.id))
         return id_, True
 

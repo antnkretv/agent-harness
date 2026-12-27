@@ -259,7 +259,7 @@ def _close(live: Live, visit: Visit, step: StepRun, result: Mapping[str, Any]) -
     marks = {"standing": branch_of(live.workdir)}
     if status == "pending":
         cause = result.get("cause")
-        if step.waiting is None or (cause and step.waiting.get("cause") != cause):
+        if step.waiting is None or step.waiting.get("cause") != cause:
             live.emit(Draft("engine/step.waiting", {**({"event": step.input["event"]} if "event" in step.input else {}),
                                                     **({"cause": cause} if cause else {})}, place, name))
         return False
@@ -304,6 +304,7 @@ def _go_on(live: Live, visit: Visit, step: StepRun, fresh: bool = False) -> bool
             result = perform(live, visit.place, item, step)
         except ExpressionError as error:
             result = {"status": "error", "cause": str(error)}
+        live.stand()
         if not _retried(live, visit, item, step, result):
             return _close(live, visit, step, result)
 

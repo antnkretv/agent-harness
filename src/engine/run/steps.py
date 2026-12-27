@@ -86,7 +86,7 @@ def _shell(live: Live, place: str, item: Mapping[str, Any], given: Mapping[str, 
     output = mask(done.output, live.config.secret_values())
     found = parse(f"{live.run.workflow}.{place}/{item['id']}", given.get("format", "exit-code"), output, done.code, None,
                   root=live.workdir, directory=live.workdir)
-    if found["status"] == "success":
+    if verdict([found])["status"] == "success":
         return {"status": "success", "data": {"exitCode": done.code, "output": output}}
     return dict(found)
 

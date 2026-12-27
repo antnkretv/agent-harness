@@ -443,7 +443,7 @@ def reported(requirements: Sequence[Requirement], output: Mapping[str, Any]) -> 
             if old and old["status"] in ("open", "done"):
                 found[old["id"]] = {**old, "status": "done" if item["status"] == "done" else "open"}
         elif old is None:
-            fresh(item["text"], item["quote"], "task", **({"steps": item["steps"]} if "steps" in item else {}))
+            fresh(item["text"], item["quote"], item.get("source", "task"), **({"steps": item["steps"]} if "steps" in item else {}))
         else:
             changed = (old["text"], old["quote"]) != (item["text"], item["quote"])
             status = "open" if old["status"] == "done" and changed else old["status"]

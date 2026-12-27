@@ -38,6 +38,11 @@ def listed(registry: Mapping[str, Any]) -> Iterator[tuple[Mapping[str, Any], str
                 yield entry, path
 
 
+def known_skill(config: Config, name: str) -> bool:
+    """Tells whether the registry has a skill."""
+    return any(entry["id"] == name for entry in (read(config) or {}).get("skills", []))
+
+
 def drift(config: Config) -> Iterator[tuple[str, str]]:
     """Returns differences between the registry and the files of the base branch: path and problem."""
     registry = read(config)
