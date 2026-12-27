@@ -16,16 +16,15 @@ def detect(i: DetectIn) -> ActionResult[DetectOut]:
     led = [i["agent"]] if i["agent"] else list(config.extensions("agents"))
     names, known = [_name(agent) for agent in led], _known()
     present = any(name in known for name in names)
-    reason = "" if present else msg("speckit_absent", ", ".join(led), " ".join(_command(names[0], known)))
+    reason = "" if present else msg("speckit_absent", ", ".join(led), " ".join(_command(names[0])))
     return {"status": "success", "data": {"present": present, "reason": reason}}
 
 
 # Конфига еще нет, выбранных агентов называет ядро.
 def init(i: InitIn) -> ActionResult[InitOut]:
     for name in map(_name, i["detected"]["extensions"]["agents"]):
-        known = _known()
-        if name not in known:
-            _run(_command(name, known))
+        if name not in _known():
+            _run(_command(name))
     return {"status": "success", "data": {"questions": [], "files": [], "findings": [], "config": {}}}
 
 
@@ -46,13 +45,16 @@ def _known() -> list[str]:
         state = data.read(".specify/integration.json")
     except DataError:
         return []
-    return list(state.get("installed_integrations", [])) if isinstance(state, dict) else []
+    if not isinstance(state, dict):
+        return []
+    # Прежние версии писали одного агента в integration, Spec Kit считает его установленным.
+    return [*(state.get("installed_integrations") or []), *filter(None, [state.get("integration")])]
 
 
 # Повторный init с --force вернул бы шаблоны, которые правил проект.
-def _command(name: str, known: list[str]) -> list[str]:
+def _command(name: str) -> list[str]:
     """Returns the command that sets Spec Kit up for an agent."""
-    if known:
+    if (top() / ".specify").is_dir():
         return ["specify", "integration", "install", name]
     return ["specify", "init", "--here", "--force", "--non-interactive", "--ignore-agent-tools", "--integration", name]
 
