@@ -53,19 +53,6 @@ def typed(env: Mapping[str, str]) -> dict[str, str]:
     return {name: env[key] for name in _typed() if env.get(key := _variable(name))}
 
 
-# Проверяющему токен записи не дают: на его месте токен комментариев, прочие секреты git сняты.
-def _review_env() -> str:
-    """Returns the command that starts a review without the write token of the git server."""
-    secrets = {name: setting["env"] for extension in config.extensions("git").values()
-               for name, setting in extension.get("settings", {}).items() if setting.get("secret")}
-    comment = secrets.pop("commentToken", None)
-    write = secrets.pop("token", None) if comment else None
-    parts = [f"-u {name}" for name in sorted(secrets.values())]
-    if write:
-        parts.append(f'{write}="${comment}"')
-    return f"env {' '.join(parts)} " if parts else ""
-
-
 # Умолчаний в форме нет: пришедшее из нее значение сильнее умолчания проекта.
 def _form() -> dict[str, Any] | None:
     """Returns variables of the form that starts manual rows."""
@@ -93,6 +80,19 @@ def _protection(row: Trigger) -> str | None:
     name = row.get("environment")
     found: str | None = config.get(f"environments.{name}.protection") if name else None
     return found
+
+
+# Проверяющему токен записи не дают: на его месте токен комментариев, прочие секреты git сняты.
+def _review_env() -> str:
+    """Returns the command that starts a review without the write token of the git server."""
+    secrets = {name: setting["env"] for extension in config.extensions("git").values()
+               for name, setting in extension.get("settings", {}).items() if setting.get("secret")}
+    comment = secrets.pop("commentToken", None)
+    write = secrets.pop("token", None) if comment else None
+    parts = [f"-u {name}" for name in sorted(secrets.values())]
+    if write:
+        parts.append(f'{write}="${comment}"')
+    return f"env {' '.join(parts)} " if parts else ""
 
 
 def _typed() -> dict[str, Mapping[str, Any]]:
