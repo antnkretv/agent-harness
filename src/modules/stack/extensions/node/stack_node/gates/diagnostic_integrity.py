@@ -7,10 +7,10 @@ from pathlib import PurePosixPath
 from typing import NamedTuple
 
 from core.api import Finding, GateResult, context, process
-from core.api.types import GateInput
+from core.api.types import ApiError, GateInput
 
 from ..messages import msg
-from ..repo.files import GENERATED, SOURCES, SUFFIXES, folder, listed, marked, root, text, within
+from ..repo.files import GENERATED, SUFFIXES, folder, listed, marked, root, text, within
 from .result import finding, result
 
 _SOURCES = (*SUFFIXES, ".astro", ".vue", ".svelte")
@@ -86,18 +86,22 @@ def _entries(text: str) -> list[_Entry]:
 def _places(entries: list[_Entry], directory: str) -> set[frozenset[str]]:
     """Returns the sets of masks that files of the config match."""
     masks = {mask for entry in entries for mask in (*entry.files, *entry.ignores)}
-    files = [PurePosixPath(path).relative_to(directory).as_posix() for path in listed(within(directory, f"**/*{SOURCES}"))]
-    matched = {mask: set(context.matching(files, [mask])) for mask in masks}
+    files = [PurePosixPath(path).relative_to(directory).as_posix() for path in listed(within(directory, "**"))]
+    matched = {mask: set(_matching(files, mask)) for mask in masks}
     return {frozenset(), *(frozenset(mask for mask in masks if file in matched[mask]) for file in files),
             *(frozenset(other for other in masks if _inside(mask, other)) for mask in masks)}
 
 
-# Где применяется переменная, по тексту не узнать: новое выключение в ней - ослабление.
+# Где применяется переменная, по тексту не узнать, поэтому новая запись в ней ослабляет правило, если оно не было так же
+# ослаблено везде.
 def _spread(entry: _Entry, old: list[_Entry], new: list[_Entry]) -> bool:
-    """Tells whether a rule has more weak entries than at the base."""
+    """Tells whether an entry of a variable makes a rule weaker than at the base."""
     name = entry.rule.rpartition("/")[2]
-    were, are = (Counter(item.level for item in entries if item.rule.rpartition("/")[2] == name) for entries in (old, new))
-    return are[0] > were[0] or are[1] > were[1] and are[2] < were[2]
+    were, are = ([item for item in entries if item.rule.rpartition("/")[2] == name] for entries in (old, new))
+    known, given = (sum(not item.placed and item.level <= entry.level for item in entries) for entries in (were, are))
+    everywhere = any(item.placed and item.level <= entry.level and not item.files and not item.ignores for item in were)
+    stricter = any(item.level > entry.level for item in were)
+    return given > known and (stricter or entry.level == 0 and not everywhere)
 
 
 # Плагин могли подключить под другим именем: такое правило - прежнее, если его старого имени больше нет.
@@ -128,10 +132,11 @@ def _object(code: str, position: int) -> str:
     return code[start:end]
 
 
-# Список из переменной сравнивается как текст.
+# Список, который вычисляет выражение, сравнивается как текст.
 def _masks(key: re.Pattern[str], block: str) -> list[str]:
     """Returns file masks under a key of a config object."""
-    return [mask for value in key.findall(block) for mask in re.findall(r"""["'`]([^"'`]+)["'`]""", value) or [value.strip()]]
+    return [mask for value in key.findall(block)
+            for mask in (re.findall(r"""["'`]([^"'`]+)["'`]""", value) if value[0] in "[\"'`" and "${" not in value else [value.strip()])]
 
 
 def _opening(code: str, position: int) -> int:
@@ -142,6 +147,14 @@ def _opening(code: str, position: int) -> int:
         if depth < 0:
             return index
     return -1
+
+
+def _matching(files: list[str], mask: str) -> list[str]:
+    """Returns files of a mask, none for the text of an expression."""
+    try:
+        return context.matching(files, [mask])
+    except ApiError:
+        return []
 
 
 def _inside(mask: str, old: str) -> bool:
