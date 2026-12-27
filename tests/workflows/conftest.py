@@ -49,12 +49,12 @@ class WorkflowProject(EngineProject):
         assert self.said.code == code, self.said.err or self.said.out
 
     # Без человека запуск начинает код модуля. Заглушки лежат в выпуске на машине, поэтому код идет из него отдельным процессом.
-    def unattended(self, workflow: str, inputs: Mapping[str, Any], stage: str) -> None:
-        """Starts one place of a workflow the way a CI job does."""
+    def unattended(self, workflow: str, inputs: Mapping[str, Any], stage: str | None = None) -> None:
+        """Runs a workflow or one place of it the way a CI job does and keeps what it prints."""
         code = f"from engine.api import workflows; workflows.start({workflow!r}, {inputs!r}, source='ci:job', attended=False, stage={stage!r})"
-        subprocess.run([sys.executable, "-c", code], cwd=self.root, check=True,
-                       env={**self.machine.env(), "PYTHONPATH": str(self.machine.cache / "kit" / VERSION)})
-        self.log = []
+        done = subprocess.run([sys.executable, "-c", code], cwd=self.root, check=True, text=True, stdout=subprocess.PIPE,
+                              env={**self.machine.env(), "PYTHONPATH": str(self.machine.cache / "kit" / VERSION)})
+        self.said, self.log = Result(done.returncode, done.stdout, ""), []
 
     # Форма у каждого шага своя, и чужой отчет движок не примет: порядок шагов проверяет сама сдача.
     def work(self, *steps: str, code: int = 0, **fields: Any) -> None:

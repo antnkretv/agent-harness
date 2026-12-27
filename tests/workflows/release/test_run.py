@@ -1,5 +1,8 @@
 """Runs of the release workflow on stubs of the modules: a release, a prerelease, a hotfix and a rollback."""
 
+import re
+import shlex
+import shutil
 from typing import Any
 
 import pytest
@@ -103,6 +106,26 @@ def test_failed_deploy_and_back_merge_go_on_after_resume(shipped):
     assert shipped.given("git.merge")[-1]["headSha"] == FIXED
     assert shipped.given("git.open-change")[-1]["number"] == 5
     assert shipped.data("release/release.finished")
+
+
+# Журнал задания CI на машину не попадает: выпуск ведут дальше команды, которые называет причина остановки.
+def test_release_that_has_failed_in_ci_goes_on_by_its_stages(shipped):
+    shipped.reply("environments", "deploy", {"status": "failure", "findings": [FINDING]})
+    shipped.unattended("release", {"environment": "prod"})
+    [stopped] = shipped.data("engine/run.blocked")
+    assert "Build is broken" in shipped.said.out and stopped["resume"] in shipped.said.out
+    shutil.rmtree(shipped.root / ".ah" / "worktrees")
+    shipped.reply("environments", "deploy", {"status": "success"})
+    commands = re.findall(r"ah workflow (run [^;]+)", stopped["resume"])
+    assert [re.findall(r"--stage (\S+)", command) for command in commands] == [["deploy"], ["back-merge"], ["finished"]]
+    for command in commands:
+        shipped.tell(*shlex.split(command))
+    assert shipped.data("release/release.finished") == [{"version": "1.3.0", "tag": "v1.3.0", "prerelease": False, "change": 5}]
+
+
+def test_deploy_alone_names_the_flag_it_lacks(shipped):
+    shipped.tell("run", "release", "--stage", "deploy", "--environment", "prod", "--version", "1.3.0", code=2)
+    assert "--mode" in shipped.said.err
 
 
 @pytest.mark.parametrize("args, mode", [((), "release"), (("--rc",), "prerelease")])

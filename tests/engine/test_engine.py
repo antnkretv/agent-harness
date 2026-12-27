@@ -166,7 +166,8 @@ def test_error_is_retried_then_blocks(flow):
 
 def test_iteration_limit_blocks_and_only_commands_leave(flow):
     attempt = block(flow, limit=2)
-    assert flow.data("engine/run.blocked")[-1]["cause"] == "maxIterations"
+    blocked = flow.data("engine/run.blocked")[-1]
+    assert blocked["cause"] == "maxIterations" and "t-flow.make/done-file" in blocked["reason"]
     nxt = flow.ah("workflow", "next")
     assert nxt.code == 1
     assert len(nxt.lines()) == 1 and "ah workflow resume" in nxt.out
