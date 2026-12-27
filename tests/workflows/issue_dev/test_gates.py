@@ -149,12 +149,13 @@ def test_open_requirement_does_not_reach_the_change(issue, requirements):
 
 
 # Команда читает адрес стенда и падает, пока файла нет.
-@pytest.mark.parametrize("args, word", [((), "https://own.x"), (("-e", "demo"), "https://demo.x")], ids=["own", "of the task"])
+@pytest.mark.parametrize("args, word", [((), "https://own.x"), (("-e", "demo"), "https://feature-7-notes.demo.x")], ids=["own", "of the task"])
 def test_command_kind_runs_against_its_stand(issue_stand, args, word):
     run = "python3 -c \"import os, sys; sys.exit(0 if os.path.exists('done.txt') else os.environ['AH_URL'])\""
     issue_stand.settle(
         environments={name: {"use": "web", "modes": ["change"], "url": f"https://{name}.x"} for name in ("demo", "own")},
         workflows={"issue-dev": {"settings": {"tests": {"e2e": {"run": run, "format": "exit-code", "env": "own"}, "slow": {"run": "false", "format": "exit-code"}}}}})
+    issue_stand.reply("environments", "deploy", {"data": {"url": "https://feature-7-notes.demo.x"}})
     issue_stand.tell(*RUN, "--skip", "review", "--tests", "e2e", *args)
     issue_stand.work(*CODE)
     issue_stand.refused("verify", "issue-dev.verify/tests-passed", word)
@@ -216,9 +217,12 @@ def test_change_puts_off_only_what_the_project_or_a_human_lets(issue, policy, de
     issue.work("verify")
     if taken:
         issue.work("ready")
-    else:
-        issue.refused("ready", "issue-dev.ready/findings-in-pr", "separate PR")
-    assert bool(issue.went("git.open-change")) == taken
+        assert issue.went("git.open-change")
+        return
+    issue.refused("ready", "issue-dev.ready/findings-in-pr", "separate PR")
+    issue.refused("ready", "issue-dev.ready/findings-in-pr", "slots", message={"title": MESSAGE["title"]})
+    issue.work("ready", message={**MESSAGE, "slots": {"summary": "Notes are kept and sorted"}})
+    assert [change["slots"]["summary"] for change in issue.given("git.open-change")] == ["Notes are kept and sorted"] * 2
 
 
 # Слова отсрочки в задаче называют ее предмет, но своего текста агенту не разрешают.

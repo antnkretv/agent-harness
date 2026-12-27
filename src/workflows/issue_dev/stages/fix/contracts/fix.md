@@ -3,14 +3,14 @@
 id: issue-dev.fix/fix
 report:
   common: [requirements, conflicts, commit]
-  findings: {type: list, items: {id: string, resolution: "enum[fixed, rejected]", reason: string, evidence: "list[Evidence]", thread: string, body: string}, description: Ответ на каждую находку}   # вывод: поля thread и body
+  findings: {type: list, items: {id: string, resolution: "enum[fixed, rejected]", reason: string, evidence: "list[Evidence]", thread: string, body: string}, description: "Ответы, id - номер находки во входе"}   # вывод: поля thread и body
 ---
 
 ## Цель
 
 Закрыть находки вердикта.
 
-В `thread` и `body` - id треда и текст ответа в него, у находки без треда они пусты.
+`id` находки - ее порядковый номер во входе `findings`, с 1. В `thread` и `body` - id треда и текст ответа в него, у находки без треда они пусты.
 
 ## Входы
 

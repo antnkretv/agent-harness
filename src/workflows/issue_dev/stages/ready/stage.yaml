@@ -12,6 +12,7 @@ reads:
 writes:
   change:    '${{ .steps.open != null ? .steps.open.output.number : .data.change }}'
   head:      ${{ .steps.push.output.head }}
+  message:   '${{ .steps.ready.output.message.title != null ? .steps.ready.output.message : .data.message }}'
   conflicts: null        # разобраны
 gates:
   findings-in-pr:  {run: gates/findings_in_pr.py, format: sarif}   # находки вне задачи - по настройке findings, фраз отсрочки нет ни в PR, ни в тексте для него
@@ -20,9 +21,13 @@ steps:
   - id: given            # без PR и без текста и базы для него этапу нечего готовить
     switch:
       - {if: "${{ .data.change == null && (.data.message == null || .data.base == null) }}", next: fail}
+  - id: threads          # треды PR; его еще нет - шаг пропущен
+    if: ${{ .data.change != null || .steps.open != null }}
+    uses: git.get-change
+    with: {number: "${{ .steps.open != null ? .steps.open.output.number : .data.change }}"}
   - id: ready            # итоговый шаг: checks - все включенные гейты
     uses: agent
-    with: {role: developer, prompt: issue-dev.ready/ready, findings: "${{ .steps.ci.cause }}", advice: "${{ .data.findings }}", conflicts: "${{ .data.conflicts }}", diff: change}
+    with: {role: developer, prompt: issue-dev.ready/ready, findings: "${{ .steps.ci.cause }}", advice: "${{ .data.findings }}", conflicts: "${{ .data.conflicts }}", threads: "${{ .steps.threads.output.threads }}", diff: change}
     report: issue-dev.ready/ready
     acceptance:
       - {gate: checks, if: "${{ .inputs.checks == \"local\" }}"}   # иначе их гонит задание CI или никто
@@ -34,15 +39,19 @@ steps:
   - id: push
     uses: git.push
     with: {branch: "${{ .data.branch }}"}
+  - id: reply            # ответы в тредах
+    if: ${{ .steps.threads != null }}
+    uses: git.reply-thread
+    with: {number: "${{ .steps.threads.output.number }}", answers: "${{ pick(.steps.ready.output.threads, \"thread\", \"body\") }}"}
   - id: open             # все проверено - черновой PR с меткой ah и связь с задачей; PR уже есть - его текст
-    if: ${{ .data.message != null && .data.base != null }}
+    if: ${{ (.data.message != null || .steps.ready.output.message.title != null) && .data.base != null }}
     uses: git.open-change
     with:                # с номером новый PR не открывается, даже если прежний за время починки CI влили
       number: "${{ .steps.open != null ? .steps.open.output.number : .data.change }}"
       branch: "${{ .data.branch }}"
       base: "${{ .data.base }}"
-      title: "${{ .data.message.title }}"
-      slots: "${{ .data.message.slots }}"
+      title: "${{ .steps.ready.output.message.title != null ? .steps.ready.output.message.title : .data.message.title }}"
+      slots: "${{ .steps.ready.output.message.title != null ? .steps.ready.output.message.slots : .data.message.slots }}"
       draft: true
       issue: "${{ .data.issue }}"
       link: "${{ len(.run.deferred) > 0 ? \"Refs\" : .data.link }}"
@@ -63,9 +72,9 @@ steps:
   - id: mark-ready
     uses: git.mark-ready
     with: {number: "${{ .steps.open != null ? .steps.open.output.number : .data.change }}"}
-    onFailure: ready
+    onFailure: threads
     next: end
   - id: ci-red           # одна попытка починить; снова красный, чья бы ошибка ни была, - blocked, вливает человек
     if: ${{ .steps.ci.outcome == "failure" }}   # сюда ведет и пропущенный mark-ready
     maxIterations: 1
-    switch: [{next: ready}]
+    switch: [{next: threads}]

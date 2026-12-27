@@ -66,7 +66,7 @@ class IssueProject(WorkflowProject):
         "round": {"data": {"verdict": "approve", "verdicts": dict.fromkeys(REVIEWERS, "approve"), "body": "", "findings": []}},
         "fix": {"commit": COMMIT, "data": {"findings": [{"id": "1", "resolution": "rejected", "reason": "A test keeps them"}]}},
         "verify": {"requirements": [DONE], "data": {"scenarios": []}},
-        "ready": {"commit": COMMIT, "data": {"findings": [], "threads": [], "advice": []}},
+        "ready": {"commit": COMMIT, "data": {"findings": [], "threads": [], "advice": [], "message": {}}},
     }
 
     def change(self, **fields: Any) -> None:

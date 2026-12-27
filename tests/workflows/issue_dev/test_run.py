@@ -77,7 +77,7 @@ def test_verdict_of_the_round_in_ci_leads_the_run(issue_ci):
     issue_ci.work("fix", findings=[{"id": "1", "resolution": "rejected", "reason": "A test keeps them", "thread": "T1", "body": "A test keeps them"}])
     issue_ci.work("verify", "ready")
     assert issue_ci.went("git.open-change", "round", "wait-ci", "fix", "git.reply-thread", "verify", "ready") == [
-        "git.open-change", "wait-ci", "fix", "git.reply-thread", "wait-ci", "verify", "ready", "git.open-change", "git.open-change"]
+        "git.open-change", "wait-ci", "fix", "git.reply-thread", "wait-ci", "verify", "ready", "git.reply-thread", "git.open-change", "git.open-change"]
     assert [label["add"] for label in issue_ci.given("git.label")] == [[], ["run-review"]] * 2
     assert issue_ci.given("fix")[0]["findings"] == [finding]
     assert [change.get("number") for change in issue_ci.given("git.open-change")] == [None, 12, 12]
@@ -132,6 +132,16 @@ def test_change_closed_without_a_merge_fails_the_run(issue):
     issue.tell("next", code=1)
     assert issue.events("engine/run.failed")
     assert not issue.went("tracker.set-status", "git.cleanup")
+
+
+def test_threads_of_the_open_change_are_answered_before_it_is_ready(issue):
+    thread = {"id": "T1", "resolved": False, "comments": [{"id": "1", "author": "ann", "body": "Why a file?"}]}
+    issue.change(threads=[thread])
+    issue.tell("run", "issue-dev", "--stage", "ready", "--change", "12", "--branch", BRANCH)
+    assert issue.given("ready")[0]["threads"] == [thread]
+    issue.work("ready", threads=[{"thread": "T1", "body": "It outlives the process"}])
+    assert issue.given("git.reply-thread") == [{"number": 12, "answers": [{"thread": "T1", "body": "It outlives the process"}]}]
+    assert issue.went("git.reply-thread", "git.mark-ready", "git.open-change") == ["git.reply-thread", "git.mark-ready"]
 
 
 def test_agent_merges_itself_and_after_a_refusal_makes_the_change_ready_again(issue):

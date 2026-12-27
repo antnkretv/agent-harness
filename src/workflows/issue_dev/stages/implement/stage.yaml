@@ -38,6 +38,7 @@ steps:
     acceptance:
       - issue-dev/requirements-reported
       - git/evidence-diff
+      - agents/evidence-commands
       - agents/parallel
       - issue-dev/conflicts-traced
       - checks
@@ -47,7 +48,7 @@ steps:
     uses: agent
     with: {role: developer, prompt: issue-dev.implement/revise, plan: "${{ .data.plan }}", feedback: "${{ .data.feedback }}"}
     report: issue-dev.implement/revise
-    acceptance: [issue-dev/feedback-resolved, issue-dev/requirements-traced, issue-dev/requirements-reported, git/evidence-diff, issue-dev/conflicts-traced, checks]
+    acceptance: [issue-dev/feedback-resolved, issue-dev/requirements-traced, issue-dev/requirements-reported, git/evidence-diff, agents/evidence-commands, issue-dev/conflicts-traced, checks]
   - id: procedure        # процесс методологии, которая строила план; ей же идут замечания человека
     if: ${{ procedure(.inputs.planner, "implement") }}
     uses: agent

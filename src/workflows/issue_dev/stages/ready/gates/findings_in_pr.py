@@ -4,6 +4,7 @@ import re
 from collections.abc import Iterable, Iterator
 
 from core.api import GateResult, config, context
+from core.api import data as values
 from engine.api import data
 from engine.api.types import StepGateInput
 
@@ -20,11 +21,15 @@ def gate(input: StepGateInput) -> GateResult:
 
 # Об отсрочке, которую решил человек, PR говорит при любой настройке.
 def _problems(input: StepGateInput) -> Iterator[str]:
+    given = input["report"]["data"]
+    if given["message"] and (wrong := values.problem(given["message"], ChangeText, "data.message")):
+        yield wrong
+        return
     if config.get("workflows.issue-dev.settings.findings") != "same-pr" or any(item["status"] == "deferred" for item in input["requirements"]):
         return
-    message: ChangeText | None = data.read("message")
+    message: ChangeText | None = given["message"] or data.read("message")
     texts = [message["title"], *message["slots"].values()] if message else []
-    texts += (item.get("answer", "") for item in input["report"]["data"]["threads"])
+    texts += (item.get("body", "") for item in given["threads"])
     # Шаблон, а не код: проект, который пишет PR на другом языке, дает свои слова.
     phrases = [phrase.casefold() for phrase in context.render("issue-dev.ready/deferral", {}).splitlines() if phrase]
     # Своими словами агент отсрочку себе не разрешит: цитаты требований сверены с задачей и ответами человека.
