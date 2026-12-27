@@ -104,10 +104,9 @@ def test_report_with_wrong_commit_fields_is_rejected(reported, fields, word):
 
 
 def test_text_of_the_change_is_judged_before_the_change_opens(reported):
-    said = reported(message={"title": "Add notes"})[1]
-    assert "message.title" in said and "slots is required" in said
+    said = reported(message={"title": ""})[1]
+    assert "message.title: the title is empty" in said and "slots is required" in said
     assert "title is required" in reported(message={})[1]
-    assert "title is empty" in reported(message={"title": "", "slots": {"Body": "Notes are kept."}})[1]
     assert reported()[0] == 0
 
 
