@@ -260,7 +260,18 @@ def test_init_of_an_extension_finds_its_pinned_program(bare, init, pinned, custo
     assert "checker is pinned" in result.out
 
 
-def test_init_without_a_program_of_its_extension_is_refused_and_writes_nothing(bare, init):
-    result = init({"version": "1.0"})
-    assert result.refused(3) and "checker of hub.site" in result.err
-    assert not bare.root.joinpath(".ah").exists()
+def test_init_goes_on_without_a_program_of_its_extension_and_names_it(bare, init):
+    result = init({"version": "1.0"}, custom=True)
+    assert result.code == 1, result.err
+    assert "checker is other" in result.out
+    assert [line for line in result.lines() if "checker of hub.site" in line and "ah install" in line]
+    assert (bare.root / ".ah" / "config.yaml").exists()
+
+
+def test_init_names_an_absent_program_of_a_gate_once(init, cached):
+    write_files(cached / "modules" / "bots" / "extensions" / "plain", {"extension.json": {
+        "id": "bots.plain", "implements": "bots",
+        "gates": {"own": {"run": "checker", "format": "lines", "presets": ["minimal"]}}}})
+    result = init({"version": "1.0"}, custom=True)
+    assert "core/gate-tools" in result.findings()
+    assert len([line for line in result.lines() if "program checker" in line]) == 1
