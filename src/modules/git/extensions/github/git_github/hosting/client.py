@@ -8,8 +8,9 @@ from contextlib import suppress
 from typing import Any
 from urllib.parse import quote, urlencode, urlsplit
 
-from core.api import config, http, process
+from core.api import config, http
 from core.api.types import ApiError, HttpResponse
+from modules.git.repo import origin
 
 from ..messages import msg
 
@@ -29,10 +30,12 @@ class Client:
     """Repository of the project on GitHub."""
 
     # Отзывы и комментарии идут от записи commentToken, а токена записи у задания ревью нет.
-    def __init__(self, talk: bool = False) -> None:
+    def __init__(self, talk: bool = False, url: str = "") -> None:
         self.settings: Mapping[str, Any] = config.settings("git.github")
-        self.url: str = self.settings["url"].rstrip("/")
-        self.repo = self.settings.get("repo") or _origin()
+        self.url: str = (url or self.settings["url"]).rstrip("/")
+        address = origin.address()
+        origin.require_server(address, self.url, "repo")
+        self.repo = self.settings.get("repo") or _path(address)
         tokens = [self.settings.get("token"), self.settings.get("commentToken")]
         self.token = next(filter(None, reversed(tokens) if talk else tokens), "")
         public = urlsplit(self.url).hostname in ("github.com", "www.github.com")
@@ -122,10 +125,9 @@ def parsed(method: str, path: str, answer: HttpResponse) -> Any:
     raise Refused(status, msg("github_refused", status, method, path, text))
 
 
-def _origin() -> str:
+def _path(address: str) -> str:
     """Returns owner/name from the address of origin."""
-    done = process.run(["git", "remote", "get-url", "origin"])
-    found = re.search(r"([\w.-]+/[\w.-]+?)(?:\.git)?/?$", done["output"].strip()) if done["exitCode"] == 0 else None
+    found = re.search(r"([\w.-]+/[\w.-]+?)(?:\.git)?/?$", address)
     if not found:
         raise ApiError(msg("github_repo_unknown"))
     return found[1]

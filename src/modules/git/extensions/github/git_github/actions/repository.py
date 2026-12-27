@@ -5,7 +5,7 @@ from urllib.parse import quote, urlencode
 
 from core.api import ActionResult, Finding, InitIn, InitOut, config
 from core.api.types import ApiError, Empty
-from modules.git.repo import message
+from modules.git.repo import message, origin
 from modules.git.types import CreateBranchIn, CreateTagIn, FileUrlIn, FileUrlOut, WriteFileIn, WriteFileOut
 
 from ..hosting.client import Client, segment
@@ -60,12 +60,14 @@ def file_url(i: FileUrlIn) -> ActionResult[FileUrlOut]:
 # В режиме local установка ничего не меняет у команды.
 def init(i: InitIn) -> ActionResult[InitOut]:
     findings: list[Finding] = []
-    if i["mode"] == "project" and config.settings("git.github").get("token"):
-        client = Client()
-        label = client.settings["label"]
+    settings = config.settings("git.github")
+    found = origin.server_setting(str(i["detected"].get("origin", "")), settings["url"])
+    if i["mode"] == "project" and settings.get("token"):
+        label = settings["label"]
         try:
+            client = Client(url=found.get("url", ""))
             if not client.find(f"/labels/{segment(label)}"):
                 client.call("POST", "/labels", {"name": label, "description": "agent-harness"})
         except ApiError as error:
             findings.append({"ruleId": "git.github/init", "level": "note", "message": {"text": msg("github_label_absent", label, error)}})
-    return {"status": "success", "data": {"questions": [], "files": [], "findings": findings, "config": {}}}
+    return {"status": "success", "data": {"questions": [], "files": [], "findings": findings, "config": found}}

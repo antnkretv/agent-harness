@@ -5,10 +5,10 @@ from urllib.parse import quote, urlencode
 
 from core.api import ActionResult, Finding, InitIn, InitOut, config
 from core.api.types import ApiError, Empty
-from modules.git.repo import message
+from modules.git.repo import message, origin
 from modules.git.types import CreateBranchIn, CreateTagIn, FileUrlIn, FileUrlOut, WriteFileIn, WriteFileOut
 
-from ..hosting.client import Client, segment, server_of
+from ..hosting.client import Client, segment
 from ..messages import msg
 
 
@@ -50,8 +50,7 @@ def file_url(i: FileUrlIn) -> ActionResult[FileUrlOut]:
 def init(i: InitIn) -> ActionResult[InitOut]:
     findings: list[Finding] = []
     settings = config.settings("git.gitlab")
-    server = server_of(str(i["detected"].get("origin", "")), settings["url"])
-    found = {"url": server} if server not in ("", settings["url"]) and config.source("git.url")["source"] == "default" else {}
+    found = origin.server_setting(str(i["detected"].get("origin", "")), settings["url"])
     if i["mode"] == "project" and settings.get("token"):
         label = settings["label"]
         try:
