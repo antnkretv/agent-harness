@@ -1,5 +1,7 @@
 """ah cicd check: gates with the label ci over the diff of a PR."""
 
+import json
+
 FAILS = {"run": "exit 1", "format": "exit-code", "on": ["ci"]}
 
 
@@ -23,6 +25,15 @@ def test_only_gates_of_ci_decide_and_their_findings_are_annotated(ci):
     assert "project/lint" in result.out and "project/local" not in result.out
     [annotated] = ci.asked("cicd.fake", "annotate")
     assert [finding["ruleId"] for finding in annotated["findings"]] == ["project/lint"]
+
+
+def test_advice_is_annotated_and_does_not_fail_the_job(ci):
+    ci.write("advice.sarif", json.dumps({"runs": [{"results": [{"ruleId": "hint", "level": "note", "message": {"text": "Shorter"}}]}]}))
+    ci.configure(checks={"project/lint": {"run": "cat advice.sarif", "format": "sarif", "on": ["ci"]}})
+    result = ci.ci("check")
+    assert result.code == 0 and "Shorter" in result.out
+    [annotated] = ci.asked("cicd.fake", "annotate")
+    assert [finding["ruleId"] for finding in annotated["findings"]] == ["hint"]
 
 
 # PR идет в ветку выпуска, а не в базу из конфига.

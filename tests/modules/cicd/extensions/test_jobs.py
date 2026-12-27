@@ -1,5 +1,6 @@
 """Actions over jobs of the CI system: checks, runs, dispatch, journals and secrets."""
 
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -109,6 +110,7 @@ def test_journals_are_those_of_the_pr_and_of_its_issue(ci):
         states = ci.ask("logs", given)["states"]
         assert {Path(item["path"], "run").read_text(encoding="utf-8") for item in states} == {"of the pr", "of the issue"}
         assert all(item["source"].startswith("ci:") for item in states)
+        assert {Path(item["path"]).parent for item in states} == {Path(tempfile.gettempdir())}   # движок удалит path целиком
     assert ci.ask("logs", {})["states"] == []
 
 
