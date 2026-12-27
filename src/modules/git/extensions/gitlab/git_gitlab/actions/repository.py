@@ -5,6 +5,7 @@ from urllib.parse import quote, urlencode
 
 from core.api import ActionResult, Finding, InitIn, InitOut, config
 from core.api.types import ApiError, Empty
+from modules.git.repo import message
 from modules.git.types import CreateBranchIn, CreateTagIn, FileUrlIn, FileUrlOut, WriteFileIn, WriteFileOut
 
 from ..hosting.client import Client, segment, server_of
@@ -33,7 +34,7 @@ def write_file(i: WriteFileIn) -> ActionResult[WriteFileOut]:
     known = client.find(f"/repository/files/{segment(i['path'])}?{urlencode({'ref': branch})}")
     if known and base64.b64decode(known["content"]) == i["content"].encode():
         return {"status": "success", "data": {"commit": known["last_commit_id"]}}
-    made = client.call("POST", "/repository/commits", {"branch": branch, "commit_message": i["message"], "actions": [
+    made = client.call("POST", "/repository/commits", {"branch": branch, "commit_message": message.whole(i["message"], branch), "actions": [
         {"action": "update" if known else "create", "file_path": i["path"], "content": i["content"]}]})
     return {"status": "success", "data": {"commit": made["id"]}}
 
@@ -52,9 +53,9 @@ def init(i: InitIn) -> ActionResult[InitOut]:
     server = server_of(str(i["detected"].get("origin", "")), settings["url"])
     found = {"url": server} if server not in ("", settings["url"]) and config.source("git.url")["source"] == "default" else {}
     if i["mode"] == "project" and settings.get("token"):
-        client = Client(url=found.get("url", ""))
-        label = client.settings["label"]
+        label = settings["label"]
         try:
+            client = Client(url=found.get("url", ""))
             if not client.find(f"/labels/{segment(label)}"):
                 client.call("POST", "/labels", {"name": label, "color": "#428BCA", "description": "agent-harness"})
         except ApiError as error:

@@ -5,6 +5,7 @@ from urllib.parse import quote, urlencode
 
 from core.api import ActionResult, Finding, InitIn, InitOut, config
 from core.api.types import ApiError, Empty
+from modules.git.repo import message
 from modules.git.types import CreateBranchIn, CreateTagIn, FileUrlIn, FileUrlOut, WriteFileIn, WriteFileOut
 
 from ..hosting.client import Client, segment
@@ -44,7 +45,7 @@ def write_file(i: WriteFileIn) -> ActionResult[WriteFileOut]:
         [last] = client.call("GET", f"/commits?{urlencode({'sha': branch, 'path': i['path'], 'per_page': 1})}")
         return {"status": "success", "data": {"commit": last["sha"]}}
     made = client.call("PUT", f"/contents/{path}", {
-        "branch": branch, "message": i["message"], "content": base64.b64encode(content).decode(),
+        "branch": branch, "message": message.whole(i["message"], branch), "content": base64.b64encode(content).decode(),
         **({"sha": known["sha"]} if known else {})})
     return {"status": "success", "data": {"commit": made["commit"]["sha"]}}
 

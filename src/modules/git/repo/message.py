@@ -21,7 +21,12 @@ def compose(fields: Mapping[str, Any], branch: str, issue: str = "") -> str:
     """Returns the whole message of a commit that keeps to the settings."""
     if found := wrong(fields, issue):
         raise ApiError("; ".join(found))
-    values = {"Title": title(fields, issue), "Body": fields.get("body", "").strip(), "Branch": branch, "IssueKey": issue}
+    return whole(title(fields, issue), branch, fields.get("body", "").strip(), issue)
+
+
+def whole(head: str, branch: str, body: str = "", issue: str = "") -> str:
+    """Returns the whole message of a commit by its title."""
+    values = {"Title": head, "Body": body, "Branch": branch, "IssueKey": issue}
     return texts.compose("commit-message", values.get)
 
 

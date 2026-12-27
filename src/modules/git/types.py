@@ -394,7 +394,7 @@ class WriteFileIn(TypedDict):
     branch: str
     path: str
     content: str
-    message: str                      # заголовок по шаблону commit-title
+    message: str                      # заголовок по шаблону commit-title; остальное дает шаблон commit-message
 
 
 class WriteFileOut(TypedDict):
