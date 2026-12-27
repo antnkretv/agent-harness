@@ -126,8 +126,9 @@ def test_denial_the_agent_cannot_hold_is_refused(built):
     _, found = rights(built, "developer", WORKS, "Bash(git push:*)")
     assert "git push" in json.dumps(found).replace('\\", \\"', " ").replace("git:push", "git push")
     if built.dialect.name != "claude-code":
-        result, _ = rights(built, "developer", WORKS, "Skill(deploy)")
-        assert result.refused(3) and "Skill(deploy)" in result.err
+        for entry in ("Skill(deploy)", "Bash(g*)"):   # без маски запрет закрыл бы другую команду
+            result, _ = rights(built, "developer", WORKS, entry)
+            assert result.refused(3) and entry in result.err
 
 
 def test_servers_of_the_role_reach_the_agent(built):
