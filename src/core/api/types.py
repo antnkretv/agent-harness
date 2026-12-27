@@ -281,7 +281,7 @@ SyncRecord: TypeAlias = SyncFile | SyncEntry
 class SyncIn(TypedDict):
     remove: bool                  # ah sync --remove: убрать записанное
     previous: list[SyncRecord]    # что записал прошлый sync
-    others: NotRequired[list[SyncRecord]]  # что записано в других проектах машины с .ah/; их записи в общем файле остаются
+    others: NotRequired[list[SyncRecord]]  # что записано в других проектах машины с .ah/config.yaml; их записи в общем файле остаются
 
 
 class SyncOut(TypedDict):

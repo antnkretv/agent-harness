@@ -363,7 +363,37 @@ class Config:
                 if self._restricted(layer) and module.data.get("layer") == "project":
                     self._violation(layer, (name,), msg("only_project"))
             self.enabled[name] = module
-            self._add_module(module, sections)
+            if module.is_map and module.settings["*"]["type"] == "map":
+                self._add_records(module, sections)
+            else:
+                self._add_module(module, sections)
+
+    # Расширения стоят здесь рядом с записями проекта, а под именем остается то, что записал последний слой.
+    def _add_records(self, module: Module, sections: list[tuple[Layer, Any]]) -> None:
+        """Adds a section whose keys name both extensions and records of the project."""
+        entries: dict[str, Entry] = {}
+        records: dict[str, list[tuple[Layer, dict[str, Any]]]] = {}
+        for layer, section in sections:
+            items: list[tuple[str | None, Any]]
+            if isinstance(section, dict) and not {"use", "path"} & section.keys():
+                items = list(section.items())
+            else:
+                items = [(None, item) for item in (section if isinstance(section, list) else [section])]
+                entries.clear()
+            for name, value in items:
+                if name is not None and not (isinstance(value, dict) and {"use", "path"} & value.keys()):
+                    entries.pop(name, None)
+                    records.setdefault(name, []).append((layer, {name: value}))
+                    continue
+                for entry in self._entries(module, layer, [(name, value)]):
+                    key = name or entry.extension.name
+                    entry.prefix = (module.id, key)
+                    old = entries.get(key)
+                    if old and old.extension.id == entry.extension.id:
+                        entry.parts[:0] = old.parts
+                    entries[key] = entry
+                    records.pop(key, None)
+        self._place(module, list(entries.values()), [part for parts in records.values() for part in parts])
 
     def _add_module(self, module: Module, sections: list[tuple[Layer, Any]]) -> None:
         table: dict[_Path, Entry] = {}
@@ -537,7 +567,8 @@ class Config:
     def _module_settings(self, module: Module) -> dict[str, Any]:
         section: dict[str, Any] = self.values.at((module.id,)) or {}
         if module.is_map:
-            return {name: value for name, value in section.items() if name not in {e.name for e in self.of(module.id)}}
+            own = {entry.prefix[-1] for entry in self.entries if entry.extension.module is module}
+            return {name: value for name, value in section.items() if name not in own}
         found = {name: setting["default"] for name, setting in module.settings.items() if "default" in setting}
         found |= {name: value for name, value in section.items() if name in module.settings}
         if not module.single:
