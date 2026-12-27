@@ -3,7 +3,8 @@
 import re
 
 _COMMAND, _INERT = re.compile(r"^([ \t]*)/"), re.compile(r"^([ \t]*)\\/")
-_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+_FENCE = re.compile(r"^(?:[ \t>]|[-*+] |\d+[.)] )*(`{3,}|~{3,})")
+_HTML = re.compile(r"^ {0,3}<(?!!--.*-->)")
 _BLOCK = re.compile(r"^ {0,3}([#|<]|(-{3,}|={3,}|\*{3,}|_{3,})\s*$)|^( {4}|\t)")
 _OPENS = re.compile(r"^ {0,3}([#>|<]|[-*+] |\d+[.)] |(-{3,}|={3,}|\*{3,}|_{3,})\s*$)|^( {4}|\t)")
 
@@ -41,24 +42,23 @@ def _outside_code(lines: list[str], pattern: re.Pattern[str], put: str) -> list[
 def _continued(lines: list[str]) -> list[int]:
     """Returns numbers of lines whose paragraph goes on in the next line."""
     return [index for index, (line, after, code) in enumerate(zip(lines, lines[1:], _code(lines)))
-            if not (code or not line.strip() or not after.strip() or _BLOCK.match(line) or _OPENS.match(after)
+            if not (code is not False or not line.strip() or not after.strip() or _BLOCK.match(line) or _OPENS.match(after)
                     or _FENCE.match(line) or _FENCE.match(after))]
 
 
-# Команду внутри незакрытого или мнимого блока GitLab исполнил бы, поэтому при сомнении строка - не код. Блок с отступом
-# кончается вместе со своим списком, и границы всех следующих за ним неизвестны.
-def _code(lines: list[str]) -> list[bool]:
-    """Tells which lines belong to a closed code block."""
-    found, index = [False] * len(lines), 0
-    while index < len(lines):
-        opened = _FENCE.match(lines[index])
-        if opened and opened.start(1):
-            break
-        end = index
-        if opened and not (opened[1][0] == "`" and "`" in lines[index][opened.end():]):
+# Команду внутри мнимого блока GitLab исполнил бы, а черта в конце строки испортила бы настоящий. Блок с отступом кончается
+# вместе со своим списком, HTML забирает ограждение себе: после них и в незакрытом блоке границы неизвестны.
+def _code(lines: list[str]) -> list[bool | None]:
+    """Tells which lines belong to a closed code block, None where that is unknown."""
+    found: list[bool | None] = []
+    while len(found) < len(lines):
+        rest = lines[len(found):]
+        opened = _FENCE.match(rest[0])
+        size = 1
+        if opened and not (opened[1][0] == "`" and "`" in rest[0][opened.end():]):
             closing = re.compile(rf"^ {{0,3}}{opened[1][0]}{{{len(opened[1])},}}\s*$")
-            end = next((number for number in range(index + 1, len(lines)) if closing.match(lines[number])), index)
-        if end > index:
-            found[index:end + 1] = [True] * (end + 1 - index)
-        index = end + 1
+            size = next((number for number, line in enumerate(rest[1:], 2) if closing.match(line)), 0)
+        if not size or opened and opened.start(1) or _HTML.match(rest[0]):
+            return found + [None] * len(rest)
+        found += [size > 1] * size
     return found
