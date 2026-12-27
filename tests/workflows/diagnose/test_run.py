@@ -8,7 +8,8 @@ import pytest
 from engine.api import journal
 from tests.workflows.conftest import WorkflowProject
 
-ALERT = {"fingerprint": "f1", "labels": {"alertname": "HighLoad"}, "annotations": {}, "startsAt": "2026-12-27T10:00:00Z", "status": "firing"}
+ALERT = {"alert": "HighLoad/-", "fingerprint": "f1", "labels": {"alertname": "HighLoad"}, "annotations": {},
+         "startsAt": "2026-12-27T10:00:00Z", "status": "firing"}
 RUN = ("run", "diagnose", "--environment", "prod")
 ISSUE = {"key": "9", "url": "https://x/9", "title": "HighLoad", "body": "It fired", "status": "open", "labels": [], "assignees": [],
          "comments": [{"id": "1", "author": "ah", "body": "The cache was off", "fromHuman": False}]}
