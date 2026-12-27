@@ -136,7 +136,7 @@ def test_program_that_did_not_scan_is_an_error_with_its_cause(branch, code):
         (branch.machine.home / "bin" / "gitleaks").unlink()
     result, output = scan(branch)
     assert result == 3
-    assert ("broken" if code else "gitleaks") in output.partition(GATE)[2] and "secrets.py" not in output
+    assert ("broken" if code else "ah install") in output.partition(GATE)[2] and "secrets.py" not in output
 
 
 # Выпуск с программой из подставного источника приходит с зеркала: ah install сверяет сумму его архива.
