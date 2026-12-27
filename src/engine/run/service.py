@@ -16,7 +16,7 @@ from core.registry.declarations import Owner
 
 from ..api.types import CommandSource, InputsSource, RunState
 from ..definition import data
-from ..definition.inputs import input_values, short_type, typed
+from ..definition.inputs import apart, input_values, short_type, typed
 from ..definition.places import section, stages, workflow_named
 from ..definition.snapshot import files
 from ..definition.values import ExpressionError
@@ -106,9 +106,9 @@ class Service:
                 "requirements": mask_json(launch["requirements"], secrets), "hidden": [path for path, text in texts.items() if mask(text, secrets) != text]})])
         delivered(self.config, self.journal, written, lambda group: shared, self._warn)
         taken = next((run for run in runs if run.branch == branch and run.moved), None)
-        apart = next((key for key, spec in declared.items() if isinstance(spec, dict) and spec.get("apart")), None)
-        if taken and branch and not (apart and started["inputs"].get(apart)):
-            self._warn(msg("branch_taken_apart", branch, taken.id, apart) if apart else msg("branch_taken", branch, taken.id))
+        own = apart(declared)
+        if taken and branch and not (own and started["inputs"].get(own)):
+            self._warn(msg("branch_taken_apart", branch, taken.id, own) if own else msg("branch_taken", branch, taken.id))
         return id_, True
 
     # brief - вызвавший ждать шагов не может: запуск встает перед первым из них.

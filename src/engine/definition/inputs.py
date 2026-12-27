@@ -31,6 +31,11 @@ def always(spec: Any) -> bool:
     return _rule(spec).get("default") != ""
 
 
+def apart(inputs: Mapping[str, Any]) -> str | None:
+    """Returns the name of the input that gives a run its own working copy."""
+    return next((name for name, spec in inputs.items() if _rule(spec).get("apart")), None)
+
+
 # shown - как вход называет человек.
 def input_problem(inputs: Mapping[str, Any], name: str, value: object, shown: str) -> str | None:
     """Checks a value of an input of a workflow or a stage."""

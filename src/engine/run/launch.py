@@ -16,7 +16,7 @@ from core.registry.typecheck import problem
 from ..definition import data
 from ..definition.checks import problems
 from ..definition.expressions import input_of, is_expression, paths
-from ..definition.inputs import input_expects, input_needs, input_problem, input_values, short_type, typed
+from ..definition.inputs import apart, input_expects, input_needs, input_problem, input_values, short_type, typed
 from ..definition.places import section, stage_of, stages, steps
 from ..messages import msg
 
@@ -118,8 +118,9 @@ def check_base(config: Config, workflow: Owner, launch: Launch, stage: str | Non
     """Refuses a run whose branch would take .ah/ out of the clone."""
     project, name = config.project, data.of_kind(data.declared(config, workflow), "branch")
     starts = any(owner and name in owner.data.get("writes", {}) for place, owner in stages(config, workflow) if stage in (None, place["id"]))
-    apart = any(spec.get("apart") and launch.inputs.get(key) for key, spec in workflow.data.get("inputs", {}).items() if isinstance(spec, dict))
-    if not starts or apart or project.workdir != project.root or git.read_at(project.workdir, "HEAD", _CONFIG) is None:
+    own = apart(workflow.data.get("inputs", {}))
+    if not starts or (own and launch.inputs.get(own)) or project.workdir != project.root or \
+            git.read_at(project.workdir, "HEAD", _CONFIG) is None:
         return
     base = launch.inputs.get("base") or git.base_branch(config)
     if _has_kit(project.workdir, base):

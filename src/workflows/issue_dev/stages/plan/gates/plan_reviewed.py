@@ -20,6 +20,7 @@ def _problems(input: StepGateInput) -> Iterator[str]:
     if not given["plan"].strip():
         yield msg("plan_empty")
     [*_, started] = journal.read(types=["engine/step.started"], step=input["step"])
-    for name in (name.rpartition("/")[2] for name in started["data"]["input"].get("reviewers") or []):
+    for prompt in started["data"]["input"].get("reviewers") or []:
+        name = prompt.rpartition("/")[2]
         if not given["review"].get(name, "").strip():
             yield msg("reviewer_silent", name)
