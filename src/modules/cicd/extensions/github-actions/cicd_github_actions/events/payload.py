@@ -7,11 +7,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from core.api import config
 from core.api.types import ApiError
 
 from modules.cicd.types import TriggerEvent
 
+from ..files import runs
 from ..messages import msg
 
 RUN_FILE = ".github/workflows/ah-run.yml"
@@ -80,8 +80,7 @@ def _related(event: TriggerEvent, issues: list[str]) -> TriggerEvent:
 def _mention(payload: Mapping[str, Any]) -> TriggerEvent | None:
     issue, said = payload["issue"], payload.get("comment") or payload["issue"]
     text, author = said.get("body") or "", said.get("user") or {}
-    known = [data["capabilities"]["mention"] for data in config.extensions("agents").values()]
-    found = next((one for one in known if re.search(rf"^[ \t]*{re.escape(one)}(?![\w-])", text, re.MULTILINE)), None)
+    found = next((one for one in runs.mentions() if re.search(rf"^[ \t]*{re.escape(one)}(?![\w-])", text, re.MULTILINE)), None)
     if found is None or said.get("author_association") not in _MEMBERS or author.get("type") == "Bot":
         return None
     related = linked(issue) if "pull_request" in issue else [str(issue["number"])]

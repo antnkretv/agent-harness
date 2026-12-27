@@ -10,5 +10,4 @@ from ..messages import msg
 
 def check() -> Iterator[Finding]:
     if not project.checked():
-        step = project.filled(project.template("snippets/ah-check-step.yml"), {})
-        yield {"ruleId": "cicd.github-actions/ci-step", "message": {"text": msg("github_check_missing", step)}}
+        yield {"ruleId": "cicd.github-actions/ci-step", "message": {"text": msg("github_check_missing", project.check_step())}}

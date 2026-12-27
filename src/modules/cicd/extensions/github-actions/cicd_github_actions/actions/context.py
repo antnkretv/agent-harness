@@ -14,13 +14,14 @@ from ..events import payload
 
 
 def context(i: Empty) -> ActionResult[JobContext]:
-    event = payload.read() if payload.name() else {}
+    kind = payload.name()
+    event = payload.read()
     data: JobContext = {"job": os.environ.get("GITHUB_JOB", ""), "trusted": payload.trusted(event), "labels": [],
                         "base": config.get("base") or (event.get("repository") or {}).get("default_branch") or client.default_branch()}
     if pull := _pull(event):
         data |= {"change": pull["number"], "base": pull["base"]["ref"], "headSha": pull["head"]["sha"],
                  "labels": [label["name"] for label in pull.get("labels") or []]}
-    if payload.name() != "pull_request" and (found := payload.event(event)):
+    if kind != "pull_request" and (found := payload.event(event)):
         data["event"] = found
     return {"status": "success", "data": data}
 

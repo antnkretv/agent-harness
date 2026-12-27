@@ -10,6 +10,7 @@ from core.api import config
 from modules.cicd.types import JobContext, TriggerEvent
 
 from ..api import client
+from ..files import runs
 
 _DEVELOPER = 30
 _BOT = re.compile(r"_bot(?:_[0-9a-f]+)?$")
@@ -65,8 +66,9 @@ def _label(hook: Mapping[str, Any], line: str) -> TriggerEvent | None:
     added = [label["title"] for label in current or [] if label["title"] not in before]
     if not added:
         return None
-    wanted: str | None = ((config.settings("cicd").get("triggers") or {}).get(line) or {}).get("label")
-    return _related({"on": "label", "label": wanted if wanted and wanted in added else added[0], "author": _author(hook)}, linked(hook["object_attributes"]))
+    row = runs.triggers().get(line)
+    wanted = row["label"] if row and row["on"] == "label" else ""
+    return _related({"on": "label", "label": wanted if wanted in added else added[0], "author": _author(hook)}, linked(hook["object_attributes"]))
 
 
 # Обращение начинает строку: в цитате и посреди фразы агента только упоминают.

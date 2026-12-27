@@ -6,7 +6,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from core.api import context, process
+from core.api import config, context, process
 from core.api.types import ApiError
 
 FILE = ".gitlab-ci.yml"
@@ -39,6 +39,11 @@ def template(path: str) -> str:
     """Returns a template of the kit without notes for its authors."""
     text = (Path(__file__).parents[2] / path).read_text(encoding="utf-8")
     return "".join(line for line in text.splitlines(keepends=True) if not line.startswith("#: ") or _HOLE.fullmatch(line[3:].strip()))
+
+
+def check_job() -> str:
+    """Returns the job the project lacks."""
+    return filled(template("snippets/ah-check-step.yml"), {"image": config.settings("cicd.gitlab-ci")["image"]})
 
 
 # Строка, у которой значения нет, в файл не идет.

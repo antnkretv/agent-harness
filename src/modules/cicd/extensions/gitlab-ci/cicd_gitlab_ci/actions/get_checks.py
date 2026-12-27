@@ -12,7 +12,7 @@ from ..api.wait import until
 from ..messages import msg
 
 _State = Literal["success", "failure", "pending"]
-_ENDED = {"success": "success", "skipped": "success", "failed": "failure", "canceled": "failure", "canceling": "failure"}
+_ENDED: dict[str, _State] = {"success": "success", "skipped": "success", "failed": "failure", "canceled": "failure", "canceling": "failure"}
 _OURS = ("trigger", "api", "schedule", "web")   # запуски строк, а не проверка коммита
 
 
@@ -31,7 +31,7 @@ def _now(sha: str) -> GetChecksOut:
     jobs = [_job(item) for item in client.items(f"pipelines/{pipeline['id']}/jobs")]
     states = {job["state"] for job in jobs}
     # Дочерних pipeline и негодного файла среди заданий нет, их итог знает сам pipeline.
-    whole = _state(pipeline["status"])
+    whole = _ENDED.get(pipeline["status"], "pending")
     if whole != "success" and whole not in states:
         jobs.append({"name": "pipeline", "state": whole, "url": pipeline["web_url"]})
         states.add(whole)
@@ -52,9 +52,4 @@ def _pipeline(sha: str) -> Any:
 # Ручное и необязательное задание мержу не мешает.
 def _job(item: Any) -> CheckJob:
     free = item.get("allow_failure") and item["status"] in ("failed", "canceled", "manual")
-    return {"name": item["name"], "state": "success" if free else _state(item["status"]), "url": item["web_url"]}
-
-
-def _state(status: str) -> _State:
-    found = _ENDED.get(status, "pending")
-    return "success" if found == "success" else "failure" if found == "failure" else "pending"
+    return {"name": item["name"], "state": "success" if free else _ENDED.get(item["status"], "pending"), "url": item["web_url"]}

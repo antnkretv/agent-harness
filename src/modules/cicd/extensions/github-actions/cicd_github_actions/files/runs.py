@@ -58,6 +58,11 @@ def protection(row: Trigger) -> str | None:
     return found
 
 
+def mentions() -> list[str]:
+    """Returns how a comment calls the agents of the project."""
+    return [data["capabilities"]["mention"] for data in config.extensions("agents").values()]
+
+
 def _events(rows: Mapping[str, Trigger]) -> dict[str, Any]:
     found: dict[str, Any] = {}
     for row in rows.values():
@@ -74,7 +79,7 @@ def _condition(name: str, row: Trigger) -> str:
         ways.append(f"github.event_name == 'pull_request_target' && github.event.label.name == {_quoted(row['label'])}")
     elif row["on"] == "mention":
         ways += [f"(github.event_name == 'issue_comment' || github.event_name == 'issues') && "
-                 f"contains(github.event.comment.body || github.event.issue.body, {_quoted(mention)})" for mention in _mentions()]
+                 f"contains(github.event.comment.body || github.event.issue.body, {_quoted(mention)})" for mention in mentions()]
     elif row["on"] == "schedule":
         ways.append(f"github.event_name == 'schedule' && github.event.schedule == {_quoted(_cron(row))}")
     elif row["on"] == "manual":
@@ -120,10 +125,6 @@ def _form(rows: Mapping[str, Trigger]) -> dict[str, Any]:
 
 def _quoted(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
-
-
-def _mentions() -> list[str]:
-    return [data["capabilities"]["mention"] for data in config.extensions("agents").values()]
 
 
 def _declared(*sections: str) -> Iterator[tuple[str, Mapping[str, Any]]]:

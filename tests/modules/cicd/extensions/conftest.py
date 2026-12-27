@@ -2,6 +2,7 @@
 
 import io
 import json
+import os
 import re
 import zipfile
 from collections.abc import Callable, Mapping
@@ -16,7 +17,7 @@ from tests.engine.conftest import EngineProject, echo
 HEAD = "a" * 40
 CALLER = {"id": "stack.caller", "implements": "stack", "run": "ext.py", "actions": ["prepare"], "optional": [
     f"cicd.{name}" for name in ("init", "sync", "context", "annotate", "get-checks", "run-job", "get-job", "dispatch", "logs", "get-secrets")]}
-OLD, NEW = "2026-12-01T10:00:00Z", "2026-12-20T10:00:00Z"
+NEW = "2026-12-20T10:00:00Z"
 
 
 def archive(files: Mapping[str, str]) -> bytes:
@@ -90,7 +91,7 @@ class Github(Server):
         self.checks()
 
     def pull(self) -> dict[str, Any]:
-        return {"number": 12, "body": "Closes #7", "labels": [{"name": "ah"}], "created_at": NEW,
+        return {"number": 12, "body": "Closes #7", "labels": [{"name": "ah"}],
                 "base": {"ref": "main"}, "head": {"ref": "feature/7-x", "sha": HEAD}}
 
     # jobs - (имя, итог); ah - задания ah-run.yml на той же голове; прежние попытки идут первыми.
@@ -121,7 +122,7 @@ class Github(Server):
     def keep(self, row: str, number: int, text: str, *, issue: bool = False) -> None:
         """Keeps the state directory of a job of a PR or an issue."""
         one = len(self.artifacts) + 1
-        self.artifacts.append({"id": one, "name": f"ah-{row}-{number}", "expired": False, "created_at": NEW, "workflow_run": {"id": one}})
+        self.artifacts.append({"id": one, "name": f"ah-{row}-{number}", "expired": False, "workflow_run": {"id": one}})
         self.routes["GET", f"actions/artifacts/{one}/zip"] = 200, archive({"run": text})
 
     # --- события ---
@@ -187,7 +188,6 @@ class Gitlab(Server):
             ("GET", "variables"): [{"key": "GITLAB_TOKEN"}],
             ("GET", "merge_requests/12"): self.pull(),
             ("GET", "merge_requests"): [self.pull()],
-            ("GET", "issues/7"): {"iid": 7, "created_at": OLD},
             ("GET", "members/all/1"): {"access_level": 30},
             ("GET", "members/all/2"): (404, {"message": "Not found"}),
             ("GET", f"repository/commits/{HEAD}/merge_requests"): [self.pull()],
@@ -340,8 +340,6 @@ class Ci(EngineProject):
 
 def made(project: Project, product: Callable[..., Any], monkeypatch: pytest.MonkeyPatch, server: Any) -> Ci:
     """Project on a product."""
-    import os
-
     for name in [name for name in os.environ if re.match(r"GITHUB_|GITLAB_|CI(_|$)|GH_", name)]:
         monkeypatch.delenv(name)
     found = Ci(project.root, project.machine)

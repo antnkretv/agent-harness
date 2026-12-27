@@ -41,8 +41,7 @@ def unprotected() -> list[str]:
 
 def unscheduled() -> Iterator[tuple[str, str]]:
     """Returns schedule rows without an active schedule, with their cron."""
-    for line, cron in _planned():
-        found = _schedule(line)
+    for line, cron, found in _planned():
         if found is None or not _fits(found, cron) or not _named(found):
             yield line, cron
 
@@ -53,8 +52,8 @@ def schedule_name(line: str) -> str:
 
 
 def _schedules() -> None:
-    for line, cron in _planned():
-        found, wanted = _schedule(line), {"cron": cron, "ref": client.base(), "active": True}
+    for line, cron, found in _planned():
+        wanted = {"cron": cron, "ref": client.base(), "active": True}
         if found is None:
             found = json.loads(client.answer("POST", "pipeline_schedules", {"description": schedule_name(line), **wanted})["body"])
         elif not _fits(found, cron):
@@ -89,15 +88,14 @@ def _covers(present: str, mask: str) -> bool:
     return present == mask or present.endswith("*") and "*" not in present[:-1] and mask.startswith(present[:-1])
 
 
-def _planned() -> list[tuple[str, str]]:
-    return [(line, runs.cron(row)) for line, row in runs.triggers().items() if row["on"] == "schedule"]
-
-
-# Переменные есть только у одного расписания, а не в списке.
-def _schedule(line: str) -> Any:
-    """Returns the schedule of a row."""
-    found = next((item for item in client.items("pipeline_schedules") if item.get("description") == schedule_name(line)), None)
-    return client.get(f"pipeline_schedules/{found['id']}") if found else None
+# Переменные есть только у одного расписания, а не в списке. Без строк сервер не спрашивается.
+def _planned() -> Iterator[tuple[str, str, Any]]:
+    """Returns schedule rows with their cron and their schedule at the server."""
+    rows = {line: runs.cron(row) for line, row in runs.triggers().items() if row["on"] == "schedule"}
+    present = list(client.items("pipeline_schedules")) if rows else []
+    for line, cron in rows.items():
+        found = next((item for item in present if item.get("description") == schedule_name(line)), None)
+        yield line, cron, client.get(f"pipeline_schedules/{found['id']}") if found else None
 
 
 def _fits(found: Any, cron: str) -> bool:

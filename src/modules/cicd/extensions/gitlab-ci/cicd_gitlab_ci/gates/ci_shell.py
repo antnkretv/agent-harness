@@ -3,7 +3,7 @@
 import re
 from collections.abc import Iterator
 
-from core.api import Finding, GateResult
+from core.api import GateResult
 from core.api.types import GateInput
 
 from ..messages import msg

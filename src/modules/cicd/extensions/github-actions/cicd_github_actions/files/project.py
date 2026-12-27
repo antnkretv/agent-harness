@@ -46,6 +46,11 @@ def template(path: str) -> str:
     return "".join(line for line in text.splitlines(keepends=True) if not line.startswith("#: ") or _HOLE.fullmatch(line[3:].strip()))
 
 
+def check_step() -> str:
+    """Returns the step a workflow of the project lacks."""
+    return filled(template("snippets/ah-check-step.yml"), {})
+
+
 # Строка, у которой значения нет, в файл не идет.
 def filled(text: str, values: Mapping[str, Any]) -> str:
     """Returns a template with its values as YAML."""
