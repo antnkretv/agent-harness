@@ -1,4 +1,4 @@
-"""Gate agents/evidence-commands: commands of the evidence ran on the step with their exit codes."""
+"""Gate agents/evidence-commands: the last runs of the commands of the evidence on the step have its exit codes."""
 
 from collections.abc import Iterator
 
@@ -28,9 +28,9 @@ def _findings(input: StepGateInput) -> Iterator[Finding]:
         if told is None:   # сверить нечем
             return
         ran = shell.called(told["calls"])
-    seen = {(_plain(command), code) for command, code in ran}
+    last = {_plain(command): code for command, code in ran}
     for command, code in dict.fromkeys(claimed):
-        if (_plain(command), code) not in seen:
+        if last.get(_plain(command)) != code:
             yield finding(input["gate"], msg("command_unseen", code, command))
 
 
