@@ -99,3 +99,11 @@ def test_query_goes_to_the_source_of_its_signal(telemetry):
     telemetry.enable("metrics", "logs")
     telemetry.talk(("tools/call", {"name": "query", "arguments": {**QUERY, "signal": "logs"}}))
     assert [len(telemetry.requests(f"observability.{name}", "query")) for name in ("metrics", "logs")] == [0, 1]
+
+
+@pytest.mark.parametrize("limit", [0, -1])
+def test_limit_below_one_row_is_refused_before_the_source(telemetry, limit):
+    telemetry.enable("metrics")
+    [reply] = telemetry.talk(("tools/call", {"name": "query", "arguments": {**QUERY, "limit": limit}}))
+    assert reply["result"]["isError"] and "limit" in reply["result"]["content"][0]["text"]
+    assert not telemetry.requests("observability.metrics", "query")
