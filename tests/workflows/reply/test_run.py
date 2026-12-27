@@ -1,5 +1,6 @@
 """Runs of the reply workflow on stubs of the modules."""
 
+import json
 from typing import Any, ClassVar
 
 import pytest
@@ -60,6 +61,11 @@ def test_answer_waits_for_a_human_when_the_diff_does_not_come_twice(mentioned):
     mentioned.reply("git.fake", "get-change", {"status": "success", "data": {**CHANGE, "headSha": "f" * 40}})
     mentioned.tell("run", "reply", "--comment", "c1", "--change", "12", code=3)
     assert len(mentioned.events("engine/step.retried")) == len(mentioned.events("engine/run.blocked")) == 1
+    said = {"agent": "fake", "session": "s1", "event": "prompt.submit", "prompt": "ah workflow resume", "human": True}
+    mentioned.ah("agents", "hook", "fake", "prompt.submit", input=json.dumps(said))
+    mentioned.log = []
+    assert mentioned.events("engine/run.unblocked")
+    assert len(mentioned.events("engine/run.blocked")) == 1   # дифф снимет следующая команда агента
 
 
 def test_answer_to_an_issue_sees_its_text_and_the_mention(mentioned):

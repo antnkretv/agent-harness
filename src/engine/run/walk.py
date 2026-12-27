@@ -120,7 +120,7 @@ def _step(live: Live) -> bool:
     assert visit
     try:
         if visit.open:
-            if live.brief and _long(live, scope.step(visit.place, visit.open.step)):
+            if live.brief and _long(live, visit, scope.step(visit.place, visit.open.step)):
                 return False
             return _go_on(live, visit, visit.open)
         if live.only:
@@ -134,7 +134,7 @@ def _step(live: Live) -> bool:
             at = following
         if at not in (_END, _FAIL):
             item = scope.step(visit.place, at)
-            if live.brief and _long(live, item):
+            if live.brief and _long(live, visit, item):
                 return False
             return _enter(live, visit, item)
     except ExpressionError as error:
@@ -276,12 +276,12 @@ def _close(live: Live, visit: Visit, step: StepRun, result: Mapping[str, Any]) -
     return False
 
 
-# Шаг агента в сессии - только выдача задания, а без человека его исполняет CLI агента.
-def _long(live: Live, item: Mapping[str, Any]) -> bool:
+# Шаг агента в сессии - только выдача задания, но дифф его головы бывает в сети. Без человека шаг исполняет CLI агента.
+def _long(live: Live, visit: Visit, item: Mapping[str, Any]) -> bool:
     """Tells whether a step may take long."""
     uses = item.get("uses")
     if uses == "agent":
-        return not live.run.attended
+        return not live.run.attended or bool(live.scope.render(item["with"].get("head"), live.scope.inside(visit, item["id"])))
     return uses not in (None, "emit") and not (uses == "wait" and "event" in item["with"])
 
 
