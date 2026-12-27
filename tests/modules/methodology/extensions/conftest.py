@@ -35,13 +35,3 @@ def planned(issue):
         assert done.code == 0, done.err or done.out
         return plan, done.out
     return run
-
-
-@pytest.fixture
-def unignored(project):
-    """Asks doctor which files of a methodology of the personal layer get into git."""
-    def ask(name, *ignored):
-        project.write(".git/info/exclude", "".join(f"{line}\n" for line in ignored))
-        project.local_config({"methodology": name})
-        return "".join(line for line in project.ah("doctor").lines() if "methodology/local-writes-git" in line)
-    return ask

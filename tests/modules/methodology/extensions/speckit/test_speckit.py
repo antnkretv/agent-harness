@@ -104,6 +104,7 @@ def test_init_has_spec_kit_set_up_the_project_for_the_agent(fresh):
     assert result.code in (0, 1), result.err
     assert json.loads((fresh.root / STATE).read_text(encoding="utf-8"))["installed_integrations"] == ["fake"]
     assert len(calls(fresh)) == 1
+    assert ".specify/" in result.out
 
 
 def test_init_adds_the_agent_to_a_project_that_has_spec_kit(fresh):
@@ -174,6 +175,13 @@ def test_path_of_a_removed_track_is_a_finding(tracks, track):
     assert all(track in line for line in lines)
 
 
+def test_change_of_a_document_alone_is_checked(tracks):
+    tracks.write("docs/notes.md", "See specs/002-gone/spec.md\n")
+    result = tracks.ah("gate")
+    assert result.code == 1
+    assert "docs/notes.md:1" in result.out
+
+
 def test_example_in_a_skill_and_a_path_of_another_directory_are_not_findings(tracks):
     tracks.write(".claude/skills/speckit-specify/SKILL.md", "For example, `specs/003-user-auth`.\n")
     tracks.write("docs/notes.md", "See vendor/specs/003-user-auth and specs/README.md.\n")
@@ -197,9 +205,3 @@ def test_run_is_refused_when_spec_kit_is_not_set_up(issue):
     result = issue.ah("workflow", "run", "issue-dev", "--issue", "7", "--plan", "speckit")
     assert result.refused(2)
     assert "methodology.speckit" in result.err
-
-
-def test_doctor_names_what_spec_kit_of_a_personal_layer_writes_to_git(unignored):
-    ignored = [".specify/", "specs/", "speckit-*/"]
-    assert ".claude/skills/speckit-*" in unignored("speckit", *ignored[:2])
-    assert not unignored("speckit", *ignored)

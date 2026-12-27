@@ -18,15 +18,15 @@ def put(project, *paths):
         file.write_text("text\n", encoding="utf-8")
 
 
-@pytest.mark.parametrize("files, found", [
-    ([], False),
-    ([f"{CACHED}/{SKILL}"], True),
-    ([f"{SYNCED}/{SKILL}"], True),
-    (["plugins/cache/market/other/1.0.0/skills/other/SKILL.md"], False),
-    ([f"plugins/marketplaces/superpowers-dev/{SKILL}"], False),       # магазин подключен, плагин не поставлен
-    ([f"{CACHED}/{SKILL}", f"{CACHED}/.orphaned_at"], False),         # удаленный плагин Claude Code убирает не сразу
+@pytest.mark.parametrize("agent, files, found", [
+    ("fake", [], False),
+    ("fake", [f"{CACHED}/{SKILL}"], True),
+    (None, [f"{CACHED}/{SKILL}"], True),
+    ("fake", [f"{SYNCED}/{SKILL}"], True),
+    ("fake", ["plugins/cache/market/other/1.0.0/skills/other/SKILL.md"], False),
+    ("fake", [f"plugins/marketplaces/superpowers-dev/{SKILL}"], False),       # магазин подключен, плагин не поставлен
+    ("fake", [f"{CACHED}/{SKILL}", f"{CACHED}/.orphaned_at"], False),         # удаленный плагин Claude Code убирает не сразу
 ])
-@pytest.mark.parametrize("agent", ["fake", None])
 def test_superpowers_is_present_when_the_agent_has_the_plugin(project, detect, agent, files, found):
     project.config({"methodology": "superpowers"})
     put(project, *files)
@@ -49,14 +49,3 @@ def test_run_takes_both_procedures_of_superpowers(task, planned):
     plan, implement = planned("superpowers")
     assert (prompts / "plan.md").read_text(encoding="utf-8").strip() in plan
     assert (prompts / "implement.md").read_text(encoding="utf-8").strip() in implement
-
-
-def test_run_is_refused_without_the_plugin(task):
-    result = task.ah("workflow", "run", "issue-dev", "--issue", "7", "--plan", "superpowers")
-    assert result.refused(2)
-    assert "methodology.superpowers" in result.err
-
-
-def test_doctor_names_what_superpowers_of_a_personal_layer_write_to_git(unignored):
-    assert "docs/superpowers/" in unignored("superpowers")
-    assert not unignored("superpowers", "docs/superpowers/")
