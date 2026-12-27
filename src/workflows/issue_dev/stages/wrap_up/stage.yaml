@@ -20,7 +20,10 @@ steps:
       since: "${{ .data.since }}"
       reviewers: [reuse, simplification, efficiency, edit-level, tests, types, messages, self-check]
     report: issue-dev.wrap-up/wrap-up
-    acceptance: [agents/evidence-read, checks]
+    acceptance:
+      - agents/evidence-read
+      - {gate: git/commit-fields, params: {issue: "${{ .data.issue }}"}}
+      - checks
   - id: commit
     if: ${{ .data.since != null }}
     uses: git.commit

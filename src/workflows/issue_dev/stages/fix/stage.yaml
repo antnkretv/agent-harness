@@ -15,7 +15,14 @@ steps:
     uses: agent
     with: {role: developer, prompt: issue-dev.fix/fix, findings: "${{ .data.findings }}", parallel: "${{ .inputs.parallel }}"}
     report: issue-dev.fix/fix
-    acceptance: [issue-dev.fix/findings-resolved, git/evidence-diff, agents/evidence-commands, agents/parallel, issue-dev/conflicts-traced, checks]
+    acceptance:
+      - issue-dev.fix/findings-resolved
+      - git/evidence-diff
+      - agents/evidence-commands
+      - agents/parallel
+      - issue-dev/conflicts-traced
+      - {gate: git/commit-fields, params: {issue: "${{ .data.issue }}"}}
+      - checks
   - id: commit
     uses: git.commit
     with: {branch: "${{ .data.branch }}", issue: "${{ .data.issue }}", message: "${{ .steps.fix.output.commit }}"}

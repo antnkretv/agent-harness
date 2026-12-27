@@ -61,8 +61,8 @@
         <mxCell id="x_git_gitlab" value="&lt;font face=&quot;Courier New&quot;&gt;git.gitlab&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#6c8ebf;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_git">
           <mxGeometry x="30" y="170" width="140" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="m_git_gates" value="&lt;b&gt;гейты модуля&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;git/evidence-diff&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;git/commit-format&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;git/pr-size&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_git">
-          <mxGeometry x="30" y="280" width="140" height="80" as="geometry" />
+        <mxCell id="m_git_gates" value="&lt;b&gt;гейты модуля&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;git/evidence-diff&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;git/commit-fields&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;git/commit-format&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;git/pr-size&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;strokeWidth=1;" vertex="1" parent="m_git">
+          <mxGeometry x="30" y="280" width="140" height="95" as="geometry" />
         </mxCell>
         <mxCell id="m_tracker" value="&lt;font face=&quot;Courier New&quot;&gt;tracker&lt;/font&gt;" style="swimlane;html=1;whiteSpace=wrap;startSize=30;fontSize=13;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#f2f7fd;rounded=1;arcSize=4;container=1;collapsible=0;verticalAlign=middle;align=center;" vertex="1" parent="mods">
           <mxGeometry x="210" y="40" width="210" height="430" as="geometry" />

@@ -176,7 +176,10 @@ def _files(files: Sequence[str], path: str) -> list[str]:
 
 # Форму объявляет действие, которое коммитит.
 def _commit(config: Config) -> dict[str, str]:
-    """Returns the fields of a commit as an example."""
+    """Returns the fields of a commit with their types."""
     declared = next(((module, action["fields"]) for module in config.enabled.values() for action in module.actions.values()
                      if action.get("artifact") == "commit" and "fields" in action), None)
-    return dict.fromkeys(typing.get_type_hints(short(declared[1], declared[0].id)), "") if declared else {}
+    if declared is None:
+        return {}
+    form = short(declared[1], declared[0].id)
+    return {name: hint.__name__ + ("" if name in form.__required_keys__ else ", optional") for name, hint in typing.get_type_hints(form).items()}

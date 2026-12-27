@@ -41,6 +41,7 @@ steps:
       - agents/evidence-commands
       - agents/parallel
       - issue-dev/conflicts-traced
+      - {gate: git/commit-fields, params: {issue: "${{ .data.issue }}"}}
       - checks
       - {gate: agents/evidence-read, if: "${{ .inputs.skill != \"\" }}", params: {skill: true}}
   - id: revise           # пропущенный случай - сначала требование с цитатой ответа, затем правка; вопрос - ответ без правки
@@ -48,7 +49,15 @@ steps:
     uses: agent
     with: {role: developer, prompt: issue-dev.implement/revise, plan: "${{ .data.plan }}", feedback: "${{ .data.feedback }}"}
     report: issue-dev.implement/revise
-    acceptance: [issue-dev/feedback-resolved, issue-dev/requirements-traced, issue-dev/requirements-reported, git/evidence-diff, agents/evidence-commands, issue-dev/conflicts-traced, checks]
+    acceptance:
+      - issue-dev/feedback-resolved
+      - issue-dev/requirements-traced
+      - issue-dev/requirements-reported
+      - git/evidence-diff
+      - agents/evidence-commands
+      - issue-dev/conflicts-traced
+      - {gate: git/commit-fields, params: {issue: "${{ .data.issue }}"}}
+      - checks
   - id: procedure        # процесс методологии, которая строила план; ей же идут замечания человека
     if: ${{ procedure(.inputs.planner, "implement") }}
     uses: agent
@@ -66,6 +75,7 @@ steps:
       - git/evidence-diff
       - agents/evidence-commands
       - issue-dev/conflicts-traced
+      - {gate: git/commit-fields, params: {issue: "${{ .data.issue }}"}}
       - checks
       - {gate: issue-dev/feedback-resolved, if: "${{ .data.feedback != null }}"}
       - {gate: issue-dev/requirements-traced, if: "${{ .data.feedback != null }}"}
@@ -84,7 +94,10 @@ steps:
       prompt: issue-dev.implement/simplify
       reviewers: [reuse, simplification, efficiency, edit-level, tests, types, messages, self-check]
     report: issue-dev.implement/simplify
-    acceptance: [agents/evidence-read, checks]
+    acceptance:
+      - agents/evidence-read
+      - {gate: git/commit-fields, params: {issue: "${{ .data.issue }}"}}
+      - checks
   - id: simplify-commit
     if: ${{ .data.feedback == null }}
     uses: git.commit

@@ -33,6 +33,7 @@ steps:
       - {gate: checks, if: "${{ .inputs.checks == \"local\" }}"}   # иначе их гонит задание CI или никто
       - issue-dev.ready/findings-in-pr
       - issue-dev.ready/accepted-advice
+      - {gate: git/commit-fields, params: {issue: "${{ .data.issue }}"}}
   - id: commit
     uses: git.commit
     with: {branch: "${{ .data.branch }}", issue: "${{ .data.issue }}", message: "${{ .steps.ready.output.commit }}"}
