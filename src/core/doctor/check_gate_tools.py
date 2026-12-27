@@ -16,6 +16,8 @@ def check(config: Config) -> Iterator[Finding]:
         owner = gate.owner.id if gate.owner else None
         for command, directory in [] if gate.is_python else gates.commands(config, gate):
             if program := missing(config, owner, command, directory):
-                pin = absent(config, owner, command)
-                yield finding("core/gate-tools", msg("program_not_cached" if pin else "program_missing",
-                                                     f"gate {gate.id}", program), fix="ah install" if pin else None)
+                where = f"gate {gate.id}"
+                if absent(config, owner, command):
+                    yield finding("core/gate-tools", msg("program_not_cached", where, program), fix="ah install")
+                else:
+                    yield finding("core/gate-tools", msg("program_missing", where, program))

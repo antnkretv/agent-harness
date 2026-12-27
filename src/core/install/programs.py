@@ -37,7 +37,7 @@ def install(config: Config) -> None:
         raise Refusal(UNAVAILABLE, "; ".join(failed))
 
 
-# Каталог версии появляется переименованием готового, поэтому оборванной установки в кеше не видно.
+# Каталог источника появляется переименованием готового, поэтому оборванной установки в кеше не видно.
 def _install(program: Program, env: Mapping[str, str]) -> None:
     version = program.spec["version"]
     if not re.fullmatch(_VERSION, version):
