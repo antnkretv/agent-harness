@@ -1,0 +1,88 @@
+"""Bridge from an agent to the declared language servers."""
+
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from core.api import call_each, config, data, process
+from core.api.messages import reader
+from modules.tools.types import LspServer, Server
+
+_BRIDGE = "lsp-mcp-server"
+_PATCH = Path(__file__).with_name("patch.mjs")
+# Без корня приложения сервер от корня репозитория видит только первое решение .NET и не находит TypeScript приложения.
+_KNOWN: Mapping[str, Mapping[str, Any]] = {
+    "csharp-ls": {"rootPatterns": ["*.sln", "*.slnx", "*.csproj"]},
+    "typescript-language-server": {"rootPatterns": ["tsconfig.json", "jsconfig.json", "package.json"],
+                                   "initializationOptions": {"tsserver": {"useSyntaxServer": "never"}}},
+}
+
+msg = reader(Path(__file__).parent)
+
+
+# core.api.process ждет конца команды и не отдает ей stdin агента, поэтому мост запущен без него.
+def run() -> None:
+    """Runs lsp-mcp-server until the agent leaves."""
+    if process.missing(_BRIDGE):
+        sys.exit(msg("lsp_program_missing", _BRIDGE))
+    signal.signal(signal.SIGTERM, lambda number, frame: sys.exit())
+    env = _environment()
+    settings = {"servers": _servers(), "requestTimeout": 180000, "minify": "full"}
+    with tempfile.TemporaryDirectory(prefix="ah-lsp-") as place:
+        # Свой конфиг программа ищет только в текущем каталоге и в домашнем.
+        Path(place, ".lsp-mcp.json").write_text(json.dumps(settings), encoding="utf-8")
+        program = shutil.which(_BRIDGE, path=env["PATH"]) or _BRIDGE
+        sys.exit(subprocess.run([program], cwd=place, env=env, check=False).returncode)
+
+
+def _environment() -> dict[str, str]:
+    """Returns the environment of the bridge and of the language servers."""
+    # Закрепленные программы ядро ставит в PATH только своим командам.
+    path = process.run([sys.executable, "-c", "import os; print(os.environ['PATH'], end='')"])["output"]
+    options = f"--import={_PATCH.as_uri()} {os.environ.get('NODE_OPTIONS', '')}".strip()
+    env = {**os.environ, "PATH": path, "NODE_OPTIONS": options, "LSP_WORKSPACE_ROOT": os.getcwd()}
+    # csharp-ls не ищет .NET по PATH.
+    if dotnet := shutil.which("dotnet", path=path):
+        env.setdefault("DOTNET_ROOT", str(Path(dotnet).resolve().parent))
+    return env
+
+
+def _servers() -> list[dict[str, Any]]:
+    """Returns language servers in the form of lsp-mcp-server."""
+    found = []
+    for name, server in _declared().items():
+        if missing := process.missing(server["run"]):
+            print(msg("lsp_program_missing", missing), file=sys.stderr)
+            continue
+        shell = ["cmd", "/d", "/s", "/c"] if sys.platform == "win32" else ["sh", "-c"]
+        known = next((fields for program, fields in _KNOWN.items() if program in server["run"]), {})
+        found.append({"id": name, "extensions": _extensions(server["paths"]), "languageIds": [],
+                      "command": shell[0], "args": [*shell[1:], server["run"]], **known})
+    return found
+
+
+# Негодную запись называет ah doctor.
+def _declared() -> dict[str, LspServer]:
+    """Returns language servers of the config and of all modules by name."""
+    found: dict[str, Server] = dict(config.settings("tools"))
+    for result in call_each("servers", {}).values():
+        if result["status"] == "success":
+            for name, server in result["data"].items():
+                if not data.problem(server, Server, name):
+                    found.setdefault(name, server)
+    return {name: server for name, server in found.items() if server["kind"] == "lsp"}
+
+
+# Программа выбирает сервер только по расширению файла.
+def _extensions(masks: list[str]) -> list[str]:
+    """Returns file extensions of path masks."""
+    ends = [end for mask in masks for end in re.findall(r"\.(\w+|\{[\w,]+\})$", mask)]
+    return list(dict.fromkeys(f".{name}" for end in ends for name in end.strip("{}").split(",")))
