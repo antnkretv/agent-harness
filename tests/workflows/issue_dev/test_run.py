@@ -68,11 +68,12 @@ def test_findings_are_fixed_and_the_approval_outlives_new_commits(issue):
 
 
 def test_verdict_of_the_round_in_ci_leads_the_run(issue_ci):
+    finding = {**FINDING, "thread": "T1"}
     issue_ci.tell(*RUN, "--review", "ci", "--checks", "none")
     issue_ci.work(*CODE)
     assert issue_ci.waited() == ["review.wait-ci"]
     issue_ci.reply("issue-dev.review", "verdict-approved", {"status": "failure", "findings": [FINDING]})
-    issue_ci.reply("git.fake", "get-review", {"status": "success", "data": {**REVIEW, "verdict": "changes", "findings": [FINDING]}})
+    issue_ci.reply("git.fake", "get-review", {"status": "success", "data": {**REVIEW, "verdict": "changes", "findings": [finding]}})
     issue_ci.tell("next")
     issue_ci.reply("issue-dev.review", "verdict-approved", {"status": "success"})
     issue_ci.reply("git.fake", "get-review", {"status": "success", "data": {**REVIEW, "verdict": "approve"}})
@@ -80,7 +81,7 @@ def test_verdict_of_the_round_in_ci_leads_the_run(issue_ci):
     assert issue_ci.went("git.open-change", "round", "wait-ci", "fix", "git.reply-thread", "verify", "ready") == [
         "git.open-change", "wait-ci", "fix", "git.reply-thread", "wait-ci", "verify", "ready", "git.open-change", "git.open-change"]
     assert [label["add"] for label in issue_ci.given("git.label")] == [[], ["run-review"]] * 2
-    assert issue_ci.given("fix")[0]["findings"] == [FINDING]
+    assert issue_ci.given("fix")[0]["findings"] == [finding]
     assert [change.get("number") for change in issue_ci.given("git.open-change")] == [None, 12, 12]
 
 

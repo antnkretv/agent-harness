@@ -1,17 +1,15 @@
-"""ah install: puts the release of lock.json into the cache."""
+"""ah install: puts programs of enabled extensions into the cache."""
 
-# Команду исполняет сам лаунчер.
-
-from pathlib import Path
+# Сам выпуск до этого ставит лаунчер.
 
 from ..cli.usage import Invocation
-from ..config.project import find
-from ..install import release
+from ..config import current
+from ..install import programs
 from ..messages import msg
+from ..registry.declarations import running
 
 
 def run(invocation: Invocation) -> int:
-    target, checksum = release.pinned(find(Path.cwd()))
-    release.install(target.name, checksum)
-    print(msg("release_installed", target.name))
+    programs.install(current.valid())
+    print(msg("release_installed", running().dir.name))
     return 0
