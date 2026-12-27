@@ -39,12 +39,40 @@ def test_comment_with_a_marker_is_rewritten_and_one_of_another_person_is_not(cha
     assert quoted["body"].startswith("Yes")
 
 
-def test_review_comes_back_as_it_was_given(change):
+def test_text_in_the_description_has_its_own_place(change):
+    before = change.server.changes[12]["body"]
+    block = {**ANSWER, "place": "description"}
+    change.repeated("comment", **block, marker="cost")
+    change.done("comment", **{**block, "slots": {"answer": "Later", "evidence": []}}, marker="round")
+    change.done("comment", **{**block, "slots": {"answer": "Never", "evidence": []}}, marker="cost")
+    body = change.server.changes[12]["body"]
+    assert body.startswith(before) and [body.count(word) for word in ("Yes", "Never", "Later")] == [0, 1, 1]
+    assert change.server.comments == []
+
+
+def test_update_of_the_change_keeps_texts_in_its_description(change):
+    block = {**ANSWER, "place": "description", "marker": "cost"}
+    change.done("comment", **block)
+    change.done("open-change", number=12, branch="feature/7-notes", base="main", title="feat: 7 Notes", slots={"Body": "New"},
+                draft=False)
+    body = change.server.changes[12]["body"]
+    assert body.startswith("New") and body.count("Yes") == 1
+    change.done("comment", **{**block, "slots": {"answer": "Never", "evidence": []}})
+    assert "Yes" not in change.server.changes[12]["body"]
+
+
+def test_text_in_the_description_needs_a_marker(change):
+    assert change.status("comment", **ANSWER, place="description") == "error"
+    assert not change.server.writes
+
+
+# По id треда ответ исполнителя находит свое замечание.
+def test_review_comes_back_as_it_was_given_with_threads_of_findings(change):
     assert change.done("get-review", number=12, headSha=HEAD) == NONE
     id_ = change.repeated("submit-review", **REVIEW)["id"]
+    [thread] = change.server.threads
     assert change.done("get-review", number=12, headSha=HEAD) == {
-        "id": id_, "verdict": "changes", "body": "Two problems", "findings": [FINDING]}
-    assert len(change.server.threads) == 1
+        "id": id_, "verdict": "changes", "body": "Two problems", "findings": [{**FINDING, "thread": thread["id"]}]}
     assert change.done("get-review", number=12, headSha=OTHER) == NONE
     assert change.done("get-review", number=12, headSha=HEAD, after=id_) == NONE
 
@@ -60,7 +88,7 @@ def test_next_round_on_the_same_head_has_its_own_review(change):
 def test_finding_without_a_line_of_the_diff_stays_in_the_text(change):
     change.done("submit-review", **{**REVIEW, "findings": [FINDING, OUTSIDE, WHOLE]})
     found = change.done("get-review", number=12, headSha=HEAD)
-    assert found["findings"] == [FINDING]
+    assert [finding["message"] for finding in found["findings"]] == [FINDING["message"]]
     assert "notes.txt:90" in found["body"] and "Out of the diff" in found["body"] and "No export" in found["body"]
 
 
