@@ -127,6 +127,7 @@ def test_unreadable_hooks_of_the_user_stay_as_they_are(agents):
 def test_projects_of_one_machine_keep_the_hooks_of_each_other(agents):
     other = type(agents)(agents.root.parent / "other", agents.machine)
     shutil.copytree(agents.root, other.root)
+    other.config()
     ours = {"command": "ah agents hook fake stop"}
     sync(agents)
     sync(other)
