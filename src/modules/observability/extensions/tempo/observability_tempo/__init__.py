@@ -18,7 +18,7 @@ _LABELS = 300
 
 
 def query(i: QueryIn) -> ActionResult[QueryOut]:
-    window = {name: int(datetime.fromisoformat(at).timestamp()) for name, at in (("start", i["start"]), ("end", i["end"]))}
+    window = {"start": _seconds(i["start"]), "end": _seconds(i["end"])}
     if i["op"] == "trace":
         result = _read(f"/api/v2/traces/{quote(i['traceId'], safe='')}", window)
         truncated = _cut_spans(result, i.get("limit", _SPANS))
@@ -30,6 +30,10 @@ def query(i: QueryIn) -> ActionResult[QueryOut]:
         result = _read("/api/search", {"q": i["expr"], "limit": limit + 1, **window})
         truncated = _cut(result.get("traces", []), limit)
     return {"status": "success", "data": {"result": result, "truncated": truncated}}
+
+
+def _seconds(at: str) -> int:
+    return int(datetime.fromisoformat(at).timestamp())
 
 
 def _read(path: str, asked: Mapping[str, Any]) -> Any:
