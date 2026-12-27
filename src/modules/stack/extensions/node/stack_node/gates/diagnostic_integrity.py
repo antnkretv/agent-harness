@@ -56,11 +56,12 @@ def _findings(gate: str, path: str, base: str) -> Iterator[Finding]:
 def _weaker(text: str, before: str, directory: str) -> list[str]:
     """Returns rules with a lower level than at the base for some files."""
     old, new = _entries(before), _entries(text)
-    names, places = {entry.rule for entry in new}, _places([*old, *new], directory)
+    names = {entry.rule for entry in new}
+    known, unknown = _places([*old, *new], directory)
     weaker = {entry.rule for entry in new if not entry.placed and _spread(entry, old, new)}
     for name in names:
         former = _former(name, {entry.rule for entry in old}, names)
-        for place in places:
+        for place in _around(known, unknown, [*(entry for entry in old if entry.rule == former), *(entry for entry in new if entry.rule == name)]):
             was, now = _level(old, former, place), _level(new, name, place)
             if now is not None and now < (1 if was is None else was):
                 weaker.add(name)
@@ -83,19 +84,15 @@ def _entries(text: str) -> list[_Entry]:
     return found
 
 
-# Файлы с одним набором масок для правил одинаковы. Маска, под которую файлов пока нет, - тоже место. Файлы переменной и
-# маски, которую ядро не разбирает, могут лежать в любом месте. Таких масок сочетается до трех: по одной у прежней и новой
-# записи и одна в ignores записи, которая иначе перекрыла бы их.
-def _places(entries: list[_Entry], directory: str) -> set[frozenset[str]]:
-    """Returns the sets of masks that files of the config match."""
+# Файлы с одним набором масок для правил одинаковы. Маска, под которую файлов пока нет, - тоже место.
+def _places(entries: list[_Entry], directory: str) -> tuple[set[frozenset[str]], set[str]]:
+    """Returns the sets of masks that files of the config match, and the masks whose files are unknown."""
     files = [PurePosixPath(path).relative_to(directory).as_posix() for path in listed(within(directory, "**"))]
     named = {mask for entry in entries for mask in (*entry.files, *entry.ignores)}
     matched = {mask: set(found) for mask in named if (found := _matching(files, mask)) is not None}
-    masks, unknown = matched.keys(), named - matched.keys()
-    known = {frozenset(), *(frozenset(mask for mask in masks if file in matched[mask]) for file in files),
-             *(frozenset(other for other in masks if _inside(mask, other)) for mask in masks)}
-    around = [frozenset(other for other in named if _inside(mask, other)) for mask in unknown]
-    return {place.union(*extra) for place in known for size in range(4) for extra in combinations(around, size)}
+    known = {frozenset(), *(frozenset(mask for mask in matched if file in matched[mask]) for file in files),
+             *(frozenset(other for other in matched if _inside(mask, other)) for mask in matched)}
+    return known, named - matched.keys()
 
 
 # Где применяется переменная, по тексту не узнать, поэтому новая запись в ней ослабляет правило, если оно не было так же
@@ -116,6 +113,17 @@ def _former(name: str, old: set[str], new: set[str]) -> str:
     if name in old:
         return name
     return next((rule for rule in sorted(old - new) if rule.rpartition("/")[2] == name.rpartition("/")[2]), name)
+
+
+# Файлы переменной и маски, которую ядро не разбирает, могут лежать в любом месте, поэтому берутся все сочетания таких масок.
+# У одного правила их единицы. Когда больше десяти, полный перебор не закончится: берутся сочетания до трех и все сразу.
+def _around(known: set[frozenset[str]], unknown: set[str], entries: list[_Entry]) -> set[frozenset[str]]:
+    """Returns the sets of masks that may decide the level of one rule."""
+    masks = {mask for entry in entries for mask in (*entry.files, *entry.ignores)}
+    around = [frozenset(other for other in masks if _inside(mask, other)) for mask in sorted(masks & unknown)]
+    sizes = range(len(around) + 1) if len(around) <= 10 else (0, 1, 2, 3, len(around))
+    extras = {frozenset[str]().union(*extra) for size in sizes for extra in combinations(around, size)}
+    return {place | extra for place in {place & masks for place in known} for extra in extras}
 
 
 # В ESLint действует последняя подходящая запись.
