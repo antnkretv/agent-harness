@@ -14,12 +14,13 @@ def check() -> Iterator[Finding]:
     project = client.call("GET", "")
     base = config.get("base") or project["default_branch"]
     protected = client.call("GET", f"/repository/branches/{segment(base)}")["protected"]
-    try:   # правил одобрения без Premium нет
-        rules = client.find("/approval_rules") or []
+    approval: bool | None
+    try:   # правил одобрения без Premium нет, а без токена GitLab не отдает ни их, ни настроек мержа
+        approval = any(rule["approvals_required"] for rule in client.find("/approval_rules") or [])
     except Refused as refused:
-        if refused.status != 403:
+        if refused.status not in (401, 403):
             raise
-        rules = []
-    states = protected, project["only_allow_merge_if_pipeline_succeeds"], any(rule["approvals_required"] for rule in rules)
+        approval = None if refused.status == 401 else False
+    states = protected, project.get("only_allow_merge_if_pipeline_succeeds"), approval
     yield {"ruleId": "git.gitlab/branch-protection", "level": "note",
-           "message": {"text": msg("gitlab_protection", base, *("yes" if state else "no" for state in states))}}
+           "message": {"text": msg("gitlab_protection", base, *("unknown" if state is None else "yes" if state else "no" for state in states))}}

@@ -6,10 +6,11 @@ from modules.git.types import Comment, Thread
 
 from .client import Client, account
 
+# databaseId GitHub объявил устаревшим: id больше 32 бит он не вмещает.
 _THREADS = """query($owner: String!, $name: String!, $number: Int!, $after: String) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100, after: $after) {
     pageInfo { hasNextPage endCursor }
-    nodes { id path line isResolved comments(first: 100) { nodes { databaseId author { __typename login } body } } }
+    nodes { id path line isResolved comments(first: 100) { nodes { databaseId: fullDatabaseId author { __typename login } body } } }
   } } }
 }"""
 _RESOLVE = "mutation($thread: ID!) { resolveReviewThread(input: {threadId: $thread}) { thread { id } } }"

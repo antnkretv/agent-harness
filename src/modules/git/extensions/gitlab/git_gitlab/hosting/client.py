@@ -36,7 +36,7 @@ class Client:
 
     def call(self, method: str, path: str, body: Any = None) -> Any:
         """Returns the answer to a request about the project, which has to succeed."""
-        return _data(method, path, self._send(method, f"/projects/{segment(self.project)}{path}", body))
+        return _data(method, path, self._about(method, path, body))
 
     def find(self, path: str) -> Any:
         """Returns the answer to a read, None when there is no such thing."""
@@ -47,20 +47,26 @@ class Client:
                 raise
             return None
 
+    # Скрытые от учетной записи заметки GitLab убирает уже со страницы: неполная бывает не последней.
     def pages(self, path: str) -> list[Any]:
         """Returns all items of a list."""
         found: list[Any] = []
+        page = 1
         while True:
-            page = len(found) // _PAGE + 1
-            items = self.call("GET", f"{path}{'&' if '?' in path else '?'}{urlencode({'per_page': _PAGE, 'page': page})}")
+            answer = self._about("GET", f"{path}{'&' if '?' in path else '?'}{urlencode({'per_page': _PAGE, 'page': page})}")
+            items = _data("GET", path, answer)
             found += items
-            if len(items) < _PAGE:
+            if not answer["headers"].get("x-next-page", len(items) == _PAGE):
                 return found
+            page += 1
 
     @cached_property
     def user(self) -> Any:
         """Returns the account of the token."""
         return _data("GET", "/user", self._send("GET", "/user", None))
+
+    def _about(self, method: str, path: str, body: Any = None) -> HttpResponse:
+        return self._send(method, f"/projects/{segment(self.project)}{path}", body)
 
     def _send(self, method: str, path: str, body: Any) -> HttpResponse:
         return http.request(method, f"{self.url}/api/v4{path}", headers={"PRIVATE-TOKEN": self.token} if self.token else {}, body=body)
@@ -71,13 +77,13 @@ def segment(name: str) -> str:
     return quote(name, safe="")
 
 
-# GitLab бывает установлен в подкаталоге адреса.
+# GitLab бывает установлен в подкаталоге адреса, в адресе SSH его нет.
 def _origin(url: str) -> str:
     """Returns group/name from the address of origin."""
     done = process.run(["git", "remote", "get-url", "origin"])
     address = done["output"].strip() if done["exitCode"] == 0 else ""
     path = urlsplit(address).path if "://" in address else address.partition(":")[2]
-    path = path.strip("/").removeprefix(urlsplit(url).path.strip("/")).strip("/").removesuffix(".git")
+    path = path.strip("/").removeprefix(urlsplit(url).path.strip("/") + "/").removesuffix(".git")
     if not re.fullmatch(r"[\w.-]+(?:/[\w.-]+)+", path):
         raise ApiError(msg("gitlab_project_unknown"))
     return path

@@ -18,9 +18,10 @@ def written(text: str) -> str:
     return "\n".join(lines)
 
 
+# Правка описания на сайте оставляет в нем перевод строки CRLF.
 def read(text: str) -> str:
     """Returns the text that was written."""
-    lines = text.split("\n")
+    lines = text.replace("\r\n", "\n").split("\n")
     for index in _continued(lines):
         lines[index] = lines[index].removesuffix("\\")
     return _INERT.sub(r"\1/", "\n".join(lines))

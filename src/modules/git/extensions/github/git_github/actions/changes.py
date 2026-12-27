@@ -95,7 +95,7 @@ def merge(i: MergeIn) -> ActionResult[MergeOut]:
         try:
             sha = client.call("PUT", f"/pulls/{number}/merge", {"sha": i["headSha"], "merge_method": i["method"]})["sha"]
             return _merged(pull, sha)
-        except Refused as refused:
+        except ApiError as refused:   # мерж мог пройти и при обрыве
             pull = _checked(client, number)   # причину отказа называет состояние PR
             if _state(pull) == "open" and pull["head"]["sha"] == i["headSha"]:
                 if not _behind(pull, str(refused)):
@@ -121,7 +121,11 @@ def label(i: LabelIn) -> ActionResult[Empty]:
         client.call("POST", f"/issues/{number}/labels", {"labels": add})
     for name in i["remove"]:
         if name in present:
-            client.call("DELETE", f"/issues/{number}/labels/{segment(name)}")
+            try:
+                client.call("DELETE", f"/issues/{number}/labels/{segment(name)}")
+            except Refused as refused:
+                if refused.status != 404:   # метку только что сняли
+                    raise
     return {"status": "success", "data": {}}
 
 
@@ -160,11 +164,11 @@ def _merged(pull: Any, sha: str) -> ActionResult[MergeOut]:
 
 def _checked(client: Client, number: int) -> Any:
     """Returns a PR once GitHub knows whether it merges."""
-    for pause in (1, 2, 4, 8):
+    for pause in (0, 1, 2, 4, 8):
+        time.sleep(pause)
         pull = client.call("GET", f"/pulls/{number}")
         if pull["mergeable"] is not None or _state(pull) != "open":
             break
-        time.sleep(pause)
     return pull
 
 

@@ -15,11 +15,11 @@ def check() -> Iterator[Finding]:
     client = Client()
     base = config.get("base") or client.call("GET", "")["default_branch"]
     path = f"/branches/{quote(base)}"
-    rules: dict[str, Any] = {item["type"]: item.get("parameters", {}) for item in _allowed(client, f"/rules{path}") or []}
+    rules = _allowed(client, f"/rules{path}") or []
     branch = client.call("GET", path)
     checks = branch.get("protection", {}).get("required_status_checks", {})
-    job = "required_status_checks" in rules or bool(checks.get("contexts") or checks.get("checks"))
-    approval = "yes" if rules.get("pull_request", {}).get("required_approving_review_count") else "no"
+    job = any(rule["type"] == "required_status_checks" for rule in rules) or bool(checks.get("contexts") or checks.get("checks"))
+    approval = "yes" if any(rule.get("parameters", {}).get("required_approving_review_count") for rule in rules) else "no"
     if approval == "no" and branch["protected"]:
         protection = _allowed(client, f"{path}/protection")
         reviews = (protection or {}).get("required_pull_request_reviews", {})
@@ -28,12 +28,13 @@ def check() -> Iterator[Finding]:
            "message": {"text": msg("github_protection", base, "yes" if job else "no", approval)}}
 
 
-# Защиту целиком видит только администратор, а у закрытого репозитория на бесплатном тарифе правил нет.
+# Защиту целиком видит только администратор, остальным GitHub отвечает 403 или 404. Без нее 404 называет причину.
+# У закрытого репозитория на бесплатном тарифе правил нет.
 def _allowed(client: Client, path: str) -> Any:
     """Returns the answer to a read, None when it is not allowed."""
     try:
-        return client.find(path) or {}
+        return client.call("GET", path)
     except Refused as refused:
-        if refused.status != 403:
+        if refused.status not in (403, 404):
             raise
-        return None
+        return {} if "Branch not protected" in str(refused) else None

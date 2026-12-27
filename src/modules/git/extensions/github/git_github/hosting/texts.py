@@ -33,7 +33,8 @@ def fill(setting: str, values: Slots) -> str:
 
 def signed(text: str) -> str:
     """Returns a text with the signature of the kit."""
-    return text if text.rstrip().endswith(SIGNATURE) else f"{text.strip()}\n\n{SIGNATURE}"
+    text = text.strip()
+    return text if text.endswith(SIGNATURE) else f"{text}\n\n{SIGNATURE}"
 
 
 def reference(key: str) -> str:

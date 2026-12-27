@@ -13,12 +13,12 @@ from modules.git.types import (
 )
 
 from ..hosting import markdown, notes, texts
-from ..hosting.client import Client, Refused
+from ..hosting.client import Client
 from ..messages import msg
 
 _DRAFT = re.compile(r"^(?:\s*(?:draft:|\[draft\]|\(draft\)|wip:)\s*)+", re.IGNORECASE)
 _CHECKING = ("unchecked", "checking", "preparing", "approvals_syncing")
-_PAUSES = (1, 2, 4, 8, 15)
+_PAUSES = (0, 1, 2, 4, 8, 15)
 
 
 def get_change(i: GetChangeIn) -> ActionResult[Change]:
@@ -99,10 +99,13 @@ def merge(i: MergeIn) -> ActionResult[MergeOut]:
         # Способ мержа GitLab задает у проекта, в запросе есть только squash.
         if i["method"] == "rebase" and (method := client.call("GET", "")["merge_method"]) != "ff":
             raise ApiError(msg("gitlab_no_rebase", method, number))
+        # squash: false в запросе мержа GitLab не читает, а отметка у MR схлопнула бы коммиты.
+        if i["method"] != "squash" and request.get("squash"):
+            client.call("PUT", f"/merge_requests/{number}", {"squash": False})
         try:
             request = client.call("PUT", f"/merge_requests/{number}/merge", {"sha": i["headSha"], "squash": i["method"] == "squash"})
-        except Refused as refused:
-            request = client.call("GET", f"/merge_requests/{number}")   # причину отказа называет состояние MR
+        except ApiError as refused:   # мерж мог пройти и при обрыве
+            request = _checked(client, number)   # причину отказа называет состояние MR
             if _state(request) == "open" and request["sha"] == i["headSha"]:
                 status = request["detailed_merge_status"]
                 if not (request["has_conflicts"] or status in ("conflict", "need_rebase")):
@@ -167,8 +170,8 @@ def _merge_sha(request: Any) -> str:
 def _checked(client: Client, number: int) -> Any:
     """Returns an MR once GitLab knows whether it merges."""
     for pause in _PAUSES:
-        request = client.call("GET", f"/merge_requests/{number}")
-        if _state(request) != "open" or request["detailed_merge_status"] not in _CHECKING:
-            break
         time.sleep(pause)
+        request = client.call("GET", f"/merge_requests/{number}")
+        if request["state"] != "locked" and (_state(request) != "open" or request["detailed_merge_status"] not in _CHECKING):
+            break
     return request
