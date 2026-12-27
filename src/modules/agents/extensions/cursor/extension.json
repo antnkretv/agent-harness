@@ -8,7 +8,27 @@
   },
   "actions": ["parse-hook", "render-hook", "run", "transcript", "permissions"],
   "tools": {
-    "cursor-agent": {"version": "<pin>"}
+    "cursor-agent": {
+      "version": "2026.10.22-27dcf5f",
+      "archives": {
+        "linux-x64": {
+          "url": "https://downloads.cursor.com/lab/{version}/linux/x64/agent-cli-package.tar.gz",
+          "sha256": "85296944e4600a83c4b764f578d1502bf9c416db200d33a593e8f3ecabfdc294"
+        },
+        "linux-arm64": {
+          "url": "https://downloads.cursor.com/lab/{version}/linux/arm64/agent-cli-package.tar.gz",
+          "sha256": "22a36df9720830668ccd4d707e5190204ab9c8a0efb2f068cc914895f804d3ec"
+        },
+        "macos-x64": {
+          "url": "https://downloads.cursor.com/lab/{version}/darwin/x64/agent-cli-package.tar.gz",
+          "sha256": "7a3cfbf0fcfb979b6213feb5f9fd10fbc7cd4e51ab28c3b572bb935e0b114961"
+        },
+        "macos-arm64": {
+          "url": "https://downloads.cursor.com/lab/{version}/darwin/arm64/agent-cli-package.tar.gz",
+          "sha256": "2f5b0a3dd5fb951cecffac813867d8a08d810e59837d59fd5f12d69b922398d7"
+        }
+      }
+    }
   },
   "versions": ">=2026.10.22",
   "capabilities": {
