@@ -62,4 +62,4 @@ def _run(command: list[str]) -> None:
     if done["exitCode"] == 127:
         raise ApiError(msg("specify_absent"))
     if done["exitCode"]:
-        raise ApiError(msg("specify_failed", " ".join(command), " ".join(done["output"].split())))
+        raise ApiError(f"{' '.join(command)}: {' '.join(done['output'].split())}")
