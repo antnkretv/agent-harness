@@ -6,6 +6,7 @@ import shlex
 import shutil
 import sys
 import tarfile
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -130,6 +131,21 @@ def test_program_without_a_pin_is_named_and_does_not_stop_the_others(installed, 
     assert result.refused(3)
     assert "unready" in result.err and "hub.fake" in result.err
     assert "pinned" in installed.ah("gate").lines()[0]
+
+
+def test_unreadable_archive_is_named_and_does_not_stop_the_others(installed, pinned, tmp_path):
+    file = tmp_path / "locked.zip"
+    with zipfile.ZipFile(file, "w") as archive:
+        archive.writestr("locked", "text")
+    data = bytearray(file.read_bytes())
+    # Признак шифрования в заголовке файла и в оглавлении архива.
+    data[6] = data[data.index(b"PK\x01\x02") + 8] = 1
+    file.write_bytes(data)
+    installed.manifest("hub.fake", tools={"locked": {"version": "1.0", "archives": {
+        HERE: {"url": file.as_uri(), "sha256": hashlib.sha256(data).hexdigest()}}}, "checker": pinned})
+    result = installed.ah("install")
+    assert result.refused(3) and "locked of hub.fake" in result.err
+    assert places(installed) == ["1.2.0"]
 
 
 def test_doctor_and_missing_look_for_the_pinned_version(installed, in_project, pinned):

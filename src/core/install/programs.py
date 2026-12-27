@@ -77,17 +77,18 @@ def _unpacked(program: Program, archive: Path, tree: Path) -> Path:
     try:
         if zipfile.is_zipfile(archive):
             with zipfile.ZipFile(archive) as pack:
-                pack.extractall(tree)
-                # Права из архива zip модуль zipfile не ставит.
                 for item in pack.infolist():
+                    file = pack.extract(item, tree)
+                    # Права из архива zip модуль zipfile не ставит.
                     if item.external_attr >> 16 & 0o111 and not item.is_dir():
-                        (tree / item.filename).chmod(0o755)
+                        os.chmod(file, 0o755)
         else:
             with tarfile.open(archive) as tar:
                 # Python 3.11 до 3.11.4 фильтра не знает, а сумма архива уже сошлась.
                 tar.extraction_filter = getattr(tarfile, "data_filter", lambda member, path: member)
                 tar.extractall(tree)
-    except (tarfile.TarError, zipfile.BadZipFile, EOFError) as error:
+    # Шифрование и битое сжатие модули архивов называют разными ошибками, например RuntimeError и zlib.error.
+    except Exception as error:
         raise Refusal(UNAVAILABLE, msg("archive_unpack", archive.name, error)) from None
     inner = list(tree.iterdir())
     return inner[0] if len(inner) == 1 and inner[0].is_dir() else tree
