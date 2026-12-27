@@ -121,11 +121,16 @@ def test_program_of_an_extension_waits_for_the_one_that_uses_it(project):
 
 
 # Личный слой меняет и настройку расширения, и вид записи.
-def test_last_layer_decides_what_stands_under_a_name(in_project):
-    in_project.config({"tools": {"lsp": {"use": "lsp"}}, "notify": {"engine/run.blocked": ["slack"], "slack": {"channel": "team"}}})
-    in_project.local_config({"tools": {"lsp": {"kind": "mcp", "run": "own"}}, "notify": {"slack": {"use": "slack", "channel": "mine"}}})
-    assert (config.settings("tools"), config.extensions("tools")) == ({"lsp": {"kind": "mcp", "run": "own"}}, {})
+@pytest.mark.parametrize("bridge", [{"lsp": {"use": "lsp"}}, "lsp", ["lsp"]])
+def test_last_layer_decides_what_stands_under_a_name(in_project, bridge):
+    own = {"kind": "mcp", "run": "own"}
+    in_project.config({"tools": bridge, "notify": {"engine/run.blocked": ["slack"], "slack": {"channel": "team"}}})
+    in_project.local_config({"tools": {"lsp": own}, "notify": {"slack": {"use": "slack", "channel": "mine"}}})
+    assert (config.settings("tools"), config.extensions("tools")) == ({"lsp": own}, {})
     assert config.settings("notify.slack")["channel"] == "mine"
+    in_project.config({"tools": {"lsp": own, "bridge": own}})
+    in_project.local_config({"tools": {"bridge": {"use": "lsp"}}})
+    assert (config.settings("tools"), list(config.extensions("tools"))) == ({"lsp": own}, ["tools.lsp"])
 
 
 SYNC = """\
