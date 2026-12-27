@@ -49,7 +49,7 @@ def test_diff_outside_the_scope_is_a_finding(task):
 
 
 FORM = """  common: [commit]
-  message: {type: map, items: {title: string}}
+  message: {type: map, items: {title: string, slots: map}}
   squash: {type: map}"""
 
 
@@ -64,7 +64,7 @@ def reported(project):
     flow.start()
 
     def report(message=None, squash=None, **fields):
-        data = {"message": {"title": "feat: Add notes"} if message is None else message, "squash": COMMIT if squash is None else squash}
+        data = {"message": {"title": "feat: Add notes", "slots": {}} if message is None else message, "squash": COMMIT if squash is None else squash}
         code = flow.report(flow.attempt(), data=data, **fields).code
         return code, flow.data("engine/agent.report.rejected")[-1]["message"] if code else ""
 
@@ -87,8 +87,9 @@ def test_report_with_wrong_commit_fields_is_rejected(reported, fields, word):
     assert reported(commit=COMMIT)[0] == 0
 
 
-def test_title_of_the_change_is_judged_before_the_change_opens(reported):
-    assert "message.title" in reported(message={"title": "Add notes"})[1]
+def test_text_of_the_change_is_judged_before_the_change_opens(reported):
+    said = reported(message={"title": "Add notes"})[1]
+    assert "message.title" in said and "slots is required" in said
     assert "title is required" in reported(message={})[1]
     assert reported()[0] == 0
 
