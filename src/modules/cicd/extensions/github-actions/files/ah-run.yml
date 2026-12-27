@@ -6,12 +6,13 @@
 #:   {{#rows}}...{{/rows}} - блок повторяется на каждую строку triggers
 #:   {{row}}         - имя строки; workflow, этап и пропуски задает сама строка
 #:   {{if}}          - условие строки: ее событие или задание dispatch, которое назвало эту строку в ah-dispatch
-#:   {{permissions}} - права GITHUB_TOKEN строки: этап review - pull-requests write; issue-dev, reply - contents, pull-requests, issues write;
+#:   {{permissions}} - права GITHUB_TOKEN строки: этап review - только чтение; issue-dev, reply - contents, pull-requests, issues write;
 #:                     diagnose - issues write; release - contents, pull-requests write; этап deploy - contents read
 #:   {{environment}} - поле protection окружения строки; у строк без окружения ключ не пишется
 #:   {{queue}}       - max; старый GitHub Enterprise Server ключа не знает, там он не пишется
-#:   {{secrets}}     - строки NAME: ${{ secrets.NAME }} по секретным настройкам включенных расширений;
-#:                     у строки этапа review из секретов git - только commentToken (AH_GIT_COMMENT_TOKEN), токена записи нет
+#:   {{env}}         - строки NAME: ${{ secrets.NAME }} по секретным настройкам включенных расширений;
+#:                     у строки этапа review из секретов git - только commentToken (AH_GIT_COMMENT_TOKEN), вместо токена записи -
+#:                     GITHUB_TOKEN задания, который только читает; затем автор коммитов и вход git: токен git берет из GH_TOKEN
 #:   {{sha:<действие>}}, {{runsOn}} - как в ah-check.yml
 # agent-harness: доверенные запуски строк triggers. Пишет ah sync, руками не правь.
 # Задание берет .ah/ и lock.json из ветки по умолчанию (она же базовая) и код PR не исполняет.
@@ -39,7 +40,7 @@ jobs:
       - run: uv tool install agent-harness
       - run: ah install
       - run: ah cicd ci {{row}}       # исполняет строку, если событие ей подходит и у PR есть метка ah
-        env: {{secrets}}
+        env: {{env}}
       - if: always()
         run: ah workflow log show     # журнал запуска в лог задания
       - if: always()

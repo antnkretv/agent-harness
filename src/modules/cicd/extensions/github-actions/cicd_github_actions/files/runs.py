@@ -16,11 +16,18 @@ from .project import filled, template
 
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")
 _FORM = 25   # входов у workflow_dispatch
-_STAGES = {"review": {"contents": "read", "pull-requests": "write"}, "deploy": {"contents": "read"}}
+_STAGES = {"review": {"contents": "read", "issues": "read", "pull-requests": "read"}, "deploy": {"contents": "read"}}
 _WRITES = {"contents": "write", "pull-requests": "write", "issues": "write"}
 _WORKFLOWS = {
     "issue-dev": _WRITES, "reply": _WRITES, "diagnose": {"contents": "read", "issues": "write"},
     "release": {"contents": "write", "pull-requests": "write"},
+}
+_AUTHOR = {"NAME": "github-actions[bot]", "EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"}
+# Токен стоит только в GH_TOKEN, которого у процесса агента нет: в настройке git - имя переменной.
+_GIT = {
+    **{f"GIT_{role}_{name}": value for role in ("AUTHOR", "COMMITTER") for name, value in _AUTHOR.items()},
+    "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "credential.${{ github.server_url }}.helper",
+    "GIT_CONFIG_VALUE_0": '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f',
 }
 _EVENTS: dict[str, dict[str, Any]] = {
     "label": {"pull_request_target": {"types": ["labeled"]}},
@@ -44,7 +51,6 @@ def text() -> str | None:
     wrong = next((name for name in rows if not _NAME.fullmatch(name)), None)
     if wrong:
         raise ApiError(msg("github_row_name", wrong))
-    # Автора и PR обращения называет только API, а токена у задания ревью нет.
     asked = next((name for name, row in rows.items() if row["on"] == "mention" and row.get("stage") == "review"), None)
     if asked:
         raise ApiError(msg("github_row_review", asked))
@@ -53,7 +59,7 @@ def text() -> str | None:
     runs_on = config.settings("cicd.github-actions")["runsOn"]
     return filled(head, {"on": _events(rows)}) + "".join(filled(block, {
         "row": name, "queue": "max" if client.is_cloud() else None, "if": '"' + _condition(name, row).replace("\\", "\\\\").replace('"', '\\"') + '"', "runsOn": runs_on,
-        "environment": protection(row), "permissions": _permissions(name, row), "secrets": _secrets(row)}) for name, row in rows.items())
+        "environment": protection(row), "permissions": _permissions(name, row), "env": {**_secrets(row), **_GIT}}) for name, row in rows.items())
 
 
 def protection(row: Trigger) -> str | None:
@@ -98,13 +104,14 @@ def _permissions(name: str, row: Trigger) -> dict[str, str]:
     return _STAGES.get(row.get("stage", "")) or _WORKFLOWS.get(row.get("workflow", name)) or {"contents": "read"}
 
 
-# Проверяющему токен записи не дают, даже если под другим именем настройки его просит и другое расширение.
-def _secrets(row: Trigger) -> dict[str, str] | None:
+# Проверяющему токен записи не дают, даже если под другим именем настройки его просит и другое расширение. Задачу и PR
+# он читает токеном задания.
+def _secrets(row: Trigger) -> dict[str, str]:
     """Returns the secrets of a row by the names of their variables."""
-    names = {str(setting["env"]) for _, setting in _declared()}
+    found = {str(setting["env"]): f"${{{{ secrets.{setting['env']} }}}}" for _, setting in _declared()}
     if row.get("stage") == "review":
-        names -= {str(setting["env"]) for owner, setting in _declared("git") if owner != "commentToken"}
-    return {name: f"${{{{ secrets.{name} }}}}" for name in sorted(names)} or None
+        found |= {str(setting["env"]): "${{ github.token }}" for name, setting in _declared("git") if name != "commentToken"}
+    return dict(sorted(found.items()))
 
 
 def _cron(row: Trigger) -> str:

@@ -25,7 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: "read"
-      pull-requests: "write"
+      issues: "read"
+      pull-requests: "read"
     concurrency:
       group: ah-review-${{ github.event.pull_request.number || github.event.issue.number || fromJSON(inputs.ah-dispatch || '{}').id || github.ref }}
       cancel-in-progress: false       # один процесс движка на задачу
@@ -43,6 +44,14 @@ jobs:
         env:
           AH_GIT_COMMENT_TOKEN: "${{ secrets.AH_GIT_COMMENT_TOKEN }}"
           ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}"
+          GH_TOKEN: "${{ github.token }}"
+          GIT_AUTHOR_NAME: "github-actions[bot]"
+          GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          GIT_COMMITTER_NAME: "github-actions[bot]"
+          GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: "credential.${{ github.server_url }}.helper"
+          GIT_CONFIG_VALUE_0: "!f() { echo username=x-access-token; echo \"password=$GH_TOKEN\"; }; f"
       - if: always()
         run: ah workflow log show     # журнал запуска в лог задания
       - if: always()
@@ -79,6 +88,13 @@ jobs:
           AH_GIT_COMMENT_TOKEN: "${{ secrets.AH_GIT_COMMENT_TOKEN }}"
           ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}"
           GH_TOKEN: "${{ secrets.GH_TOKEN }}"
+          GIT_AUTHOR_NAME: "github-actions[bot]"
+          GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          GIT_COMMITTER_NAME: "github-actions[bot]"
+          GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: "credential.${{ github.server_url }}.helper"
+          GIT_CONFIG_VALUE_0: "!f() { echo username=x-access-token; echo \"password=$GH_TOKEN\"; }; f"
       - if: always()
         run: ah workflow log show     # журнал запуска в лог задания
       - if: always()
