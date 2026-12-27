@@ -38,7 +38,7 @@ def _findings(input: StepGateInput) -> Iterator[Finding]:
     events = list(journal.read(step=input["step"]))
     read = {event["data"]["path"] for event in events if event["type"] == "agents/agent.file.read"}
     # Агент шлет событие чтения - команда, которая файл лишь называет, его не заменяет.
-    ran = [] if input.get("source") == "hooks" else [command for command, _ in shell.recorded(events)]
+    ran = [] if input.get("source") == "hooks" else [command for command, code in shell.recorded(events) if code is not None]
     if input.get("source") == "transcript":
         told = transcript.told(events)
         if told is None:   # сверить нечем
@@ -46,7 +46,7 @@ def _findings(input: StepGateInput) -> Iterator[Finding]:
         # Общего имени у чтения нет: агенты зовут инструмент Read, а путь - path или file_path.
         read |= {str(call["input"][key]) for call in told["calls"] if call["tool"].lower() == "read"
                  for key in ("path", "file_path") if key in call["input"]}
-        ran += [command for command, _ in shell.called(told["calls"])]
+        ran += [command for command, code in shell.called(told["calls"]) if code is not None]
     seen = {inside(step["workdir"], path) for path in (*read, *_named(ran, files))}
     yield from (finding(input["gate"], msg("file_unread", path), path) for path in files if path not in seen)
 
