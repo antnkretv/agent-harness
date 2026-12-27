@@ -57,8 +57,8 @@ def _servers() -> list[dict[str, Any]]:
     """Returns language servers in the form of lsp-mcp-server."""
     found = []
     for name, server in _declared().items():
-        if missing := process.missing(server["run"]):
-            print(msg("lsp_server_missing", name, missing), file=sys.stderr)
+        if reason := _refusal(server):
+            print(msg("lsp_server_left_out", name, reason), file=sys.stderr)
             continue
         shell = ["cmd", "/d", "/s", "/c"] if sys.platform == "win32" else ["sh", "-c"]
         found.append({"id": name, "extensions": _extensions(server["paths"]), "languageIds": [],
@@ -76,6 +76,19 @@ def _declared() -> dict[str, LspServer]:
                 if not data.problem(server, Server, name):
                     found.setdefault(name, server)
     return {name: server for name, server in found.items() if server["kind"] == "lsp"}
+
+
+def _refusal(server: LspServer) -> str | None:
+    """Returns why a language server cannot be served."""
+    if server.get("roles"):
+        return msg("lsp_server_roles")
+    if unset := next((name for name in server.get("env", []) if not os.environ.get(name)), None):
+        return msg("lsp_server_no_env", unset)
+    if not _extensions(server["paths"]):
+        return msg("lsp_server_no_extension")
+    if missing := process.missing(server["run"]):
+        return msg("lsp_server_missing", missing)
+    return None
 
 
 # Программа выбирает сервер только по расширению файла.
