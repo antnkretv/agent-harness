@@ -84,7 +84,7 @@ class ExecIn(TypedDict):
 
 
 class ExecOut(TypedDict):
-    output: str                       # хвост вывода; полный текст - в журнале
+    output: str                       # первая часть вывода, продолжение дает read_result
     exitCode: int
 
 
