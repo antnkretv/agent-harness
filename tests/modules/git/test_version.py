@@ -17,21 +17,36 @@ def released(repo):
     return repo
 
 
-@pytest.mark.parametrize("title, kind, version", [
-    ("feat(api): Add notes", "release", "1.3.0"), ("fix: Keep notes", "release", "1.2.1"), ("feat: Add notes", "hotfix", "1.2.1"),
-])
-def test_version_follows_the_last_release_and_the_commits_after_it(released, title, kind, version):
+@pytest.mark.parametrize("title, version", [("feat(api): Add notes", "1.3.0"), ("fix: Keep notes", "1.2.1")])
+def test_version_follows_the_last_release_and_the_commits_after_it(released, title, version):
     head = released.pushed_by_colleague("main", "notes.txt", message=title)
-    found = released.done("next-version", kind=kind)
-    assert (found["version"], found["tag"]) == (version, f"v{version}")
-    assert "content" not in found
-    if kind == "release":
-        assert found["fromSha"] == head
+    assert released.done("next-version", kind="release") == {"version": version, "tag": f"v{version}", "fromSha": head}
+
+
+def test_hotfix_takes_a_version_when_its_branch_has_the_fix(released):
+    assert "already exists" in released.call("next-version", kind="hotfix", version="1.2.0").err
+    asked = {"kind": "hotfix", "versionFile": "setup.cfg", "versionField": r"version = (\S+)"}
+    absent = released.call("next-version", **asked)
+    released.git("push", "-q", "origin", "v1.2.0^{commit}:refs/heads/hotfix/1.2.1")
+    unfixed = released.call("next-version", **asked)
+    assert [(result.code, "hotfix/1.2.1" in result.out + result.err) for result in (absent, unfixed)] == [(1, True)] * 2
+    fixed = (released.root / "setup.cfg").read_text(encoding="utf-8") + "license = MIT\n"
+    released.pushed_by_colleague("hotfix/1.2.1", "setup.cfg", fixed, "Fix by hand")
+    assert released.done("next-version", **asked) == {
+        "version": "1.2.1", "tag": "v1.2.1", "fromSha": released.sha("v1.2.0"), "content": fixed.replace("1.2.0", "1.2.1")}
 
 
 def test_version_of_a_human_is_taken_unless_its_tag_exists(released):
     assert released.done("next-version", kind="release", version="2.0.0")["tag"] == "v2.0.0"
     assert released.refuses("next-version", kind="release", version="1.2.0")
+
+
+def test_repeated_release_keeps_the_version_file_of_its_branch(released):
+    released.git("push", "-q", "origin", "main:refs/heads/release/2.0.0")
+    fixed = (released.root / "setup.cfg").read_text(encoding="utf-8") + "license = MIT\n"
+    released.pushed_by_colleague("release/2.0.0", "setup.cfg", fixed)
+    found = released.done("next-version", kind="release", version="2.0.0", versionFile="setup.cfg", versionField=r"version = (\S+)")
+    assert (found["content"], found["fromSha"]) == (fixed.replace("1.2.0", "2.0.0"), released.sha("main"))
 
 
 def test_prerelease_numbers_heads_of_the_release_branch(released):
@@ -44,6 +59,9 @@ def test_prerelease_numbers_heads_of_the_release_branch(released):
     head = released.pushed_by_colleague("release/2.0.0", "fix.txt")
     second = released.done("next-version", kind="prerelease")
     assert (second["version"], second["fromSha"]) == ("2.0.0-rc.2", head)
+    released.git("switch", "-q", "main")   # задание CI стоит на ветке по умолчанию
+    assert released.done("next-version", kind="prerelease", branch="release/2.0.0") == second
+    assert released.refuses("next-version", kind="prerelease", branch="main")
 
 
 @pytest.mark.parametrize("file, field", [("app.json", "app.version"), ("setup.cfg", r"version = (\S+)")])
