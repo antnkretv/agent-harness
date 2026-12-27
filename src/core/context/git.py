@@ -80,5 +80,5 @@ def _run(workdir: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
     try:
         return subprocess.run(["git", *args], cwd=workdir, capture_output=True, check=False)
     except FileNotFoundError:
-        text = msg("git_missing") if workdir.is_dir() else msg("workdir_gone")
+        text = msg("git_missing") if workdir.is_dir() else msg("workdir_gone", workdir)
         raise Refusal(UNAVAILABLE, text) from None

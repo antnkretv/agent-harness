@@ -52,7 +52,7 @@ def here() -> Path:
     try:
         return Path.cwd()
     except FileNotFoundError:
-        raise Refusal(UNAVAILABLE, msg("workdir_gone")) from None
+        raise Refusal(UNAVAILABLE, msg("here_gone")) from None
 
 
 def find(start: Path) -> Project | None:
