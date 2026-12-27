@@ -90,6 +90,9 @@ def test_pull_request_is_not_an_issue(github):
 
 
 def test_case_of_a_label_does_not_matter(github):
+    key = github.server.add(labels=["priority:high"])
+    github.call("update", key=key, title={"Summary": "Скидка", "Priority": "High"})
+    assert github.server.issue(key)["labels"] == ["priority:high"]
     key = github.server.add(labels=["In-Progress"])
     assert github.call("get-issue", key=key)["status"] == "in-progress"
     github.call("set-status", key=key, status="open")
