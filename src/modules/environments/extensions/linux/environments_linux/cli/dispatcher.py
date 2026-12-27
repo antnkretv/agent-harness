@@ -35,7 +35,7 @@ def main() -> int:
     try:
         asked = sys.stdin.buffer.read(_MOST_ASKED + 1)
         if len(asked) > _MOST_ASKED:
-            raise ValueError(_msg("dispatch_request_large", _MOST_ASKED))
+            raise ValueError(msg("dispatch_request_large", _MOST_ASKED))
         request = json.loads(base64.b64decode(asked, validate=True))
         if request["tool"] not in tools:
             raise _denied("tool", request["tool"])
@@ -57,7 +57,7 @@ def repository_read(stand: dict[str, Any], /, path: str | None = None, prefix: s
         if path not in names:
             raise _denied("path", path)
         if archive.getinfo(path).file_size > _MOST:
-            raise ValueError(_msg("dispatch_large", _MOST))
+            raise ValueError(msg("dispatch_large", _MOST))
         content = archive.read(path)
     try:
         body, encoding = content.decode(), "utf-8"
@@ -92,23 +92,23 @@ def workload_logs(stand: dict[str, Any], /, kind: str, target: str, namespace: s
     return _run(*command, "logs", "-n", space, target, *window, *chosen, *(["--previous"] if previous == "true" else []))
 
 
+def msg(key: str, *values: object) -> str:
+    texts = dict(re.findall(r"^MSG_(\w+)='([^']*)'$", (_HERE / "messages.env").read_text(encoding="utf-8"), re.MULTILINE))
+    return str(texts[key] % values)
+
+
 def _late(*_: object) -> None:
-    raise TimeoutError(_msg("dispatch_late", _SECONDS))
+    raise TimeoutError(msg("dispatch_late", _SECONDS))
 
 
 def _denied(name: str, value: object) -> ValueError:
-    return ValueError(_msg("dispatch_denied", name, json.dumps(value)))
+    return ValueError(msg("dispatch_denied", name, json.dumps(value)))
 
 
 def _required(stand: dict[str, Any], name: str) -> Any:
     if not stand.get(name):
-        raise ValueError(_msg("dispatch_unset", name))
+        raise ValueError(msg("dispatch_unset", name))
     return stand[name]
-
-
-def _msg(key: str, *values: object) -> str:
-    texts = dict(re.findall(r"^MSG_(\w+)='([^']*)'$", (_HERE / "messages.env").read_text(encoding="utf-8"), re.MULTILINE))
-    return str(texts[key] % values)
 
 
 def _host(stand: dict[str, Any]) -> dict[str, Any]:
@@ -127,7 +127,7 @@ def _workloads(stand: dict[str, Any]) -> dict[str, Any]:
         command, spaces = _kubernetes(stand)
         found["pods"] = {space: _run(*command, "get", "pods", "-n", space, "-o", "wide") for space in spaces}
     if not found:
-        raise ValueError(_msg("dispatch_unset", "docker, kubernetes"))
+        raise ValueError(msg("dispatch_unset", "docker, kubernetes"))
     return found
 
 
@@ -152,13 +152,13 @@ def _run(*command: str, check: bool = True) -> str:
         try:
             output = process.stdout.read(_MOST + 1)
             if len(output) > _MOST:
-                raise ValueError(_msg("dispatch_large", _MOST))
+                raise ValueError(msg("dispatch_large", _MOST))
             code = process.wait()
         finally:
             process.kill()   # срок диспетчера обрывает чтение, а выход из with ждет конца программы
     text: str = output.decode(errors="replace")
     if check and code:
-        raise ValueError(_msg("dispatch_failed", command[0], code, text.strip()[-_TAIL:]))
+        raise ValueError(msg("dispatch_failed", command[0], code, text.strip()[-_TAIL:]))
     return text
 
 
@@ -171,7 +171,7 @@ def _kubernetes(stand: dict[str, Any]) -> tuple[list[str], list[str]]:
 # В строке "app" нашлось бы и пространство имен "ap".
 def _strings(name: str, value: Any) -> list[str]:
     if not isinstance(value, list) or not value or not all(isinstance(item, str) for item in value):
-        raise ValueError(_msg("dispatch_not_list", name))
+        raise ValueError(msg("dispatch_not_list", name))
     return value
 
 
