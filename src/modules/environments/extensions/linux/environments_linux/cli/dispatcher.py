@@ -12,7 +12,7 @@ import signal
 import subprocess
 import sys
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -112,23 +112,26 @@ def _required(stand: dict[str, Any], name: str) -> Any:
 
 
 def _host(stand: dict[str, Any]) -> dict[str, Any]:
-    status = {"uptime": _run("uptime"), "memory": _run("free", "-b"), "disk": _run("df", "-h")}
+    status = {"uptime": _part("uptime"), "memory": _part("free", "-b"), "disk": _part("df", "-h")}
     if stand.get("units"):
         # Код не 0 - есть юнит, который не работает.
-        status["services"] = _run("systemctl", "is-active", "--", *_strings("units", stand["units"]), check=False)
+        status["services"] = _part("systemctl", "is-active", "--", *_strings("units", stand["units"]), check=False)
+    _some(status.values())
     return status
 
 
 def _workloads(stand: dict[str, Any]) -> dict[str, Any]:
     found: dict[str, Any] = {}
+    pods: dict[str, Any] = {}
     if stand.get("docker"):
-        found["containers"] = _run("docker", "ps", "--format", "{{.Names}}\t{{.Status}}\t{{.Image}}")
+        found["containers"] = _part("docker", "ps", "--format", "{{.Names}}\t{{.Status}}\t{{.Image}}")
     if stand.get("kubernetes"):
         command, spaces = _kubernetes(stand)
-        found["pods"] = {space: _run(*command, "get", "pods", "-n", space, "-o", "wide") for space in spaces}
-    if not found:
+        pods = {space: _part(*command, "get", "pods", "-n", space, "-o", "wide") for space in spaces}
+    if not found and not pods:
         raise ValueError(msg("dispatch_unset", "docker, kubernetes"))
-    return found
+    _some([*found.values(), *pods.values()])
+    return {**found, "pods": pods} if pods else found
 
 
 def _backups(stand: dict[str, Any]) -> dict[str, Any]:
@@ -168,11 +171,27 @@ def _kubernetes(stand: dict[str, Any]) -> tuple[list[str], list[str]]:
     return _strings("kubernetes.command", section["command"]), _strings("kubernetes.namespaces", section["namespaces"])
 
 
+def _part(*command: str, check: bool = True) -> Any:
+    """Returns what a program prints or its error, so the rest of the host is still read."""
+    try:
+        return _run(*command, check=check)
+    except TimeoutError:   # срок диспетчера один на весь запрос
+        raise
+    except (OSError, ValueError) as error:
+        return {"error": str(error)}
+
+
 # В строке "app" нашлось бы и пространство имен "ap".
 def _strings(name: str, value: Any) -> list[str]:
     if not isinstance(value, list) or not value or not all(isinstance(item, str) for item in value):
         raise ValueError(msg("dispatch_not_list", name))
     return value
+
+
+def _some(parts: Iterable[Any]) -> None:
+    """Refuses when every part is an error."""
+    if all(isinstance(part, dict) for part in parts):
+        raise ValueError("; ".join(part["error"] for part in parts))
 
 
 if __name__ == "__main__":
