@@ -14,22 +14,28 @@ BODY = "First line\nsecond line\n\n/close\n\n```\na\n/etc/x\n```"
 def test_text_keeps_its_lines_and_runs_no_commands(gitlab):
     gitlab.done("open-change", branch=BRANCH, base="main", title="feat: 7 Notes", slots={"Body": BODY}, draft=True)
     stored = gitlab.server.changes[12]["body"]
-    assert "First line\\\nsecond line" in stored and "\n/close" not in stored and "```\na\n/etc/x\n```" in stored
+    assert "First line  \nsecond line" in stored and "\n/close" not in stored and "```\na\n/etc/x\n```" in stored
     assert gitlab.done("get-change", number=12)["body"].startswith(BODY)
 
 
 # Команда из текста закрыла бы или влила MR от имени комплекта.
 @pytest.mark.parametrize("before", ["```x``` is wrong", "```\n~~~\n```", "````\n```\n````", "    ```", "```\nnot closed",
-                                    "- item\n\n  ```\n\nend\n```\n\n```", "<details>\n```\nlog\n\n/merge\n```", "<!--\n```\n-->\n/merge\n```"])
+                                    "- item\n\n  ```\n\nend\n```\n\n```", "<details>\n```\nlog\n\n/merge\n```", "<!--\n```\n-->\n/merge\n```", ">>>\n```\n>>>\n/merge\n```"])
 def test_command_after_what_only_looks_like_code_is_not_run(gitlab, before):
     gitlab.done("open-change", branch=BRANCH, base="main", title="feat: 7 Notes", slots={"Body": f"{before}\n/close"}, draft=True)
     assert not re.search("^[ \\t]*/", gitlab.server.changes[12]["body"], re.MULTILINE)
 
 
-def test_code_inside_a_list_and_after_it_is_not_changed(gitlab):
-    text = "- Run:\n  ```\n  cd app\n  ls\n  ```\n\nThen:\n\n```\na\nb\n```"
+def test_paths_and_code_in_a_list_are_not_changed(gitlab):
+    text = "<details>\n\n```\n/usr/bin/x -v\n// note\n```\n\n</details>\n\n- Run:\n  ```\n  cd app\n  ls\n  ```\n\nThen:\n\n```\na\nb\n```"
     gitlab.done("open-change", branch=BRANCH, base="main", title="feat: 7 Notes", slots={"Body": text}, draft=True)
     assert gitlab.server.changes[12]["body"].startswith(text)
+
+
+def test_lines_after_html_stay_apart(gitlab):
+    text = "<details>\nlog\n</details>\n\nFirst\nsecond"
+    gitlab.done("open-change", branch=BRANCH, base="main", title="feat: 7 Notes", slots={"Body": text}, draft=True)
+    assert "First  \nsecond" in gitlab.server.changes[12]["body"]
 
 
 def test_remark_whose_text_changes_in_storage_is_not_doubled(gitlab):
