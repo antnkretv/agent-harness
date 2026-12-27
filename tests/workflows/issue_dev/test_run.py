@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from tests.engine.test_hooks import hook, shell
 from tests.workflows.issue_dev.conftest import BRANCH, BUILT, CHANGES, FINDING, ISSUE, MESSAGE, PUSHED, REQUIREMENT, SQUASH
 
 CODE = ("plan", "implement", "simplify")
@@ -12,7 +13,10 @@ REVIEW = {"id": "1", "body": "", "findings": []}
 
 
 def test_task_reaches_the_merge_by_a_human_without_a_stop(issue):
+    told = {"calls": [], "subagents": []}
+    issue.reply("agents.fake", "transcript", {"status": "success", "data": {**told, "usage": {"inputTokens": 7001, "outputTokens": 502}}})
     issue.tell(*RUN)
+    hook(issue, shell("ah workflow run", issue.said.out))
     issue.work(*CODE, "round", "verify", "ready")
     assert issue.waited() == ["finish.merge-human"]
     issue.tell("next")
@@ -24,6 +28,7 @@ def test_task_reaches_the_merge_by_a_human_without_a_stop(issue):
     assert [change["number"] for change in issue.given("git.open-change")] == [None, 12]
     assert issue.given("tracker.set-status") == [{"key": "7", "status": "closed"}]
     assert issue.data("engine/run.finished") == [{"output": {"change": 12}}]
+    assert all(word in issue.said.out for word in ("PR 12", "7 Notes", "7001", "502"))
 
 
 def test_plan_goes_on_only_after_a_human_accepts_it(issue):
@@ -170,6 +175,7 @@ def test_review_in_ci_sees_the_change(issue):
     for word in (BRANCH, head, "+NOTES = []", "rule.md"):
         assert word in asked["input"]["prompt"]
     assert issue.git("rev-parse", "--abbrev-ref", "HEAD").strip() == "main"
+    assert issue.data("engine/run.blocked")[0]["change"] == 12
 
 
 def test_review_in_ci_without_the_head_of_the_change_is_blocked(issue):
@@ -196,6 +202,7 @@ def test_change_that_leaves_something_for_later_keeps_the_issue_open(issue, args
     assert [change["link"] for change in issue.given("git.open-change")] == links
     assert issue.went("tracker.set-status", "git.cleanup") == ["git.cleanup"]
     assert issue.events("engine/run.finished")
+    assert (REQUIREMENT["text"] in issue.said.out) == (deferred is not None) and "Токены" not in issue.said.out
 
 
 # Запись checks убирает пояснение, но не остановку.
@@ -218,6 +225,18 @@ def test_change_closed_without_a_merge_fails_the_run_until_it_is_open_again(issu
 def test_skill_and_methodology_the_project_does_not_have_refuse_the_task_before_the_work(issue, flags, named):
     issue.tell(*RUN, *flags, code=2)
     assert flags[1] in issue.said.err and named in issue.said.err
+
+
+# Ветку задачи начинают от базы: .ah/ в ней нет, и следующая команда не нашла бы проекта.
+def test_base_without_the_kit_refuses_the_task_before_the_work(issue):
+    issue.git("branch", "old", issue.git("rev-list", "--max-parents=0", "HEAD").strip())
+    issue.tell(*RUN, "--base", "old", code=2)
+    assert ".ah/" in issue.said.err and "--base" in issue.said.err
+    issue.git("rm", "-rq", "--cached", ".ah")
+    issue.git("commit", "-qm", "local")
+    (issue.root / ".git" / "info" / "exclude").write_text(".ah/\n", encoding="utf-8")
+    issue.tell(*RUN, "--base", "old")
+    assert issue.went("git.start")
 
 
 def test_threads_of_the_open_change_are_answered_before_it_is_ready(issue):

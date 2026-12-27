@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from tests.workflows.issue_dev.conftest import CHANGES, DONE, ISSUE, MESSAGE, REQUIREMENT, REVIEWERS
+from tests.workflows.issue_dev.conftest import CHANGES, DONE, ISSUE, MESSAGE, PLAN_REVIEWERS, REQUIREMENT, REVIEWERS
 
 RUN = ("run", "issue-dev", "--issue", "7")
 CODE = ("plan", "implement", "simplify")
@@ -19,10 +19,12 @@ SORTED = {"text": "Notes are sorted", "quote": "Sort the notes"}
     ((), "plan", "issue-dev/requirements-covered", "Notes", {"context": []}),
     ((), "plan", "issue-dev/requirements-covered", "file", {"requirements": [{**REQUIREMENT, "quote": "Keep notes in a"}]}),
     ((), "plan", "issue-dev/requirements-covered", "requirement", {"requirements": [], "context": ["Notes", "Keep notes in a file"]}),
+    ((), "plan", "issue-dev.plan/plan-reviewed", "plan", {"plan": " "}),
+    ((), "plan", "issue-dev.plan/plan-reviewed", "complexity", {"review": dict.fromkeys(PLAN_REVIEWERS[:-1], "нет")}),
     (("plan",), "implement", "issue-dev/requirements-reported", "1", {"requirements": []}),
     (("plan",), "implement", "issue-dev/requirements-reported", "1", {"requirements": [{**DONE, "evidence": []}]}),
     (CODE, "brief", "issue-dev.accept/criteria-listed", "Notes are kept", {"criteria": []}),
-], ids=["foreign quote", "line without a place", "part of a line", "no requirements", "no status", "no evidence", "no check"])
+], ids=["foreign quote", "line without a place", "part of a line", "no requirements", "no plan", "silent reviewer", "no status", "no evidence", "no check"])
 def test_requirements_are_kept_from_the_task_to_the_acceptance(issue, before, step, gate, word, fields):
     issue.tell(*RUN, "--accept", "change")
     if before:

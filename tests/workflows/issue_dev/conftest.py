@@ -13,6 +13,7 @@ BUILT, PUSHED = "b" * 40, "c" * 40
 MESSAGE = {"title": "feat: Add notes", "slots": {"summary": "Notes are kept"}}
 COMMIT = {"type": "feat", "summary": "Add notes"}
 SQUASH = {"type": "feat", "summary": "Add notes in one commit"}
+PLAN_REVIEWERS = ("requirements", "architecture", "performance", "complexity")
 REVIEWERS = ("code", "requirements", "architecture", "project-rules")
 FINDING = {"ruleId": "review/code", "message": {"text": "Notes are lost"}}
 CHANGES: dict[str, Any] = {"verdict": "changes", "verdicts": {**dict.fromkeys(REVIEWERS, "approve"), "code": "changes"}, "findings": [FINDING]}
@@ -56,7 +57,7 @@ class IssueProject(WorkflowProject):
 
     REPORTS: ClassVar[dict[str, dict[str, Any]]] = {
         "plan": {"paths": ["notes.py"], "data": {
-            "requirements": [REQUIREMENT], "context": ["Notes"], "review": {}, "tests": [], "plan": "Write a file", "findings": [], "tasks": []}},
+            "requirements": [REQUIREMENT], "context": ["Notes"], "review": dict.fromkeys(PLAN_REVIEWERS, "нет"), "tests": [], "plan": "Write a file", "findings": [], "tasks": []}},
         "requirements": {"paths": ["notes.py"], "data": {"requirements": [REQUIREMENT], "context": ["Notes"]}},
         "brief": {"data": {"summary": "Notes", "criteria": [{"requirement": 1, "check": "Open the file"}], "run": "make run"}},
         "implement": {"commit": COMMIT, "requirements": [DONE], "data": {"commands": []}},
