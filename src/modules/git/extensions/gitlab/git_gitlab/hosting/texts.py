@@ -1,0 +1,111 @@
+"""Texts the extension publishes and reads back."""
+
+import json
+import re
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from core.api import Finding, config, context, process
+from core.api.types import ApiError, Slots
+
+from ..messages import msg
+
+SIGNATURE = "<!-- agent -->"
+"""Hidden line under a text of the kit."""
+
+_EMPTY = "\0"
+_FINDING = re.compile(r"\n\n<!-- ah-finding: (\{.*\}) -->$")
+_ISSUE = re.compile(r"\b(?i:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs):?\s+#(\d+)\b|^(?:Closes|Refs) ([A-Z][A-Z0-9_]*-\d+)\s*$",
+                    re.MULTILINE)
+
+
+# Переменная без значения уходит вместе со строкой: release открывает PR без слотов, а без трекера нет связи с задачей.
+def fill(setting: str, values: Slots) -> str:
+    """Returns a text by the template a setting of the module names."""
+    values = {**values, "Signature": SIGNATURE}
+    text = re.sub(r"\$\{(\w+)\}", lambda found: _shown(values.get(found[1])) or _EMPTY, _template(setting))
+    lines = "\n".join(line for line in text.splitlines() if _EMPTY not in line)
+    return re.sub(r"\n{3,}", "\n\n", lines).strip()
+
+
+def signed(text: str) -> str:
+    """Returns a text with the signature of the kit."""
+    return text if text.rstrip().endswith(SIGNATURE) else f"{text.strip()}\n\n{SIGNATURE}"
+
+
+def reference(key: str) -> str:
+    """Returns an issue key as a link in a text."""
+    return f"#{key}" if key.isdigit() else key
+
+
+def issue(text: str) -> str | None:
+    """Returns the key of the issue a PR text names."""
+    found = _ISSUE.search(text)
+    return found and (found[1] or found[2])
+
+
+def place(finding: Finding) -> tuple[str, int] | None:
+    """Returns the file and the line of a finding, None without a line."""
+    for location in finding.get("locations", []):
+        where = location["physicalLocation"]
+        if line := where.get("region", {}).get("startLine"):
+            return where["artifactLocation"]["uri"], line
+    return None
+
+
+def remark(finding: Finding) -> str:
+    """Returns the text of a line comment that keeps the rule of a finding."""
+    kept = {key: finding[key] for key in ("ruleId", "level") if key in finding}
+    return f"{finding['message']['text']}\n\n<!-- ah-finding: {json.dumps(kept)} -->"
+
+
+def finding(text: str, path: str, line: int) -> Finding | None:
+    """Returns the finding of a line comment, None for a comment that is not one."""
+    found = _FINDING.search(text)
+    if not found:
+        return None
+    kept: Finding = json.loads(found[1])
+    return {**kept, "message": {"text": text[:found.start()]}, "locations": [
+        {"physicalLocation": {"artifactLocation": {"uri": path}, "region": {"startLine": line}}}]}
+
+
+def listed(body: str, findings: list[Finding]) -> str:
+    """Returns the text of a review with findings that have no line in the diff."""
+    lines = []
+    for item in findings:
+        where = place(item)
+        text = item["message"]["text"].replace("\n", "\n  ")
+        lines.append(f"- {where[0]}:{where[1]} - {text}" if where else f"- {text}")
+    return "\n\n".join(filter(None, [body.strip(), "\n".join(lines)]))
+
+
+# Вид значений задает core.api.types.Slots.
+def _shown(value: Any) -> str:
+    if isinstance(value, list):
+        return "\n".join("- " + _line(item).replace("\n", "\n  ") for item in value)
+    return _line(value)
+
+
+# render ищет шаблон по имени, а настройка может назвать любой файл проекта.
+def _template(setting: str) -> str:
+    source = config.source(f"git.{setting}")
+    if source["source"] == "default":
+        return context.render(f"git/{setting}", {})
+    root = process.run(["git", "rev-parse", "--show-toplevel"])["output"].strip()
+    try:
+        return (Path(root) / str(source["value"])).read_text(encoding="utf-8")
+    except (OSError, ValueError) as error:
+        raise ApiError(msg("gitlab_template_unreadable", error)) from None
+
+
+def _line(value: Any) -> str:
+    if isinstance(value, Mapping):
+        return "; ".join(f"{key}: {_plain(item)}" for key, item in value.items())
+    return _plain(value)
+
+
+def _plain(value: Any) -> str:
+    if value is None:
+        return ""
+    return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
