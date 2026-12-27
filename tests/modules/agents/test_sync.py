@@ -122,3 +122,18 @@ def test_unreadable_hooks_of_the_user_stay_as_they_are(agents):
     assert "~/.fake/hooks.json" in sync(agents, code=1).out
     assert agents.user_file.read_text(encoding="utf-8") == "{ // mine\n}"
     assert laid(agents) == KIT
+
+
+def test_projects_of_one_machine_keep_the_hooks_of_each_other(agents):
+    other = type(agents)(agents.root.parent / "other", agents.machine)
+    shutil.copytree(agents.root, other.root)
+    ours = {"command": "ah agents hook fake stop"}
+    sync(agents)
+    sync(other)
+    other.manifest("agents.fake", capabilities={"hooks": {"entry": {"timeout": 5}}})
+    sync(other)
+    assert hooks(agents)["hooks"]["stop"] == [ours, {**ours, "timeout": 5}]
+    sync(other, "--remove")
+    assert hooks(agents)["hooks"]["stop"] == [ours]
+    sync(agents, "--remove")
+    assert not agents.user_file.exists()
