@@ -388,4 +388,3 @@ class JiraCloud(Jira):
         start = int(query.get("nextPageToken", 0))
         rest = whole[start + 50:]
         return {"issues": whole[start:start + 50], "isLast": not rest, **({"nextPageToken": str(start + 50)} if rest else {})}
-
