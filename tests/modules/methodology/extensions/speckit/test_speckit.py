@@ -122,17 +122,24 @@ def test_init_keeps_templates_of_a_project_without_the_state(fresh):
     assert calls(fresh) == ["integration install fake"]
 
 
-@pytest.mark.parametrize("committed", [False, True])
-def test_init_leaves_spec_kit_of_the_agent_alone_and_names_files_out_of_git(fresh, committed):
+@pytest.mark.parametrize("committed, ignored, named", [
+    ([], "", True),
+    ([], ".specify/\n.fake-agent/\n", True),
+    ([".specify"], "", True),
+    ([".specify", ".fake-agent"], "", False),
+])
+def test_init_leaves_spec_kit_of_the_agent_alone_and_names_files_out_of_git(fresh, committed, ignored, named):
     specify(fresh)
     installed(fresh, "fake")
+    fresh.write(".fake-agent/skills/speckit-plan/SKILL.md", "Plan\n")
+    fresh.write(".git/info/exclude", ignored)
     if committed:
-        fresh.git("add", ".specify")
+        fresh.git("add", *committed)
         fresh.git("commit", "-qm", "spec kit")
     result = init(fresh)
     assert result.code in (0, 1), result.err
     assert calls(fresh) == []
-    assert (".specify/" in result.out) != committed
+    assert (".specify/" in result.out) == named
 
 
 def test_init_without_the_program_is_refused(fresh):
