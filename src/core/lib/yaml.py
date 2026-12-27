@@ -27,6 +27,10 @@ class _Loader(_yaml.SafeLoader):
 class _Dumper(_yaml.SafeDumper):
     yaml_implicit_resolvers = {}
 
+    # С якорем удалить первое из равных значений - сломать остальные.
+    def ignore_aliases(self, data: Any) -> bool:
+        return True
+
 
 # Разрешение типов YAML 1.2: on, off, yes, no и даты остаются строками.
 for _name, _pattern, _first in (
