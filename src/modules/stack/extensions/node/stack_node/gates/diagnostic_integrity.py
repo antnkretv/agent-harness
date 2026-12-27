@@ -1,13 +1,13 @@
 """Gate stack.node/diagnostic-integrity: a change does not switch diagnostics off."""
 
 import re
-from collections import Counter
 from collections.abc import Iterator
+from itertools import combinations
 from pathlib import PurePosixPath
 from typing import NamedTuple
 
 from core.api import Finding, GateResult, context, process
-from core.api.types import GateInput
+from core.api.types import ApiError, GateInput
 
 from ..messages import msg
 from ..repo.files import GENERATED, SUFFIXES, folder, listed, marked, root, text, within
@@ -22,7 +22,7 @@ _RULE = re.compile(r"""["']([@\w/-]+)["']\s*:\s*(?:\[\s*)?["']?(off|warn|error|0
 _QUOTED = r"""(?:"[^"]*"|'[^']*'|`[^`]*`)"""
 _LIST = rf"""\[(?:[^\[\]"'`]|{_QUOTED}|\[(?:[^\[\]"'`]|{_QUOTED})*\])*\]"""
 _ITEM = re.compile(rf"{_QUOTED}|(?:\.\.\.)?[\w$.]+")
-_FILES, _IGNORES = (re.compile(rf"\b{name}\s*:\s*({_LIST}|[^,}}\n]+)") for name in ("files", "ignores"))
+_FILES, _IGNORES = (re.compile(rf"\b{name}\s*:\s*({_LIST}[^,}}\n]*|[^,}}\n]+)") for name in ("files", "ignores"))
 _RULES = re.compile(r"\brules[\"']?\s*:\s*$")
 _LEVELS = {"off": 0, "warn": 1, "error": 2, "0": 0, "1": 1, "2": 2}
 
@@ -83,18 +83,19 @@ def _entries(text: str) -> list[_Entry]:
     return found
 
 
-# Файлы с одним набором масок для правил одинаковы. Маска, под которую файлов пока нет, - тоже место. Файлы переменной могут
-# лежать в любом месте.
+# Файлы с одним набором масок для правил одинаковы. Маска, под которую файлов пока нет, - тоже место. Файлы переменной и
+# маски, которую ядро не разбирает, могут лежать в любом месте. Таких масок сочетается до трех: по одной у прежней и новой
+# записи и одна в ignores записи, которая иначе перекрыла бы их.
 def _places(entries: list[_Entry], directory: str) -> set[frozenset[str]]:
     """Returns the sets of masks that files of the config match."""
-    named = {mask for entry in entries for mask in (*entry.files, *entry.ignores)}
-    unknown = {mask for mask in named if mask.startswith("=")}
-    masks = named - unknown
     files = [PurePosixPath(path).relative_to(directory).as_posix() for path in listed(within(directory, "**"))]
-    matched = {mask: set(context.matching(files, [mask])) for mask in masks}
+    named = {mask for entry in entries for mask in (*entry.files, *entry.ignores)}
+    matched = {mask: set(found) for mask in named if (found := _matching(files, mask)) is not None}
+    masks, unknown = matched.keys(), named - matched.keys()
     known = {frozenset(), *(frozenset(mask for mask in masks if file in matched[mask]) for file in files),
              *(frozenset(other for other in masks if _inside(mask, other)) for mask in masks)}
-    return {place | extra for place in known for extra in (frozenset(), frozenset(unknown), *(frozenset({mask}) for mask in unknown))}
+    around = [frozenset(other for other in named if _inside(mask, other)) for mask in unknown]
+    return {place.union(*extra) for place in known for size in range(4) for extra in combinations(around, size)}
 
 
 # Где применяется переменная, по тексту не узнать, поэтому новая запись в ней ослабляет правило, если оно не было так же
@@ -152,6 +153,14 @@ def _opening(code: str, position: int) -> int:
         if depth < 0:
             return index
     return -1
+
+
+def _matching(files: list[str], mask: str) -> list[str] | None:
+    """Returns files of a mask, nothing when the text does not tell them."""
+    try:
+        return None if mask.startswith("=") else context.matching(files, [mask])
+    except ApiError:
+        return None
 
 
 def _inside(mask: str, old: str) -> bool:
