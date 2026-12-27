@@ -1,0 +1,52 @@
+"""agents.transcript: calls of a session of Codex."""
+
+import json
+from collections.abc import Iterator, Mapping
+from typing import Any
+
+from core.api import ActionResult
+from engine.api.types import ToolCall, TranscriptIn, TranscriptOut, Usage
+
+from ..messages import msg
+from .permissions import home
+
+
+# Субагентов расширение не различает: возможности parallel у него нет.
+def transcript(i: TranscriptIn) -> ActionResult[TranscriptOut]:
+    file = next((home() / "sessions").rglob(f"rollout-*-{i['session']}.jsonl"), None)
+    if file is None:
+        return {"status": "error", "cause": msg("codex_no_session", i["session"])}
+    out: TranscriptOut = {"calls": [], "subagents": []}
+    for line in file.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:   # последнюю строку живой сессии агент мог не дописать
+            continue
+        payload = row["payload"]
+        if row["type"] == "turn_context":
+            out["model"] = payload["model"]
+        elif payload.get("type") == "item_completed":
+            out["calls"] += _calls(row["timestamp"], payload["item"])
+        elif payload.get("type") == "token_count" and payload.get("info"):
+            out["usage"] = usage(payload["info"]["total_token_usage"])   # счет от начала сессии
+    return {"status": "success", "data": out}
+
+
+# Во входе Codex считает и токены кеша.
+def usage(spent: Mapping[str, int]) -> Usage:
+    """Returns the usage in the common form."""
+    cached = spent.get("cached_input_tokens", 0)
+    return {"inputTokens": spent["input_tokens"] - cached, "outputTokens": spent["output_tokens"], "cacheTokens": cached}
+
+
+def _calls(time: str, item: Mapping[str, Any]) -> Iterator[ToolCall]:
+    """Returns the calls an item tells about."""
+    if item["type"] == "CommandExecution":
+        words = item["command"]
+        call: ToolCall = {"tool": "Bash", "input": {"command": words[-1] if words[1:-1] in (["-lc"], ["-c"]) else " ".join(words)}, "time": time}
+        if isinstance(item.get("exit_code"), int):
+            call["exitCode"] = item["exit_code"]
+        yield call
+    elif item["type"] == "FileChange":
+        for path in item["changes"]:
+            yield {"tool": "edit", "input": {"path": path}, "time": time}

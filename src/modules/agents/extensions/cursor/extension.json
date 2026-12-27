@@ -10,7 +10,7 @@
   "tools": {
     "cursor-agent": {"version": "<pin>"}
   },
-  "versions": "<checked in stage 0>",
+  "versions": ">=2026.10.22",
   "capabilities": {
     "parallel": true,
     "hooks": {
@@ -21,18 +21,22 @@
       "events": {
         "session.start":  ["sessionStart"],
         "prompt.submit":  ["beforeSubmitPrompt"],
-        "tool.before":    ["beforeShellExecution", "beforeMCPExecution"],
-        "tool.after":     ["afterShellExecution", "afterMCPExecution", "afterFileEdit"],
+        "tool.before":    ["preToolUse"],
+        "tool.after":     ["postToolUse", "postToolUseFailure"],
         "file.read":      ["beforeReadFile"],
         "stop":           ["stop"],
         "subagent.start": ["subagentStart"],
         "subagent.stop":  ["subagentStop"]
       },
       "decisions": {
-        "prompt.submit": ["allow", "deny"],
-        "tool.before":   ["allow", "deny"],
-        "file.read":     ["allow", "deny"],
-        "stop":          ["allow", "continue"]
+        "session.start":  ["allow", "context"],
+        "prompt.submit":  ["allow", "deny", "context"],
+        "tool.before":    ["allow", "deny"],
+        "tool.after":     ["allow", "context"],
+        "file.read":      ["allow", "deny"],
+        "stop":           ["allow", "continue"],
+        "subagent.start": ["allow", "deny"],
+        "subagent.stop":  ["allow", "continue"]
       }
     },
     "dirs": {
