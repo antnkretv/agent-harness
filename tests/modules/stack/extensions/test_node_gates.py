@@ -190,6 +190,26 @@ def test_level_of_a_rule_is_compared_in_every_directory(node, old, new, count):
     assert len(node.gate("diagnostic-integrity", "web")) == count
 
 
+# Какие файлы в переменной, по тексту не узнать: они могут лежать и там, где правило было строже.
+@pytest.mark.parametrize("files", ["[TESTS]", "[...TESTS]", "TESTS", '["a/**", TESTS]', "[`${d}/**`]", "dirs.map((dir) => dir)"])
+def test_files_of_a_variable_may_be_anywhere(node, files):
+    strict = '{ files: ["**/*.ts"], rules: { "no-var": "error" } }'
+    node.write("web/eslint.config.js", f"export default [{strict}];\n")
+    node.commit()
+    node.git("switch", "-qc", "task")
+    node.write("web/eslint.config.js", f'export default [{strict}, {{ files: {files}, rules: {{ "no-var": "warn" }} }}];\n')
+    assert len(node.gate("diagnostic-integrity", "web")) == 1
+
+
+def test_stricter_rule_taken_from_files_of_a_variable_is_a_finding(node):
+    loose = '{ files: ["**/*.ts"], rules: { "no-var": "warn" } }'
+    node.write("web/eslint.config.js", f'export default [{loose}, {{ files: [STRICT], rules: {{ "no-var": "error" }} }}];\n')
+    node.commit()
+    node.git("switch", "-qc", "task")
+    node.write("web/eslint.config.js", f"export default [{loose}];\n")
+    assert len(node.gate("diagnostic-integrity", "web")) == 1
+
+
 PACKAGE = {"engines": {"node": ">=24.0.0 <25"}, "packageManager": "npm@12.0.0"}
 
 
