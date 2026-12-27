@@ -145,6 +145,7 @@ class Run:
         self.ended: RunState | None = None
         self.reason: str | None = None
         self.failure: str | None = None            # причина последнего упавшего места
+        self.causes: dict[str, str] = {}           # причины мест, последний заход на которые упал
         self.rejected: Rejected | None = None
         self.sessions: list[str] = []
         self.starter: str | None = None
@@ -264,10 +265,11 @@ class Run:
         self.to = None
 
     def _stage_finished(self, data: dict[str, Any], record: Record) -> None:
+        self.causes.pop(record.event["stage"], None)
         self._leave(record, "success")
 
     def _stage_failed(self, data: dict[str, Any], record: Record) -> None:
-        self.failure = data["reason"]
+        self.failure = self.causes[record.event["stage"]] = data["reason"]
         self._leave(record, "failure")
 
     def _stage_skipped(self, data: dict[str, Any], record: Record) -> None:

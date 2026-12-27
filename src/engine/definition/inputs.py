@@ -97,9 +97,14 @@ def input_expects(inputs: Mapping[str, Any], values: Mapping[str, Any]) -> Itera
     """Names inputs and data that do not fit the value of an input."""
     for name, spec in inputs.items():
         expects = _rule(spec).get("expects")
-        for other, pattern in expects.get(values.get(name), {}).items() if expects else ():
+        value = values.get(name)
+        text = str(value).lower() if isinstance(value, bool) else value
+        for other, pattern in expects.get(text, {}).items() if expects else ():
             if not re.search(pattern, str(values.get(other) or "")):
-                yield msg("input_or", name, other) if values[name] == "" and not values.get(other) else msg("input_expected", f"--{other}", pattern, name, values[name])
+                if pattern == "^$":
+                    yield msg("input_excess", f"--{other}", name, text)
+                else:
+                    yield msg("input_or", name, other) if text == "" and not values.get(other) else msg("input_expected", f"--{other}", pattern, name, text)
 
 
 # Краткая форма - только тип.

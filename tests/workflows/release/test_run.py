@@ -28,7 +28,8 @@ def shipped(project: Project) -> ReleaseProject:
     """Project whose commit has the lock of the kit, with green checks and a stand that takes every version."""
     found = ReleaseProject(project.root, project.machine)
     found.stub("git", {"next-version": {}, "render-ref": {"name": "release/1.3.0"}})
-    found.stub("environments", {"deploy": {"url": "https://prod.x", "job": "77"}, "get-deploy": {"state": "success"}})
+    found.stub("environments", {"describe": {"name": "prod", "use": "environments.web", "modes": [], "url": ""},
+                                 "deploy": {"url": "https://prod.x", "job": "77"}, "get-deploy": {"state": "success"}})
     found.hosting({
         "get-change": CHANGE, "open-change": {"number": 5, "url": "https://x/5", "created": True, "link": ""},
         "create-branch": {}, "create-tag": {}, "mark-ready": {}, "merge": {"sha": found.git("rev-parse", "HEAD").strip()}})
@@ -62,7 +63,8 @@ def test_version_is_merged_deployed_tagged_and_merged_back(shipped, kind):
 def test_prerelease_is_a_tag_on_the_release_branch(shipped):
     commit = shipped.git("rev-parse", "HEAD").strip()
     shipped.version("1.3.0-rc.1", commit)
-    shipped.tell("run", "release", "--rc", "--environment", "prod")
+    shipped.tell("run", "release", "--rc", "--branch", "release/1.3.0", "--environment", "prod")
+    assert shipped.given("git.next-version")[0].items() >= {"kind": "prerelease", "branch": "release/1.3.0"}.items()
     assert shipped.went(*ORDER) == ["git.create-tag", "environments.deploy"]
     assert shipped.given("environments.deploy")[0].items() >= {"mode": "prerelease", "ref": "v1.3.0-rc.1", "sha": commit}.items()
     assert shipped.data("release/release.finished") == [{"version": "1.3.0-rc.1", "tag": "v1.3.0-rc.1", "prerelease": True, "change": 0}]
@@ -82,12 +84,33 @@ def test_red_checks_ask_for_a_fix_and_wait_for_a_new_head(shipped):
     assert shipped.data("release/release.finished")
 
 
-def test_failed_deploy_leaves_the_version_without_a_tag(shipped):
-    shipped.reply("environments", "deploy", {"status": "failure", "findings": [FINDING]})
+def test_failed_deploy_and_back_merge_go_on_after_resume(shipped):
+    failure = {"status": "failure", "findings": [FINDING]}
+    shipped.reply("environments", "deploy", failure)
     shipped.tell("run", "release", "--environment", "prod", code=1)
     assert not shipped.went("git.create-tag")
-    [failed] = shipped.data("release/release.failed")
-    assert (failed["version"], failed["step"]) == ("1.3.0", "deploy.deploy") and "Build is broken" in failed["reason"]
+    shipped.reply("environments", "deploy", {"status": "success"})
+    shipped.reply("git.fake", "merge", failure)
+    shipped.tell("resume", code=1)
+    assert shipped.went(*ORDER)[2:] == ["git.merge", "environments.deploy", "environments.deploy", "git.create-tag", "git.create-branch", "git.merge"]
+    assert [(failed["version"], failed["step"]) for failed in shipped.data("release/release.failed")] == [
+        ("1.3.0", "deploy.deploy"), ("1.3.0", "back-merge.merge")]
+    assert all("Build is broken" in stopped["reason"] for stopped in shipped.data("engine/run.blocked"))
+    # Конфликт человек решил в ветке PR, и голова у нее другая.
+    shipped.reply("git.fake", "merge", {"status": "success", "data": {"sha": FIXED}})
+    shipped.reply("git.fake", "get-change", {"status": "success", "data": {**CHANGE, "headSha": FIXED}})
+    shipped.tell("resume")
+    assert shipped.given("git.merge")[-1]["headSha"] == FIXED
+    assert shipped.given("git.open-change")[-1]["number"] == 5
+    assert shipped.data("release/release.finished")
+
+
+@pytest.mark.parametrize("args, mode", [((), "release"), (("--rc",), "prerelease")])
+def test_environment_is_checked_before_the_first_change(shipped, args, mode):
+    shipped.reply("environments", "describe", {"status": "failure", "findings": [FINDING]})
+    shipped.tell("run", "release", "--environment", "prod", *args, code=1)
+    assert shipped.given("environments.describe") == [{"name": "prod", "mode": mode}]
+    assert not shipped.went("git.next-version", *ORDER)
 
 
 ROLLBACK = ("run", "release", "--kind", "rollback", "--version", "1.2.0", "--environment", "prod")

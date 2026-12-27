@@ -7,6 +7,7 @@ import pytest
     (("--kind", "rollback", "--version", "1.2.3"), "--environment"),
     (("--kind", "rollback", "--environment", "prod"), "--version"),
     (("--version", "1.2.3-rc.1"), "--version"),
+    (("--branch", "release/1.3.0"), "--branch does not work with rc=false"),
 ])
 def test_version_and_environment_are_checked_before_the_first_step(project, args, named):
     result = project.ah("workflow", "run", "release", *args)
