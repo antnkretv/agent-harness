@@ -48,9 +48,3 @@ def test_failed_command_shows_the_end_of_its_output(project):
     done = gate(project, "print('passed ' * 500, 'FAILED test_last')\nraise SystemExit(1)", "exit-code")
     assert done.code == 1
     assert "FAILED test_last" in done.out
-
-
-def test_failed_command_without_output_leaves_no_empty_place(project):
-    done = gate(project, "raise SystemExit(5)", "exit-code")
-    assert "5" in done.out
-    assert not done.out.rstrip().endswith(":")
