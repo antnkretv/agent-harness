@@ -132,14 +132,16 @@ def _anew(live: Live, place: str | None) -> str:
                 _command(run.workflow, name, {**scope.inputs(name), **{key: run.data.get(key) for key in scope.part(name, "reads")}})
                 for name in _ahead(scope, place))
     given = {name: value for name, value in run.inputs.items() if run.sources.get(name) != "config"}
-    return _command(run.workflow, run.stage, given | {name: run.data.get(name) for name in run.flagged})
+    return _command(run.workflow, run.stage, given | {name: run.data.get(name) for name in run.flagged} | {"skip": ",".join(run.skip)})
 
 
 def _ahead(scope: Scope, place: str) -> Iterator[str]:
     """Returns the places a run has to go through from a place to its end."""
     for way in scope.places[scope.ids.index(place):]:
-        if scope.holds(way.item.get("if"), scope.outside()):
-            yield way.item["id"]
+        name = way.item["id"]
+        off = name in scope.run.skip or scope.change(name).get("enabled") is False
+        if not off and scope.holds(way.item.get("if"), scope.outside()):
+            yield name
         if "end" in way.next:
             return
 

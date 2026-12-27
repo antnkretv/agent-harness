@@ -409,10 +409,10 @@ def _agent(live: Live, visit: Visit, item: Mapping[str, Any], step: StepRun) -> 
 
 
 def _step_limit(live: Live, visit: Visit, step: str, visits: int) -> str:
-    """Returns why a step may not begin again, with the last failure or rejection in the place."""
-    rejected, failed = live.run.rejected, visit.failed
-    cause = rejected.message if rejected else failed.cause if failed else None
-    return msg("step_limit", f"{visit.place}.{step}", visits) + (f": {cause}" if cause else "")
+    """Returns why a step may not begin again, with the rejection of its report or the last failure in the place."""
+    name, rejected, failed = f"{visit.place}.{step}", live.run.rejected, visit.failed
+    cause = rejected.message if rejected and rejected.step == name else failed.cause if failed else None
+    return msg("step_limit", name, visits) + (f": {cause}" if cause else "")
 
 
 # Условие шага wait считают при каждом опросе.
