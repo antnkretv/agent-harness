@@ -19,10 +19,9 @@ from modules.tools.types import LspServer, Server
 _BRIDGE = "lsp-mcp-server"
 _PATCH = Path(__file__).with_name("patch.mjs")
 # Без корня приложения сервер от корня репозитория видит только первое решение .NET и не находит TypeScript приложения.
-_KNOWN: Mapping[str, Mapping[str, Any]] = {
-    "csharp-ls": {"rootPatterns": ["*.sln", "*.slnx", "*.csproj"]},
-    "typescript-language-server": {"rootPatterns": ["tsconfig.json", "jsconfig.json", "package.json"],
-                                   "initializationOptions": {"tsserver": {"useSyntaxServer": "never"}}},
+_ROOTS: Mapping[str, list[str]] = {
+    "csharp-ls": ["*.sln", "*.slnx", "*.csproj"],
+    "typescript-language-server": ["tsconfig.json", "jsconfig.json", "package.json"],
 }
 
 msg = reader(Path(__file__).parent)
@@ -63,9 +62,8 @@ def _servers() -> list[dict[str, Any]]:
             print(msg("lsp_program_missing", missing), file=sys.stderr)
             continue
         shell = ["cmd", "/d", "/s", "/c"] if sys.platform == "win32" else ["sh", "-c"]
-        known = next((fields for program, fields in _KNOWN.items() if program in server["run"]), {})
         found.append({"id": name, "extensions": _extensions(server["paths"]), "languageIds": [],
-                      "command": shell[0], "args": [*shell[1:], server["run"]], **known})
+                      "command": shell[0], "args": [*shell[1:], server["run"]], "rootPatterns": _ROOTS.get(name, [])})
     return found
 
 
