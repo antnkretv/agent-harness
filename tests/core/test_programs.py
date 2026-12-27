@@ -190,6 +190,15 @@ def test_install_command_does_not_see_secrets(installed):
     assert result.code == 0, result.err
 
 
+def test_program_is_downloaded_from_a_server_that_refuses_the_client_of_python(installed, archive, pinned, product):
+    data = archive[0].read_bytes()
+    pinned["archives"][HERE]["url"], _ = product(lambda method, path, headers, body:
+                                                 (403, {}, b"") if "Python" in headers["User-Agent"] else (200, {}, data))
+    installed.manifest("hub.fake", tools={"checker": pinned})
+    result = installed.ah("install")
+    assert result.code == 0, result.err
+
+
 def test_mirror_replaces_the_address_of_a_program(project, mirror, archive, pinned):
     target = mirror / "tools" / "checker" / "1.2.0" / archive[0].name
     target.parent.mkdir(parents=True)
