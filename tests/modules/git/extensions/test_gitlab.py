@@ -20,10 +20,17 @@ def test_text_keeps_its_lines_and_runs_no_commands(gitlab):
 
 # Команда из текста закрыла бы или влила MR от имени комплекта.
 @pytest.mark.parametrize("before", ["```x``` is wrong", "```\n~~~\n```", "````\n```\n````", "    ```", "```\nnot closed",
-                                    "- item\n\n  ```\n\nend\n```\n\n```", "<details>\n```\nlog\n\n/merge\n```", "<!--\n```\n-->\n/merge\n```", ">>>\n```\n>>>\n/merge\n```", "text\n\n\r/merge"])
+                                    "- item\n\n  ```\n\nend\n```\n\n```", "<details>\n```\nlog\n\n/merge\n```", "<!--\n```\n-->\n/merge\n```", ">>>\n```\n>>>\n/merge\n```"])
 def test_command_after_what_only_looks_like_code_is_not_run(gitlab, before):
     gitlab.done("open-change", branch=BRANCH, base="main", title="feat: 7 Notes", slots={"Body": f"{before}\n/close"}, draft=True)
-    assert not re.search("^[ \\t]*/", gitlab.server.changes[12]["body"].replace("\r", ""), re.MULTILINE)
+    assert not re.search("^[ \\t]*/", gitlab.server.changes[12]["body"], re.MULTILINE)
+
+
+# GitLab удаляет возврат каретки до поиска команд.
+def test_carriage_return_does_not_hide_a_command(gitlab):
+    gitlab.server.add()
+    gitlab.done("comment", number=12, template="reply.post/answer", slots={"answer": "Log\n\r/close", "evidence": []})
+    assert "\n/close" not in gitlab.server.comments[0]["body"].replace("\r", "")
 
 
 def test_paths_and_code_in_a_list_are_not_changed(gitlab):
