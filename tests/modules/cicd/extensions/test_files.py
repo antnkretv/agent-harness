@@ -181,6 +181,14 @@ def test_sync_makes_what_the_rows_need_once(served):
     assert writes(served) == before
 
 
+# Вебхук проекта на тот же адрес - чужой.
+def test_sync_leaves_the_webhook_of_the_project(served):
+    own = {"id": 1, "url": f"{served.url}/api/v4/projects/3/ref/main/trigger/pipeline?token=own", "push_events": True}
+    served.server.kept["hooks"].append(own)
+    assert served.ask("sync", SYNC)["findings"] == []
+    assert len(served.server.kept["hooks"]) == 2 and not [path for method, path in served.server.sent("PUT") if "hooks" in path]
+
+
 # Обрыв после первого запроса: повтор доводит начатое и второго объекта не заводит.
 @pytest.mark.parametrize("broken", ["hooks", "pipeline_schedules", "variables"])
 def test_sync_after_a_break_goes_on(served, broken):
@@ -227,10 +235,10 @@ def test_file_of_the_project_has_to_include_the_runs(gitlab):
 
 
 def test_doctor_names_what_the_server_lacks(served):
-    assert len(served.doctor("protected-branches")) == 2 and len(served.doctor("schedule")) == 1
+    assert [len(served.doctor(check)) for check in ("protected-branches", "schedule", "webhook")] == [2, 1, 1]
     served.ask("sync", SYNC)
-    assert not served.doctor("protected-branches") and not served.doctor("schedule")
-    for check in ("protected-branches", "schedule"):
+    for check in ("protected-branches", "schedule", "webhook"):
+        assert not served.doctor(check)
         [line] = served.doctor(check, token=False)
         assert "GITLAB_TOKEN" in line
     served.server.kept["pipeline_schedules"][0]["active"] = False
@@ -238,6 +246,6 @@ def test_doctor_names_what_the_server_lacks(served):
 
 
 def test_server_is_not_asked_without_rows(ci):
-    for check in ("default-branch", "actions-workflows-token", "protected-branches", "schedule", "include", "run-drift"):
+    for check in ("default-branch", "actions-workflows-token", "protected-branches", "schedule", "webhook", "include", "run-drift"):
         assert not ci.doctor(check, token=False)
     assert not ci.server.requests
