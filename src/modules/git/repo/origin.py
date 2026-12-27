@@ -42,6 +42,10 @@ def _server(origin: str, url: str) -> str:
     return f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}" if web else f"https://{parts.hostname}"
 
 
+def _url_given() -> bool:
+    return config.source("git.url")["source"] != "default"
+
+
 def _same(host: str, url: str) -> bool:
     return f".{host}".endswith(f".{(urlsplit(url).hostname or '').removeprefix('www.')}")
 
@@ -52,7 +56,3 @@ def _behind_alias(name: str) -> str:
     """Returns the host the ssh settings give for a name, empty without them."""
     done = process.run(["ssh", "-G", "--", name])
     return next((line.partition(" ")[2] for line in done["output"].splitlines() if line.startswith("hostname ")), "")
-
-
-def _url_given() -> bool:
-    return config.source("git.url")["source"] != "default"
