@@ -348,7 +348,7 @@
 
 | Функция 1.x | Место в 2.0 | Статус |
 | --- | --- | --- |
-| Spec Kit в поставке: расширение `plan/speckit`, скиллы и каталог `.specify/`, собранные через `uvx specify init` | Расширение `methodology.speckit` вызывает закрепленную версию Spec Kit, свои файлы в проект ставит сам Spec Kit. `ah init` добавляет агента и в проект, где Spec Kit уже стоит. Пока версия в `tools` не закреплена, `specify` берется из `PATH`. Нумерация треков - умолчание Spec Kit, а не время, как в 1.x | Переносится |
+| Spec Kit в поставке: расширение `plan/speckit`, скиллы и каталог `.specify/`, собранные через `uvx specify init` | Расширение `methodology.speckit` вызывает закрепленную версию Spec Kit, свои файлы в проект ставит сам Spec Kit. `ah init` добавляет агента и в проект, где Spec Kit уже стоит. Нумерация треков - умолчание Spec Kit, а не время, как в 1.x | Переносится |
 | Цикл specify, clarify, plan, tasks, implement: шаг `plan` по флагу `--plan` планирует вместо уточнения, приемка скриптами `speckit-ready.py` и `speckit-done.py` | `--plan speckit`: процедуры `plan` и `implement` расширения `methodology.speckit`; условия приемки стоят в их промптах, файлы методологии гейты не разбирают ([ADR 0010](../adr/0010-methodology.md)) | Меняется |
 | Шаг перед clarify (скилл `speckit-market`) и возврат в конвейер после implement вставлены хуками `before_clarify` и `after_implement` несуществующего расширения `harness` | Оба шага - части процедур `methodology.speckit` | Меняется |
 
