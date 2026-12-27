@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from tests.modules.git.extensions.products import HEAD, OTHER
 
 FILE = {"branch": "release/1.2.0", "path": "src/package.json", "content": '{"version": "1.2.0"}\n', "message": "chore(release): 1.2.0"}
@@ -44,6 +46,30 @@ def test_project_is_known_by_origin(hosting):
     hosting.git("remote", "set-url", "origin", "git@127.0.0.1:acme/shop.git")
     hosting.config({"git": {"path": None, "use": hosting.server.settings["use"], "url": hosting.url}})
     assert hosting.done("file-url", path="README.md")["url"].startswith(f"{hosting.url}/acme/shop/")
+
+
+# Токен своего сервера ушел бы на общий.
+def test_server_that_is_not_the_one_of_origin_gets_no_request(hosting):
+    use = hosting.server.settings["use"]
+    hosting.git("remote", "set-url", "origin", "git@hub.example.com:acme/shop.git")
+    hosting.config({"git": {"path": None, "use": use, "url": hosting.url}})
+    result = hosting.call("get-change", number=12)
+    assert result.code == 3 and "git.url" in result.err and {"github": "git.repo", "gitlab": "git.project"}[use] in result.err
+    assert not hosting.server.tokens
+
+
+@pytest.mark.parametrize("origin, url", [
+    ("git@hub.example.com:acme/shop.git", "https://hub.example.com"),
+    ("http://127.0.0.1:1/acme/shop.git", "http://127.0.0.1:1"),
+    ("git@ssh.{use}.com:acme/shop.git", None),
+])
+def test_setup_writes_the_server_of_origin(hosting, origin, url):
+    use = hosting.server.settings["use"]
+    hosting.config({"git": {"path": None, "use": use}})
+    origin = origin.format(use=use)
+    hosting.git("remote", "set-url", "origin", origin)
+    hosting.tokens = {}
+    assert hosting.done("init", mode="project", answers={}, detected={"origin": origin})["config"] == ({"url": url} if url else {})
 
 
 def test_setup_creates_the_label_once_and_only_in_the_mode_of_a_team(hosting):
