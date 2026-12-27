@@ -1,5 +1,6 @@
 """State of the machine: which session leads which run, calls that wait for their session and flags of messages."""
 
+import os
 import re
 import uuid
 from pathlib import Path
@@ -11,6 +12,8 @@ from core.storage import FORMAT, Storage, open_storage
 from ..api.types import InputsSource
 
 CORRELATION = "Correlation ID: "
+ATTEMPT_ENV = "AH_ATTEMPT"
+"""Variable that names the task to the CLI of the agent and its hooks."""
 
 Command = Literal["run", "resume", "skip", "cancel"]
 
@@ -41,7 +44,7 @@ class Message(TypedDict):
 # Хук зовут на каждое действие агента, поэтому чужой вызов отсеивается до чтения конфига.
 def concerns(text: str) -> bool:
     """Tells whether the input of a hook can be about a run."""
-    if CORRELATION in text or "ah workflow " in text or _SKILL.search(text):
+    if ATTEMPT_ENV in os.environ or CORRELATION in text or "ah workflow " in text or _SKILL.search(text):
         return True
     if not _directory().is_dir():
         return False
@@ -53,6 +56,12 @@ def leads(session: str) -> str | None:
     """Returns the last run a session was bound to."""
     found: str | None = _value(_SESSIONS, session)
     return found
+
+
+def bind(session: str, run: str) -> None:
+    """Gives a run to a session."""
+    with _opened().writing() as group:
+        group.put(_SESSIONS, session, run)
 
 
 def release(session: str) -> None:

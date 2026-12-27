@@ -1,5 +1,6 @@
 """Dispatcher of hook rules of the engine, modules and extensions."""
 
+import os
 from collections.abc import Mapping
 from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
@@ -19,8 +20,9 @@ from ..journal import machine
 from ..journal.log import Draft, Warn, of_project
 from ..messages import msg
 from .gates import abilities, agent_of
-from .live import Live
+from .live import Live, note
 from .lock import held
+from .service import Service
 from .state import Run
 from .walk import current
 
@@ -38,6 +40,7 @@ def answer(agent: str, event: str, payload: Mapping[str, Any], warn: Warn) -> tu
         return None
     call: HookCall = {"agent": agent, "event": event, "payload": dict(payload)}
     common: HookIn = _done(present, extension, "parse-hook", call)
+    _bind(present, extension, common["session"], warn)
     with _in_turn(present, common):
         decision = decide(present, common, warn)
     if decision is None:
@@ -90,6 +93,30 @@ def _done(present: Config, extension: Extension, action: str, given: Mapping[str
     if result["status"] != "success":
         raise ApiError(str(result.get("cause", f"{extension.id}: {result['status']}")))
     return result["data"]
+
+
+# CLI агента не зовет ah workflow run, его задание называет переменная. Ее наследует и агент, которого он запустит, поэтому запуск
+# берет первая сессия задания.
+def _bind(present: Config, agent: Extension, session: str, warn: Warn) -> None:
+    """Gives a run to the session of the CLI that does its task."""
+    attempt = os.environ.get(machine.ATTEMPT_ENV)
+    if attempt is None or machine.leads(session):
+        return
+    try:
+        service = Service(present, warn)
+        name = service.of_attempt(attempt)
+    except Refusal:   # вложенный агент работает в другом проекте
+        return
+
+    def free(run: Run) -> bool:
+        return run.status == "waiting" and run.step is not None and run.step.attempt == attempt and run.step.session is None
+
+    run = Run(name, service.journal.whole(name))
+    if free(run):
+        note(present, service.journal, run, warn, Draft("engine/session.bound", {"session": session}), agent.id, free)
+        run = Run(name, service.journal.whole(name))
+    if run.step and run.step.session == session:
+        machine.bind(session, name)
 
 
 # Правило модуля считает работающих субагентов, а их старт пишет правило движка: старты одной пачки идут по одному.

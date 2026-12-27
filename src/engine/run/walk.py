@@ -99,7 +99,11 @@ def skip_place(live: Live, place: str, by: str, reason: str) -> None:
 def settle(live: Live, result: Mapping[str, Any]) -> None:
     """Judges how the CLI of the agent ended."""
     visit, step = live.run.visit, live.run.step
-    if visit is None or step is None or step.uses != "agent" or live.run.status != "waiting":
+    if visit is None or step is None or step.uses != "agent" or live.run.ended or step.attempt is None:
+        return
+    # Запуск остановил хук, а CLI уже закончил: после resume задание получит новый.
+    if live.run.blocked:
+        live.emit(Draft("engine/step.failed", {"status": "error", "cause": live.run.reason}, visit.place, step.step))
         return
     if result["status"] == "success":
         result = {"status": "error", "cause": msg("agent_no_report", step.attempt)}
