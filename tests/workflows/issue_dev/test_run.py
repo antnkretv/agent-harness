@@ -51,6 +51,39 @@ def test_corrections_of_a_human_become_one_commit_with_the_change(issue):
     assert issue.given("git.squash")[0]["message"] == SQUASH
 
 
+def test_commit_fields_are_judged_on_every_step_that_hands_them_in(issue):
+    def judged(step):
+        issue.reply("git", "commit-fields", {"status": "failure", "findings": [FINDING]})
+        issue.refused(step, "git/commit-fields", FINDING["message"]["text"])
+        issue.reply("git", "commit-fields", {"status": "success"})
+        issue.work(step)
+
+    issue.tell(*RUN, "--accept", "change")
+    issue.work("plan")
+    judged("implement")
+    judged("simplify")
+    issue.work("brief")
+    issue.tell("accept", "--changes", "Sort the notes")
+    judged("revise")
+    issue.work("brief")
+    issue.tell("accept")
+    judged("wrap-up")
+    issue.work("round", **CHANGES)
+    judged("fix")
+    issue.work("round", "verify")
+    judged("ready")
+    assert issue.waited()[-1] == "finish.merge-human"
+
+
+def test_steps_without_a_change_need_no_commit_fields(issue):
+    issue.tell(*RUN)
+    issue.work("plan", "implement")
+    issue.work("simplify", commit={})
+    issue.work("round", "verify")
+    issue.work("ready", commit={"type": "", "scope": "", "breaking": "", "summary": "", "body": ""})
+    assert issue.waited() == ["finish.merge-human"]
+
+
 def test_findings_are_fixed_and_the_approval_outlives_new_commits(issue):
     issue.tell(*RUN)
     issue.work(*CODE, "round", **CHANGES)
