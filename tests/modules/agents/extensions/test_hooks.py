@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.engine.conftest import ASK
+from tests.engine.conftest import agent, begun
 from tests.modules.agents.extensions.conftest import SESSION
 
 only = pytest.mark.parametrize
@@ -25,6 +25,17 @@ def test_exit_code_the_agent_has_not_told_is_not_made_up(session):
     session.rollout({"type": "session_meta", "payload": {"id": SESSION}})
     session.send(*session.dialect.ran("make test", 0, "ok"))
     assert len(session.events("agents/agent.command.finished")) == count
+
+
+# Неудачную команду Cursor называет выводом: кода в событии нет, а строка запуска привязывает сессию.
+@only("dialect", ["cursor"], indirect=True)
+def test_failed_command_of_cursor_binds_the_session_and_has_no_code(session):
+    session.workflow("t-step", {"main": [agent("t-step.main/work")]})
+    output = session.ah("workflow", "run", "t-step").out
+    call = {"tool_name": "Shell", "tool_input": {"command": "ah workflow run t-step", "cwd": ""}}
+    session.send("postToolUseFailure", {**call, "error_message": output, "failure_type": "error", "is_interrupt": False})
+    assert session.data("engine/session.bound") == [{"session": SESSION}]
+    assert not session.data("agents/agent.command.finished")
 
 
 # У Claude Code такой код бывает и не ошибкой: grep ничего не нашел.
@@ -153,8 +164,10 @@ def test_subagents_are_counted(session):
 @pytest.fixture
 def asking(session):
     """Session whose run waits for a human."""
-    session.workflow("t-ask", {"ask": ASK}, [{"id": "ask", "with": {"subject": "The draft"}, "onFailure": "end"}])
-    session.ran("ah workflow run t-ask", output=session.ah("workflow", "run", "t-ask").out)
+    session.workflow("t-ask", {"main": [{"id": "reply", "uses": "wait", "with": {"event": "engine/human.reply"}}]})
+    result = session.ah("workflow", "run", "t-ask")
+    begun(result)
+    session.ran("ah workflow run t-ask", output=result.out)
     return session
 
 

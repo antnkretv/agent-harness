@@ -37,7 +37,7 @@ def stream(name, error=None):
 def ci(built, role="developer", report=True, error=None, **settings):
     """Runs a step of a role without a human and returns what the CLI was given."""
     program(built, built.dialect.cli)
-    built.config({"agents": [{"use": built.dialect.name, "apiKey": None, **settings}]} if settings else None)
+    built.config({"agents": [{"use": built.dialect.name, **settings}]} if settings else None)
     built.workflow("t-step", {"main": [agent("t-step.main/work", role=role)]})
     built.git("switch", "-qC", "task")
     plan = {"report": report, "code": 1 if error else 0, "stream": stream(built.dialect.name, error)}
@@ -61,15 +61,15 @@ def test_agent_works_a_step_without_a_human(built):
 
 def test_failure_of_the_cli_is_the_cause_of_the_step(built):
     state, _ = ci(built, report=False, error="Credit balance is too low")
-    assert state == "failed"
-    assert "Credit balance is too low" in built.data("engine/step.failed")[-1]["cause"]
+    assert state == "blocked"
+    assert "Credit balance is too low" in built.data("engine/run.blocked")[-1]["reason"]
 
 
 def test_missing_cli_is_named(built):
     built.workflow("t-step", {"main": [agent("t-step.main/work")]})
     done = subprocess.run([sys.executable, "-c", START.format(src=str(SRC))], cwd=built.root, env=built.machine.env(), text=True, capture_output=True)
-    assert done.stdout.strip() == "failed"
-    assert built.dialect.cli in built.data("engine/step.failed")[-1]["cause"]
+    assert done.stdout.strip() == "blocked"
+    assert "not found" in built.data("engine/run.blocked")[-1]["reason"]
 
 
 @pytest.mark.parametrize("dialect", ["claude-code"], indirect=True)
