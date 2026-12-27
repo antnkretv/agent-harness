@@ -466,8 +466,9 @@ def _index(order: Sequence[str], step: str) -> int:
 
 def _place(finding: Mapping[str, Any]) -> str:
     """Returns the file and the line of a finding the way ah gate prints them."""
-    for location in finding.get("locations", [])[:1]:
-        physical = location["physicalLocation"]
-        line = physical.get("region", {}).get("startLine")
-        return f"{physical['artifactLocation']['uri']}{f':{line}' if line else ''}: "
-    return ""
+    locations = finding.get("locations")
+    if not locations:
+        return ""
+    physical = locations[0]["physicalLocation"]
+    line = physical.get("region", {}).get("startLine")
+    return f"{physical['artifactLocation']['uri']}{f':{line}' if line else ''}: "

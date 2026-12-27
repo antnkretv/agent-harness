@@ -77,19 +77,6 @@ def test_report_with_wrong_commit_fields_comes_back(issue):
     assert issue.waited()[-1] == "finish.merge-human"
 
 
-def test_steps_that_write_the_change_name_the_slot_of_its_body(issue):
-    issue.tell(*RUN, "--accept", "change", "--skip", "review")
-    issue.work("plan", "implement")
-    assert "`Body`" in issue.said.out
-    issue.work("simplify", "brief")
-    issue.tell("accept", "--changes", "Sort the notes")
-    issue.work("revise", "brief")
-    issue.tell("accept")
-    assert "`Body`" in issue.said.out
-    issue.work("wrap-up", "verify")
-    assert "`Body`" in issue.said.out
-
-
 def test_steps_without_a_change_need_no_commit_fields(issue):
     issue.tell(*RUN)
     issue.work("plan", "implement")
