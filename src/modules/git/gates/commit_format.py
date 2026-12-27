@@ -20,13 +20,18 @@ def gate(input: GateInput) -> GateResult:
 
 def _findings(input: GateInput) -> Iterator[Finding]:
     here, start = local.current(), message.branch_line()
-    release = _of_release([here] if here else _heads())
+    release = start is not None and _of_release([here] if here else _heads())   # без трейлера свои коммиты не узнать
     for sha, text in history.texts("HEAD", input["base"]):
-        if release and not _of_release(message.branches(text, start)):   # проверен в своем PR
+        if release and not _of_release(message.branches(text, start)):
             continue
         title, _, rest = text.partition("\n")
         for problem in (*message.problems(title, _body(rest)), *_branch(text, here, start)):
             yield finding(input["gate"], msg("commit_wrong", sha[:12], title, problem))
+
+
+def _of_release(names: Iterable[str]) -> bool:
+    """Tells whether one of the branches is a release, a hotfix or a back-merge one."""
+    return any(refs.parse("branch", name).get("template") in _RELEASES for name in names)
 
 
 # Копия задания CI стоит на голове PR или на ее слиянии с базой: там голова - второй родитель.
@@ -35,11 +40,6 @@ def _heads() -> list[str]:
     found = (local.attempt("for-each-ref", "--format=%(refname:lstrip=3)", "--points-at", commit, "refs/remotes/origin")
              for commit in ("HEAD", "HEAD^2"))
     return next((output.split() for ok, output in found if ok and output.strip()), [])
-
-
-def _of_release(names: Iterable[str]) -> bool:
-    """Tells whether one of the branches is a release, a hotfix or a back-merge one."""
-    return any(refs.parse("branch", name).get("template") in _RELEASES for name in names)
 
 
 def _body(rest: str) -> str:

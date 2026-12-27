@@ -24,6 +24,7 @@ def test_version_follows_the_last_release_and_the_commits_after_it(released, tit
 
 
 def test_hotfix_takes_a_version_when_its_branch_has_the_fix(released):
+    assert "already exists" in released.call("next-version", kind="hotfix", version="1.2.0").err
     asked = {"kind": "hotfix", "versionFile": "setup.cfg", "versionField": r"version = (\S+)"}
     absent = released.call("next-version", **asked)
     released.git("push", "-q", "origin", "v1.2.0^{commit}:refs/heads/hotfix/1.2.1")

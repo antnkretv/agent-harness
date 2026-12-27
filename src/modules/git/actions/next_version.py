@@ -21,7 +21,6 @@ def next_version(i: NextVersionIn) -> ActionResult[NextVersionOut]:
     tags, given = _tags(), i.get("version")
     if i["kind"] == "prerelease":
         counted, sha = _prerelease(tags, i.get("branch"))
-        source = sha
         number = given or counted
         taken = tags.get(f"v{number}") not in (None, sha)
     else:
@@ -33,18 +32,19 @@ def next_version(i: NextVersionIn) -> ActionResult[NextVersionOut]:
             if last is None:
                 raise ApiError(msg("hotfix_none"))
             sha = last.sha
-            number = given or _following(i, last, sha)
-            branch = refs.render("hotfix-branch", {"Version": number})
-            source = local.remote(branch)
-            if not source or local.attempt("diff", "--quiet", sha, source)[0]:
-                text = msg("hotfix_no_fix", branch, "v{}.{}.{}".format(*last.number))
-                return {"status": "failure", "findings": [{"ruleId": "git/next-version", "message": {"text": text}}]}
         else:
-            source = sha = local.at_origin(local.base_branch())
-            number = given or _following(i, last, sha)
+            sha = local.at_origin(local.base_branch())
+        number = given or _following(i, last, sha)
         taken = f"v{number}" in tags
     if taken:
         raise ApiError(msg("tag_taken", f"v{number}"))
+    source = sha
+    if i["kind"] == "hotfix":
+        branch = refs.render("hotfix-branch", {"Version": number})
+        source = local.remote(branch)
+        if not source or local.attempt("diff", "--quiet", sha, source)[0]:
+            return {"status": "failure", "findings": [
+                {"ruleId": "git/next-version", "message": {"text": msg("hotfix_no_fix", branch)}}]}
     data: NextVersionOut = {"version": number, "tag": f"v{number}", "fromSha": sha}
     if file := i.get("versionFile"):
         text = local.raw("show", f"{source}:{file}")
