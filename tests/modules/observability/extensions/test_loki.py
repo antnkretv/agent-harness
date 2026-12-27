@@ -50,3 +50,9 @@ def test_labels_of_the_window(connect):
         "result": {"status": "success", "data": ["app", "level"]}, "truncated": True}
     path, asked = source.request()
     assert path == "/loki/api/v1/labels" and {"start", "end"} <= asked.keys()
+
+
+# Loki не пишет поле data, если меток нет.
+def test_window_without_labels_is_an_answer(connect):
+    source = connect("loki", lambda path, asked: {"status": "success"})
+    assert source.query(op="labels", signal="logs") == {"result": {"status": "success"}, "truncated": False}

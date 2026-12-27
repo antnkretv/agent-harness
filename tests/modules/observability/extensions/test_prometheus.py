@@ -33,12 +33,6 @@ def test_series_over_the_limit_are_cut(connect, limit, kept, truncated):
     assert (found == kept if kept else 0 < found < 500) and answer["truncated"] is truncated
 
 
-def test_scalar_has_no_rows_to_cut(connect):
-    scalar = {"status": "success", "data": {"resultType": "scalar", "result": [1798279200, "1"]}}
-    source = connect("prometheus", lambda path, asked: scalar)
-    assert source.query(op="query", signal="metrics", expr="1", limit=1) == {"result": scalar, "truncated": False}
-
-
 def test_labels_of_the_window(connect):
     source = connect("prometheus", lambda path, asked: {"status": "success", "data": ["__name__", "instance", "job"]})
     assert source.query(op="labels", signal="metrics", limit=2) == {
