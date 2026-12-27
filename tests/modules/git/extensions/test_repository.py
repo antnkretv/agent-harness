@@ -69,7 +69,7 @@ def test_setup_writes_the_server_of_origin(hosting, origin, url):
     hosting.config({"git": {"path": None, "use": use}})
     origin = origin.format(use=use)
     ssh = hosting.machine.home / "bin" / "ssh"
-    ssh.write_text(f'#!/bin/sh\n[ "$3" = {use}.com-Work ] && echo "hostname {use}.com" || echo "hostname $3"\n', encoding="utf-8")
+    ssh.write_text(f'#!/bin/sh\n[ "$3" = {use}.com-Work ] && echo "hostname {use}.com" || echo "hostname 10.0.0.5"\n', encoding="utf-8")
     ssh.chmod(0o755)
     hosting.git("remote", "set-url", "origin", origin)
     hosting.tokens = {}
