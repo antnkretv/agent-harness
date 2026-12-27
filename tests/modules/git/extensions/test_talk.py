@@ -90,10 +90,13 @@ def test_next_round_on_the_same_head_has_its_own_review(change):
     assert second != first and (found["id"], found["verdict"], found["findings"]) == (second, "approve", [])
 
 
-def test_finding_without_a_line_of_the_diff_stays_in_the_text(change):
-    change.done("submit-review", **{**REVIEW, "findings": [FINDING, OUTSIDE, WHOLE]})
+# Треда у такого замечания нет, но исполнитель отвечает и на него.
+def test_finding_without_a_line_of_the_diff_comes_back_from_the_text(change):
+    arrow = {**WHOLE, "message": {"text": "No export --> no backup\n\n/close it"}}
+    change.done("submit-review", **{**REVIEW, "findings": [FINDING, OUTSIDE, arrow]})
     found = change.done("get-review", number=12, headSha=HEAD)
-    assert [finding["message"] for finding in found["findings"]] == [FINDING["message"]]
+    [thread] = change.server.threads
+    assert found["findings"] == [{**FINDING, "thread": thread["id"]}, OUTSIDE, arrow]
     assert "notes.txt:90" in found["body"] and "Out of the diff" in found["body"] and "No export" in found["body"]
 
 
