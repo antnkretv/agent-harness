@@ -15,9 +15,12 @@ from .permissions import home
 def transcript(i: TranscriptIn) -> ActionResult[TranscriptOut]:
     file = next((home() / "sessions").rglob(f"rollout-*-{i['session']}.jsonl"), None)
     if file is None:
-        return {"status": "error", "cause": msg("codex_no_session", i["session"])}
+        return {"status": "failure", "findings": [
+            {"ruleId": "agents.codex/transcript", "message": {"text": msg("codex_no_session", i["session"])}}]}
     out: TranscriptOut = {"calls": [], "subagents": []}
-    for row in events(file.read_text(encoding="utf-8", errors="replace")):
+    # Последнюю строку живой сессии агент мог не дописать, а негодная среди других - порча журнала: судить по нему нельзя.
+    *lines, _ = file.read_text(encoding="utf-8").split("\n")
+    for row in map(json.loads, lines):
         payload = row["payload"]
         if row["type"] == "turn_context":
             out["model"] = payload["model"]

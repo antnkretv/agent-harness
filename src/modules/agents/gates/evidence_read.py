@@ -43,7 +43,9 @@ def _findings(input: StepGateInput) -> Iterator[Finding]:
         told = transcript.told(events)
         if told is None:   # сверить нечем
             return
-        read |= {call["input"]["path"] for call in told["calls"] if call["tool"] == "read" and "path" in call["input"]}
+        # Общего имени у чтения нет: агенты зовут инструмент Read, а путь - path или file_path.
+        read |= {str(call["input"][key]) for call in told["calls"] if call["tool"].lower() == "read"
+                 for key in ("path", "file_path") if key in call["input"]}
         ran += [command for command, _ in shell.called(told["calls"])]
     seen = {inside(step["workdir"], path) for path in (*read, *_named(ran, files))}
     yield from (finding(input["gate"], msg("file_unread", path), path) for path in files if path not in seen)

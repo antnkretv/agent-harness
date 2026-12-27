@@ -22,7 +22,8 @@ def transcript(i: TranscriptIn) -> ActionResult[TranscriptOut]:
     home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     file = next((home / "projects").glob(f"*/{i['session']}.jsonl"), None)
     if file is None:
-        return {"status": "error", "cause": msg("claude_no_session", i["session"])}
+        return {"status": "failure", "findings": [
+            {"ruleId": "agents.claude-code/transcript", "message": {"text": msg("claude_no_session", i["session"])}}]}
     subagents = {path.stem.removeprefix("agent-"): list(_rows(path))
                  for path in sorted((file.with_suffix("") / "subagents").glob("agent-*.jsonl"))}
     everything = [*_rows(file), *(row for rows in subagents.values() for row in rows)]
@@ -44,15 +45,13 @@ def total(spent: Collection[Mapping[str, Any]], *names: str) -> int:
     return sum(usage.get(name, 0) for usage in spent for name in names)
 
 
-# Последнюю строку живой сессии агент мог не дописать.
+# Последнюю строку живой сессии агент мог не дописать, а негодная среди других - порча журнала: судить по нему нельзя.
 # splitlines здесь не годится: внутри строки JSON бывает U+2028.
 def _rows(file: Path) -> Iterator[_Row]:
     """Returns messages of a transcript."""
-    for line in file.read_text(encoding="utf-8", errors="replace").split("\n"):
-        try:
-            row = json.loads(line)
-        except ValueError:
-            continue
+    *lines, _ = file.read_text(encoding="utf-8").split("\n")
+    for line in lines:
+        row = json.loads(line)
         if row.get("type") in ("user", "assistant"):
             yield row
 
