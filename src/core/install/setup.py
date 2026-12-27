@@ -20,7 +20,7 @@ from ..lib.refusal import INVALID, UNAVAILABLE, Refusal
 from ..messages import msg
 from ..registry.calls import invoke
 from ..registry.declarations import Extension, Module, Registry
-from . import release
+from . import programs, release
 
 Prompt = Callable[[str, Sequence[str], str | None], str | None]
 """Asks a person a question with options and a default."""
@@ -55,7 +55,7 @@ class _Answers:
             raise Refusal(INVALID, msg("question_unknown", unknown[0], ", ".join(sorted(self.used))))
 
 
-# До последнего ответа ничего не пишется.
+# До последнего ответа в проект ничего не пишется, в кеш машины попадают только программы расширений.
 def set_up(project: Project, registry: Registry, given: dict[str, str], prompt: Prompt) -> list[Finding]:
     """Asks the questions, writes .ah/ and returns module findings."""
     kit = registry.release.dir
@@ -210,14 +210,15 @@ def _module_questions(project: Project, draft: dict[str, Any], chosen: Sequence[
     writes: list[FileWrite] = []
     findings: list[Finding] = []
     config = current.load({project.config_file: yaml.dump(draft)}, mode)
-    for extension in chosen:
+    asking = [item for item in chosen if "init" in item.module.actions and "init" in item.actions]
+    programs.install(config, {extension.id for extension in asking})
+    for extension in asking:
         module = extension.module
-        if "init" not in module.actions or "init" not in extension.actions:
-            continue
         replies: dict[str, str] = {}
         while True:
             data: InitIn = {"mode": mode, "answers": replies, "detected": detected}
-            result = invoke(config, extension, "init", data)
+            with current.drafted(config):
+                result = invoke(config, extension, "init", data)
             if result["status"] != "success":
                 raise Refusal(UNAVAILABLE, f"{extension.id}: {result['cause']}" if result["status"] == "error" else
                               msg("action_no_result", extension.id, "init", result["status"]))

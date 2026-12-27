@@ -6,7 +6,7 @@ import sys
 import tarfile
 import tempfile
 import zipfile
-from collections.abc import Mapping
+from collections.abc import Container, Mapping
 from pathlib import Path
 
 from ..config import machine
@@ -21,14 +21,14 @@ _VERSION = r"[0-9A-Za-z][0-9A-Za-z.+-]*"
 
 
 # Отказ одной программы не мешает остальным.
-def install(config: Config) -> None:
-    """Puts programs of enabled extensions into the cache unless they are there."""
+def install(config: Config, owners: Container[str] | None = None) -> None:
+    """Puts programs of enabled extensions, all or the named ones, into the cache unless they are there."""
     # Сценарии чужих пакетов секретов расширений не получают.
     secrets = {setting.get("env") for setting in config.secret_paths().values()}
     environment = {name: value for name, value in os.environ.items() if name not in secrets}
     failed = []
     for program in pinned(config):
-        if not program.ready:
+        if not program.ready and (owners is None or program.owner in owners):
             try:
                 _install(program, environment)
             except (Refusal, OSError) as error:
