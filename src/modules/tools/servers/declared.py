@@ -1,6 +1,6 @@
 """Servers of the config and of all modules."""
 
-from collections.abc import Iterable
+from collections.abc import Sequence
 from pathlib import Path
 
 from core.api import call_each, config, data
@@ -46,10 +46,12 @@ def mcp(name: str) -> McpServer:
     return server
 
 
-def unknown(name: str, wrong: Iterable[str] = ()) -> ApiError:
-    """Returns the refusal of a server nobody declares, with the entry to add."""
-    entry = f"use: {name}" if (_EXTENSIONS / name).is_dir() else "kind: mcp, run: <command>"
-    return ApiError(msg("server_unknown", name, "".join(f"; {text}" for text in wrong), name, entry))
+# Сервер мог бы дать источник, который отказал: своя запись закрыла бы его и после починки.
+def unknown(name: str, wrong: Sequence[str] = ()) -> ApiError:
+    """Returns the refusal of a server nobody declares, with what to do."""
+    is_extension = (_EXTENSIONS / name).is_dir()
+    advice = msg("server_entry", name, f"use: {name}" if is_extension else "kind: mcp, run: <command>")
+    return ApiError(msg("server_unknown", name, "; ".join(wrong) if wrong and not is_extension else advice))
 
 
 def allows(server: Server, role: str) -> bool:
