@@ -137,3 +137,21 @@ if number > 2:
     assert ci.ah("workflow", "resume").code == 0
     assert ci.events("engine/run.finished")
     assert bound(ci) == denied(ci) == ["s1", "s2", "s3", "s4"]
+
+
+def test_run_blocked_while_the_cli_works_goes_on_with_a_new_cli(ci):
+    ci.config({"engine": {"limits": {"sameDenial": 2}}})
+    ci.commit("limit")
+    cli(ci, """
+read(f's{number}')
+if number == 1:
+    read('s1')
+else:
+    done()
+    report(attempt)
+""")
+    assert workflows.start("t-flow", {}, source="ci:job", attended=False) == "blocked"
+    assert [data["cause"] for data in ci.data("engine/run.blocked")] == ["sameDenial"]
+    assert ci.ah("workflow", "resume").code == 0
+    assert ci.events("engine/run.finished")
+    assert bound(ci) == ["s1", "s2"]
