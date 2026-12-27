@@ -182,4 +182,5 @@ def _commit(config: Config) -> dict[str, str]:
     if declared is None:
         return {}
     form = short(declared[1], declared[0].id)
-    return {name: hint.__name__ + ("" if name in form.__required_keys__ else ", optional") for name, hint in typing.get_type_hints(form).items()}
+    return {name: hint.__name__ if name in form.__required_keys__ else f"{hint.__name__}, optional"
+            for name, hint in typing.get_type_hints(form).items()}
