@@ -4,7 +4,7 @@ import base64
 import json
 import re
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 ME, PERSON = "kit", "anna"
 TOKEN = "t0ken"
@@ -123,7 +123,8 @@ class GitHub(Server):
             case ("PATCH",):
                 if {"title", "body"} & data.keys():
                     self.edit(key, ME, **{name: data[name] for name in ("title", "body") if name in data})
-                issue["labels"] = data.get("labels", issue["labels"])
+                if "labels" in data:   # замена списка стирает метку, которую человек поставил рядом
+                    return 422, {"message": "labels are replaced"}
                 if "state" in data:
                     issue["status"] = "Done" if data["state"] == "closed" else "To Do"
                 return 200, self.shown(issue)
@@ -131,6 +132,13 @@ class GitHub(Server):
                 return 200, page([self.comment(comment) for comment in issue["comments"]], query)
             case ("POST", "comments"):
                 return 201, self.comment(self.say(key, data["body"], ME))
+            case ("POST", "labels"):
+                known = [label.lower() for label in issue["labels"]]
+                issue["labels"] += [label for label in data["labels"] if label.lower() not in known]
+                return 200, [{"name": label} for label in issue["labels"]]
+            case ("DELETE", "labels", name):
+                issue["labels"] = [label for label in issue["labels"] if label.lower() != unquote(name).lower()]
+                return 200, [{"name": label} for label in issue["labels"]]
             case ("POST", "assignees"):
                 issue["assignees"] += [name for name in data["assignees"] if name in (ME, PERSON)
                                        and name not in issue["assignees"]]
@@ -379,12 +387,17 @@ class JiraCloud(Jira):
     search = "search/jql"
     signature = "Basic " + base64.b64encode(f"kit@example.com:{TOKEN}".encode()).decode()
     account = "accountId"
+    seen = 0
 
     def person(self, name: str) -> dict[str, Any]:
         return {"accountId": name, "accountType": "app" if name.endswith("[bot]") else "atlassian", "displayName": name.title()}
 
     def found(self, query: dict[str, str]) -> dict[str, Any]:
-        whole = super().found({"jql": query["jql"], "maxResults": "1000000"})["issues"]
+        # Новая задача появляется в поиске не сразу.
+        fresh, self.seen = self.issues[self.seen:], len(self.issues)
+        hidden = {self.key(issue) for issue in fresh if issue["author"] == ME}
+        whole = [issue for issue in super().found({"jql": query["jql"], "maxResults": "1000000"})["issues"]
+                 if issue["key"] not in hidden]
         start = int(query.get("nextPageToken", 0))
         rest = whole[start + 50:]
         return {"issues": whole[start:start + 50], "isLast": not rest, **({"nextPageToken": str(start + 50)} if rest else {})}

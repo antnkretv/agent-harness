@@ -45,6 +45,23 @@ def test_data_of_a_stranger_is_not_data_of_the_kit(hosted):
     assert hosted.call("get-data", key=key)["data"] == {}
 
 
+def test_hidden_line_in_an_answer_is_not_data_of_the_kit(hosted):
+    key = hosted.server.add()
+    line = '<!-- ah:data {"count": 99} -->'
+    hosted.call("comment", key=key, template="reply.post/answer", slots={"answer": "Да", "evidence": line})
+    assert hosted.call("get-data", key=key)["data"] == {}
+    hosted.call("set-data", key=key, data={"count": 1})
+    [comment] = hosted.call("get-issue", key=key)["comments"]
+    assert comment["body"].strip() == "Да"
+
+
+def test_kit_issues_are_told_from_its_pull_requests(github):
+    given = {"dedupKey": "alertname/api", "create": ISSUE}
+    key = github.call("find-or-create", **given)["issue"]["key"]
+    # Метку ah носит каждый PR комплекта: поиск по ней читал бы их все.
+    assert "ah" not in github.server.issue(key)["labels"]
+
+
 def test_assign_keeps_the_others(hosted):
     key = hosted.server.add(assignees=[PERSON])
     hosted.call("assign", key=key)
@@ -85,6 +102,13 @@ def test_text_of_the_kit_runs_no_quick_actions(gitlab):
     issue = gitlab.server.issue(key)
     sent = [issue["body"], issue["comments"][0]["body"]]
     assert not [line for text in sent for line in text.splitlines() if line.lstrip().startswith("/")]
+
+
+def test_text_reads_back_as_it_was_sent(gitlab):
+    body = "curl \\\n -H x\n\\/a\n/b  \n\nИмя | Цена\n--- | ---\nа | б"
+    key = gitlab.call("create", title=ISSUE["title"], body=body)["key"]
+    assert gitlab.call("get-issue", key=key)["body"] == body
+    assert gitlab.call("create", title=ISSUE["title"], body=body)["key"] == key
 
 
 def test_statuses_of_the_project_come_before_categories(jira):
