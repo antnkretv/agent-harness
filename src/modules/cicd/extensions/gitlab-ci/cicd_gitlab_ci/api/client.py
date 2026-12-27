@@ -6,8 +6,10 @@ from collections.abc import Iterator
 from typing import Any
 from urllib.parse import quote, urlencode
 
-from core.api import config, http, process
+from core.api import config, http
 from core.api.types import ApiError, HttpResponse
+
+from modules.cicd.repo import origin
 
 from ..messages import msg
 
@@ -67,7 +69,7 @@ def token() -> str:
 
 def api() -> str:
     """Returns the address of the API."""
-    return f"{(config.get('git.url') or 'https://gitlab.com').rstrip('/')}/api/v4"
+    return f"{_url()}/api/v4"
 
 
 def place() -> str:
@@ -77,12 +79,13 @@ def place() -> str:
 
 def project() -> str:
     """Returns the path of the project."""
+    address = origin.address()
+    origin.require_server(address, _url(), "project")
     named = config.get("git.project")
     if named:
         return str(named)
-    origin = process.run(["git", "remote", "get-url", "origin"])
-    found = re.search(r"^(?:\w+://[^/]+/|[^/:]+:)(.+?)(?:\.git)?/?$", origin["output"].strip())
-    if origin["exitCode"] or not found:
+    found = re.search(r"^(?:\w+://[^/]+/|[^/:]+:)(.+?)(?:\.git)?/?$", address)
+    if not found:
         raise ApiError(msg("gitlab_ci_project_unknown"))
     return found[1]
 
@@ -91,3 +94,7 @@ def project() -> str:
 def base() -> str:
     """Returns the base branch."""
     return str(config.get("base") or get("")["default_branch"])
+
+
+def _url() -> str:
+    return str(config.get("git.url") or "https://gitlab.com").rstrip("/")

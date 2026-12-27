@@ -9,7 +9,7 @@ from core.api.types import GateInput
 from ..messages import msg
 from .found import changed, finding, result
 
-_USES = re.compile(r"^\s*(?:-\s+)?uses:\s*[\"']?([^\s\"'#]+)")
+_USES = re.compile(r"^\s*(?:-\s+)?(?:\{(?:.*,)?\s*)?uses:\s*[\"']?([^\s\"'#,}]+)")
 _PINNED = re.compile(r"\./.*|docker://.+@sha256:[0-9a-f]{64}|(?!docker:).+@[0-9a-f]{40}")
 
 

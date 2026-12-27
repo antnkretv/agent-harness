@@ -6,8 +6,10 @@ from collections.abc import Iterator
 from typing import Any
 from urllib.parse import quote, urlencode
 
-from core.api import config, http, process
+from core.api import config, http
 from core.api.types import ApiError, HttpResponse
+
+from modules.cicd.repo import origin
 
 from ..messages import msg
 
@@ -52,12 +54,13 @@ def send(method: str, path: str, body: Any = None, **query: Any) -> HttpResponse
 
 def repo() -> str:
     """Returns the repository as owner/name."""
+    address = origin.address()
+    origin.require_server(address, _url(), "repo")
     named = config.get("git.repo")
     if named:
         return str(named)
-    origin = process.run(["git", "remote", "get-url", "origin"])
-    found = re.search(r"[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$", origin["output"].strip())
-    if origin["exitCode"] or not found:
+    found = re.search(r"[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$", address)
+    if not found:
         raise ApiError(msg("github_actions_repo_unknown"))
     return found[1]
 
