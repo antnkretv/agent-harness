@@ -52,6 +52,7 @@ def test_long_trace_keeps_its_first_spans(connect):
     source = connect("tempo", trace)
     answer = source.query(op="trace", signal="traces", traceId="2f3e", limit=2)
     assert (names(answer), answer["truncated"]) == ({"checkout", "cart"}, True)
+    assert len(answer["result"]["trace"]["resourceSpans"]) == 1
     path, _ = source.request()
     assert path == "/api/v2/traces/2f3e"
 
