@@ -26,7 +26,7 @@ class Refused(ApiError):
 class Client:
     """Project on GitLab."""
 
-    # Отзывы и комментарии идут от записи commentToken, а у задания ревью другого токена нет.
+    # Отзывы и комментарии идут от записи commentToken, а токена записи у задания ревью нет.
     def __init__(self, talk: bool = False, url: str = "") -> None:
         self.settings: Mapping[str, Any] = config.settings("git.gitlab")
         self.url: str = (url or self.settings["url"]).rstrip("/")

@@ -28,7 +28,7 @@ class Refused(ApiError):
 class Client:
     """Repository of the project on GitHub."""
 
-    # Отзывы и комментарии идут от записи commentToken, а у задания ревью другого токена нет.
+    # Отзывы и комментарии идут от записи commentToken, а токена записи у задания ревью нет.
     def __init__(self, talk: bool = False) -> None:
         self.settings: Mapping[str, Any] = config.settings("git.github")
         self.url: str = self.settings["url"].rstrip("/")
