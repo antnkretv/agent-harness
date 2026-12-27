@@ -233,6 +233,25 @@ def test_only_the_base_branch_takes_away(dropped):
     assert left(dropped) == before and not dropped.doctor("leftovers")
 
 
+# Строки уже влиты, а рабочая копия о них еще не знает.
+def test_stale_base_branch_takes_nothing_away(dropped):
+    before = left(dropped)
+    dropped.server.routes["GET", "repository/branches/main"] = {"commit": {"id": "f" * 40}}
+    assert len(dropped.ask("sync", SYNC)["findings"]) == 1
+    dropped.server.routes["GET", "repository/branches/main"] = {"commit": {"id": dropped.git("rev-parse", "HEAD").strip()}}
+    dropped.write(".ah/config.yaml", (dropped.root / ".ah" / "config.yaml").read_text(encoding="utf-8") + "\n")
+    dropped.ask("sync", SYNC)
+    assert left(dropped) == before
+
+
+# Проекту без строк от сервера ничего не нужно, а у снявшего строки остается вебхук.
+@pytest.mark.parametrize("route", ["triggers", "repository/branches/main"])
+def test_refusal_is_named_only_when_rows_go_away(dropped, route):
+    dropped.server.routes["GET", route] = (403, {"message": "forbidden"})
+    assert ["403" in finding["message"]["text"] for finding in dropped.ask("sync", SYNC)["findings"]] == [True]
+    assert dropped.ask("sync", SYNC)["findings"] == [] and not dropped.doctor("leftovers")
+
+
 def test_removal_of_files_leaves_the_server_to_the_team(served):
     served.ask("sync", SYNC)
     before = left(served)

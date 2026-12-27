@@ -347,6 +347,7 @@ def made(project: Project, product: Callable[..., Any], monkeypatch: pytest.Monk
     found = Ci(project.root, project.machine)
     found.server = server
     found.url, server.requests = product(server)
+    server.routes["GET", "repository/branches/main"] = lambda query, body: {"commit": {"id": found.git("rev-parse", "main").strip()}}
     write_extension(found.fake("stack.caller"), CALLER)
     found.workflow("t-talk", {"main": echo("main")}, inputs={
         "change": {"type": "integer", "default": 0}, "issue": {"type": "string", "default": ""},
