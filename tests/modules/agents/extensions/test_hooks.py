@@ -122,6 +122,8 @@ def test_machine_file_with_secrets_is_not_read(session):
         decision, reason = session.send(*session.dialect.reads(str(path)))
         assert decision == "deny" and reason
     assert session.send(*session.dialect.reads(str(session.root / "README.md"))) is None
+    foreign = {"tool_name": "mcp__x__read", "tool_input": {"path": [str(machine)]}}   # форму входа чужого инструмента задает не агент
+    assert session.send(session.dialect.before, foreign) is None
 
 
 @only("dialect", ["claude-code", "cursor"], indirect=True)

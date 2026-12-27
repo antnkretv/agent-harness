@@ -23,3 +23,13 @@ def test_version_older_than_the_supported_one_is_finding(built):
 def test_version_that_cannot_be_read_is_finding(built):
     program(built, built.dialect.cli)
     assert findings(built, "unknown")
+
+
+# Запись версий своего расширения проверка может не понять, но остальных агентов сверяет.
+def test_versions_of_a_project_agent_do_not_stop_the_check(built):
+    program(built, built.dialect.cli)
+    program(built, "fake-agent")
+    built.manifest("agents.fake", versions="1.x")
+    built.config({"agents": [{"path": str(built.fake("agents.fake"))}, built.dialect.name]})
+    first, second = findings(built, built.dialect.versions[1])
+    assert "agents.fake" in first and f"agents.{built.dialect.name}" in second
