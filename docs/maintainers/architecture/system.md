@@ -289,7 +289,7 @@ ah workflow run issue-dev --issue 3 --base feat/1 --merge agent --worktree
 
 Гейты приемки объявляют их владельцы: раздел `gates` в `workflow.yaml` и `stage.yaml` и в `module.json` модулей [git](../../../src/modules/git/module.json) и [agents](../../../src/modules/agents/module.json). `checks` в `acceptance` - гейты, у которых в `on` есть место этапа или `<место>.<шаг>`, для измененных файлов. Шаг с `diff: change` - итоговый: `checks` там - все включенные гейты по полному диффу PR.
 
-Гейты приемки модулей сверяют следы работы:
+Гейты приемки модулей сверяют следы работы, поля коммитов и заголовок PR:
 
 - `agents/evidence-commands` - каждая команда свидетельств есть в журнале с кодом выхода;
 - `agents/evidence-read` - агент прочитал файлы диффа и файлы из параметра `files`, с `skill: true` - и `SKILL.md` скилла проекта;
