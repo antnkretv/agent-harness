@@ -54,7 +54,7 @@ def test_update_changes_only_what_it_is_given(tracker):
     tracker.call("update", key=key, title={"Summary": "Цена", "Type": "Feature"}, labels=["price"])
     issue = tracker.call("get-issue", key=key)
     assert (issue["title"], issue["body"], issue["type"], issue["area"]) == ("Цена", "Округлить вниз", "Feature", "Billing")
-    assert "price" in issue["labels"] and "shop" not in issue["labels"]
+    assert {"price", "shop"} <= set(issue["labels"])
 
 
 def test_one_issue_per_key_which_is_reopened(tracker):
@@ -95,7 +95,7 @@ def test_comment_with_a_marker_is_updated(tracker):
     first = tracker.call("comment", **given, slots={"answer": "Да", "evidence": ""})
     # Чужой комментарий с тем же содержимым комплект не правит.
     copied = tracker.server.issue(key)["comments"][0]
-    tracker.server.issue(key)["comments"].insert(0, {**copied, "id": 900, "author": PERSON})
+    tracker.server.issue(key)["comments"].insert(0, {**copied, "id": 0, "author": PERSON})
     assert tracker.call("comment", **given, slots={"answer": "Нет", "evidence": ""}) == first
     tracker.call("comment", **{**given, "marker": "other"}, slots={"answer": "Нет", "evidence": ""})
     assert [comment["body"].strip() for comment in comments(tracker, key)] == ["Да", "Нет", "Нет"]

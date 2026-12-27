@@ -53,9 +53,17 @@ def test_assign_keeps_the_others(hosted):
 
 
 def test_labels_people_use_name_the_type(hosted):
-    for label, name in (("bug", "Bug"), ("enhancement", "Feature"), ("type: Task", "Task"), ("type::Task", "Task")):
+    for label, name in (("bug", "Bug"), ("enhancement", "Feature"), ("Type: bug", "Bug"), ("type::Task", "Task")):
         key = hosted.server.add(labels=["shop", label])
         assert hosted.call("get-issue", key=key)["type"] == name
+
+
+def test_type_takes_the_label_the_project_already_has(hosted):
+    hosted.server.labels = ["Bug", "enhancement"]
+    key = hosted.call("create", title={"Summary": "Скидка", "Type": "Bug"}, body="")["key"]
+    assert hosted.server.issue(key)["labels"] == ["Bug"]
+    hosted.call("update", key=key, title={"Summary": "Скидка", "Type": "Feature"})
+    assert hosted.server.issue(key)["labels"] == ["enhancement"]
 
 
 def test_pull_request_is_not_an_issue(github):

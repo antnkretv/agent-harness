@@ -23,6 +23,7 @@ class Server:
         self.writes: list[tuple[str, str]] = []   # принятые запросы на запись
         self.lost = False                         # ответ на следующую запись не дойдет
         self.denied: set[str] = set()             # права, которых у токена нет
+        self.labels: list[str] = []               # метки проекта
         self.count = 0
 
     def number(self) -> int:
@@ -82,6 +83,8 @@ class GitHub(Server):
                 return 200, self.person(ME)
             case ("POST", "api", "graphql"):
                 return 200, {"data": self.history(data["variables"])}
+            case ("GET", "labels"):
+                return 200, page([{"name": label} for label in self.labels], query)
             case ("GET", "api", "v3", "search", "issues"):
                 words = re.findall(r'"([^"]*)"|(\S+)', query["q"])
                 assert ("", "repo:acme/shop") in words and ("", "is:issue") in words
@@ -176,6 +179,8 @@ class GitLab(Server):
                 return 200, self.person(ME)
             case ("GET", "users"):
                 return 200, [self.person(name) for name in (ME, PERSON) if name == query["username"]]
+            case ("GET", "labels"):
+                return 200, page([{"name": label} for label in self.labels], query)
             case ("GET", "personal_access_tokens", "self"):
                 return 200, {"scopes": ["read_api"] if "write" in self.denied else ["api"]}
             case ("GET", "issues"):
@@ -203,8 +208,8 @@ class GitLab(Server):
                 fields = {"title": data.get("title"), "body": data.get("description")}
                 if any(value is not None for value in fields.values()):
                     self.edit(key, ME, **{name: value for name, value in fields.items() if value is not None})
-                if "labels" in data:
-                    issue["labels"] = [label for label in data["labels"].split(",") if label]
+                removed, added = (data.get(name, "").split(",") for name in ("remove_labels", "add_labels"))
+                issue["labels"] = [*(label for label in issue["labels"] if label not in (*removed, *added)), *filter(None, added)]
                 if "state_event" in data:
                     issue["status"] = "Done" if data["state_event"] == "close" else "To Do"
                 if "assignee_ids" in data:
@@ -227,7 +232,7 @@ class GitLab(Server):
         return 404, {"message": "404 Not found"}
 
     def person(self, name: str) -> dict[str, Any]:
-        login = f"project_7_bot_{name.removesuffix('[bot]')}ab12" if name.endswith("[bot]") else name
+        login = "project_7_bot_ab12" if name.endswith("[bot]") else name
         return {"id": {ME: 1, PERSON: 2}.get(name, 3), "username": login}
 
     def shown(self, issue: dict[str, Any]) -> dict[str, Any]:
@@ -291,6 +296,7 @@ class Jira(Server):
                 if texts:
                     self.edit(key, ME, **texts)
                 self.fill(issue, fields)
+                issue["labels"] = [*issue["labels"], *(entry["add"] for entry in data["update"]["labels"])]
                 return 204, None
             case ("GET", "comment"):
                 start, size = int(query["startAt"]), int(query["maxResults"])
