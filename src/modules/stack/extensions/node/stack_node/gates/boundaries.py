@@ -28,13 +28,13 @@ def _layers(directory: str) -> Iterator[tuple[str, str]]:
     if program is None or config is None:
         raise ApiError(msg("node_no_eslint", directory))
     base, app = PurePosixPath(folder(config)), PurePosixPath(directory)
-    # ESLint берет конфиг, ближайший к файлу: у вложенного приложения он свой.
-    nested = [folder(path) for path in listed(within(directory, f"**/eslint.config{SOURCES}")) if path != config]
-    sources = [PurePosixPath(path).relative_to(base).as_posix() for path in listed(within(directory, f"**/*{SOURCES}"))
-               if not any(PurePosixPath(path).is_relative_to(place) for place in nested)]
-    found = eslint.rules(program, base.as_posix(), sources)
+    paths = listed(within(directory, f"**/*{SOURCES}"))
+    found = eslint.rules(program, base.as_posix(), [PurePosixPath(path).relative_to(base).as_posix() for path in paths])
+    # ESLint 10 берет конфиг, ближайший к файлу: у вложенного приложения слои свои. Файл в слое этого конфига сверяется всегда.
+    nested = [PurePosixPath(folder(path)) for path in listed(within(directory, f"**/eslint.config{SOURCES}")) if path != config]
     # Общий конфиг корня называет слои и других приложений.
-    layers = {layer: patterns for item in found.values() for layer, patterns in item["layers"].items()
+    layers = {layer: patterns for file, item in found.items() if not any((base / file).is_relative_to(place) for place in nested)
+              for layer, patterns in item["layers"].items()
               if (base / layer).is_relative_to(app) or app.is_relative_to(base / layer)}
     if not layers:
         yield config, msg("node_no_layers", _SNIPPET)

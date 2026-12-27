@@ -34,8 +34,9 @@ def ensure(directory: str) -> list[str]:
     # В SDK системы обычный пользователь не пишет, а среды исполнения dotnet ищет рядом с собой.
     if missing and not os.access(home, os.W_OK):
         home = _own()
-        if _version(home, root() / directory) is None:
+        if _number(_version(home, root() / directory) or "") < _number(current):
             _install("sdk", current, home)
+        current = _version(home, root() / directory) or current
         missing -= _runtimes(home)
     os.environ["PATH"] = os.pathsep.join(dict.fromkeys([str(home), *os.environ.get("PATH", "").split(os.pathsep)]))
     if (home / "shared").is_dir():
@@ -85,6 +86,11 @@ def _runtimes(home: Path) -> set[str]:
 def _own() -> Path:
     """Returns the directory of the SDK of the user."""
     return Path.home() / ".dotnet"
+
+
+def _number(version: str) -> list[int]:
+    """Returns the parts of a version for comparison."""
+    return [int(part) for part in version.partition("-")[0].split(".") if part.isdigit()]
 
 
 def _version(home: Path, place: Path) -> str | None:

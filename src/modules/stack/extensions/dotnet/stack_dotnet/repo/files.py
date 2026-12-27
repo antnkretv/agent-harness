@@ -1,5 +1,7 @@
 """Files of the working copy and the apps in the config."""
 
+import os
+import tempfile
 from collections.abc import Mapping
 from functools import cache
 from pathlib import Path, PurePosixPath
@@ -24,13 +26,18 @@ def listed(*masks: str) -> list[str]:
 
 
 # Порожденный файл проект называет атрибутом linguist-generated в .gitattributes. Пометку, которую добавило само изменение,
-# база не знает.
+# база не знает. Атрибуты базы git до 2.40 читает только из индекса.
 def marked(path: str, base: str) -> bool:
     """Tells whether the project marks a file as generated at the base."""
-    done = process.run(["git", "check-attr", f"--source={base}", "linguist-generated", "--", path], cwd=str(root()))
-    if done["exitCode"]:
-        raise ApiError(done["output"].strip())
-    return done["output"].rstrip().endswith((": set", ": true"))
+    with tempfile.TemporaryDirectory() as place:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(place) / "index")}
+        output = ""
+        for args in (["read-tree", base], ["check-attr", "--cached", "linguist-generated", "--", path]):
+            done = process.run(["git", *args], cwd=str(root()), env=env)
+            if done["exitCode"]:
+                raise ApiError(done["output"].strip())
+            output = done["output"]
+    return output.rstrip().endswith((": set", ": true"))
 
 
 def text(path: str) -> str:
