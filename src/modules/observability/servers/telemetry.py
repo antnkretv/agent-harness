@@ -37,7 +37,7 @@ _TOOLS: dict[str, dict[str, Any]] = {
                 "signal": {"enum": list(get_args(Signal))},
                 "start": _TIME,
                 "end": _TIME,
-                "limit": {"type": "integer"},
+                "limit": {"type": "integer", "minimum": 1},
                 "expr": {**_TEXT, "description": "PromQL, LogQL or TraceQL of op query"},
                 "traceId": {**_TEXT, "description": "Trace of op trace"},
             },
@@ -86,6 +86,9 @@ def _available() -> list[str]:
 
 def _query(input: Mapping[str, Any]) -> ActionResult[Any]:
     """Queries the source of the requested signal."""
+    limit = input.get("limit")
+    if isinstance(limit, int) and limit < 1:
+        return {"status": "error", "cause": msg("limit_too_small")}
     signal = input.get("signal")
     if signal not in get_args(Signal):
         # Источника для такого запроса нет: вызов без имени расширения вернет причину из сверки входа с контрактом.
