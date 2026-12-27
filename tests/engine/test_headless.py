@@ -5,10 +5,10 @@ import json
 import pytest
 
 from engine.api import workflows
-from tests.conftest import AGENTS_FAKE, LAUNCHER, SRC, write_extension
-from tests.engine.conftest import DENY_SECRET, DONE_GATE, agent
+from tests.conftest import LAUNCHER, SRC
+from tests.engine.conftest import DONE_GATE, agent
 
-# Окружение каждого вызова CLI остается в файле: с ним тест шлет хук процесса, который пережил свой шаг.
+# Окружение каждого вызова CLI остается в файле: с ним следующий вызов шлет хук процесса, который пережил свой шаг.
 CLI = f"""\
 import json
 import os
@@ -68,14 +68,10 @@ print(json.dumps({"status": "success", "data": data}))
 
 
 @pytest.fixture
-def ci(flow, in_project):
+def ci(ruled, in_project):
     """t-flow project of a CI job: agents.fake runs .fake/cli.py and denies reading secret.txt."""
-    path = flow.fake("agents.fake")
-    write_extension(path, {**AGENTS_FAKE, "hooks": {"deny-secret": {"event": "tool.before"}}})
-    (path / "ext.py").write_text(RUN, encoding="utf-8")
-    (path / "hooks").mkdir()
-    (path / "hooks" / "deny_secret.py").write_text(DENY_SECRET, encoding="utf-8")
-    return flow
+    (ruled.fake("agents.fake") / "ext.py").write_text(RUN, encoding="utf-8")
+    return ruled
 
 
 def cli(project, text):
@@ -146,7 +142,3 @@ if number > 2:
     assert ci.ah("workflow", "resume").code == 0
     assert ci.events("engine/run.finished")
     assert bound(ci) == denied(ci) == ["s1", "s2", "s3", "s4"]
-    left = json.loads((ci.root / ".fake" / "env-4.json").read_text(encoding="utf-8"))
-    late = {"agent": "fake", "session": "late", "event": "tool.before", "tool": "Read", "input": {"path": "secret.txt"}}
-    assert ci.ah("agents", "hook", "fake", "tool.before", input=json.dumps(late), env=left).out == ""
-    assert bound(ci) == ["s1", "s2", "s3", "s4"]
