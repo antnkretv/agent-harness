@@ -7,6 +7,7 @@ from engine.api import data
 from ....messages import msg
 
 _LOCK = ".ah/lock.json"
+_LIMIT = 120
 
 
 def gate(input: GateInput) -> GateResult:
@@ -33,5 +34,7 @@ def _commit(ref: str) -> str:
 
 
 def _git(*args: str) -> tuple[int, str]:
-    done = process.run(["git", *args])
+    done = process.run(["git", *args], timeout=_LIMIT)
+    if done["timedOut"]:
+        raise ApiError(msg("version_late", " ".join(args), _LIMIT))
     return done["exitCode"], done["output"].strip()

@@ -53,6 +53,7 @@ def test_answer_stands_on_evidence(mentioned, word, fields):
 
 
 def test_answer_changes_no_files(mentioned):
+    mentioned.write("draft.md", "Left by a human\n")
     mentioned.tell("run", "reply", "--comment", "c1", "--change", "12")
     mentioned.write("notes.py", "NOTES = []\n")
     mentioned.refused("answer", "reply.answer/answer-text", "notes.py")

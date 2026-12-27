@@ -7,6 +7,6 @@ from .place import edited, working_copy
 
 
 def rule(event: HookIn, run: RunView | None) -> HookOut | None:
-    if edited(event, run) != "project":
+    if run is None or edited(event, run) != "project":
         return None
-    return {"decision": "deny", "reason": msg("edit_outside", working_copy())}
+    return {"decision": "deny", "reason": msg("edit_outside", working_copy(run))}

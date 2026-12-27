@@ -1,5 +1,10 @@
 """Verbatim quotes in the texts of people."""
 
+import re
+from collections.abc import Iterable
+
+_MARKER = re.compile(r"^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?")
+
 
 # Перенос строки и отступ цитату не меняют.
 def plain(text: str) -> str:
@@ -12,6 +17,17 @@ def quoted(quote: str, text: str) -> bool:
     return bool(plain(quote)) and plain(quote) in plain(text)
 
 
-def lines(text: str) -> list[str]:
-    """Returns the lines of a text that are not empty."""
-    return [plain(line) for line in text.splitlines() if line.strip()]
+# Цитата может кончиться посреди следующей строки, поэтому сверяется весь текст, а называется строка.
+def left(text: str, quotes: Iterable[str]) -> list[str]:
+    """Returns the lines of a text with words that no quote covers."""
+    lines = [plain(line) for line in text.splitlines() if line.strip()]
+    whole = open_ = " ".join(lines)
+    for quote in filter(None, map(plain, quotes)):
+        for found in re.finditer(re.escape(quote), whole):
+            open_ = open_[:found.start()] + " " * len(quote) + open_[found.end():]
+    missed, start = [], 0
+    for line in lines:
+        if re.search(r"\w", _MARKER.sub("", open_[start:start + len(line)])):
+            missed.append(line)
+        start += len(line) + 1
+    return missed

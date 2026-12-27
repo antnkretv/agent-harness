@@ -1,10 +1,11 @@
 """Gate reply.answer/answer-text: the answer has a text and evidence and changes no files."""
 
 from collections.abc import Iterator
+from datetime import datetime
 from pathlib import Path
 
 from core.api import Finding, GateResult
-from engine.api import context
+from engine.api import context, journal
 from engine.api.types import StepGateInput
 
 from ....messages import msg
@@ -25,4 +26,12 @@ def _problems(input: StepGateInput) -> Iterator[str]:
     for item in given["evidence"]:
         if item["kind"] in ("file", "read") and not (workdir / item["path"]).is_file():
             yield msg("evidence_no_file", item["path"])
-    yield from (msg("file_changed", path) for path in input["files"])
+    began = [event["time"] for event in journal.read(types=["engine/step.started"], step=input["step"])][0]
+    yield from (msg("file_changed", path) for path in input["files"] if _changed(workdir / path) >= datetime.fromisoformat(began).timestamp())
+
+
+# Файлы, которые человек изменил до запуска, тоже есть в диффе. Об удаленном говорит его каталог.
+def _changed(file: Path) -> float:
+    """Returns when a file was changed or removed."""
+    place = next(path for path in (file, *file.parents) if path.is_symlink() or path.exists())
+    return place.lstat().st_mtime

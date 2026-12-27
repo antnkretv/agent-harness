@@ -8,7 +8,7 @@ from engine.api import data
 from engine.api.types import StepGateInput
 
 from ..messages import msg
-from .quotes import lines, plain, quoted
+from .quotes import left, plain, quoted
 from .result import result
 
 
@@ -18,10 +18,7 @@ def gate(input: StepGateInput) -> GateResult:
 
 def _problems(input: StepGateInput) -> Iterator[str]:
     feedback, given = data.read("feedback") or "", input["report"]["data"]
-    quotes = [quote for item in given["findings"] if (quote := plain(item.get("quote", "")))]
-    for line in lines(feedback):
-        if not any(quote in line or line in quote for quote in quotes):
-            yield msg("remark_missed", line)
+    yield from (msg("remark_missed", line) for line in left(feedback, (item.get("quote", "") for item in given["findings"])))
     requirements = {item["id"]: item["quote"] for item in input["requirements"]}
     for item in given["findings"]:
         if problem := _unanswered(item, feedback, requirements, given["tasks"]):

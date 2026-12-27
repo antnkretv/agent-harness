@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from tests.workflows.issue_dev.conftest import CHANGES, DONE, MESSAGE, REQUIREMENT, REVIEWERS
+from tests.workflows.issue_dev.conftest import CHANGES, DONE, ISSUE, MESSAGE, REQUIREMENT, REVIEWERS
 
 RUN = ("run", "issue-dev", "--issue", "7")
 CODE = ("plan", "implement", "simplify")
@@ -35,6 +35,21 @@ def test_line_of_the_task_may_be_split_between_requirements(issue):
     issue.tell(*RUN)
     issue.work("plan", requirements=[{**REQUIREMENT, "quote": "Keep notes"}, {**REQUIREMENT, "id": 2, "quote": "in a file"}])
     assert issue.went("implement")
+
+
+def test_quote_may_end_in_the_middle_of_the_next_line(issue):
+    issue.reply("tracker.fake", "get-issue", {"status": "success", "data": {**ISSUE, "body": "- [ ] Keep notes. Sort them by\n  date. Print them."}})
+    quotes = ("Keep notes.", "Sort them by date.", "Print them.")
+    issue.tell(*RUN)
+    issue.work("plan", requirements=[{**REQUIREMENT, "id": number, "quote": quote} for number, quote in enumerate(quotes, 1)])
+    assert issue.went("implement")
+
+
+def test_second_remark_in_a_line_is_not_lost(issue):
+    issue.tell(*RUN, "--accept", "change")
+    issue.work(*CODE, "brief")
+    issue.tell("accept", "--changes", "Sort the notes. Name the file")
+    issue.refused("revise", "issue-dev/feedback-resolved", "Name the file")
 
 
 @pytest.mark.parametrize("gate, word, fields", [
@@ -167,21 +182,19 @@ def test_kind_the_project_does_not_have_stops_the_run(issue):
     assert "load" in issue.data("engine/run.blocked")[0]["reason"]
 
 
-def test_accepted_advice_is_closed_after_the_review(issue):
-    issue.write("old.py", "OLD = 1\n")
-    issue.commit("old")
+def test_accepted_advice_is_closed_in_the_branch(issue):
     issue.tell(*RUN)
     issue.work(*CODE, "round", "verify")
     issue.refused("ready", "issue-dev.ready/accepted-advice", "Rename", advice=[{"advice": "Rename it", "files": ["old.py"]}])
-    issue.write("old.py", "NEW = 1\n")
+    issue.write("old.py", "OLD = 1\n")
     issue.work("ready", advice=[{"advice": "Rename it", "files": ["old.py"]}])
 
 
 LATER = {**MESSAGE, "slots": {"summary": "Sorting goes in a separate PR"}}
 
 
-@pytest.mark.parametrize("policy, deferred, taken", [("same-pr", False, False), ("report", False, True), ("same-pr", True, True)],
-                         ids=["fix here", "only report", "a human has deferred"])
+@pytest.mark.parametrize("policy, deferred, taken", [("same-pr", False, False), ("ignore", False, True), ("same-pr", True, True)],
+                         ids=["fix here", "another policy", "a human has deferred"])
 def test_change_puts_off_only_what_the_project_or_a_human_lets(issue, policy, deferred, taken):
     issue.settle(workflows={"issue-dev": {"settings": {"findings": policy}}})
     issue.tell(*RUN, "--skip", "review")
@@ -195,3 +208,13 @@ def test_change_puts_off_only_what_the_project_or_a_human_lets(issue, policy, de
     else:
         issue.refused("ready", "issue-dev.ready/findings-in-pr", "separate PR")
     assert bool(issue.went("git.open-change")) == taken
+
+
+def test_words_of_the_task_put_nothing_off(issue):
+    issue.reply("tracker.fake", "get-issue", {"status": "success", "data": {**ISSUE, "body": "Keep notes of every separate issue"}})
+    issue.tell(*RUN, "--skip", "review")
+    issue.work("plan", requirements=[{**REQUIREMENT, "quote": "Keep notes of every separate issue"}])
+    issue.work("implement")
+    issue.work("simplify", message={**MESSAGE, "title": "feat: Add notes of a separate issue"})
+    issue.work("verify", "ready")
+    assert issue.went("git.open-change")
