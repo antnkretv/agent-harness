@@ -3,15 +3,24 @@
 from tests.modules.git.conftest import BRANCH
 from tests.modules.git.extensions.products import HEAD
 
-BODY = "First line\nsecond line\n\n/close\n\n```\na\nb\n```"
+BODY = "First line\nsecond line\n\n/close\n\n```\na\n/etc/x\n```"
 
 
 # GitLab склеивает строки абзаца, а строку с косой чертой исполняет как команду.
 def test_text_keeps_its_lines_and_runs_no_commands(gitlab):
     gitlab.done("open-change", branch=BRANCH, base="main", title="feat: 7 Notes", slots={"Body": BODY}, draft=True)
     stored = gitlab.server.changes[12]["body"]
-    assert "First line\\\nsecond line" in stored and "\n/close" not in stored and "```\na\nb\n```" in stored
+    assert "First line\\\nsecond line" in stored and "\n/close" not in stored and "```\na\n/etc/x\n```" in stored
     assert gitlab.done("get-change", number=12)["body"].startswith(BODY)
+
+
+def test_remark_whose_text_changes_in_storage_is_not_doubled(gitlab):
+    gitlab.server.add(draft=False)
+    finding = {"ruleId": "review/code", "message": {"text": "Ends with \\\nand goes on"}, "locations": [
+        {"physicalLocation": {"artifactLocation": {"uri": "notes.txt"}, "region": {"startLine": 3}}}]}
+    review = {"number": 12, "headSha": HEAD, "verdict": "changes", "body": "Text", "findings": [finding]}
+    gitlab.repeated("submit-review", **review)
+    assert len(gitlab.server.threads) == 1
 
 
 def test_verdict_is_seen_in_approvals(gitlab):

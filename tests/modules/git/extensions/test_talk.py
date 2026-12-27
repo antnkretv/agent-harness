@@ -11,6 +11,7 @@ OUTSIDE = {**FINDING, "message": {"text": "Out of the diff"}, "locations": [
     {"physicalLocation": {"artifactLocation": {"uri": "notes.txt"}, "region": {"startLine": 90}}}]}
 WHOLE = {"ruleId": "review/requirements", "message": {"text": "No export"}}
 REVIEW = {"number": 12, "headSha": HEAD, "verdict": "changes", "body": "Two problems", "findings": [FINDING]}
+OWN_PAIR = "<!-- toc -->\nList\n<!-- /toc -->"
 NONE = {"id": "", "verdict": "", "body": "", "findings": []}
 
 
@@ -55,10 +56,12 @@ def test_text_in_the_description_has_its_own_place(change):
 def test_update_of_the_change_keeps_texts_in_its_description(change):
     block = {**ANSWER, "place": "description", "marker": "cost"}
     change.done("comment", **block)
-    change.done("open-change", number=12, branch="feature/7-notes", base="main", title="feat: 7 Notes", slots={"Body": "New"},
+    change.done("open-change", number=12, branch="feature/7-notes", base="main", title="feat: 7 Notes", slots={"Body": OWN_PAIR},
+                draft=False)
+    change.done("open-change", number=12, branch="feature/7-notes", base="main", title="feat: 7 Notes", slots={"Body": OWN_PAIR},
                 draft=False)
     body = change.server.changes[12]["body"]
-    assert body.startswith("New") and body.count("Yes") == 1
+    assert body.startswith(OWN_PAIR) and (body.count("Yes"), body.count("List")) == (1, 1)
     change.done("comment", **{**block, "slots": {"answer": "Never", "evidence": []}})
     assert "Yes" not in change.server.changes[12]["body"]
 

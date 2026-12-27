@@ -41,7 +41,8 @@ def test_absence_of_a_change_differs_from_silence_of_the_hosting(hosting):
     assert hosting.status("get-change", branch=BRANCH) == "error"
 
 
-@pytest.mark.parametrize("body, issue", [("Refs SHOP-7", "SHOP-7"), ("It fixes #8.", "8"), ("Fix 3 tests, UTF-8", None)])
+@pytest.mark.parametrize("body, issue", [("Refs SHOP-7", "SHOP-7"), ("It fixes #8.", "8"), ("Fix 3 tests, UTF-8", None),
+                                         ("It continues, refs #12\n\nCloses #7", "7"), ("Refs #12\n\nCloses SHOP-7", "SHOP-7")])
 def test_issue_is_read_from_the_text(hosting, body, issue):
     hosting.server.add(body=body)
     assert hosting.done("get-change", number=12).get("issue") == issue
@@ -118,6 +119,12 @@ def test_closing_leaves_one_comment(hosting):
     assert hosting.server.changes[12]["state"] == "closed"
     [comment] = hosting.server.comments
     assert comment["body"] == "Not needed\n\n<!-- agent -->"
+
+
+def test_change_is_not_closed_without_a_reason(hosting):
+    hosting.server.add()
+    assert hosting.status("close-change", number=12, slots={}) == "error"
+    assert hosting.server.changes[12]["state"] == "open"
 
 
 def test_merge_names_its_commit_and_repeats_nothing(hosting):
