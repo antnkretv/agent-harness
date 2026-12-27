@@ -21,7 +21,7 @@ def _problems(input: StepGateInput) -> Iterator[str]:
     for number, finding in enumerate(data.read("findings") or [], 1):
         answer, text = answers.get(str(number), {}), finding["message"]["text"]
         if not _closed(answer, input["files"]):
-            yield msg("finding_open", number, text, number)
+            yield msg("finding_open", number, text)
         elif "thread" in finding and (answer.get("thread") != finding["thread"] or not answer.get("body", "").strip()):
             yield msg("thread_open", number, finding["thread"])
 

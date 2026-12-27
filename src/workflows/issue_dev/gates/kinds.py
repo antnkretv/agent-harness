@@ -22,8 +22,11 @@ def chosen() -> dict[str, TestKind]:
     return {name: known[name] for name in names}
 
 
+# Состав внешнего источника знает только роль tester.
 # Каталог сравнивается как путь: в маске [1] стало бы набором знаков, а ./ и // не совпали бы ни с чем.
-def scenarios(directory: str) -> list[str]:
-    """Returns the files of scenarios in a directory of the project."""
+def scenarios(directory: str) -> list[str] | None:
+    """Returns the files of scenarios in a directory of the project, nothing for an external source."""
+    if "://" in directory:
+        return None
     place = PurePosixPath(directory.strip("/"))
     return [name for name in copy.files(["**/*.yaml"]) if PurePosixPath(name).parent == place]

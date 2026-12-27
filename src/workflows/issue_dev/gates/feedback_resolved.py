@@ -11,6 +11,7 @@ from ..messages import msg
 from .quotes import lines, plain, quoted
 from .result import result
 
+
 def gate(input: StepGateInput) -> GateResult:
     return result(input["gate"], _problems(input))
 
@@ -23,7 +24,8 @@ def _problems(input: StepGateInput) -> Iterator[str]:
             yield msg("remark_missed", line)
     requirements = {item["id"]: item["quote"] for item in input["requirements"]}
     for item in given["findings"]:
-        yield from filter(None, [_unanswered(item, feedback, requirements, given["tasks"])])
+        if problem := _unanswered(item, feedback, requirements, given["tasks"]):
+            yield problem
 
 
 def _unanswered(item: Mapping[str, Any], feedback: str, requirements: Mapping[int, str], tasks: Iterable[Mapping[str, Any]]) -> str | None:

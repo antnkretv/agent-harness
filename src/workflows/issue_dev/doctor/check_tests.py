@@ -35,10 +35,9 @@ def _kind(kind: TestKind, where: str) -> Iterator[str]:
 
 
 def _scenarios(directory: str, where: str) -> Iterator[str]:
-    # Внешний источник сверяет только роль tester.
-    if "://" in directory:
-        return
     files = scenarios(directory)
+    if files is None:
+        return
     if not files:
         yield msg("scenarios_missing", where, directory)
     for name in files:

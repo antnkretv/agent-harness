@@ -21,8 +21,8 @@ def _problems(input: StepGateInput) -> Iterator[str]:
             continue
         results = {item.get("id"): item for item in input["report"]["data"]["scenarios"] if item.get("kind") == name}
         directory = kind["agent"]["scenarios"]
-        # Состав внешнего источника знает только роль tester.
-        wanted = [PurePosixPath(file).stem for file in scenarios(directory)] if "://" not in directory else list(results)
+        files = scenarios(directory)
+        wanted = list(results) if files is None else [PurePosixPath(file).stem for file in files]
         if not wanted:
             yield msg("scenarios_none", name, directory)
         for id_ in wanted:

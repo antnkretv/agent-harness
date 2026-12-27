@@ -20,8 +20,9 @@ def _problems(input: StepGateInput) -> Iterator[str]:
     if not advice:
         return
     first = next(journal.read(types=["engine/agent.task.assigned"], step=input["step"]))
-    changed = context.diff(first["data"]["head"])
+    changed = set(context.diff(first["data"]["head"]))
     for item in advice:
         files = item.get("files", [])
-        if not files or not {*files} <= {*changed}:
-            yield msg("advice_open", item.get("advice", ""), ", ".join(path for path in files if path not in changed) or "files")
+        left = [path for path in files if path not in changed]
+        if left or not files:
+            yield msg("advice_open", item.get("advice", ""), ", ".join(left) or "files")

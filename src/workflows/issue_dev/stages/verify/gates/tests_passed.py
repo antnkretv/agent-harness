@@ -28,10 +28,10 @@ def gate(input: StepGateInput) -> GateResult:
 
 
 # Стенд, на котором стоит ветка, сильнее окружения вида.
-def _environment(kind: RunKind) -> dict[str, str]:
-    """Returns the environment of a command with the address of its stand."""
+def _environment(kind: RunKind) -> dict[str, str] | None:
+    """Returns the environment of a command with the address of its stand, nothing for a kind without a stand."""
     if "env" not in kind:
-        return dict(os.environ)
+        return None
     name = context.current()["inputs"]["environment"] or kind["env"]
     url = config.get(f"environments.{name}.url")
     if not url or "${" in url:
