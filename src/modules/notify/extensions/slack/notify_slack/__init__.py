@@ -4,6 +4,7 @@ import html
 import json
 import re
 from collections.abc import Mapping
+from contextlib import suppress
 from typing import Any
 
 from core.api import ActionResult, config, context, http
@@ -40,20 +41,16 @@ def send(i: EventIn) -> ActionResult[SendOut]:
 
 
 def _channel(settings: Mapping[str, Any], type_: str) -> str:
-    channel: str = settings.get("channels", {}).get(type_) or settings["channel"]
-    return channel
+    return str(settings.get("channels", {}).get(type_) or settings["channel"])
 
 
 def _thread(settings: Mapping[str, Any], run: str, channel: str) -> str | None:
     """Returns the first message of the run in the channel."""
-    try:
+    with suppress(NoRun):
         for sent in journal.read(run=run, types=["notify/notify.sent"]):
             data = sent["data"]
             if data["extension"] == "notify.slack" and _channel(settings, data["event"]) == channel:
-                target: str = data["target"]
-                return target
-    except NoRun:
-        pass
+                return str(data["target"])
     return None
 
 

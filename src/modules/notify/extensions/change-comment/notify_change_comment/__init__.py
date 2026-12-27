@@ -13,9 +13,8 @@ msg = reader(Path(__file__).parents[1])
 
 def send(i: EventIn) -> ActionResult[SendOut]:
     event = i["event"]
-    mode = config.settings("notify.change-comment")["mode"]
-    if mode == "description":
-        return {"status": "error", "cause": msg("description_unsupported", mode)}
+    if config.settings("notify.change-comment")["mode"] == "description":
+        return {"status": "error", "cause": msg("description_unsupported")}
     number = event["data"].get("change")
     if not number:
         if not event.get("branch"):
