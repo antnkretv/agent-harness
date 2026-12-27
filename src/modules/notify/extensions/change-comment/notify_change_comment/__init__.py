@@ -35,7 +35,8 @@ def send(i: EventIn) -> ActionResult[SendOut]:
 
 
 def _details(event: Event) -> list[dict[str, Any]]:
-    """Returns the place and the data of an event without the config and the files of a started run, a long text as its tail."""
+    """Returns the place and the data of an event, a long text as its tail, without what the engine keeps for the journal."""
     place = {name: value for name, value in event.items() if name in ("workflow", "stage")}
+    kept = ("config", "snapshot", "files") if event["type"].startswith("engine/") else ()
     return [{name: value["tail"] if isinstance(value, dict) and "tail" in value else value}
-            for name, value in {**place, **event["data"]}.items() if name not in ("config", "snapshot")]
+            for name, value in {**place, **event["data"]}.items() if name not in kept]
