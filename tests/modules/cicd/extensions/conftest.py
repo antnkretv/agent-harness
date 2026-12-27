@@ -124,6 +124,7 @@ class Github(Server):
         one = len(self.artifacts) + 1
         self.artifacts.append({"id": one, "name": f"ah-{row}-{number}", "expired": False, "workflow_run": {"id": one}})
         self.routes["GET", f"actions/artifacts/{one}/zip"] = 200, archive({"run": text})
+        self.routes["GET", f"actions/runs/{one}"] = {"path": self.run_file, "event": "issue_comment"}
 
     # --- события ---
 
@@ -239,6 +240,7 @@ class Gitlab(Server):
         self.next += 1
         item = {"id": self.next, "owner": {"username": "robot"}, **body, **({"token": "f" * 30} if kind == "triggers" else {})}
         self.kept[kind].append(item)
+        self.routes["DELETE", f"{kind}/{self.next}"] = lambda query, body: (204, self.kept[kind].remove(item))
         if kind == "pipeline_schedules":
             item["variables"] = []
             self.routes["GET", f"{kind}/{self.next}"] = item

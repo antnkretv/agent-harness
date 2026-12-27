@@ -31,6 +31,16 @@ def test_checks_are_waited_for_until_the_deadline(ci):
     assert state(ci, wait=1) == ("success", {})
 
 
+# Сразу после push у MR еще стоит pipeline прежнего коммита.
+def test_pipeline_of_another_commit_says_nothing_about_the_head(gitlab):
+    gitlab.server.checks(("build", "success"))
+    [pipeline] = gitlab.server.pipelines
+    pipeline["sha"] = "b" * 40
+    for parents, found in ((["c" * 40], "pending"), (["c" * 40, HEAD], "success")):   # второй - коммит слияния головы с базой
+        gitlab.server.routes["GET", f"repository/commits/{pipeline['sha']}"] = {"parent_ids": parents}
+        assert state(gitlab)[0] == found
+
+
 DEPLOY = {"job": "deploy.yml", "ref": "release/1.0.0", "inputs": {"mode": "release", "version": "1.0.0"}}
 
 
@@ -70,6 +80,15 @@ def test_dispatched_job_runs_only_its_row_with_its_inputs(ci):
     assert "$" not in "".join(str(body.get("variables")) for body in ci.server.bodies("/pipeline"))
 
 
+# Без ключа алерта задание diagnose раздало бы те же алерты снова, и так без конца.
+def test_item_that_gives_no_input_is_refused(ci):
+    ci.configure({"row": ROW})
+    given = {"workflow": "t-talk", "row": "row", "inputs": {"issue": "7"}}
+    assert ci.tried("dispatch", {**given, "items": [{"alert": "a1"}, {"fingerprint": "f1"}]}).refused(3)
+    assert not ci.server.sent("POST")
+    assert len(ci.ask("dispatch", {**given, "items": [{}]})["jobs"]) == 1
+
+
 def test_dispatch_takes_the_row_of_its_job(ci):
     ci.configure({"row": {"on": "schedule", "workflow": "t-talk"}})
     given = {"workflow": "t-talk", "items": [{"alert": "a1"}], "inputs": {}}
@@ -90,6 +109,14 @@ def test_journals_are_those_of_the_pr_and_of_its_issue(ci):
         assert {Path(item["path"], "run").read_text(encoding="utf-8") for item in states} == {"of the pr", "of the issue"}
         assert all(item["source"].startswith("ci:") for item in states)
     assert ci.ask("logs", {})["states"] == []
+
+
+# Артефакт с таким именем может оставить и задание из PR.
+def test_journal_of_another_workflow_is_not_taken(github):
+    github.configure({"row": ROW})
+    github.server.keep("row", 12, "forged")
+    github.server.routes["GET", "actions/runs/1"] = {"path": github.server.run_file, "event": "pull_request"}
+    assert github.ask("logs", {"change": 12})["states"] == []
 
 
 def test_secrets_are_named(ci):

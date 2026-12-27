@@ -63,6 +63,13 @@ def test_job_of_the_project_is_not_trusted(ci):
     assert not ci.ask("context", job=ci.server.foreign_job())["trusted"]
 
 
+def test_check_on_another_event_of_a_pr_has_no_event(github):
+    job = github.server.foreign_job()
+    job["PAYLOAD"] = json.dumps({"action": "opened", "pull_request": github.server.pull()})
+    found = github.ask("context", job=job)
+    assert found["change"] == 12 and "event" not in found
+
+
 # Файл запусков в чужой ветке правит ее автор.
 def test_manual_job_of_another_branch_is_not_trusted(github):
     github.configure(DEFINED)

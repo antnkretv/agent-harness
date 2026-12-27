@@ -111,6 +111,13 @@ def test_row_that_cannot_name_a_job_is_refused(ci):
     assert not (ci.root / ci.server.run_file).exists()
 
 
+# Обращение проверяют по API, а токена у задания ревью нет.
+def test_review_by_a_mention_is_refused(ci):
+    ci.configure({"row": {key: value for key, value in {**REVIEW, "on": "mention"}.items() if key != "label"}})
+    result = ci.tried("sync", SYNC, token=False)
+    assert result.refused(3) and "row" in result.err
+
+
 def test_file_of_runs_goes_away_with_the_rows(rows, agent_files):
     assert rows.ah("sync", env=rows.env()).code in (0, 1)
     assert (rows.root / rows.server.run_file).is_file()
@@ -179,6 +186,19 @@ def test_sync_makes_what_the_rows_need_once(served):
     before = writes(served)
     assert served.ask("sync", SYNC)["findings"] == []
     assert writes(served) == before
+
+
+# Расписание снятой строки запускало бы pipeline дальше.
+def test_sync_takes_away_what_no_row_needs(served):
+    served.ask("sync", SYNC)
+    kept = served.server.kept
+    kept["pipeline_schedules"].append({"id": 1, "description": "ah-own", "active": True, "cron": "0 0 * * *", "ref": "main"})
+    served.server.routes["GET", "pipeline_schedules/1"] = {"id": 1, "variables": []}
+    served.ask("sync", {**SYNC, "remove": True})   # строки в конфиге команды есть
+    assert len(kept["hooks"]) == 1 and len(kept["pipeline_schedules"]) == 2
+    served.configure({"hand": ROWS["hand"]})
+    assert served.ask("sync", SYNC)["findings"][1:] == []
+    assert (kept["hooks"], kept["triggers"], [item["description"] for item in kept["pipeline_schedules"]]) == ([], [], ["ah-own"])
 
 
 # Вебхук проекта на тот же адрес - чужой.

@@ -32,6 +32,13 @@ def test_function_that_ends_with_a_search_is_named(ci):
     assert gate(ci, "ci-shell", ci.server.script.format(text))[0] == 1
 
 
+# Своя оболочка одного шага соседнего не касается.
+def test_shell_without_errexit_covers_only_its_step(github):
+    first = "jobs:\n  one:\n    steps:\n      - run: found=$(grep a b)\n        shell: bash {0}\n"
+    assert gate(github, "ci-shell", first)[0] == 0
+    assert gate(github, "ci-shell", first + "      - run: found=$(grep a b)\n")[0] == 1
+
+
 @pytest.mark.parametrize("value, code", [
     ("github.event.pull_request.title", 1), ("github.head_ref", 1), ("github.event.comment.body", 1),
     ("github.sha", 0), ("github.event.pull_request.number", 0),
@@ -47,6 +54,10 @@ def test_one_name_has_one_spelling_in_all_files(ci):
     other = ".github/workflows/y.yml" if ci.server.name == "github" else ".gitlab-ci.yml"
     code, out = gate(ci, "ci-names", named.format("run-tests"), other)
     assert code == 1 and "Run tests" in out and "run-tests" in out
+
+
+def test_job_may_be_named_as_a_stage(gitlab):
+    assert gate(gitlab, "ci-names", "Build:\n  stage: build\n  script: [make]\n")[0] == 0
 
 
 @pytest.mark.parametrize("uses, code", [
