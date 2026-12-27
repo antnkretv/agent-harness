@@ -92,6 +92,11 @@
           "install": {
             "type": "string",
             "description": "Command that installs into the current directory"
+          },
+          "usedBy": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$",
+            "description": "Enabled extension the program is installed for"
           }
         },
         "not": {

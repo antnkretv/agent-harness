@@ -8,31 +8,44 @@ from ..config import machine
 from ..messages import msg
 from ..storage import FORMAT, Storage, open_storage
 
+_SPACE = "sync"
 
+
+# Ключ записи - владелец и проект через пробел: в id владельца пробела нет.
 class SyncRecords:
-    """What the last ah sync of a project wrote, by owner."""
+    """What the last ah sync of each project wrote, by owner."""
 
     def __init__(self, project: Path, warn: Callable[[str], None]) -> None:
-        self._space = f"sync:{project}"
+        self._project = str(project)
         place = directory()
         # Свой каталог между двумя проверками мог создать другой процесс.
         if not place.exists() and any(data.parent != place for data in place.parent.glob("v*/*")):
             warn(msg("state_starts_empty", place))
         self._storage: Storage = open_storage(place, lambda data, copy: warn(msg("state_put_aside", data, copy)))
 
-    def read(self) -> dict[str, list[SyncRecord]]:
-        """Returns records of every owner that has them."""
+    # Проекта, каталог которого удален, больше нет.
+    def read(self) -> tuple[dict[str, list[SyncRecord]], dict[str, list[SyncRecord]]]:
+        """Returns records of the project and of the other projects that still exist, both by owner."""
+        own: dict[str, list[SyncRecord]] = {}
+        others: dict[str, list[SyncRecord]] = {}
         with self._storage.reading() as group:
-            return group.values(self._space)
+            for key, records in group.values(_SPACE).items():
+                owner, _, project = key.partition(" ")
+                if project == self._project:
+                    own[owner] = records
+                elif Path(project).is_dir():
+                    others.setdefault(owner, []).extend(records)
+        return own, others
 
     # Пустой список их удаляет.
     def save(self, owner: str, records: list[SyncRecord]) -> None:
         """Replaces records of an owner."""
+        key = f"{owner} {self._project}"
         with self._storage.writing() as group:
             if records:
-                group.put(self._space, owner, records)
+                group.put(_SPACE, key, records)
             else:
-                group.remove(self._space, owner)
+                group.remove(_SPACE, key)
 
 
 # Проекты на разных выпусках делят одну машину: общий каталог они откладывали бы в копию друг у друга

@@ -21,7 +21,7 @@ from .sync_records import SyncRecords
 def sync(config: Config, warn: Callable[[str], None], *, remove: bool = False) -> list[Finding]:
     """Runs sync of enabled modules and remembers what each one wrote."""
     synced = SyncRecords(config.project.root, warn)
-    before = synced.read()
+    before, others = synced.read()
     findings: list[Finding] = []
     failed = []
     owners = list(implementers(config, "sync").values())
@@ -30,6 +30,8 @@ def sync(config: Config, warn: Callable[[str], None], *, remove: bool = False) -
         owners += filter(None, (_former(config, owner_id) for owner_id in sorted(disabled)))
     for owner in owners:
         data: SyncIn = {"remove": remove, "previous": before.pop(owner.id, [])}
+        if owner.id in others:
+            data["others"] = others[owner.id]
         result = invoke(config, owner, "sync", data)
         if result["status"] == "error":
             failed.append(result["cause"])

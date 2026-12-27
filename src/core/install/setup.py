@@ -1,7 +1,7 @@
 """ah init: answers, detection of extensions and the files of .ah/."""
 
 import re
-from collections.abc import Callable, Container, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -97,15 +97,19 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
     chosen: list[Extension] = []
     for key, question in questions.items():
         replies[key] = answers.ask(key, question["text"], question.get("options", []), question.get("default"))
-    asked = {name: module for name, module in modules.items() if "ask" in module.data}
-    for name, module in asked.items():
-        others = [] if module.data.get("required") else [_NONE]
-        answer = answers.ask(name, module.data["ask"], [*registry.available(module), *others], next(iter(others), None))
-        if answer != _NONE:
-            chosen.append(registry.extension(module, answer))
     mode: InstallMode = "local" if replies["mode"] == "local" else "project"
     if mode == "project" and project.is_local():
         raise Refusal(INVALID, msg("init_mode_local", project.exclude_file))
+    origin = (git(project.workdir, "remote", "get-url", "origin") or "").strip()
+    known = files(project.workdir)
+    for name, module in modules.items():
+        found = _detected(registry, module, known, origin) if module.works_in(mode) else []
+        # Ответ, данный заранее, сильнее найденного: повтор прерванной установки видит файлы, которые она написала сама.
+        if _is_asked(module) and (name in answers.given or not found and module.works_in(mode)):
+            others = [] if module.data.get("required") else [_NONE]
+            answer = answers.ask(name, module.data.get("ask", name), [*registry.available(module), *others], next(iter(others), None))
+            found = [registry.extension(module, answer)] if answer != _NONE else []
+        chosen += found
     draft: dict[str, Any] = {"schema": machine.kit()["schema"], "language": replies["language"]}
     # Копия на сервере сборки обычно не знает ветку по умолчанию.
     if base := default_branch(project.workdir):
@@ -114,9 +118,7 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
     # Опечатка в имени вопроса видна до вызова кода модулей; ответы модулей названы <модуль>.<вопрос>.
     answers.refuse([key for key in answers.given
                     if key not in answers.used and key.partition(".")[0] not in modules])
-    origin = (git(project.workdir, "remote", "get-url", "origin") or "").strip()
-    for extension in (*_detected(project, registry, mode, origin, asked),
-                      *_from_presets(registry, mode, replies["preset"])):
+    for extension in _from_presets(registry, mode, replies["preset"]):
         if extension.id not in {item.id for item in chosen}:
             chosen.append(extension)
     names: dict[str, list[str]] = {}
@@ -173,6 +175,20 @@ def _exclude(project: Project) -> None:
         project.exclude_file.write_bytes(old + gap + b".ah/\n")
 
 
+def _detected(registry: Registry, module: Module, known: Iterable[str], origin: str) -> list[Extension]:
+    """Returns extensions of a module whose product is seen in the origin address or in the files."""
+    signs = [(extension, extension.data.get("detect", {})) for extension in registry.available(module).values()]
+    if not origin and module.data.get("required") and any("remote" in detect for _, detect in signs):
+        raise Refusal(INVALID, msg("origin_missing", module.id))
+    found = [extension for extension, detect in signs
+             if (detect.get("remote") and detect["remote"] in _host(origin)) or matching(known, detect.get("files", []))]
+    return found[:module.limit]
+
+
+def _is_asked(module: Module) -> bool:
+    return "ask" in module.data or bool(module.data.get("required"))
+
+
 # Возвращает только отличия от умолчаний.
 def _owner_settings(registry: Registry, answers: _Answers) -> dict[str, Any]:
     """Asks settings of owners of parts marked ask."""
@@ -186,26 +202,6 @@ def _owner_settings(registry: Registry, answers: _Answers) -> dict[str, Any]:
                 if value != str(default):
                     found.put(tuple(key.split(".")), value, "project")
     return found.tree
-
-
-def _detected(project: Project, registry: Registry, mode: InstallMode, origin: str,
-              asked: Container[str]) -> Iterator[Extension]:
-    """Returns extensions whose product is seen in the origin address or in the files."""
-    known = files(project.workdir)
-    for module in registry.release.modules.values():
-        if module.id in asked or not module.works_in(mode):
-            continue
-        found = []
-        for extension in registry.available(module).values():
-            detect = extension.data.get("detect", {})
-            if (detect.get("remote") and detect["remote"] in _host(origin)) or matching(known, detect.get("files", [])):
-                found.append(extension)
-        if not found and module.data.get("required"):
-            if not origin:
-                raise Refusal(INVALID, msg("origin_missing", module.id))
-            raise Refusal(INVALID, msg("origin_no_extension", module.id, _host(origin) or origin,
-                                       machine.kit()["schema"], module.id, " | ".join(registry.available(module))))
-        yield from found[:module.limit]
 
 
 def _from_presets(registry: Registry, mode: InstallMode, preset: str) -> Iterator[Extension]:

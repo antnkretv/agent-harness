@@ -56,10 +56,12 @@ class Program:
 
 
 def pinned(config: Config) -> Iterator[Program]:
-    """Iterates over programs of enabled extensions."""
-    for extension in {entry.extension.id: entry.extension for entry in config.entries}.values():
+    """Iterates over programs enabled extensions need."""
+    enabled = {entry.extension.id: entry.extension for entry in config.entries}
+    for extension in enabled.values():
         for name, spec in extension.data.get("tools", {}).items():
-            yield Program(extension.id, name, spec)
+            if spec.get("usedBy", extension.id) in enabled:
+                yield Program(extension.id, name, spec)
 
 
 # Расширения могут закрепить разные версии одной программы: первой идет версия owner.
