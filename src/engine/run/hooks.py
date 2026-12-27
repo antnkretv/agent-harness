@@ -40,7 +40,7 @@ def answer(agent: str, event: str, payload: Mapping[str, Any], warn: Warn) -> tu
         return None
     call: HookCall = {"agent": agent, "event": event, "payload": dict(payload)}
     common: HookIn = _done(present, extension, "parse-hook", call)
-    _bind(present, common, warn)
+    _bind(present, extension, common["session"], warn)
     with _in_turn(present, common):
         decision = decide(present, common, warn)
     if decision is None:
@@ -97,24 +97,24 @@ def _done(present: Config, extension: Extension, action: str, given: Mapping[str
 
 # CLI агента не зовет ah workflow run, его задание называет переменная. Ее наследует и агент, которого он запустит, поэтому запуск
 # берет первая сессия задания.
-def _bind(present: Config, event: HookIn, warn: Warn) -> None:
+def _bind(present: Config, agent: Extension, session: str, warn: Warn) -> None:
     """Gives a run to the session of the CLI that does its task."""
-    attempt, session = os.environ.get(machine.ATTEMPT_ENV), event["session"]
+    attempt = os.environ.get(machine.ATTEMPT_ENV)
     if attempt is None or machine.leads(session):
         return
     try:
-        name = Service(present, warn).of_attempt(attempt)
+        service = Service(present, warn)
+        name = service.of_attempt(attempt)
     except Refusal:   # вложенный агент работает в другом проекте
         return
-    journal, agent = of_project(present, warn), agent_of(present, event["agent"])
 
     def free(run: Run) -> bool:
         return run.status == "waiting" and run.step is not None and run.step.attempt == attempt and run.step.session is None
 
-    run = Run(name, journal.whole(name))
+    run = Run(name, service.journal.whole(name))
     if free(run):
-        note(present, journal, run, warn, Draft("engine/session.bound", {"session": session}), agent.id if agent else None, free)
-        run = Run(name, journal.whole(name))
+        note(present, service.journal, run, warn, Draft("engine/session.bound", {"session": session}), agent.id, free)
+        run = Run(name, service.journal.whole(name))
     if run.step and run.step.session == session:
         machine.bind(session, name)
 
