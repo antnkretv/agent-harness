@@ -1,5 +1,5 @@
-# agent-harness: задание ah cicd check для .gitlab-ci.yml проекта. Секреты и токен записи заданию не нужны.
-# Плейсхолдер {{image}} - образ с uv и git, настройка image.
+#: agent-harness: задание ah cicd check для .gitlab-ci.yml проекта. Секреты и токен записи заданию не нужны.
+#: Плейсхолдер {{image}} - образ с uv и git, настройка image.
 ah-check:
   image: {{image}}
   rules:

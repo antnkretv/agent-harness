@@ -1,0 +1,88 @@
+"""REST API of GitLab."""
+
+import json
+import re
+from collections.abc import Iterator
+from typing import Any
+from urllib.parse import quote, urlencode
+
+from core.api import config, http, process
+from core.api.types import ApiError, HttpResponse
+
+from ..messages import msg
+
+TOKEN = "GITLAB_TOKEN"
+
+_PAGE = 100
+
+
+# path - от проекта
+def get(path: str, **query: Any) -> Any:
+    """Returns what an address of the project keeps."""
+    return json.loads(answer("GET", path, **query)["body"])
+
+
+def items(path: str, **query: Any) -> Iterator[Any]:
+    """Iterates over all pages of a list."""
+    page = 1
+    while True:
+        part = get(path, **query, per_page=_PAGE, page=page)
+        yield from part
+        if len(part) < _PAGE:
+            return
+        page += 1
+
+
+def answer(method: str, path: str, body: Any = None, **query: Any) -> HttpResponse:
+    """Sends a request to the project that has to succeed."""
+    found = send(method, place() + (f"/{path}" if path else ""), body, **query)
+    if found["status"] >= 300:
+        try:
+            data = json.loads(found["body"])
+            cause = data.get("message") or data.get("error") or "-"
+        except (ValueError, AttributeError):
+            cause = "-"
+        raise ApiError(msg("gitlab_refused", found["status"], method, path or project(), cause))
+    return found
+
+
+# path - от корня API
+def send(method: str, path: str, body: Any = None, **query: Any) -> HttpResponse:
+    """Sends a request."""
+    if not token():
+        raise ApiError(msg("gitlab_token_unset", TOKEN))
+    return http.request(method, f"{api()}/{path}" + (f"?{urlencode(query)}" if query else ""),
+                        headers={"PRIVATE-TOKEN": token()}, body=body)
+
+
+def token() -> str:
+    """Returns the token, empty without it."""
+    return str(config.settings("cicd.gitlab-ci").get("token") or "")
+
+
+def api() -> str:
+    """Returns the address of the API."""
+    return f"{(config.get('git.url') or 'https://gitlab.com').rstrip('/')}/api/v4"
+
+
+def place() -> str:
+    """Returns the address of the project from the root of the API."""
+    return f"projects/{quote(project(), safe='')}"
+
+
+def project() -> str:
+    """Returns the path of the project."""
+    named = config.get("git.project")
+    if named:
+        return str(named)
+    origin = process.run(["git", "remote", "get-url", "origin"])
+    found = re.search(r"^(?:\w+://[^/]+/|[^/:]+:)(.+?)(?:\.git)?/?$", origin["output"].strip())
+    if origin["exitCode"] or not found:
+        raise ApiError(msg("gitlab_project_unknown"))
+    return found[1]
+
+
+# Доверенная ветка: из нее идут все запуски строк.
+def base() -> str:
+    """Returns the base branch."""
+    return str(config.get("base") or get("")["default_branch"])

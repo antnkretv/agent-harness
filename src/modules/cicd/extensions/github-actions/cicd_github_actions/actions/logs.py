@@ -1,0 +1,38 @@
+"""cicd.logs of GitHub Actions: state directories of the jobs of a PR and of its issues."""
+
+import io
+import tempfile
+import zipfile
+from collections.abc import Iterator
+from typing import Any
+
+from core.api import ActionResult
+from engine.api.types import LogsIn, LogsOut, RemoteState
+
+from ..api import client
+from ..events import payload
+from ..files import runs
+
+
+def logs(i: LogsIn) -> ActionResult[LogsOut]:
+    numbers = dict.fromkeys(number for pull in _pulls(i) for number in (str(pull["number"]), *payload.linked(pull)))
+    states = [_downloaded(row, item) for row in runs.triggers() for number in numbers
+              for item in client.items("actions/artifacts", "artifacts", name=f"ah-{row}-{number}") if not item["expired"]]
+    return {"status": "success", "data": {"states": states}}
+
+
+# Запуск, который открыл PR, шел по задаче.
+def _pulls(i: LogsIn) -> Iterator[Any]:
+    """Returns the PRs of the task."""
+    if "change" in i:
+        yield client.get(f"pulls/{i['change']}")
+    elif "branch" in i:
+        yield from client.items("pulls", state="all", head=f"{client.repo().partition('/')[0]}:{i['branch']}")
+
+
+def _downloaded(row: str, artifact: Any) -> RemoteState:
+    data = client.answer("GET", f"actions/artifacts/{artifact['id']}/zip")["body"]
+    place = tempfile.mkdtemp(prefix="ah-logs-")
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        archive.extractall(place)
+    return {"source": f"ci:{row}/{artifact['workflow_run']['id']}", "path": place}

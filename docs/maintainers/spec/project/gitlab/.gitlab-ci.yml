@@ -9,7 +9,7 @@ include:
     rules:
       - exists: [.gitlab/ci/ah-run.yml]
 ah-check:
-  image: ghcr.io/astral-sh/uv:python3.12-bookworm   # вывод: умолчание настройки image - образ с uv и git
+  image: ghcr.io/astral-sh/uv:python3.12-bookworm   # умолчание настройки image - образ с uv и git
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   variables:
