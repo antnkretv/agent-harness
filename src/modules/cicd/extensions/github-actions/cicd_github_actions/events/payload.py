@@ -16,6 +16,9 @@ from ..messages import msg
 
 RUN_FILE = ".github/workflows/ah-run.yml"
 
+EVENTS = ("pull_request_target", "issue_comment", "issues", "schedule", "release", "workflow_dispatch")
+"""Events of ah-run.yml, on others GitHub may take the file from a PR."""
+
 _MEMBERS = ("OWNER", "MEMBER", "COLLABORATOR")
 _ISSUE = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs):?\s+(?:#(\d+)|([A-Z][A-Z0-9_]+-\d+))\b", re.IGNORECASE)
 
@@ -42,7 +45,7 @@ def read() -> dict[str, Any]:
 def trusted(payload: Mapping[str, Any]) -> bool:
     """Tells whether the job is one of ah-run.yml from the default branch."""
     file, _, ref = os.environ.get("GITHUB_WORKFLOW_REF", "").partition("@")
-    if not file.endswith(f"/{RUN_FILE}") or name() == "pull_request":
+    if not file.endswith(f"/{RUN_FILE}") or name() not in EVENTS:
         return False
     default = (payload.get("repository") or {}).get("default_branch")
     return name() != "workflow_dispatch" or ref == f"refs/heads/{default}"

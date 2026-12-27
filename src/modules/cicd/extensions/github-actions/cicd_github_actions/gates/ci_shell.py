@@ -1,5 +1,6 @@
 """Gate ci-shell: scripts of workflows survive a search without a match and take no text of a stranger."""
 
+import itertools
 import re
 from collections.abc import Iterator
 
@@ -11,7 +12,6 @@ from .found import changed, finding, result
 
 _RUN = re.compile(r"^(\s*(?:-\s+)?)run:\s*(.*)$")
 _CUSTOM_SHELL = re.compile(r"^\s*(?:-\s+)?shell:\s*(?!.*-\w*e).*\{0\}")   # без -e поиск задание не роняет
-_DEFAULT_SHELL = re.compile(r"^defaults:\n\s+run:\n(?:\s+.*\n)*?\s+shell:\s*(?!.*-\w*e).*\{0\}", re.MULTILINE)
 _SEARCH = re.compile(r"(?:^|[|(;&{]\s*)(?:grep|find)\b")
 _GUARDED = re.compile(r"\|\|\s*(?:true|:|echo)(?:\s|\)|;|$)")
 _FUNCTION = re.compile(r"^(\w+)\(\)\s*\{\s*(.*)$")
@@ -31,7 +31,7 @@ def _problems(content: str) -> Iterator[tuple[int, str]]:
     for run, start, script in _scripts(lines):
         for number, line in enumerate(script, start):
             yield from ((number, msg("github_untrusted", found[1])) for found in _UNTRUSTED.finditer(line))
-        if _lenient(lines, run, content) or any(re.match(r"\s*set\s+\+e\b", line) for line in script):
+        if _lenient(lines, run) or any(re.match(r"\s*set\s+\+e\b", line) for line in script):
             continue
         yield from _searches(start, script)
 
@@ -48,14 +48,19 @@ def _scripts(lines: list[str]) -> Iterator[tuple[int, int, list[str]]]:
             yield index, index + 2, lines[index + 1:end]
 
 
-# Ключи шага стоят на глубине его run, а начинает шаг ближайший выше дефис на две позиции левее.
-def _lenient(lines: list[str], run: int, content: str) -> bool:
+# Оболочку задает шаг, затем defaults задания, затем defaults файла. Ключи шага стоят на глубине его run.
+def _lenient(lines: list[str], run: int) -> bool:
     """Tells whether the shell of a step goes on after an error."""
     depth = len(lines[run]) - len(lines[run].lstrip(" -"))
-    first = next((index for index in range(run, -1, -1) if re.match(rf" {{{depth - 2}}}- ", lines[index])), run)
-    last = next((index for index in range(run + 1, len(lines)) if lines[index].strip() and len(lines[index]) - len(lines[index].lstrip()) < depth), len(lines))
-    own = [line for line in lines[first:last] if re.match(rf"[ -]{{{depth}}}shell:", line)]
-    return bool(_CUSTOM_SHELL.match(own[0]) if own else _DEFAULT_SHELL.search(content))
+    found = [line for line in _block(lines, run, depth) if re.match(rf"[ -]{{{depth}}}shell:", line)]
+    steps = next((line for line in reversed(lines[:run]) if re.match(r"\s*steps:", line)), "")
+    for level in (len(steps) - len(steps.lstrip()), 0):
+        around = _block(lines, run, level)
+        start = next((number for number, line in enumerate(around) if re.match(rf" {{{level}}}defaults:", line)), None)
+        if start is not None:
+            inner = itertools.takewhile(lambda line: not line.strip() or len(line) - len(line.lstrip()) > level, around[start + 1:])
+            found += [line for line in inner if re.match(r"\s+shell:", line)]
+    return bool(found and _CUSTOM_SHELL.match(found[0]))
 
 
 def _searches(start: int, script: list[str]) -> Iterator[tuple[int, str]]:
@@ -70,6 +75,19 @@ def _searches(start: int, script: list[str]) -> Iterator[tuple[int, str]]:
             yield start + offset, msg("github_search")
         elif called:
             yield start + offset, msg("github_search_function", called)
+
+
+# Шаг начинает дефис, он левее ключей.
+def _block(lines: list[str], inside: int, depth: int) -> list[str]:
+    """Returns the lines around one that are at least as deep, a step starts at its dash."""
+    first = inside
+    while first and not re.match(rf" {{{max(depth - 2, 0)}}}- ", lines[first]) and (
+            not lines[first - 1].strip() or len(lines[first - 1]) - len(lines[first - 1].lstrip(" -")) >= depth):
+        first -= 1
+    last = inside + 1
+    while last < len(lines) and (not lines[last].strip() or len(lines[last]) - len(lines[last].lstrip()) >= depth):
+        last += 1
+    return lines[first:last]
 
 
 def _statements(script: list[str]) -> Iterator[tuple[int, str]]:

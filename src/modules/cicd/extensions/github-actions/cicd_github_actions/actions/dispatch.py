@@ -59,6 +59,6 @@ def _inputs(line: str, i: DispatchIn) -> list[dict[str, str]]:
     return found
 
 
-# Группа concurrency держит в очереди одно задание, поэтому у разной работы группы разные.
+# Группа concurrency ведет одно задание за раз, поэтому у разной работы группы разные.
 def _id(inputs: dict[str, str]) -> str:
     return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()[:12]

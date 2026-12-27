@@ -16,10 +16,10 @@ def sync(i: SyncIn) -> ActionResult[SyncOut]:
     text = None if i["remove"] else runs.text()
     file = project.root() / runs.RUN_FILE
     if text is None:
-        # Со снятием строк уходит и то, что они завели на сервере. С --remove файл убирает один разработчик, команде сервер нужен.
-        left = _served() if file.exists() and not i["remove"] else []
+        dropped = file.exists()
         file.unlink(missing_ok=True)
-        return {"status": "success", "data": {"records": [], "findings": left}}
+        # С --remove файл убирает один разработчик, вебхук и расписание нужны команде.
+        return {"status": "success", "data": {"records": [], "findings": [] if i["remove"] else _dropped(dropped)}}
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_bytes(text.encode())
     record: SyncRecord = {"kind": "file", "path": runs.RUN_FILE, "sha256": hashlib.sha256(text.encode()).hexdigest()}
@@ -28,6 +28,14 @@ def sync(i: SyncIn) -> ActionResult[SyncOut]:
             {"physicalLocation": {"artifactLocation": {"uri": project.FILE}}}]}]
     findings += _served()
     return {"status": "success", "data": {"records": [record], "findings": findings}}
+
+
+# Повторяется при каждом ah sync, пока на сервере что-то осталось.
+def _dropped(now: bool) -> list[Finding]:
+    """Takes away what the rows of the project had at the server."""
+    if client.token() and setup.on_base():
+        return _served()
+    return [{"ruleId": _RULE, "message": {"text": msg("gitlab_left_later", client.TOKEN)}}] if now else []
 
 
 def _served() -> list[Finding]:

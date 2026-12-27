@@ -6,22 +6,23 @@ from collections.abc import Callable, Iterator
 from typing import Any
 from urllib.parse import quote
 
-from core.api import config
+from core.api import config, process
 from core.api.types import ApiError
 
 from ..files import runs
+from ..messages import msg
 from . import client
 
 _NAME = "agent-harness"
-_WHOLE_TOKEN = 20   # чужой токен триггера GitLab отдает обрезанным
+_WHOLE_TOKEN = 20
 _EVENTS = {"merge_requests_events": True, "note_events": True, "issues_events": True, "push_events": False, "enable_ssl_verification": True}
 
 
 # Повтор ничего не дублирует: каждая часть сначала ищет готовое. Отказ одной не мешает остальным.
 def ensure() -> list[str]:
-    """Makes what the rows lack, takes away what no row needs and returns what the server refused."""
+    """Makes what the rows lack, takes away what no row needs and returns what is left to do."""
     refused = []
-    parts: tuple[Callable[[], None], ...] = (_hook, _schedules, _stale, _branches)
+    parts: tuple[Callable[[], None], ...] = (_hook, _schedules, _branches, _clean) if runs.triggers() else (_clean,)
     for part in parts:
         try:
             part()
@@ -36,6 +37,29 @@ def hooked() -> bool:
         return True
     target = _target()
     return any(item["url"].startswith(target) and all(item.get(name) == value for name, value in _EVENTS.items()) for item in client.items("hooks"))
+
+
+# Вебхук и расписания одни на команду, поэтому нужное считается по базовой ветке. Без строк и без прав владельца спрашивать
+# не о чем: комплект в этом проекте мог ничего не заводить.
+def spare() -> list[tuple[str, str]]:
+    """Returns what no row needs with its address, empty for what only its owner can remove."""
+    if not on_base() or not runs.triggers() and client.send("GET", f"{client.place()}/triggers")["status"] in (401, 403, 404):
+        return []
+    found = []
+    if not _listens():
+        known = _triggers()
+        found += [("webhook", f"hooks/{item['id']}") for item in _hooks(known)] + [("trigger token", f"triggers/{item['id']}") for item in known]
+        found += [(f"webhook of {item['owner']['username']}", "") for item in client.items("triggers") if item.get("description") == _NAME and item not in known]
+    kept = {schedule_name(line) for line, row in runs.triggers().items() if row["on"] == "schedule"}
+    found += [(item["description"], f"pipeline_schedules/{item['id']}") for item in client.items("pipeline_schedules")
+              if item["description"].startswith("ah-") and item["description"] not in kept
+              and _named(client.get(f"pipeline_schedules/{item['id']}"))]   # расписание без AH_ROW завел проект
+    return found
+
+
+def on_base() -> bool:
+    """Tells whether the working copy is on the base branch."""
+    return process.run(["git", "branch", "--show-current"])["output"].strip() == client.base()
 
 
 def unprotected() -> list[str]:
@@ -60,17 +84,12 @@ def schedule_name(line: str) -> str:
 # Адрес вебхука хранит токен триггера, поэтому в сообщениях адреса нет. Чужой вебхук на тот же адрес не правится: свой
 # узнается по токену триггера комплекта.
 def _hook() -> None:
-    known = [item for item in client.items("triggers") if item.get("description") == _NAME and len(item.get("token") or "") >= _WHOLE_TOKEN]
-    own = [hook for item in known for hook in client.items("hooks") if hook["url"].endswith(f"/trigger/pipeline?token={item['token']}")]
-    if not _listens():
-        for path in (*(f"hooks/{item['id']}" for item in own), *(f"triggers/{item['id']}" for item in known)):
-            client.answer("DELETE", path)
-        return
     if hooked():
         return
+    known = _triggers()
     trigger = known[0] if known else json.loads(client.answer("POST", "triggers", {"description": _NAME})["body"])
     body = {"url": f"{_target()}{trigger['token']}", **_EVENTS}
-    if own:
+    if own := _hooks([trigger]):
         client.answer("PUT", f"hooks/{own[0]['id']}", body)
     else:
         client.answer("POST", "hooks", body)
@@ -87,17 +106,18 @@ def _schedules() -> None:
             client.answer("POST", f"pipeline_schedules/{found['id']}/variables", {"key": "AH_ROW", "value": line})
 
 
-# Расписание без AH_ROW завел проект.
-def _stale() -> None:
-    kept = {schedule_name(line) for line, row in runs.triggers().items() if row["on"] == "schedule"}
-    for item in client.items("pipeline_schedules"):
-        if item["description"].startswith("ah-") and item["description"] not in kept and _named(client.get(f"pipeline_schedules/{item['id']}")):
-            client.answer("DELETE", f"pipeline_schedules/{item['id']}")
-
-
 def _branches() -> None:
-    for mask in unprotected() if runs.triggers() else []:
+    for mask in unprotected():
         client.answer("POST", "protected_branches", {"name": mask, "push_access_level": 40, "merge_access_level": 30})
+
+
+def _clean() -> None:
+    found = spare()
+    for _, path in found:
+        if path:
+            client.answer("DELETE", path)
+    if foreign := [name for name, path in found if not path]:
+        raise ApiError(msg("gitlab_left", ", ".join(foreign)))
 
 
 def _listens() -> bool:
@@ -107,6 +127,22 @@ def _listens() -> bool:
 def _target() -> str:
     """Returns the address of the webhook without the token."""
     return f"{client.api()}/projects/{client.get('')['id']}/ref/{quote(client.base(), safe='')}/trigger/pipeline?token="
+
+
+# Чужой токен GitLab отдает обрезанным, и вебхук по нему не узнать.
+def _triggers() -> list[Any]:
+    """Returns trigger tokens of the kit this user has made."""
+    return [item for item in client.items("triggers") if item.get("description") == _NAME and len(item.get("token") or "") >= _WHOLE_TOKEN]
+
+
+def _hooks(triggers: list[Any]) -> list[Any]:
+    """Returns webhooks that use trigger tokens."""
+    ends = tuple(f"/trigger/pipeline?token={item['token']}" for item in triggers)
+    return [item for item in client.items("hooks") if item["url"].endswith(ends)] if ends else []
+
+
+def _named(found: Any) -> bool:
+    return any(item["key"] == "AH_ROW" for item in found.get("variables") or [])
 
 
 def _covers(present: str, mask: str) -> bool:
@@ -125,7 +161,3 @@ def _planned() -> Iterator[tuple[str, str, Any]]:
 
 def _fits(found: Any, cron: str) -> bool:
     return bool(found["active"]) and found["cron"] == cron and found["ref"].removeprefix("refs/heads/") == client.base()
-
-
-def _named(found: Any) -> bool:
-    return any(item["key"] == "AH_ROW" for item in found.get("variables") or [])
