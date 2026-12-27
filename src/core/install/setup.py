@@ -103,10 +103,11 @@ def _collect(project: Project, registry: Registry, answers: _Answers) \
     origin = (git(project.workdir, "remote", "get-url", "origin") or "").strip()
     known = files(project.workdir)
     for name, module in modules.items():
-        found = _detected(registry, module, known, origin) if module.works_in(mode) else []
+        fits, required = module.works_in(mode), bool(module.data.get("required"))
+        found = _detected(registry, module, known, origin) if fits else []
         # Ответ, данный заранее, сильнее найденного: повтор прерванной установки видит файлы, которые она написала сама.
-        if _is_asked(module) and (name in answers.given or not found and module.works_in(mode)):
-            others = [] if module.data.get("required") else [_NONE]
+        if (required or "ask" in module.data) and (name in answers.given or fits and not found):
+            others = [] if required else [_NONE]
             answer = answers.ask(name, module.data.get("ask", name), [*registry.available(module), *others], next(iter(others), None))
             found = [registry.extension(module, answer)] if answer != _NONE else []
         chosen += found
@@ -183,10 +184,6 @@ def _detected(registry: Registry, module: Module, known: Iterable[str], origin: 
     found = [extension for extension, detect in signs
              if (detect.get("remote") and detect["remote"] in _host(origin)) or matching(known, detect.get("files", []))]
     return found[:module.limit]
-
-
-def _is_asked(module: Module) -> bool:
-    return "ask" in module.data or bool(module.data.get("required"))
 
 
 # Возвращает только отличия от умолчаний.

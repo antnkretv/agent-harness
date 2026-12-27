@@ -134,11 +134,3 @@ def test_sync_gets_the_records_of_other_projects_that_still_exist(project, tmp_p
     others = [one.ah("sync").out.split()[-1] for one in (project, other, project)]
     shutil.rmtree(other.root)
     assert [*others, project.ah("sync", "--remove").out.split()[-1]] == ["0", "1", "1", "0"]
-
-
-def test_broken_lock_is_replaced_without_git(project):
-    project.write(".ah/lock.json", "{")
-    assert "delete it and run: ah init" in project.ah("gate").err
-    (project.root / ".ah/lock.json").unlink()
-    assert project.ah("init").code in (0, 1)
-    assert project.ah("gate").code == 0

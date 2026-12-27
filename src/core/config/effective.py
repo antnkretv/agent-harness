@@ -377,8 +377,9 @@ class Config:
                 if not module.is_map and len(found) < len(section):
                     found = {}
                 named = bool(found)
-                if len(found) < len(section) or not named:
-                    plain.append((layer, {name: item for name, item in section.items() if name not in found}))
+                rest = {name: item for name, item in section.items() if name not in found}
+                if rest or not named:
+                    plain.append((layer, rest))
                 if not named:
                     continue
                 items = list(found.items())
