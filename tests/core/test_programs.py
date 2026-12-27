@@ -85,6 +85,13 @@ def test_pinned_program_is_found_before_path_and_its_neighbours_are_not(installe
     assert process.run(["checker"])["output"] == process.run("checker")["output"] == "pinned\n"
 
 
+def test_install_is_finished_by_the_pinned_release(project, cached, request):
+    text = cached / "core" / "messages.env"
+    text.write_text(text.read_text(encoding="utf-8").replace("is installed'", "is installed by itself'"), encoding="utf-8")
+    request.getfixturevalue("mirror")
+    assert "by itself" in project.ah("install").out
+
+
 def test_program_from_a_zip_archive_can_be_run(installed, archive, tmp_path):
     file = Path(shutil.make_archive(str(tmp_path / "checker"), "zip", tmp_path, "checker-dist"))
     checksum = hashlib.sha256(file.read_bytes()).hexdigest()

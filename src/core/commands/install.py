@@ -1,20 +1,15 @@
-"""ah install: puts the release of lock.json and the programs of its extensions into the cache."""
+"""ah install: puts programs of enabled extensions into the cache."""
 
-# Команду исполняет сам лаунчер.
+# Сам выпуск до этого ставит лаунчер.
 
 from ..cli.usage import Invocation
 from ..config import current
-from ..config.effective import Config
-from ..install import programs, release
+from ..install import programs
 from ..messages import msg
-from ..registry.declarations import Registry, Release
+from ..registry.declarations import running
 
 
 def run(invocation: Invocation) -> int:
-    project = current.project()
-    target, checksum = release.pinned(project)
-    release.install(target.name, checksum)
-    # Лаунчер может быть другой версии: объявления берутся из закрепленного выпуска.
-    programs.install(Config(project, Registry(Release(target), project.ah)).require_valid())
-    print(msg("release_installed", target.name))
+    programs.install(current.valid())
+    print(msg("release_installed", running().dir.name))
     return 0

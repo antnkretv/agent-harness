@@ -42,7 +42,7 @@ def _run(args: list[str]) -> int:
             print(commands[command]["usage"])
             return 0
         invocation = parse(commands[command], args[1:])
-        if runner == "launcher":
+        if runner == "launcher" and command != "install":
             code: int = importlib.import_module(f"core.commands.{command}").run(invocation)
             return code
     if command in ("", "-h", "--help") and not pinned:
@@ -54,7 +54,10 @@ def _run(args: list[str]) -> int:
             # Зеркало бывает старше проекта, а sync исполняет только закрепленный или новый выпуск.
             target = max(release.pinned(project)[0], target, key=lambda path: release.order(path.name))
     else:
-        target = release.pinned(project)[0]
+        target, checksum = release.pinned(project)
+        if command == "install":
+            # Программы расширений ставит уже закрепленный выпуск: их объявления - его.
+            release.install(target.name, checksum)
     release.usable(target)
     return _hand_over(target, args)
 
