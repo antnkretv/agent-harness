@@ -30,7 +30,7 @@ def mode_of(live: Live, given: Mapping[str, Any]) -> RoleMode:
     return found if live.run.attended else "headless"
 
 
-def assign(live: Live) -> None:
+def assign(live: Live, patch: str | None) -> None:
     """Gives the current agent step a task."""
     visit, step = live.run.visit, live.run.step
     assert visit and step
@@ -38,7 +38,7 @@ def assign(live: Live) -> None:
     old = live.run.rejected
     findings = old.message if old and old.step == f"{visit.place}.{step.step}" else None
     given = context.given(live, visit, step, attempt, mode)
-    text = context.text(live, step, given, findings)
+    text = context.text(live, step, given, findings, patch)
     live.emit(Draft("engine/agent.task.assigned", {
         "attempt": attempt, "role": given["role"], "mode": mode, "prompt": step.input["prompt"], "text": live.keep(text),
         "head": step.head or head_of(live.workdir)}, visit.place, step.step),

@@ -172,6 +172,15 @@ def test_review_in_ci_sees_the_change(issue):
     assert issue.git("rev-parse", "--abbrev-ref", "HEAD").strip() == "main"
 
 
+def test_review_in_ci_without_the_head_of_the_change_is_blocked(issue):
+    issue.git("switch", "-q", "main")
+    issue.change(headSha="f" * 40, files=["notes.py"])
+    issue.unattended("issue-dev", {"change": 12}, stage="review")
+    assert not issue.requests("agents.fake", "run")
+    [blocked] = issue.events("engine/run.blocked")
+    assert blocked["step"] == "round" and "f" * 40 in blocked["data"]["reason"]
+
+
 @pytest.mark.parametrize("args, deferred, links", [
     (("--link", "Refs"), None, ["Refs", "Refs"]),
     ((), "ready", ["Closes", "Closes", "Refs"]),

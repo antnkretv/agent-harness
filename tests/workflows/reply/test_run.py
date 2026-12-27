@@ -52,10 +52,9 @@ def test_answer_goes_where_the_mention_is(mentioned, args, action, where):
 def test_answer_to_a_change_sees_the_mention_and_the_diff(mentioned):
     head = mentioned.proposed("notes.py", "NOTES = []\n")
     mentioned.reply("git.fake", "get-change", {"status": "success", "data": {**CHANGE, "headSha": head, "comments": [MENTION]}})
-    mentioned.tell("run", "reply", "--comment", "c1", "--change", "12")
-    [answer] = mentioned.given("answer")
-    assert answer["target"]["comments"] == [MENTION]
-    assert "+NOTES = []" in answer["patch"]
+    mentioned.unattended("reply", {"comment": "c1", "change": 12}, stage="answer")
+    asked = mentioned.requests("agents.fake", "run")[0]
+    assert MENTION["body"] in asked["input"]["prompt"] and "+NOTES = []" in asked["input"]["prompt"]
 
 
 def test_answer_to_an_issue_sees_its_text_and_the_mention(mentioned):

@@ -9,9 +9,12 @@ from typing import Any
 from core.config.effective import Config
 from core.context import git, texts
 from core.context.masks import matching
+from core.lib.process import execute
+from core.lib.refusal import UNAVAILABLE, Refusal
 from core.registry.typecheck import short
 
 from ..api.types import DocRef, OverrideRef, RoleMode, RuleRef, StepContext
+from ..messages import msg
 from ..run.copy import task_directory
 from ..run.live import Live, contents
 from ..run.scope import declaring
@@ -22,6 +25,8 @@ from .form import Contract, contract
 # Их агент видит в других частях задания или они нужны только движку.
 _OWN_PARAMETERS = {"role", "prompt", "mode", "reviewers", "procedure", "diff", "branch", "paths"}
 _SHOWN = ("workdir", "branch", "base", "paths", "rules", "knowledge", "overrides", "skill", "language", "task", "requirements")
+
+_FETCH = 120
 
 _EVIDENCE = [{"kind": "file | command | read | quote", "path": "", "command": "", "exitCode": 0, "quote": ""}]
 _COMMON: dict[str, Any] = {
@@ -79,8 +84,25 @@ def prompt_files(live: Live, step: StepRun) -> list[str]:
     return [str(part.file) for part in [*parts, *_procedure(live.config, step)]]
 
 
+# Без человека у роли бывает только чтение файлов, и git она не позовет. Коммита чужого PR может не быть в клоне.
+def patch(live: Live, step: StepRun) -> str | None:
+    """Returns the diff from the base of a step to its head for an agent that works without a human."""
+    head = step.input.get("head")
+    if live.run.attended or not head:
+        return None
+    base, cwd = step.input.get("base") or live.scope.base, str(live.workdir)
+    since = next(iter(git.base_refs(live.workdir, base)), base)
+    causes = []
+    if git.git(live.workdir, "cat-file", "-e", f"{head}^{{commit}}") is None:
+        causes.append(execute(f"git fetch --quiet origin {head}".split(), cwd=cwd, timeout=_FETCH).output)
+    done = execute(f"git diff {since}...{head}".split(), cwd=cwd, stdin=b"")
+    if done.code:
+        raise Refusal(UNAVAILABLE, msg("diff_failed", base, head, " ".join([*causes, done.errors]).strip()))
+    return done.output
+
+
 # findings - почему отклонен прошлый отчет.
-def text(live: Live, step: StepRun, context: StepContext, findings: str | None) -> str:
+def text(live: Live, step: StepRun, context: StepContext, findings: str | None, patch: str | None) -> str:
     """Returns the task of an agent step."""
     config, form = live.config, contract(live.config, step.input["prompt"])
     more = [form.text]
@@ -100,7 +122,7 @@ def text(live: Live, step: StepRun, context: StepContext, findings: str | None) 
     shown = {name: context[name] for name in _SHOWN if context.get(name)}  # type: ignore[literal-required]
     parameters = {name: value for name, value in step.input.items() if name not in _OWN_PARAMETERS and value is not None}
     return _part(config, "step", Step=f"{context['stage']}.{context['step']}", Attempt=context["attempt"], Role=context["role"],
-                 Mode=context["mode"], Contract="\n\n".join(more), Input=_json({**context["data"], **parameters}),
+                 Mode=context["mode"], Contract="\n\n".join(more), Input=_json({**context["data"], **parameters, **({"patch": patch} if patch else {})}),
                  Context=_json(shown), Form=_json(_form(config, form, context["attempt"])))
 
 

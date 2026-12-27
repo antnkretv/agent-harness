@@ -9,6 +9,7 @@ from core.lib.mask import mask_json
 from core.lib.refusal import INVALID, Refusal
 from core.registry.typecheck import problem
 
+from ..context import step as context
 from ..definition import data
 from ..definition.places import Way
 from ..definition.values import ExpressionError
@@ -397,7 +398,11 @@ def _agent(live: Live, visit: Visit, item: Mapping[str, Any], step: StepRun) -> 
             place = f"{visit.place}.{step.step}"
             live.emit(blocked(live.run.id, "maxIterations", msg("step_limit", place, limit), visit.place, step.step))
             return False
-        assign(live)
+        try:
+            patch = context.patch(live, step)
+        except Refusal as error:
+            return _close(live, visit, step, {"status": "error", "cause": str(error)})
+        assign(live, patch)
     if step.mode != "headless" or live.only:
         return False
     raise Headless

@@ -483,6 +483,10 @@
           "type": "string",
           "description": "Base of the diff"
         },
+        "head": {
+          "type": "string",
+          "description": "Head of the diff"
+        },
         "branch": {
           "type": "string",
           "description": "Branch of a change outside the working copy"
