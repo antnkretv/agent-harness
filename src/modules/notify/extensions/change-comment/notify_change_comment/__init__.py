@@ -9,8 +9,9 @@ from modules.notify.types import SendOut
 
 def send(i: EventIn) -> ActionResult[SendOut]:
     event = i["event"]
-    if "change" in event["data"]:
-        number = event["data"]["change"]   # 0 - у события нет PR
+    known = {**event.get("task", {}), **event["data"]}
+    if "change" in known:
+        number = known["change"]   # 0 - PR нет
     elif event.get("branch"):
         found = call("git.get-change", {"branch": event["branch"]})
         if found["status"] != "success":
