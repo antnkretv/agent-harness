@@ -2,6 +2,7 @@
 
 from core.api import ActionResult, Finding, InitIn, InitOut, config, context
 from core.api.types import FileWrite
+from modules.cicd.repo import notices
 
 from ..events.payload import RUN_FILE
 from ..files import project
@@ -10,7 +11,7 @@ from ..messages import msg
 
 def init(i: InitIn) -> ActionResult[InitOut]:
     files: list[FileWrite] = []
-    findings: list[Finding] = []
+    findings: list[Finding] = notices.missing()
     own = [file for file in context.files(project.MASKS) if file not in (project.CHECK_FILE, RUN_FILE)]
     if not own:
         runs_on = config.settings("cicd.github-actions")["runsOn"]

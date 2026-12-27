@@ -2,6 +2,7 @@
 
 from core.api import ActionResult, Finding, InitIn, InitOut, config
 from core.api.types import FileWrite
+from modules.cicd.repo import notices
 
 from ..files import project
 from ..messages import msg
@@ -9,7 +10,7 @@ from ..messages import msg
 
 def init(i: InitIn) -> ActionResult[InitOut]:
     files: list[FileWrite] = []
-    findings: list[Finding] = []
+    findings: list[Finding] = notices.missing()
     if not (project.root() / project.FILE).exists():
         image = config.settings("cicd.gitlab-ci")["image"]
         files.append({"path": project.FILE, "content": project.filled(project.template("files/.gitlab-ci.yml"), {"image": image})})
