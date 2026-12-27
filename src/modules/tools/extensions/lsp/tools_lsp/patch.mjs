@@ -5,8 +5,8 @@ import { isMainThread } from "node:worker_threads";
 const EDITS = {
   // Диагностику языковой сервер шлет с URI в своей записи: file:///c%3A/ или %28 вместо скобки.
   "services/lsp-client.js": [
-    ["import { pathToUri } from", "import { pathToUri, uriToPath, normalizePath } from"],
-    ["const p = params;", "const p = { ...params, uri: pathToUri(normalizePath(uriToPath(params.uri))) };"],
+    ["import { pathToUri } from", "import { pathToUri, uriToPath } from"],
+    ["const p = params;", "const p = { ...params, uri: pathToUri(uriToPath(params.uri)) };"],
   ],
   "utils/uri.js": [
     ["path.resolve(filePath);\n    // On Windows", "path.resolve(filePath).replace(/^[a-z]:/, (drive) => drive.toUpperCase());\n    // On Windows"],
