@@ -35,6 +35,14 @@ follow-up pr
 follow-up prs
 follow-up issue
 follow-up issues
+follow-up task
+follow-up tasks
 in a follow-up
+in follow-ups
 left as a follow-up
+fixed as a follow-up
+tracked as a follow-up
+fixed in follow-up
 left for a follow-up
+left for follow-up
+needs a follow-up

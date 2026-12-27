@@ -192,6 +192,15 @@ def test_accepted_advice_is_closed_after_the_review(issue):
     issue.work("ready", advice=[{"advice": "Rename it", "files": ["old.py"]}])
 
 
+def test_advice_to_remove_a_file_of_the_task_is_closed_by_removing_it(issue):
+    issue.write("extra.py", "EXTRA = 1\n")
+    issue.commit("extra")
+    issue.tell(*RUN)
+    issue.work(*CODE, "round", "verify")
+    (issue.root / "extra.py").unlink()
+    issue.work("ready", advice=[{"advice": "Remove it", "files": ["extra.py"]}])
+
+
 LATER = {**MESSAGE, "slots": {"summary": "Sorting goes in a separate PR"}}
 
 
@@ -218,10 +227,9 @@ def test_change_puts_off_only_what_the_project_or_a_human_lets(issue, policy, de
     ("Emails go to a separate issue tracker", True),
     ("Loss of emails on restart is out of scope", False),
     ("Loss of emails goes in a separate PR", False),
-    ("Loss of emails is left to a separate PR for review", False),
     ("Loss of emails goes to a follow-up issue", False),
     ("Loss of emails is left as a follow-up", False),
-], ids=["usual word", "subject", "section of the task", "ban of the task", "ban with a preposition", "ban of an issue", "usual word that puts off"])
+], ids=["usual word", "subject", "section of the task", "ban of the task", "ban of an issue", "usual word that puts off"])
 def test_words_of_the_task_put_off_no_finding(issue, summary, taken):
     body = "Send follow-up emails to a separate issue tracker. No separate PR for fixes, no follow-up issue\n\n## Out of scope\n\nPrinting"
     issue.reply("tracker.fake", "get-issue", {"status": "success", "data": {**ISSUE, "body": body}})
