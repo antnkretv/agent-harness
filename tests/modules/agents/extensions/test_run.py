@@ -122,6 +122,13 @@ def test_role_that_only_reads_hands_in_its_report_and_changes_nothing(built):
         assert "Write(**)" not in config["permissions"]["allow"] and "Write(**)" in more
 
 
+# Запуски одной роли идут рядом, и закончивший первым не должен забрать права у другого.
+@pytest.mark.parametrize("dialect", ["codex"], indirect=True)
+def test_runs_of_one_role_have_their_own_rules(built):
+    [first], [second] = (rights(built, "reviewer", READS)[1]["files"] for _ in range(2))
+    assert first != second
+
+
 def test_denial_the_agent_cannot_hold_is_refused(built):
     _, found = rights(built, "developer", WORKS, "Bash(git push:*)")
     assert "git push" in json.dumps(found).replace('\\", \\"', " ").replace("git:push", "git push")

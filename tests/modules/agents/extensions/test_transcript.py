@@ -64,7 +64,7 @@ def test_claude_code_session(built):
              for call in data["calls"]}
     assert calls == {("Bash", "make test", 2, None, T("41.100")), ("Bash", "make lint", 0, None, T("42.000")),
                      ("edit", "/repo/a.txt", None, None, T("43.000")), ("Agent", None, None, None, T("44.000")),
-                     ("Bash", "ls", 0, "a1", T("46.000"))}
+                     ("Bash", "ls", None, "a1", T("46.000"))}
     assert data["subagents"] == [{"id": "a1", "start": T("45.000"), "end": T("47.000")}, {"id": "a2", "start": T("48.000")}]
     assert data["model"] == "claude-sonnet-5-6"
     assert data["usage"] == {"inputTokens": 120, "outputTokens": 5, "cacheTokens": 25}

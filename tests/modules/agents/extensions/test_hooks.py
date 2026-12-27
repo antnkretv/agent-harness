@@ -130,6 +130,8 @@ def test_search_does_not_show_the_machine_file(session):
     session.machine.write_config({})
     search = {"tool_name": "Grep", "tool_input": {"pattern": "token", "path": str(session.machine.config.parent)}}
     assert session.send("PreToolUse", search)[0] == "deny"
+    del search["tool_input"]["path"]   # поиск идет по каталогу сессии
+    assert session.send("PreToolUse", search) is None
 
 
 @only("dialect", ["claude-code", "cursor"], indirect=True)
