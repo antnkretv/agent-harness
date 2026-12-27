@@ -155,7 +155,7 @@ def _open(url: str) -> Iterator[IO[bytes]]:
     found = re.fullmatch(r"([^:/]+://)([^/]*)@(.*)", url)
     address, login = (found[1] + found[3], unquote(found[2])) if found else (url, "")
     try:
-        request = urllib.request.Request(address)
+        request = urllib.request.Request(address, headers={"User-Agent": "agent-harness"})
         if login:
             request.add_unredirected_header("Authorization", f"Basic {base64.b64encode(login.encode()).decode()}")
         with urllib.request.urlopen(request, timeout=_TIMEOUT) as response:
