@@ -460,6 +460,10 @@ def summary(findings: Sequence[Mapping[str, Any]]) -> str:
     return "; ".join(_place(finding) + finding["message"]["text"] for finding in findings)
 
 
+def _index(order: Sequence[str], step: str) -> int:
+    return order.index(step) if step in order else len(order)
+
+
 def _place(finding: Mapping[str, Any]) -> str:
     """Returns the file and the line of a finding the way ah gate prints them."""
     for location in finding.get("locations", [])[:1]:
@@ -467,7 +471,3 @@ def _place(finding: Mapping[str, Any]) -> str:
         line = physical.get("region", {}).get("startLine")
         return f"{physical['artifactLocation']['uri']}{f':{line}' if line else ''}: "
     return ""
-
-
-def _index(order: Sequence[str], step: str) -> int:
-    return order.index(step) if step in order else len(order)
