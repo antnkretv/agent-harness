@@ -82,6 +82,12 @@ def test_review_comes_back_as_it_was_given_with_threads_of_findings(change):
     assert change.done("get-review", number=12, headSha=HEAD, after=id_) == NONE
 
 
+def test_text_of_a_review_without_findings_is_its_finding(change):
+    change.done("submit-review", **{**REVIEW, "findings": []})
+    [found] = change.done("get-review", number=12, headSha=HEAD)["findings"]
+    assert found["message"]["text"] == REVIEW["body"]
+
+
 def test_next_round_on_the_same_head_has_its_own_review(change):
     first = change.done("submit-review", **REVIEW)["id"]
     assert change.done("submit-review", **REVIEW)["id"] == first
