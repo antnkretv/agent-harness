@@ -86,7 +86,7 @@ def _last(tags: dict[str, str]) -> _Last | None:
 def _following(i: NextVersionIn, last: _Last | None, sha: str) -> str:
     """Returns the version after the last release."""
     if last is None:
-        raise ApiError(msg("release_none"))
+        raise ApiError(msg("release_none", "--version"))
     major, minor, patch = last.number
     if i["kind"] == "release":
         titles = [text.partition("\n")[0] for _, text in history.texts(sha, last.sha)]

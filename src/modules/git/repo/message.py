@@ -13,7 +13,7 @@ from . import refs, texts
 
 def title(fields: Mapping[str, Any], issue: str = "") -> str:
     """Returns the title of a commit."""
-    return refs.render("commit-title", {"Type": fields["type"], "Scope": fields.get("scope", ""), "IssueKey": issue,
+    return refs.render("commit-title", {"Type": fields["type"], "Scope": fields.get("scope", ""), "IssueKey": texts.reference(issue),
                                         "Breaking": "!" if fields.get("breaking") else "", "Summary": " ".join(fields["summary"].split())})
 
 

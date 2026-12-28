@@ -22,13 +22,13 @@ def _place(text: str, file: str, field: str) -> tuple[int, int]:
         found = re.search(field, text, re.MULTILINE)
         if found and found.re.groups:
             return found.span(1)
-    else:
-        # Такой же ключ бывает и в другом месте файла: нужный узнают разбором текста с меткой вместо значения.
-        keys = field.split(".")
-        for found in re.finditer(rf'"{re.escape(keys[-1])}"\s*:\s*"([^"]*)"', text):
-            start, end = found.span(1)
-            if _at(json.loads(text[:start] + _MARK + text[end:]), keys) == _MARK:
-                return start, end
+        raise ApiError(msg("version_unmatched", file, field))
+    # Такой же ключ бывает и в другом месте файла: нужный узнают разбором текста с меткой вместо значения.
+    keys = field.split(".")
+    for found in re.finditer(rf'"{re.escape(keys[-1])}"\s*:\s*"([^"]*)"', text):
+        start, end = found.span(1)
+        if _at(json.loads(text[:start] + _MARK + text[end:]), keys) == _MARK:
+            return start, end
     raise ApiError(msg("version_absent", file, field))
 
 
