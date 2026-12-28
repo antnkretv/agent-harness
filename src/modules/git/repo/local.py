@@ -132,7 +132,9 @@ def require_here(branch: str) -> None:
 
 def edited(cwd: Path | None = None) -> bool:
     """Tells whether a working copy has uncommitted changes."""
-    return bool(git("status", "--porcelain", "--untracked-files=normal", cwd=cwd))
+    # status называет правкой и файл, у которого сменились одни концы строк: содержимое сверяет diff.
+    listed = names("status", "--porcelain", "--untracked-files=normal", "-z", cwd=cwd)
+    return any(not line.startswith(" M ") for line in listed) or not attempt("diff", "--quiet", cwd=cwd)[0]
 
 
 def require_clean(copy: Path) -> None:

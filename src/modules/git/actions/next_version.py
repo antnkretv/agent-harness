@@ -34,7 +34,12 @@ def next_version(i: NextVersionIn) -> ActionResult[NextVersionOut]:
             sha = last.sha
         else:
             sha = local.at_origin(local.base_branch())
-        number = given or _following(i, last, sha)
+        if given:
+            number = given
+        elif last:
+            number = _following(i, last, sha)
+        else:
+            return _failure(msg("release_none", "--version"))
         taken = f"v{number}" in tags
     if taken:
         return _failure(msg("tag_taken", f"v{number}"))
@@ -83,10 +88,8 @@ def _last(tags: dict[str, str]) -> _Last | None:
     return max(found, default=None)
 
 
-def _following(i: NextVersionIn, last: _Last | None, sha: str) -> str:
+def _following(i: NextVersionIn, last: _Last, sha: str) -> str:
     """Returns the version after the last release."""
-    if last is None:
-        raise ApiError(msg("release_none", "--version"))
     major, minor, patch = last.number
     if i["kind"] == "release":
         titles = [text.partition("\n")[0] for _, text in history.texts(sha, last.sha)]

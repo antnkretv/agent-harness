@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 
 from core.api import ActionResult, EmittedEvent, process
 from core.api.types import ActionFailure, ApiError, Empty
-from modules.git.repo import texts
+from modules.git.repo import message, texts
 from modules.git.types import (
     Change, ChangeRef, CloseChangeIn, GetChangeIn, LabelIn, MergeIn, MergeOut, OpenChangeIn, OpenChangeOut, SetBaseIn,
 )
@@ -106,8 +106,12 @@ def merge(i: MergeIn) -> ActionResult[MergeOut]:
         # squash: false в запросе мержа GitLab не читает, а отметка у MR схлопнула бы коммиты.
         if i["method"] != "squash" and request.get("squash"):
             client.call("PUT", f"/merge_requests/{number}", {"squash": False})
+        given: dict[str, Any] = {"sha": i["headSha"], "squash": i["method"] == "squash"}
+        if given["squash"]:   # сам GitLab берет один заголовок, без строк ветки и задачи
+            given["squash_commit_message"] = message.whole(
+                request["title"], request["source_branch"], issue=texts.issue(markdown.read(request["description"] or "")) or "")
         try:
-            request = client.call("PUT", f"/merge_requests/{number}/merge", {"sha": i["headSha"], "squash": i["method"] == "squash"})
+            request = client.call("PUT", f"/merge_requests/{number}/merge", given)
         except ApiError as refused:   # мерж мог пройти и при обрыве
             request = _checked(client, number)   # причину отказа называет состояние MR
             if _state(request) == "open" and request["sha"] == i["headSha"]:
