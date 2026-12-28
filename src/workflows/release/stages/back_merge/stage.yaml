@@ -14,16 +14,19 @@ steps:
   - id: title
     uses: git.render-ref
     with: {kind: commit-title, vars: {Type: chore, Scope: release, Summary: "back-merge ${{ .data.tag }}"}}
-  - id: branch
-    if: ${{ .data.back-merge == null }}
+  - id: branch           # база и есть выпускная ветка - вливать нечего. Условие у каждого шага: resume начинает с того, на котором запуск встал
+    if: ${{ .data.back-merge == null && .settings.base != .workflow.settings.main }}
     uses: git.create-branch
     with: {name: "${{ .steps.name.output.name }}", sha: "${{ .data.ref }}"}
   - id: open
+    if: ${{ .settings.base != .workflow.settings.main }}
     uses: git.open-change
     with: {number: "${{ .data.back-merge }}", branch: "${{ .steps.name.output.name }}", base: "${{ .settings.base }}", title: "${{ .steps.title.output.name }}", slots: {Body: "Merge ${{ .data.tag }} back into ${{ .settings.base }}"}, draft: false}
   - id: head             # конфликт решают в ветке PR, и голова у нее новая
+    if: ${{ .settings.base != .workflow.settings.main }}
     uses: git.get-change
     with: {number: "${{ .steps.open.output.number }}"}
   - id: merge
+    if: ${{ .settings.base != .workflow.settings.main }}
     uses: git.merge
     with: {number: "${{ .steps.open.output.number }}", headSha: "${{ .steps.head.output.headSha }}", method: "${{ .workflow.settings.mergeMethods.back-merge }}"}
