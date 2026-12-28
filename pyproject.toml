@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "agent-harness"
+name = "ah-harness"
 description = "Agent workflows with acceptance gates for software projects"
 readme = "README.md"
 dynamic = ["version", "requires-python"]

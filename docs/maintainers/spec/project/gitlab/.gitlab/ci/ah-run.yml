@@ -12,7 +12,7 @@
     GIT_DEPTH: 0
   before_script:
     - export PATH="$HOME/.local/bin:$PATH"
-    - uv tool install agent-harness
+    - uv tool install ah-harness
     - ah install
   after_script:
     - ah workflow log show            # журнал запуска в лог задания
