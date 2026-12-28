@@ -14,7 +14,7 @@
     "change-body":       {"type": "string", "default": "templates/change-body.md", "description": "Template of a PR body"},
     "close-change":      {"type": "string", "default": "templates/close-change.md", "description": "Comment on a PR closed without merge"},
     "label":             {"type": "string", "default": "ah", "description": "Label of kit PRs"},
-    "issueTypes":        {"type": "map", "default": {"Bug": "fix", "Feature": "feat"}, "description": "Commit types by tracker issue type"},
+    "issueTypes":        {"type": "map", "default": {"Bug": "fix", "Feature": "feat", "Story": "feat"}, "description": "Commit types by tracker issue type"},
     "commit-title":      {"type": "string", "default": "${Type}(${Scope})${Breaking}: ${IssueKey} ${Summary}", "description": "Template of commit and PR titles"},
     "commit-types":      {"type": "list[string]", "default": ["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert"]},
     "branch-name":       {"type": "string", "default": "${Flow}/${IssueKeyLower}-${Slug}", "description": "Template of a task branch"},

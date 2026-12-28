@@ -23,4 +23,4 @@ Issue: 7
 git commit --amend --no-edit --trailer "Task-Branch: $(git branch --show-current)"
 ```
 
-В PR выпуска и обратного слияния гейт сверяет только коммиты самого выпуска. Требование `Task-Branch` снимает свой шаблон `git.commit-message` без строки с `${Branch}`, весь гейт - запись `git/commit-format: off` в разделе `checks` файла `.ah/config.yaml`.
+В PR выпуска гейт сверяет только коммиты самого выпуска. Требование `Task-Branch` снимает свой шаблон `git.commit-message` без строки с `${Branch}`, весь гейт - запись `git/commit-format: off` в разделе `checks` файла `.ah/config.yaml`.

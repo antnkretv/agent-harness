@@ -11,17 +11,16 @@ from ..types import ParseRefOut
 
 _VARIABLE = re.compile(r"\$\{(\w+)\}")
 _OPENERS, _CLOSERS, _SEPARATORS = "([{", ")]}", " -_/"
-_REQUIRED = ("Type", "Flow", "Summary", "Slug", "Version", "Tag")
-_VERSION = r"\d+\.\d+\.\d+(?:-rc\.\d+)?"
+_REQUIRED = ("Type", "Flow", "Summary", "Slug", "Version")
 _PATTERNS = {
     "Type": r"[\w-]+", "Flow": r"[\w-]+", "Scope": r"[^()\[\]{}]+", "Breaking": "!", "Summary": r"\S.*",
     "IssueKey": r"#?\d+|[A-Z][A-Z0-9_]*-\d+", "IssueKeyLower": r"\d+|[a-z][a-z0-9_]*-\d+",
-    "Slug": r"[a-z0-9]+(?:-[a-z0-9]+)*", "Version": _VERSION, "Tag": f"v{_VERSION}",
+    "Slug": r"[a-z0-9]+(?:-[a-z0-9]+)*", "Version": r"\d+\.\d+\.\d+(?:-rc\.\d+)?",
 }
 _LISTS = {"Type": "commit-types", "Flow": "branch-flows"}
-_BRANCHES = ("release-branch", "hotfix-branch", "back-merge-branch", "branch-name")   # release есть и среди flow
+_BRANCHES = ("release-branch", "hotfix-branch", "branch-name")   # release есть и среди flow
 _FIELDS = {"Type": "type", "Flow": "flow", "Scope": "scope", "Summary": "summary", "Slug": "summary", "IssueKey": "key",
-           "IssueKeyLower": "key", "Version": "version", "Tag": "tag"}
+           "IssueKeyLower": "key", "Version": "version"}
 
 _SLUG_LIMIT = 64
 # Кириллица от а до я, за ней ё.

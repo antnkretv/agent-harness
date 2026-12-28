@@ -10,7 +10,7 @@ from ..messages import msg
 from ..repo import history, local, message, refs
 from .result import finding, result
 
-_RELEASES = ("release-branch", "hotfix-branch", "back-merge-branch")
+_RELEASES = ("release-branch", "hotfix-branch")
 _TRAILER = re.compile(r"[A-Za-z][A-Za-z0-9-]*: .*")
 
 
@@ -30,7 +30,7 @@ def _findings(input: GateInput) -> Iterator[Finding]:
 
 
 def _of_release(names: Iterable[str]) -> bool:
-    """Tells whether one of the branches is a release, a hotfix or a back-merge one."""
+    """Tells whether one of the branches is a release or a hotfix one."""
     return any(refs.parse("branch", name).get("template") in _RELEASES for name in names)
 
 

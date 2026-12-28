@@ -13,7 +13,7 @@ git:
   commitTitleMax: 72                          # default: git
   commitBodyWords: 100                        # default: git
   label: ah                                   # default: git
-  issueTypes: {Bug: fix, Feature: feat}       # default: git
+  issueTypes: {Bug: fix, Feature: feat, Story: feat}   # default: git
   commit-title: "${Type}(${Scope})${Breaking}: ${IssueKey} ${Summary}"   # default: git
   commit-types: [feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert]   # default: git
   branch-name: "${Flow}/${IssueKeyLower}-${Slug}"   # default: git
