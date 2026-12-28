@@ -132,9 +132,11 @@ def require_here(branch: str) -> None:
 
 def edited(cwd: Path | None = None) -> bool:
     """Tells whether a working copy has uncommitted changes."""
-    # status называет правкой и файл, у которого сменились одни концы строк: содержимое сверяет diff.
+    # status называет правкой и файл, у которого сменились одни концы строк: содержимое сверяет diff. Новый файл в подмодуле
+    # diff без ключа не видит.
     listed = names("status", "--porcelain", "--untracked-files=normal", "-z", cwd=cwd)
-    return any(not line.startswith(" M ") for line in listed) or bool(listed) and not attempt("diff", "--quiet", cwd=cwd)[0]
+    return any(not line.startswith(" M ") for line in listed) or bool(listed) and not attempt(
+        "diff", "--quiet", "--ignore-submodules=none", cwd=cwd)[0]
 
 
 def require_clean(copy: Path) -> None:

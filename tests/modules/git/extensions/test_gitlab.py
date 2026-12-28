@@ -78,7 +78,7 @@ def test_rebase_is_refused_where_the_project_merges_otherwise(gitlab):
     assert gitlab.server.changes[12]["state"] == "open"
 
 
-# Иначе GitLab берет один заголовок, и уборка не узнает ветку задачи.
+# Иначе GitLab берет один заголовок, и в PR родительской ветки гейт git/commit-format отклонит этот коммит.
 def test_squash_names_the_branch_and_the_issue(gitlab):
     gitlab.server.add(draft=False)
     gitlab.done("merge", number=12, headSha=HEAD, method="squash")
