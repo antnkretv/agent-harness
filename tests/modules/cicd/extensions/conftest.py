@@ -105,6 +105,9 @@ class Github(Server):
                  for suite, group in ((1, jobs), (2, ah)) for number, (name, state) in enumerate(group)]
         self.routes["GET", "actions/runs"] = {"workflow_runs": runs}
         self.routes["GET", f"commits/{HEAD}/check-runs"] = {"check_runs": found}
+        for run in runs:
+            self.routes["GET", f"actions/runs/{run['id']}/jobs"] = {"jobs": [
+                {key: item[key] for key in ("id", "name", "status", "conclusion", "html_url")} for item in found if item["check_suite"]["id"] == run["id"]]}
 
     def job(self, state: str | None) -> None:
         """Sets the state of the last started job."""

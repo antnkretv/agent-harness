@@ -25,6 +25,16 @@ def test_checks_are_the_last_results_of_the_jobs_of_the_project(ci):
     assert state(ci)[0] == "failure"
 
 
+# У fine-grained токена GitHub права на check-runs нет.
+@pytest.mark.parametrize("last", ["success", "failure", None])
+def test_token_without_check_runs_sees_the_same_checks(github, last):
+    github.server.checks(("build", "failure"), ("build", last), ("docs", "skipped"), ah=(("row", "failure"),))
+    github.server.routes["GET", f"commits/{HEAD}/status"] = {"statuses": [{"context": "lint", "state": "success", "target_url": None}]}
+    whole = github.ask("get-checks", {"headSha": HEAD})
+    github.server.routes["GET", f"commits/{HEAD}/check-runs"] = 403, {"message": "Resource not accessible by personal access token"}
+    assert github.ask("get-checks", {"headSha": HEAD}) == whole
+
+
 def test_checks_are_waited_for_until_the_deadline(ci):
     ci.server.checks(("build", None))
     assert ci.tried("get-checks", {"headSha": HEAD, "wait": 1}).refused(3)
@@ -121,6 +131,20 @@ def test_journal_of_a_job_with_the_code_of_a_pr_is_not_taken(github, run):
     github.server.keep("row", 12, "forged")
     github.server.routes["GET", "actions/runs/1"] = {"path": github.server.run_file, **run}
     assert github.ask("logs", {"change": 12})["states"] == []
+
+
+# У шага, который печатает журнал в лог задания, токена нет.
+def test_job_of_the_kit_prints_only_its_own_journal(github):
+    github.configure({"row": ROW})
+    github.server.requests.clear()
+    assert github.ask("logs", {"change": 12}, github.server.labeled("go"), token=False)["states"] == []
+    assert not github.server.requests
+
+
+# Закрытый репозиторий GitHub от токена без доступа скрывает ответом 404.
+def test_hidden_repository_names_the_token(github):
+    refused = github.tried("logs", {"change": 99})
+    assert refused.refused(3) and "GH_TOKEN" in refused.err
 
 
 def test_secrets_are_named(ci):
