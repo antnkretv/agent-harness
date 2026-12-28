@@ -1,13 +1,13 @@
 """agents.run: runs Codex without a window."""
 
 import json
-import shlex
 import tempfile
 from pathlib import Path
 
 from core.api import ActionResult, config, process
 from engine.api import context
 from engine.api.types import RunIn, RunOut
+from modules.agents.launch import shell
 from modules.agents.secrets import environment
 
 from ..messages import msg
@@ -38,7 +38,7 @@ def run(i: RunIn) -> ActionResult[RunOut]:
             for path, text in files.items():
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text, encoding="utf-8")
-            done = process.run(f"{shlex.join([*command, '-'])} < {shlex.quote(str(prompt))}", cwd=workdir, env=env)
+            done = process.run(shell.line([*command, "-"], prompt), cwd=workdir, env=env)
         finally:
             for path in files:
                 path.unlink(missing_ok=True)

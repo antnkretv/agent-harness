@@ -1,7 +1,6 @@
 """agents.run: runs the CLI of Cursor without a window."""
 
 import json
-import shlex
 import tempfile
 from collections.abc import Container
 from pathlib import Path
@@ -10,6 +9,7 @@ from typing import Any
 from core.api import ActionResult, config, process
 from engine.api import context
 from engine.api.types import RunIn, RunOut, Usage
+from modules.agents.launch import shell
 from modules.agents.secrets import environment
 
 from ..messages import msg
@@ -38,7 +38,7 @@ def run(i: RunIn) -> ActionResult[RunOut]:
             (home / ".cursor" / name).write_text(text, encoding="utf-8")
         env |= {"HOME": str(home), "CURSOR_CONFIG_DIR": str(home / ".cursor")}
         prompt.write_text(i["prompt"], encoding="utf-8")
-        done = process.run(f"{shlex.join(command)} < {shlex.quote(str(prompt))}", cwd=workdir, env=env)
+        done = process.run(shell.line(command, prompt), cwd=workdir, env=env)
     return _outcome(done["exitCode"], done["output"])
 
 
