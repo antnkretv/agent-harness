@@ -5,6 +5,7 @@
   "ask": "Tracker extension",
   "layer": "project",
   "types": "types.py",
+  "optional": ["tracker.find"],
 
   "settings": {
     "title": {
