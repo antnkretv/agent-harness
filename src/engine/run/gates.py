@@ -154,6 +154,13 @@ def _compared(live: Live, gate: str, findings: Sequence[Finding], since: str, ba
     return marked
 
 
+# Пустая сессия - та, которая зовет команду. Ошибку чтения назовет сам гейт.
+def _told(config: Config) -> bool:
+    """Tells whether an agent knows the transcript of the session that calls the command."""
+    asked: TranscriptIn = {"session": ""}
+    return any(answer["status"] != "failure" for answer in calls.call_each(config, "transcript", asked).values())
+
+
 # changed - измененные файлы задачи; гейту идут те, что есть и в базе: сама база от себя ничем не отличается.
 def _on_base(config: Config, gate: str, point: str, changed: Sequence[str], context: Mapping[str, Any]) -> list[list[str]] | str:
     """Runs a gate on the base branch and returns what its findings are known by, or why it could not run."""
@@ -181,10 +188,3 @@ def _key(finding: Finding, directory: Path) -> list[str]:
     """Returns what a finding is known by on another branch."""
     files = [place.get("physicalLocation", {}).get("artifactLocation", {}).get("uri", "") for place in finding.get("locations", [])]
     return [finding["ruleId"], steady(finding["message"]["text"].replace(str(directory), "")), " ".join(files)]
-
-
-# Пустая сессия - та, которая зовет команду. Ошибку чтения назовет сам гейт.
-def _told(config: Config) -> bool:
-    """Tells whether an agent knows the transcript of the session that calls the command."""
-    asked: TranscriptIn = {"session": ""}
-    return any(answer["status"] != "failure" for answer in calls.call_each(config, "transcript", asked).values())
