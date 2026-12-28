@@ -190,6 +190,12 @@ class Run:
         """Place the run is in and its step that is not finished."""
         return self.visit.place if self.visit else None, self.step.step if self.step else None
 
+    # Сессию называет хук. Без человека агента запускает сам комплект, и молчание хуков там - ошибка задания.
+    @property
+    def unhooked(self) -> bool:
+        """No hook has told the session of a run with a human."""
+        return self.attended and not self.sessions
+
     @property
     def deferred(self) -> list[int]:
         """Numbers of the requirements a human has deferred."""
