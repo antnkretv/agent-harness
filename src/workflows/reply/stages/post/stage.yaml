@@ -7,8 +7,8 @@ steps:
   - id: change
     if: ${{ .inputs.change != 0 }}
     uses: git.comment
-    with: {number: "${{ .inputs.change }}", template: reply.post/answer, slots: "${{ .data.answer }}"}
+    with: {number: "${{ .inputs.change }}", template: reply.post/answer, slots: {answer: "${{ .data.answer.answer }}"}}
   - id: issue
     if: ${{ .inputs.change == 0 }}
     uses: tracker.comment
-    with: {key: "${{ .inputs.issue }}", template: reply.post/answer, slots: "${{ .data.answer }}"}
+    with: {key: "${{ .inputs.issue }}", template: reply.post/answer, slots: {answer: "${{ .data.answer.answer }}"}}

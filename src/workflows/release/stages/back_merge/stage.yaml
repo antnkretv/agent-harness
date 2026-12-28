@@ -14,7 +14,7 @@ steps:
   - id: title
     uses: git.render-ref
     with: {kind: commit-title, vars: {Type: chore, Scope: release, Summary: "back-merge ${{ .data.tag }}"}}
-  - id: branch           # база и есть выпускная ветка - вливать нечего. Условие у каждого шага: resume начинает с того, на котором запуск встал
+  - id: branch           # база и есть выпускная ветка - вливать нечего. Условие у каждого шага: настройки могли изменить, пока запуск стоял
     if: ${{ .data.back-merge == null && .settings.base != .workflow.settings.main }}
     uses: git.create-branch
     with: {name: "${{ .steps.name.output.name }}", sha: "${{ .data.ref }}"}
