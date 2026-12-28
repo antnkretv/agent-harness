@@ -201,13 +201,32 @@ def _untracked(live: Live) -> list[str]:
 def _anew(live: Live, place: str | None) -> str:
     """Returns the commands that lead the run of a job on without its journal."""
     run, scope = live.run, live.scope
+    written = _written(live)
+    data = {**run.data, **written}
     if run.merged and run.stage is None and place in scope.ids:
         with suppress(ExpressionError):
             return f"; {msg('run_then')}: ".join(
-                _command(run.workflow, name, {**scope.inputs(name), **{key: run.data.get(key) for key in scope.part(name, "reads")}})
+                _command(run.workflow, name, {**scope.inputs(name), **{key: data.get(key) for key in scope.part(name, "reads")}})
                 for name in _ahead(scope, place))
     given = {name: value for name, value in run.inputs.items() if run.sources.get(name) != "config"}
-    return _command(run.workflow, run.stage, given | {name: run.data.get(name) for name in run.flagged} | {"skip": ",".join(run.skip)})
+    if run.stage is None:
+        return _command(run.workflow, None, given | {"skip": ",".join(run.skip)})
+    # Место принимает только свои входы и данные, а запуск хранит и входы workflow, которые заменили его флаги.
+    inputs, reads = scope.part(run.stage, "inputs"), scope.part(run.stage, "reads")
+    return _command(run.workflow, run.stage, {name: value for name, value in given.items() if name in inputs and name not in reads} |
+                    {name: data.get(name) for name in reads if name in run.flagged or name in written})
+
+
+# Место, которое остановила ошибка, своих данных не записало, а повтор узнает по ним сделанное.
+def _written(live: Live) -> dict[str, Any]:
+    """Returns the data the present place could already write."""
+    visit, found = live.run.visit, {}
+    if visit is None:
+        return {}
+    for name, value in live.scope.part(visit.place, "writes").items():
+        with suppress(ExpressionError):
+            found[name] = live.scope.render(value, live.scope.inside(visit))
+    return {name: value for name, value in found.items() if value is not None}
 
 
 def _command(workflow: str, stage: str | None, flags: Mapping[str, Any]) -> str:
