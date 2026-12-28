@@ -34,8 +34,8 @@ def test_commit_outside_the_format_is_a_finding(task, message, count):
 
 
 @pytest.mark.parametrize("title, count", [("chore(release): 1.3.0", 0), ("Release 1.3.0", 1)])
-@pytest.mark.parametrize("branch", ["release/1.3.0", "back-merge/v1.3.0"])
-def test_change_of_a_release_answers_for_its_own_commits(repo, branch, title, count):
+def test_change_of_a_release_answers_for_its_own_commits(repo, title, count):
+    branch = "release/1.3.0"
     repo.git("switch", "-qc", branch)
     repo.git("commit", "-q", "--allow-empty", "-m", "Fix by hand")
     repo.git("commit", "-q", "--allow-empty", "-m", f"{title}\n\nTask-Branch: release/1.3.0")

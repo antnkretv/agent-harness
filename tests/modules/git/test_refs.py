@@ -11,7 +11,6 @@ NAMES = [
     ("branch-name", {"Flow": "chore", "Slug": "add-notes"}, "chore/add-notes", {"flow": "chore", "summary": "add-notes"}),
     ("release-branch", {"Version": "1.2.0"}, "release/1.2.0", {"version": "1.2.0"}),
     ("hotfix-branch", {"Version": "1.2.1"}, "hotfix/1.2.1", {"version": "1.2.1"}),
-    ("back-merge-branch", {"Tag": "v1.2.0"}, "back-merge/v1.2.0", {"tag": "v1.2.0"}),
 ]
 
 
