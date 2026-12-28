@@ -107,3 +107,9 @@ def test_wait_lasts_until_the_revision_changes_or_the_time_is_over(stand):
     stand.write(f".fake/{SLUG}", OTHER)
     assert stand.done("get-deploy", name="demo", ref=BRANCH, sha=SHA, wait=30) == {"state": "success"}
     assert stand.call("get-deploy", name="demo", ref=BRANCH, sha=OTHER, wait=1).refused(3)
+
+
+def test_revision_that_fails_is_told_before_the_time_is_over(stand):
+    stand.stand(revision="echo no route; exit 7")
+    first, last = stand.call("get-deploy", name="demo", ref=BRANCH, sha=SHA, wait=1).err.splitlines()
+    assert "no route" in first and "no route" in last
