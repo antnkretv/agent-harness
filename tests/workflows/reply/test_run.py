@@ -46,7 +46,7 @@ def test_answer_goes_where_the_mention_is(mentioned, args, action, where):
     assert mentioned.went("git.comment", "tracker.comment") == [action]
     [comment] = mentioned.given(action)
     assert comment.items() >= where.items()
-    assert comment["slots"]["answer"] == "It is a test"
+    assert comment["slots"] == {"answer": "It is a test"}
     assert mentioned.events("engine/run.finished")
 
 
