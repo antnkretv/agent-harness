@@ -75,7 +75,7 @@ def verdict(results: Iterable[GateResult]) -> dict[str, Any]:
     return {"status": "failure", "findings": findings} if findings else {"status": "success"}
 
 
-# Агент неизвестен - спросить не о чем. Хуки молчат - нет и сессии, по которой ищут транскрипт.
+# Агент неизвестен - спросить не о чем. Хуки молчат - гейт идет по транскрипту сессии, которая сдает отчет.
 def unseen(live: Live, gate: str) -> tuple[list[str], str | None]:
     """Returns the hook events a gate needs and the agent does not send, with the source that replaces them."""
     found = gates.find(live.config, gate)
@@ -83,7 +83,7 @@ def unseen(live: Live, gate: str) -> tuple[list[str], str | None]:
     if found is None or not needed:
         return [], None
     if live.run.unhooked:
-        return needed, None
+        return needed, "transcript" if "transcript" in found.spec.get("fallback", []) else None
     agent = agent_of(live.config, live.run.agent)
     if agent is None:
         return [], "hooks"
