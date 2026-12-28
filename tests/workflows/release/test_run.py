@@ -46,19 +46,17 @@ def shipped(project: Project) -> ReleaseProject:
 
 
 @pytest.mark.parametrize("kind", ["release", "hotfix"])
-def test_version_is_merged_deployed_tagged_and_merged_back(shipped, kind):
+def test_version_is_merged_deployed_and_tagged(shipped, kind):
     merged = shipped.git("rev-parse", "HEAD~1").strip()
     shipped.reply("git.fake", "merge", {"status": "success", "data": {"sha": merged}})
     shipped.tell("run", "release", "--kind", kind, "--environment", "prod")
-    assert shipped.went(*ORDER) == ["git.create-branch", "git.mark-ready", "git.merge", "environments.deploy", "git.create-tag",
-                                    "git.create-branch", "git.merge"]
+    assert shipped.went(*ORDER) == ["git.create-branch", "git.mark-ready", "git.merge", "environments.deploy", "git.create-tag"]
     assert shipped.given("git.next-version")[0]["kind"] == kind
-    assert [ref["kind"] for ref in shipped.given("git.render-ref")] == [f"{kind}-branch", "commit-title", "back-merge-branch", "commit-title"]
+    assert [ref["kind"] for ref in shipped.given("git.render-ref")] == [f"{kind}-branch", "commit-title"]
     assert shipped.given("environments.deploy") == [{"name": "prod", "mode": "release", "ref": "stable", "sha": merged, "version": "1.3.0"}]
     assert shipped.given("git.create-tag") == [{"name": "v1.3.0", "sha": merged}]
-    opened = shipped.given("git.open-change")
-    assert [change["base"] for change in opened] == ["stable", "main"]
-    assert ["1.3.0" in change["slots"].get("Body", "") for change in opened] == [True, True]
+    [opened] = shipped.given("git.open-change")
+    assert opened["base"] == "stable" and "1.3.0" in opened["slots"]["Body"]
     assert shipped.data("release/release.finished") == [{"version": "1.3.0", "tag": "v1.3.0", "prerelease": False, "change": 5}]
     assert shipped.events("engine/run.finished")
 
@@ -87,24 +85,20 @@ def test_red_checks_ask_for_a_fix_and_wait_for_a_new_head(shipped):
     assert shipped.data("release/release.finished")
 
 
-def test_failed_deploy_and_back_merge_go_on_after_resume(shipped):
+def test_failed_deploy_and_tag_go_on_after_resume(shipped):
     failure = {"status": "failure", "findings": [FINDING]}
     shipped.reply("environments", "deploy", failure)
     shipped.tell("run", "release", "--environment", "prod", code=1)
     assert not shipped.went("git.create-tag")
     shipped.reply("environments", "deploy", {"status": "success"})
-    shipped.reply("git.fake", "merge", failure)
+    shipped.reply("git.fake", "create-tag", failure)
     shipped.tell("resume", code=1)
-    assert shipped.went(*ORDER)[2:] == ["git.merge", "environments.deploy", "environments.deploy", "git.create-tag", "git.create-branch", "git.merge"]
     assert [(failed["version"], failed["step"]) for failed in shipped.data("release/release.failed")] == [
-        ("1.3.0", "deploy.deploy"), ("1.3.0", "back-merge.merge")]
+        ("1.3.0", "deploy.deploy"), ("1.3.0", "tag.tag")]
     assert all("Build is broken" in stopped["reason"] for stopped in shipped.data("engine/run.blocked"))
-    # Конфликт человек решил в ветке PR, и голова у нее другая.
-    shipped.reply("git.fake", "merge", {"status": "success", "data": {"sha": FIXED}})
-    shipped.reply("git.fake", "get-change", {"status": "success", "data": {**CHANGE, "headSha": FIXED}})
+    shipped.reply("git.fake", "create-tag", {"status": "success", "data": {}})
     shipped.tell("resume")
-    assert shipped.given("git.merge")[-1]["headSha"] == FIXED
-    assert shipped.given("git.open-change")[-1]["number"] == 5
+    assert shipped.went(*ORDER)[2:] == ["git.merge", "environments.deploy", "environments.deploy", "git.create-tag", "git.create-tag"]
     assert shipped.data("release/release.finished")
 
 
@@ -117,18 +111,10 @@ def test_release_that_has_failed_in_ci_goes_on_by_its_stages(shipped):
     shutil.rmtree(shipped.root / ".ah" / "state")
     shipped.reply("environments", "deploy", {"status": "success"})
     commands = re.findall(r"ah workflow (run [^;]+)", stopped["resume"])
-    assert [re.findall(r"--stage (\S+)", command) for command in commands] == [["deploy"], ["back-merge"], ["finished"]]
+    assert [re.findall(r"--stage (\S+)", command) for command in commands] == [["deploy"], ["tag"], ["finished"]]
     for command in commands:
         shipped.tell(*shlex.split(command))
     assert shipped.data("release/release.finished") == [{"version": "1.3.0", "tag": "v1.3.0", "prerelease": False, "change": 5}]
-
-
-# PR обратного слияния мог влить и человек, и без номера повтор открыл бы второй.
-def test_back_merge_that_was_refused_in_ci_names_its_change(shipped):
-    shipped.reply("git.fake", "merge", {"status": "error", "cause": "approval is required"})
-    shipped.unattended("release", {"tag": "v1.3.0", "ref": HEAD}, stage="back-merge")
-    [stopped] = shipped.data("engine/run.blocked")
-    assert stopped["resume"] == f"ah workflow run release --stage back-merge --tag v1.3.0 --ref {HEAD} --back-merge 5"
 
 
 def test_deploy_alone_names_the_flag_it_lacks(shipped):
@@ -174,17 +160,3 @@ def test_version_older_than_the_kit_is_not_rolled_back_to(shipped):
 def test_version_the_project_does_not_have_stops_the_rollback(shipped):
     shipped.tell(*ROLLBACK, code=3)
     assert "v1.2.0" in shipped.data("engine/run.blocked")[0]["reason"]
-
-
-# Шаг встал до правки, которая его пропускает: resume спрашивает условие снова.
-def test_release_without_a_development_branch_ends_with_the_tag(shipped):
-    shipped.reply("environments", "deploy", {"status": "failure", "findings": [FINDING]})
-    shipped.tell("run", "release", "--environment", "prod", code=1)
-    shipped.reply("environments", "deploy", {"status": "success"})
-    shipped.reply("git.fake", "open-change", {"status": "error", "cause": "No commits between main and back-merge/v1.3.0"})
-    shipped.tell("resume", code=3)
-    file = shipped.root / ".ah/config.yaml"
-    file.write_text(file.read_text(encoding="utf-8").replace('"main": "stable"', '"main": "main"'), encoding="utf-8")
-    shipped.tell("resume")
-    assert shipped.went("git.create-tag", "git.merge") == ["git.merge", "git.create-tag"]
-    assert shipped.data("release/release.finished")
