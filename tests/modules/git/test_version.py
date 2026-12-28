@@ -42,6 +42,12 @@ def test_version_of_a_human_is_taken_unless_its_tag_exists(released):
     assert (taken.code, json.loads(taken.out)["status"]) == (1, "failure")   # с error запуск встал бы и советовал resume
 
 
+def test_refusal_names_what_to_give(released):
+    assert "one group" in released.call("next-version", kind="release", versionFile="setup.cfg", versionField="metadata.version").err
+    released.git("push", "-q", "origin", ":refs/tags/v1.2.0")
+    assert "--version" in released.call("next-version", kind="release").err
+
+
 def test_repeated_release_keeps_the_version_file_of_its_branch(released):
     released.git("push", "-q", "origin", "main:refs/heads/release/2.0.0")
     fixed = (released.root / "setup.cfg").read_text(encoding="utf-8") + "license = MIT\n"

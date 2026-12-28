@@ -11,16 +11,16 @@ def test_commit_takes_the_whole_diff_and_the_templates(task):
     task.write("notes.txt", "note\n")
     (task.root / "README.md").unlink()
     done = task.done("commit", branch=BRANCH, issue="7", message={**COMMIT, "scope": "api", "body": "Notes are kept."})
-    assert done == {"commit": task.sha(), "title": "feat(api): 7 Add notes", "files": ["README.md", "notes.txt"]}
+    assert done == {"commit": task.sha(), "title": "feat(api): #7 Add notes", "files": ["README.md", "notes.txt"]}
     assert task.git("log", "-1", "--format=%B").strip() == \
-        f"feat(api): 7 Add notes\n\nNotes are kept.\n\nTask-Branch: {BRANCH}\nIssue: 7"
+        f"feat(api): #7 Add notes\n\nNotes are kept.\n\nTask-Branch: {BRANCH}\nIssue: 7"
     assert not task.git("status", "--porcelain")
 
 
 def test_repeat_without_a_diff_makes_no_commit(task):
     own = task.work()
     assert task.done("commit", branch=BRANCH, issue="7", message=COMMIT)["commit"] == ""
-    assert (task.sha(), task.titles()) == (own, ["feat: 7 Add notes"])
+    assert (task.sha(), task.titles()) == (own, ["feat: #7 Add notes"])
 
 
 @pytest.mark.parametrize("given", [{}, {"message": {}}, {"message": EMPTY}])
