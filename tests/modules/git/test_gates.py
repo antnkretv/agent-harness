@@ -38,7 +38,7 @@ def test_change_of_a_release_answers_for_its_own_commits(repo, title, count):
     branch = "release/1.3.0"
     repo.git("switch", "-qc", branch)
     repo.git("commit", "-q", "--allow-empty", "-m", "Fix by hand")
-    repo.git("commit", "-q", "--allow-empty", "-m", f"{title}\n\nTask-Branch: release/1.3.0")
+    repo.git("commit", "-q", "--allow-empty", "-m", f"{title}\n\nTask-Branch: {branch}")
     assert len(findings(repo, "commit-format")) == count
     # Задание CI стоит на слиянии базы и головы PR, ветки у копии нет.
     repo.git("push", "-q", "origin", branch)

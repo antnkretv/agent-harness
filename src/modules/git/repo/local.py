@@ -134,7 +134,7 @@ def edited(cwd: Path | None = None) -> bool:
     """Tells whether a working copy has uncommitted changes."""
     # status называет правкой и файл, у которого сменились одни концы строк: содержимое сверяет diff.
     listed = names("status", "--porcelain", "--untracked-files=normal", "-z", cwd=cwd)
-    return any(not line.startswith(" M ") for line in listed) or not attempt("diff", "--quiet", cwd=cwd)[0]
+    return any(not line.startswith(" M ") for line in listed) or bool(listed) and not attempt("diff", "--quiet", cwd=cwd)[0]
 
 
 def require_clean(copy: Path) -> None:

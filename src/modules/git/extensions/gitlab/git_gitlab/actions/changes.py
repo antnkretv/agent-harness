@@ -103,13 +103,13 @@ def merge(i: MergeIn) -> ActionResult[MergeOut]:
         # Способ мержа GitLab задает у проекта, в запросе есть только squash.
         if i["method"] == "rebase" and (method := client.call("GET", "")["merge_method"]) != "ff":
             raise ApiError(msg("gitlab_no_rebase", method, number))
-        # squash: false в запросе мержа GitLab не читает, а отметка у MR схлопнула бы коммиты.
-        if i["method"] != "squash" and request.get("squash"):
-            client.call("PUT", f"/merge_requests/{number}", {"squash": False})
-        given: dict[str, Any] = {"sha": i["headSha"], "squash": i["method"] == "squash"}
-        if given["squash"]:   # сам GitLab берет один заголовок, без строк ветки и задачи
+        given = {"sha": i["headSha"], "squash": i["method"] == "squash"}
+        if i["method"] == "squash":   # сам GitLab берет один заголовок, без строк ветки и задачи
             given["squash_commit_message"] = message.whole(
                 request["title"], request["source_branch"], issue=texts.issue(markdown.read(request["description"] or "")) or "")
+        # squash: false в запросе мержа GitLab не читает, а отметка у MR схлопнула бы коммиты.
+        elif request.get("squash"):
+            client.call("PUT", f"/merge_requests/{number}", {"squash": False})
         try:
             request = client.call("PUT", f"/merge_requests/{number}/merge", given)
         except ApiError as refused:   # мерж мог пройти и при обрыве
