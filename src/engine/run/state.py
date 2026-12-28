@@ -373,6 +373,8 @@ class Run:
 
     def _agent_task_assigned(self, data: dict[str, Any], record: Record) -> None:
         self.continues = 0   # о новом задании хук stop напоминает снова
+        self.working.clear()   # о конце субагента, который пережил задание, хук мог не записать
+        self._refused = False
         if self.step:
             self.step.session = None
             self.step.attempt, self.step.mode, self.step.head = data["attempt"], data["mode"], self.step.head or data["head"]
