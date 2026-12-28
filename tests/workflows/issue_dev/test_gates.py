@@ -142,6 +142,15 @@ def test_finding_of_the_review_is_fixed_in_the_diff_or_rejected_with_a_reason(is
     assert issue.went("fix", "round") == ["round", "fix", "round"]
 
 
+# Без находок правка была бы пустой, а новый круг пошел бы на той же голове.
+def test_request_for_changes_names_them(issue):
+    issue.tell(*RUN)
+    issue.work(*CODE)
+    issue.refused("round", "issue-dev.review/changes-named", "findings", **{**CHANGES, "findings": []})
+    issue.work("round", **CHANGES)
+    assert issue.went("round", "fix") == ["round", "fix"]
+
+
 def test_reviewer_without_a_verdict_has_not_approved(issue):
     issue.tell(*RUN)
     issue.work(*CODE, "round", verdicts=dict.fromkeys(REVIEWERS[1:], "approve"))
