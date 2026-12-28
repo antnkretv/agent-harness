@@ -50,10 +50,10 @@ def test_equal_values_are_written_without_anchors():
     assert "&" not in dump({"checks": {"a/one": labels, "a/two": labels}})
 
 
-def gate(project, code, format):
+def gate(project, code, format, **kwargs):
     project.write("tool.py", code)
     project.config({"checks": {"project/tool": {"run": f"{sys.executable} tool.py", "format": format}}})
-    return project.ah("gate", "project/tool")
+    return project.ah("gate", "project/tool", **kwargs)
 
 
 # С ненулевым кодом отчет мог оборваться.
@@ -164,7 +164,5 @@ def test_sync_gets_the_records_of_other_projects_that_use_the_kit(project, tmp_p
 
 # Так Python кодирует канал в Windows: кодировкой системы, где кириллицы может не быть.
 def test_text_goes_through_pipes_in_utf8(project):
-    project.write("tool.py", 'print("Заметка")\n')
-    project.config({"checks": {"project/tool": {"run": f"{sys.executable} tool.py", "format": "lines"}}})
-    found = project.ah("gate", "project/tool", env={"PYTHONIOENCODING": "cp1252"})
+    found = gate(project, 'print("Заметка")', "lines", env={"PYTHONIOENCODING": "cp1252"})
     assert found.code == 1 and "Заметка" in found.out, found.err
