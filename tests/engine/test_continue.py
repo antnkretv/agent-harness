@@ -94,31 +94,49 @@ def test_branch_that_stands_nowhere_gets_a_working_copy_of_its_own(tasked):
     assert tasked.git("branch", "--show-current").strip() == "main"
 
 
-# Рабочая копия с веткой не дала бы переключить на нее основной клон.
-def test_run_without_a_branch_of_its_own_occupies_none(flow):
-    flow.workflow("t-ask", {"ask": ASK}, [{"id": "ask", "with": {"subject": "The task"}}], data={"feedback": {"type": "string"}})
-    first = begun(flow.ah("workflow", "run", "t-ask"))
-    flow.git("switch", "-q", "-c", "own")
-    made, again = (flow.ah("workflow", "next", "--id", first) for _ in range(2))
-    assert (made.code, again.code, again.err) == (0, 0, "")
-    flow.git("switch", "-q", "main")
-
-
-def test_copy_without_a_branch_keeps_its_commits_and_goes_to_the_run_that_owns_the_branch(tasked):
+@pytest.fixture
+def apart(tasked):
+    """Run of t-ask, which makes no branch, begun on task-A, the branch of a run of t-task, and gone on with from main."""
     tasked.workflow("t-ask", {"ask": ASK}, [{"id": "ask", "with": {"subject": "The task"}}], data={"feedback": {"type": "string"}})
-    first = working(tasked, "--issue", "A")
+    owner = working(tasked, "--issue", "A")
     other = begun(tasked.ah("workflow", "run", "t-ask"))
     tasked.git("switch", "-q", "main")
     assert tasked.ah("workflow", "next", "--id", other).code == 0
-    tree = tasked.root / ".ah/worktrees/task-A/tree"
-    tasked.git("-C", str(tree), "commit", "-q", "--allow-empty", "-m", "kept")
-    made = tasked.git("-C", str(tree), "rev-parse", "HEAD").strip()
-    assert tasked.ah("workflow", "next", "--id", other).code == 0
-    assert tasked.git("-C", str(tree), "rev-parse", "HEAD").strip() == made
-    assert tasked.ah("workflow", "next", "--id", first).refused(2)
-    tasked.git("branch", "-f", "task-A", made)
-    assert tasked.ah("workflow", "next", "--id", first).code == 0
-    assert tasked.git("-C", str(tree), "branch", "--show-current").strip() == "task-A"
+    return tasked, tasked.root / ".ah/worktrees/task-A/tree", owner, other
+
+
+def head(project, tree):
+    return project.git("-C", str(tree), "rev-parse", "HEAD").strip()
+
+
+# Рабочая копия с веткой не дала бы переключить на нее основной клон. Код отдельного процесса узнает запуск из самой копии.
+def test_run_without_a_branch_of_its_own_occupies_none(apart):
+    project, tree, owner, other = apart
+    assert project.ah("workflow", "cancel", "--id", owner).code == 0
+    assert project.machine.ah("workflow", "next", cwd=tree).code == 0
+    project.git("switch", "-q", "task-A")
+
+
+def test_copy_without_a_branch_follows_the_branch_that_is_rewritten(apart):
+    project, tree, _, other = apart
+    project.git("branch", "-f", "task-A", project.git("commit-tree", "-m", "rewritten", "main^{tree}").strip())
+    assert project.ah("workflow", "next", "--id", other).err == ""
+    assert head(project, tree) == project.git("rev-parse", "task-A").strip()
+
+
+def test_copy_without_a_branch_keeps_its_own_commits(apart):
+    project, tree, owner, other = apart
+    project.git("-C", str(tree), "commit", "-q", "--allow-empty", "-m", "kept")
+    made = head(project, tree)
+    [told] = project.ah("workflow", "next", "--id", other).err.splitlines()
+    assert "task-A" in told and head(project, tree) == made
+    assert project.ah("workflow", "next", "--id", owner).refused(2)
+
+
+def test_copy_without_a_branch_goes_to_the_run_that_owns_the_branch(apart):
+    project, tree, owner, _ = apart
+    assert project.ah("workflow", "next", "--id", owner).code == 0
+    assert project.git("-C", str(tree), "branch", "--show-current").strip() == "task-A"
 
 
 def test_branch_of_an_unfinished_run_takes_another_run(tasked):
