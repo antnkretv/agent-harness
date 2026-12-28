@@ -59,7 +59,7 @@ def test_init_names_the_solution_when_the_directory_has_two(dotnet):
     solution(dotnet, "My App.slnx", "Api")
     dotnet.write("My App.sln", "")
     section, _ = dotnet.init()
-    for name in ("build", "test", "format"):   # одинарных кавычек cmd.exe не знает
+    for name in ("build", "test", "format"):
         assert section[0][name].startswith(f'dotnet {name} "My App.slnx"')
 
 
