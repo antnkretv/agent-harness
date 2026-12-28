@@ -76,3 +76,10 @@ def test_rebase_is_refused_where_the_project_merges_otherwise(gitlab):
     gitlab.server.add(draft=False)
     assert gitlab.status("merge", number=12, headSha=HEAD, method="rebase") == "error"
     assert gitlab.server.changes[12]["state"] == "open"
+
+
+# Иначе GitLab берет один заголовок, и уборка не узнает ветку задачи.
+def test_squash_names_the_branch_and_the_issue(gitlab):
+    gitlab.server.add(draft=False)
+    gitlab.done("merge", number=12, headSha=HEAD, method="squash")
+    assert gitlab.server.messages == [f"feat: 7 Notes\n\nTask-Branch: {BRANCH}\nIssue: 7"]

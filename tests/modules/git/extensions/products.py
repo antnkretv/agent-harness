@@ -444,6 +444,7 @@ class GitLab(Product):
 
     def merge_request(self, number: str, data: dict[str, Any], **_: Any) -> Answer:
         self.merge(self.change(number), data["sha"], {"head": 409, "conflict": 422})
+        self.messages.append(data.get("squash_commit_message", ""))
         return 200, self.request(self.change(number))
 
     def note(self, item: dict[str, Any]) -> dict[str, Any]:
