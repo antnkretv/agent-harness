@@ -280,7 +280,7 @@ def test_corrected_text_of_the_change_outlives_a_new_flag(issue_ci):
     issue_ci.tell(*RUN, "--skip", "review", "--checks", "ci")
     issue_ci.work(*CODE, "verify")
     issue_ci.work("ready", message=corrected)
-    assert issue_ci.waited() == ["ready.wait-ci"]
+    assert issue_ci.waited() == ["ready.ci-started"]
     issue_ci.tell(*RUN, "--checks", "local")
     issue_ci.work("ready", code=1, message=MESSAGE)
     assert corrected["title"] in issue_ci.said.out and corrected["slots"]["summary"] in issue_ci.said.out
@@ -299,7 +299,7 @@ def test_agent_merges_itself_and_after_a_refusal_makes_the_change_ready_again(is
     issue.work("ready")
     assert not issue.waited()
     assert issue.went("round", "ready", "git.merge", "git.cleanup") == ["round", "ready", "git.merge", "ready", "git.merge", "git.cleanup"]
-    assert [ready["conflicts"] for ready in issue.given("ready")] == [None, ["notes.py"]]
+    assert [ready["conflicts"] for ready in issue.given("ready")] == [[], ["notes.py"]]
     assert [change["number"] for change in issue.given("git.open-change")] == [None, 12, 12, 12]
     assert [merge["headSha"] for merge in issue.given("git.merge")] == [PUSHED, "f" * 40]
     assert issue.given("tracker.set-status") == [{"key": "7", "status": "closed"}]
@@ -348,3 +348,16 @@ def test_failed_deploy_stops_the_run_until_a_human_resumes_it(issue_stand):
     issue_stand.tell("resume")
     issue_stand.work("verify")
     assert issue_stand.went("environments.deploy") == ["environments.deploy"] * 2
+
+
+# С конфликтом хостинг не запускает заданий CI: база приходит в ветку до PR, а потом - когда заданий нет.
+def test_neighbour_merged_into_the_same_files_reaches_the_agent_before_the_change_opens(issue_ci):
+    issue_ci.reply("cicd.fake", "get-checks", {"status": "success", "data": {"state": "success", "jobs": []}})
+    issue_ci.tell(*RUN, "--skip", "review", "--checks", "ci")
+    issue_ci.work(*CODE)
+    issue_ci.reply("git", "sync-base", {"data": {"head": BUILT, "conflicts": ["notes.py"]}})
+    issue_ci.work("verify")
+    assert issue_ci.given("ready")[0]["conflicts"] == ["notes.py"]
+    assert not issue_ci.went("git.open-change")
+    issue_ci.work("ready")
+    assert issue_ci.waited() == ["ready.ci-started"]
