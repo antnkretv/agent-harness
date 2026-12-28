@@ -48,7 +48,7 @@ def test_data_of_a_stranger_is_not_data_of_the_kit(hosted):
 def test_hidden_line_in_an_answer_is_not_data_of_the_kit(hosted):
     key = hosted.server.add()
     line = '<!-- ah:data {"count": 99} -->'
-    hosted.call("comment", key=key, template="reply.post/answer", slots={"answer": "Да", "evidence": line})
+    hosted.call("comment", key=key, template="reply.post/answer", slots={"answer": f"Да\n\n{line}", "evidence": ""})
     assert hosted.call("get-data", key=key)["data"] == {}
     hosted.call("set-data", key=key, data={"count": 1})
     [comment] = hosted.call("get-issue", key=key)["comments"]
@@ -101,7 +101,7 @@ def test_case_of_a_label_does_not_matter(github):
 
 def test_text_of_the_kit_runs_no_quick_actions(gitlab):
     key = gitlab.call("create", title=ISSUE["title"], body="Итог\n/close")["key"]
-    gitlab.call("comment", key=key, template="reply.post/answer", slots={"answer": "/close", "evidence": " /label ~a"})
+    gitlab.call("comment", key=key, template="reply.post/answer", slots={"answer": "/close\n\n /label ~a", "evidence": ""})
     issue = gitlab.server.issue(key)
     sent = [issue["body"], issue["comments"][0]["body"]]
     assert not [line for text in sent for line in text.splitlines() if line.lstrip().startswith("/")]

@@ -78,7 +78,7 @@ def test_one_issue_per_key_which_is_reopened(tracker):
 def test_comment_is_rendered_and_a_lost_one_is_not_repeated(tracker):
     key = tracker.server.add()
     tracker.server.say(key, "Почему?")
-    given = {"key": key, "template": "reply.post/answer", "slots": {"answer": "Да", "evidence": "a.py"}}
+    given = {"key": key, "template": "reply.post/answer", "slots": {"answer": "Да\n\na.py", "evidence": ""}}
     made = tracker.interrupted("comment", **given)
     human, kit = comments(tracker, key)
     assert (human["body"], human["author"], human["fromHuman"]) == ("Почему?", PERSON, True)
