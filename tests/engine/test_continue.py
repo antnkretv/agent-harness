@@ -94,6 +94,16 @@ def test_branch_that_stands_nowhere_gets_a_working_copy_of_its_own(tasked):
     assert tasked.git("branch", "--show-current").strip() == "main"
 
 
+# Рабочая копия с веткой не дала бы переключить на нее основной клон.
+def test_run_without_a_branch_of_its_own_occupies_none(flow):
+    flow.workflow("t-ask", {"ask": ASK}, [{"id": "ask", "with": {"subject": "The task"}}], data={"feedback": {"type": "string"}})
+    first = begun(flow.ah("workflow", "run", "t-ask"))
+    flow.git("switch", "-q", "-c", "own")
+    made, again = (flow.ah("workflow", "next", "--id", first) for _ in range(2))
+    assert (made.code, again.code, again.err) == (0, 0, "")
+    flow.git("switch", "-q", "main")
+
+
 def test_branch_of_an_unfinished_run_takes_another_run(tasked):
     first = working(tasked, "--issue", "A")
     result = run(tasked, "--issue", "B")
