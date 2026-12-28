@@ -8,6 +8,6 @@
     "implement": {"prompt": "prompts/implement.md", "requires": "plan"}
   },
   "capabilities": {
-    "writes": []
+    "writes": ["docs/superpowers/**"]
   }
 }
