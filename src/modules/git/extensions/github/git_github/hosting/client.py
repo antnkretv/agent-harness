@@ -123,7 +123,7 @@ def parsed(method: str, path: str, answer: HttpResponse) -> Any:
         text = ": ".join(filter(None, [found.get("message"), "; ".join(map(str, problems))]))
     except (ValueError, AttributeError):
         text = text[:300]
-    raise Refused(status, msg("github_refused", status, method, path, text))
+    raise Refused(status, msg("github_hidden", method, path, text) if status == 404 else msg("github_refused", status, method, path, text))
 
 
 def _path(address: str) -> str:
