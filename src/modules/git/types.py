@@ -20,7 +20,7 @@ class ChangeRef(TypedDict):
 
 # --- общий код модуля ---
 
-# start: чужая ветка или PR из форка - отказ; тип коммита без записи в type-flows дает flow chore
+# start: чужая ветка - отказ; тип коммита без записи в type-flows дает flow chore
 # Ветка задачи уже есть - берет ее: без своих коммитов ставит на base, с ними не двигает; worktree действует в обоих случаях
 class StartIn(TypedDict):
     issue: NotRequired[str]           # ключ задачи; без трекера - нет, ветка без ключа по шаблону branch-name
@@ -145,6 +145,9 @@ class HeadOut(TypedDict):
 # push - с lease на голову origin, которую последней запушил комплект; чужой push в ветку - error
 # У ветки открытый PR, ее коммиты держит другая ветка, или в ветку на origin влили PR - история остается, squash ничего не пушит,
 # выход - голова ветки
+# При push: false история ветки, которая уже есть на origin, тоже остается. Чужой push - error, пока его коммитов нет
+# в локальной ветке, после вливания история остается
+# При открытом PR и коммитах дочерней ветки история остается и при чужом push. Локальная ветка отстала от origin - error
 class SquashIn(TypedDict):
     branch: str
     issue: NotRequired[str]           # ключ задачи в заголовке, как у CommitIn
@@ -169,7 +172,7 @@ class NextVersionIn(TypedDict):
 class NextVersionOut(TypedDict):
     version: str                      # X.Y.Z или X.Y.Z-rc.N
     tag: str                          # vX.Y.Z...
-    fromSha: str                      # голова базы или выпускной ветки, от которой режется ветка или тег
+    fromSha: str                      # коммит для ветки или тега: голова базы, у hotfix - старший выпущенный тег vX.Y.Z без rc, у prerelease - голова ветки выпуска
     content: NotRequired[str]         # файл версии с новой версией - вход write-file; нет без versionFile  # вывод
 
 
@@ -206,7 +209,7 @@ class CleanupIn(TypedDict):
 
 class CleanupOut(TypedDict):
     removed: list[str]
-    kept: list[str]                   # голова не сохранена в базе PR
+    kept: list[str]                   # голова не сохранена в базе PR, в копии есть незакоммиченные правки, копия чужая или заперта
 
 
 # --- git-хостинг ---
@@ -243,7 +246,7 @@ class Change(TypedDict):
     issue: NotRequired[str]           # ключ задачи, с которой связан PR; нет - связи нет
 
 
-# Поиск PR: по номеру, по ветке или без них - PR ветки задачи.
+# Поиск PR: по номеру, по ветке или без них - PR ветки задачи. У ветки нет PR - failure, хостинг не ответил - error.
 
 class GetChangeByNumber(TypedDict):
     number: int
@@ -257,14 +260,15 @@ GetChangeIn: TypeAlias = GetChangeByNumber | GetChangeByBranch | Empty
 """Input of get-change."""
 
 
-# open-change: у ветки уже есть открытый PR - обновляет его заголовок, тело, базу и связь
+# open-change: у ветки уже есть открытый PR - обновляет его заголовок, тело, базу и связь, блоки git.comment в описании остаются
+# created: false и у PR, который открыл оборванный вызов: события change.opened у него нет
 # number - обновить только этот PR: он уже влит или закрыт - success без правок: ветка не пушится, новый PR не открывается
 class OpenChangeIn(TypedDict):
     number: NotRequired[int]
     branch: str
     base: str
     title: str                        # заголовок по шаблону commit-title
-    slots: Slots                      # значения слотов шаблона change-body; готовый текст агент не передает
+    slots: Slots                      # значения слотов шаблона change-body; готовый текст агент не передает; без значения строка выпадает
     draft: bool                       # только у нового PR
     issue: NotRequired[str]
     link: NotRequired[IssueLink]      # Refs - при требовании, которое отложил человек
@@ -280,7 +284,7 @@ class OpenChangeOut(TypedDict):
 
 class CloseChangeIn(TypedDict):
     number: int
-    slots: Slots                      # слоты шаблона close-change
+    slots: Slots                      # слоты шаблона close-change; без значения строка выпадает, пустой комментарий - error
 
 
 # merge вливает в базу PR, она бывает и не базой проекта. failure: конфликт, база ушла вперед, голова уже другая;
@@ -300,10 +304,11 @@ class SetBaseIn(TypedDict):
     base: str
 
 
-# ответ в тред ревью - действие reply-thread
+# ответ в тред ревью - действие reply-thread; без marker повтор узнают по последнему комментарию PR: он свой и с тем же текстом
 class CommentIn(TypedDict):
     number: int
-    marker: NotRequired[str]          # обновить комментарий с этим маркером вместо нового
+    marker: NotRequired[str]          # короткий id: обновить текст с этим маркером вместо нового, прячет его расширение
+    place: NotRequired[Literal["comment", "description"]]  # нет - comment; description - блок в описании PR, нужен marker
     slots: Slots
     template: str                     # id шаблона <владелец>/<имя>
 
@@ -334,7 +339,7 @@ class SubmitReviewOut(TypedDict):
     id: str
 
 
-# get-review: последний отзыв учетной записи CI на голову headSha
+# get-review: последний отзыв учетной записи CI на голову headSha: его узнают по скрытой пометке комплекта, автор - бот или участник проекта
 class GetReviewIn(TypedDict):
     number: int
     headSha: str
@@ -350,7 +355,7 @@ class GetReviewOut(TypedDict):
     id: str                           # пусто - отзыва нет
     verdict: Verdict | Literal[""]    # пусто - отзыва нет
     body: str
-    findings: list[ReviewFinding]     # построчные замечания отзыва
+    findings: list[ReviewFinding]     # замечания отзыва; у замечания без строки в диффе треда нет
 
 
 class ThreadAnswer(TypedDict):
@@ -384,7 +389,7 @@ class WriteFileIn(TypedDict):
     branch: str
     path: str
     content: str
-    message: str                      # заголовок по шаблону commit-title
+    message: str                      # заголовок по шаблону commit-title; остальное дает шаблон commit-message
 
 
 class WriteFileOut(TypedDict):
