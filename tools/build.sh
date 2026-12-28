@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Собирает выпуск из индекса git: в dist/ архив и его сумму, в dist/pypi/ пакет.
+# Архив и сумму кладет в dist/ из индекса git, пакет - в dist/pypi/ из рабочей копии.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
