@@ -30,7 +30,6 @@ data:     # общие данные этапов в хранилище прое�
   tag:     {type: string}   # у отката нет
   branch:  {type: string, input: branch}
   change:  {type: int}   # у предвыпуска нет
-  back-merge: {type: int}   # PR обратного слияния
   head:    {type: string}   # голова ветки выпуска с зелеными проверками
   ref:     {type: string}   # коммит версии
   failure: {type: StageFailure, kind: failure}
@@ -39,7 +38,7 @@ settings:
   main:         {type: string, default: main, description: Main branch of gitflow}
   versionFile:  {type: string, default: "", ask: true, description: File that holds the version}   # пусто - версия только в тегах
   versionField: {type: string, default: version, ask: true, description: Field that holds the version}
-  mergeMethods: {type: map, default: {task: squash, release: merge, back-merge: merge}, description: Merge method by branch role}
+  mergeMethods: {type: map, default: {task: squash, release: merge}, description: Merge method by branch role}
 
 events:
   release.finished: {version: 1, data: {version: string, tag: string, prerelease: bool, change: int}}
@@ -72,10 +71,10 @@ stages:
       - {if: "${{ .inputs.kind == \"rollback\" }}", next: fail}
       - {next: deploy-failed}
 
-  - id: back-merge       # тег после деплоя и обратное слияние; упало - blocked, как у deploy
+  - id: tag              # тег после деплоя; упало - blocked, как у deploy
     if: ${{ .stages.cut.outcome == "success" }}
     maxIterations: 1
-    onFailure: back-merge-failed
+    onFailure: tag-failed
 
   - id: finished         # у отката тега нет, о нем сообщает deploy
     if: ${{ .data.tag != null }}
@@ -90,6 +89,6 @@ stages:
     stage: failed
     next: deploy
 
-  - id: back-merge-failed
+  - id: tag-failed
     stage: failed
-    next: back-merge
+    next: tag

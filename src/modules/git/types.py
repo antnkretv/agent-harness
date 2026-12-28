@@ -5,7 +5,7 @@ from core.api.types import ActionResult, Empty, Finding, InitIn, InitOut, Slots
 
 Flow = str                            # значение из настройки branch-flows
 CommitType = str                      # значение из настройки commit-types
-RefTemplate = Literal["commit-title", "branch-name", "release-branch", "hotfix-branch", "back-merge-branch"]
+RefTemplate = Literal["commit-title", "branch-name", "release-branch", "hotfix-branch"]
 """Template setting by which parse-ref parses and render-ref builds a name."""
 IssueLink = Literal["Closes", "Refs"]
 MergeMethod = Literal["squash", "merge", "rebase"]
@@ -40,7 +40,7 @@ class StartOut(TypedDict):
 
 # parse-ref зовут start и гейт git/commit-format
 class ParseRefIn(TypedDict):
-    kind: Literal["commit-title", "branch"]   # branch - по шаблонам branch-name, release-branch, hotfix-branch, back-merge-branch
+    kind: Literal["commit-title", "branch"]   # branch - по шаблонам branch-name, release-branch, hotfix-branch
     text: str
 
 
@@ -75,13 +75,7 @@ class VersionBranchRef(TypedDict):
     version: str
 
 
-class BackMergeBranchRef(TypedDict):
-    valid: Literal[True]
-    template: Literal["back-merge-branch"]
-    tag: str
-
-
-ParseRefOut: TypeAlias = InvalidRef | CommitTitleRef | TaskBranchRef | VersionBranchRef | BackMergeBranchRef
+ParseRefOut: TypeAlias = InvalidRef | CommitTitleRef | TaskBranchRef | VersionBranchRef
 """Parsed commit title or branch name."""
 
 

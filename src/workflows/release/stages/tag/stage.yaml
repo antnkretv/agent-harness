@@ -1,0 +1,7 @@
+reads:
+  tag: required
+  ref: required
+steps:
+  - id: tag
+    uses: git.create-tag
+    with: {name: "${{ .data.tag }}", sha: "${{ .data.ref }}"}
