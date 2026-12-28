@@ -92,6 +92,14 @@ def test_stop_limit_counts_reminders_of_one_task(flow):
         flow.report(flow.attempt())
 
 
+def test_stop_keeps_its_reminder_while_subagents_work(flow):
+    bound(flow)
+    hook(flow, {"event": "subagent.start", "subagent": "sub-1"})
+    assert hook(flow, {"event": "stop"})["decision"] == "allow"
+    hook(flow, {"event": "subagent.stop", "subagent": "sub-1"})
+    assert hook(flow, {"event": "stop"})["decision"] == "continue"
+
+
 def test_session_resume_gives_step_task(flow):
     attempt = bound(flow)
     decision = hook(flow, {"event": "session.start"})

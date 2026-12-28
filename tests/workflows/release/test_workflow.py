@@ -19,3 +19,10 @@ def test_deploy_on_its_own_checks_the_version_before_the_first_step(project):
     result = project.ah("workflow", "run", "release", "--stage", "deploy", "--environment", "prod", "--mode", "rollback")
     assert result.refused(2)
     assert "--version" in result.err
+
+
+@pytest.mark.parametrize("file, field, wrong", [
+    ("pyproject.toml", "project.version", True), ("pyproject.toml", '^version = "(.+)"$', False), ("package.json", "version", False)])
+def test_field_that_cannot_find_the_version_is_finding(project, file, field, wrong):
+    project.config({"workflows": {"release": {"settings": {"versionFile": file, "versionField": field}}}})
+    assert ("release/version-field" in project.ah("doctor").out) == wrong

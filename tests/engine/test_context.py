@@ -9,7 +9,7 @@ import pytest
 
 from engine.api import context
 from engine.api.types import NoRun
-from tests.engine.conftest import echo
+from tests.engine.conftest import agent, echo
 
 
 def sha(text):
@@ -230,3 +230,12 @@ def test_show_workflow_prints_the_way_through_the_inserts_of_the_project(project
         "- early (spare)",
         "- last",
     ]
+
+
+def test_empty_parameter_of_a_step_hides_the_data_of_the_same_name(flow):
+    flow.workflow("t-notes", {"main": {"reads": {"note": "optional", "other": "optional"}, "steps": [
+        agent("t-notes.main/work", note="${{ .data.other }}", advice="${{ .data.note }}")]}},
+        inputs={"note": {"type": "string"}}, data={"note": {"type": "string", "input": "note"}, "other": {"type": "string"}})
+    result = flow.ah("workflow", "run", "t-notes", "--note", "shorter")
+    assert result.code == 0, result.err
+    assert '"advice": "shorter"' in result.out and '"note"' not in result.out
