@@ -1,6 +1,7 @@
 """cicd.logs of GitHub Actions: state directories of the jobs of a PR and of its issues."""
 
 import io
+import os
 import tempfile
 import zipfile
 from collections.abc import Iterator
@@ -14,7 +15,10 @@ from ..events import payload
 from ..files import runs
 
 
+# Задание ah-run.yml печатает журнал своего запуска шагом без токена.
 def logs(i: LogsIn) -> ActionResult[LogsOut]:
+    if f"/{payload.RUN_FILE}@" in os.environ.get("GITHUB_WORKFLOW_REF", ""):
+        return {"status": "success", "data": {"states": []}}
     numbers = dict.fromkeys(number for pull in _pulls(i) for number in (str(pull["number"]), *payload.linked(pull)))
     states = [_downloaded(row, item) for row in runs.triggers() for number in numbers
               for item in client.items("actions/artifacts", "artifacts", name=f"ah-{row}-{number}") if not item["expired"] and _ours(item)]

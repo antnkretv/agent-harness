@@ -1,5 +1,6 @@
 """cicd.get-checks of GitHub Actions: jobs of the project on a commit."""
 
+from collections.abc import Mapping
 from typing import Any, Literal
 
 from core.api import ActionResult
@@ -29,7 +30,7 @@ def _now(sha: str) -> GetChecksOut:
     runs = {run["check_suite_id"]: run for run in client.items("actions/runs", "workflow_runs", head_sha=sha)}
     jobs: dict[tuple[Any, ...], CheckJob] = {}
     shown: dict[Any, set[str]] = {}
-    for check in sorted(client.items(f"commits/{sha}/check-runs", "check_runs"), key=lambda item: int(item["id"])):
+    for check in sorted(_checks(sha, runs), key=lambda item: int(item["id"])):
         suite = (check.get("check_suite") or {}).get("id")
         run = runs.get(suite, {})
         if not _own(run):
@@ -48,6 +49,18 @@ def _now(sha: str) -> GetChecksOut:
     every = {job["state"] for job in jobs.values()}
     whole: _State = "failure" if "failure" in every else "pending" if "pending" in every else "success"
     return {"state": whole, "jobs": list(jobs.values())}
+
+
+# Права на check-runs у fine-grained токена не бывает, а задания Actions он читает. Проверок сторонних приложений там нет.
+def _checks(sha: str, runs: Mapping[Any, Any]) -> list[Any]:
+    """Returns the check runs of a commit, only the jobs of GitHub Actions when the token cannot read them."""
+    try:
+        return list(client.items(f"commits/{sha}/check-runs", "check_runs"))
+    except client.Refused as refused:
+        if refused.status != 403:
+            raise
+    return [{**job, "check_suite": {"id": suite}} for suite, run in runs.items() if not _own(run)
+            for job in client.items(f"actions/runs/{run['id']}/jobs", "jobs")]
 
 
 def _own(run: Any) -> bool:

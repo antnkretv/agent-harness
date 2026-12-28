@@ -16,6 +16,14 @@ from ..messages import msg
 _PAGE = 100
 
 
+class Refused(ApiError):
+    """Refusal of the server with its status."""
+
+    def __init__(self, status: int, text: str) -> None:
+        super().__init__(text)
+        self.status = status
+
+
 # path - от репозитория, косую черту внутри имени кодирует вызывающий
 def get(path: str, **query: Any) -> Any:
     """Returns what an address of the repository keeps."""
@@ -81,7 +89,9 @@ def _accepted(found: HttpResponse, method: str, path: str) -> HttpResponse:
             cause = json.loads(found["body"])["message"]
         except (ValueError, KeyError, TypeError):
             cause = "-"
-        raise ApiError(msg("github_actions_refused", found["status"], method, path or repo(), cause))
+        status, address = found["status"], path or repo()
+        raise Refused(status, msg("github_actions_hidden", method, address, cause) if status == 404 else
+                      msg("github_actions_refused", status, method, address, cause))
     return found
 
 
