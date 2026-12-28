@@ -19,7 +19,7 @@ _LONG = re.compile(r'\[\s*(?:(Trait)\(\s*"Category"\s*,|(?:Test)?Category\()\s*'
 
 def own(directory: str) -> dict[str, str]:
     """Returns settings with commands."""
-    solution = [shlex.quote(name) for name in argument(directory)]
+    solution = [_quoted(name) for name in argument(directory)]
     named = {name: " ".join(["dotnet", name, *solution]) for name in ("build", "test") if solution}
     if _csharpier(directory):
         return {**named, "format": "dotnet csharpier check ."}
@@ -33,12 +33,19 @@ def long_tests(directory: str) -> list[str]:
     """Returns commands of long tests by the categories of the tests."""
     names = {("Category" if trait else "TestCategory", name) for path in listed("**/*.cs") if inside(path, directory)
              for trait, name in _LONG.findall(text(path))}
-    return [shlex.join(["dotnet", "test", *argument(directory), "--filter", f"{key}={name}"]) for key, name in sorted(names)]
+    return [" ".join(["dotnet", "test", *map(_quoted, argument(directory)), "--filter", _quoted(f"{key}={name}")])
+            for key, name in sorted(names)]
 
 
 def tool_manifest(directory: str) -> str | None:
     """Returns the manifest of local .NET tools."""
     return nearest(directory, ".config/dotnet-tools.json", "dotnet-tools.json")
+
+
+# Команда уходит в общий конфиг, а cmd.exe одинарных кавычек не знает. Внутри двойных sh подставил бы $ и `.
+def _quoted(word: str) -> str:
+    quoted = shlex.quote(word)
+    return quoted if quoted == word or re.search(r'["$`\\]', word) else f'"{word}"'
 
 
 def _csharpier(directory: str) -> bool:
