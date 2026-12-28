@@ -131,7 +131,7 @@ def require_here(branch: str) -> None:
 
 
 def edited(cwd: Path | None = None) -> bool:
-    """Tells whether a working copy has uncommitted changes."""
+    """Tells whether a working copy has uncommitted changes and refreshes the index when only line ends differ."""
     # status называет правкой и файл, у которого сменились одни концы строк: содержимое сверяет diff. Новый файл в подмодуле
     # diff без ключа не видит.
     listed = names("status", "--porcelain", "--untracked-files=normal", "-z", cwd=cwd)

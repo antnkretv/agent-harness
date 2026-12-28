@@ -104,7 +104,7 @@ def merge(i: MergeIn) -> ActionResult[MergeOut]:
         if i["method"] == "rebase" and (method := client.call("GET", "")["merge_method"]) != "ff":
             raise ApiError(msg("gitlab_no_rebase", method, number))
         given = {"sha": i["headSha"], "squash": i["method"] == "squash"}
-        if i["method"] == "squash":   # сам GitLab берет один заголовок, без строк ветки и задачи
+        if i["method"] == "squash":   # без своего шаблона GitLab берет один заголовок, без строк ветки и задачи
             given["squash_commit_message"] = message.whole(
                 request["title"], request["source_branch"], issue=texts.issue(markdown.read(request["description"] or "")) or "")
         # squash: false в запросе мержа GitLab не читает, а отметка у MR схлопнула бы коммиты.
