@@ -32,6 +32,14 @@ def test_secret_that_ci_lacks_is_named(clean, required):
     assert code == (1 if required else before)
 
 
+def test_one_of_the_secrets_that_replace_each_other_is_enough(clean):
+    clean.manifest("git.fake", settings={"other": {"type": "string", "secret": True, "env": "AH_FAKE_OTHER"}})
+    assert not told(clean)[1]
+    clean.reply("cicd.fake", "get-secrets", {"status": "success", "data": {"names": []}})
+    [line] = told(clean)[1]
+    assert "AH_FAKE_TOKEN or AH_FAKE_OTHER" in line
+
+
 def test_unknown_secrets_of_ci_are_a_finding(clean):
     clean.reply("cicd.fake", "get-secrets", {"status": "error", "cause": "no permission"})
     code, [line] = told(clean)

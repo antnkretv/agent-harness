@@ -92,22 +92,21 @@ def test_every_row_has_a_job(rows):
     assert "production" in job(rows, "ship") and "environment" not in job(rows, "talk")
 
 
-# Модель доверия: проверяющий токенов записи не получает, задачу он читает токеном задания или комментариев, код PR доверенное задание не берет.
-def test_review_job_has_no_write_token_and_no_job_takes_the_code_of_the_pr(rows):
+# Модель доверия: у GitHub проверяющий работает токеном задания, код PR доверенное задание не берет.
+def test_review_job_works_with_the_token_of_the_job_and_no_job_takes_the_code_of_the_pr(rows):
     rows.ask("sync", SYNC, token=False)
     token = rows.server.env
     if rows.server.name == "github":
         steps = {row: run_file(rows)["jobs"][row] for row in ROWS}
         review = env_of_run(rows, "review")
         assert review[token] == "${{ github.token }}" and env_of_run(rows, "talk")[token] == "${{ secrets.GH_TOKEN }}"
-        assert "AH_GIT_COMMENT_TOKEN" in review
         for item in steps.values():
             assert item["steps"][0]["with"]["ref"] == "${{ github.event.repository.default_branch }}"
             assert "contents" in item["permissions"]
-        assert steps["review"]["permissions"] == {"contents": "read", "issues": "read", "pull-requests": "read"}
+        assert steps["review"]["permissions"] == {"contents": "read", "issues": "read", "pull-requests": "write"}
         assert run_file(rows)["permissions"] == {}
     else:
-        assert run_file(rows)["ah-review"]["script"] == [f'env {token}="$AH_GIT_COMMENT_TOKEN" ah cicd ci review']
+        assert run_file(rows)["ah-review"]["script"] == ["ah cicd ci review"]
         assert run_file(rows)["ah-talk"]["script"] == ["ah cicd ci talk"]
         for row in ROWS:
             assert all("$CI_COMMIT_REF_PROTECTED" in rule["if"] for rule in run_file(rows)[f"ah-{row}"]["rules"])
