@@ -20,7 +20,7 @@ def replaced(text: str, file: str, field: str, version: str) -> str:
 def _place(text: str, file: str, field: str) -> tuple[int, int]:
     if not file.endswith(".json"):
         found = re.search(field, text, re.MULTILINE)
-        if found and found.re.groups:
+        if found and found.re.groups == 1:
             return found.span(1)
         raise ApiError(msg("version_unmatched", file, field))
     # Такой же ключ бывает и в другом месте файла: нужный узнают разбором текста с меткой вместо значения.
