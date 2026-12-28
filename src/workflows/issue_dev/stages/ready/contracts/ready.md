@@ -6,14 +6,14 @@ report:
   findings: {type: list, items: {id: string, resolution: "enum[fixed, rejected]", reason: string, evidence: "list[Evidence]"}, description: "Ответы, id - номер находки во входе"}
   threads:  {type: list, items: {thread: string, body: string}, description: Ответ на каждый неотвеченный тред}
   advice:   {type: list, items: {advice: string, files: "list[string]"}, description: Принятые советы и файлы с правкой}
-  message:  {type: map, items: {title: string, slots: "map[string, string]"}, description: "Исправленный текст PR, пусто - без правки"}
+  message:  {type: map, items: {title: string, slots: "map[string, string]"}, description: "Исправленный текст PR, {} - без правки"}
 ---
 
 ## Цель
 
 Довести изменение до готовности: конфликты с базой разобраны, все гейты checks по полному диффу зелены, треды отвечены, принятые советы закрыты.
 
-`id` находки - ее порядковый номер во входе `findings`, с 1. Текст PR неверен или откладывает работу - сдай в `message` заголовок и все слоты входа `message` заново, у шаблона комплекта это один `Body`, иначе оставь его пустым. Задание пришло снова, а текст на этом этапе уже исправлен - повтори исправленный.
+`id` находки - ее порядковый номер во входе `findings`, с 1. Текст PR неверен или откладывает работу - сдай в `message` заголовок и все слоты входа `message` заново, у шаблона комплекта это один `Body`, иначе сдай пустой объект: `"message": {}`. Задание пришло снова, а текст на этом этапе уже исправлен - повтори исправленный.
 
 ## Входы
 

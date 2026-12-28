@@ -162,9 +162,9 @@ def _judge(live: Live, visit: Visit, step: StepRun, report: Mapping[str, Any],
         missing, source = unseen(live, gate)
         if missing and source is None:
             agent = agent_of(live.config, live.run.agent)
-            assert agent
             del wanted[gate]
-            skip(by="agent", gate=gate, agent=agent.id, missing=missing, reason=msg("gate_unseen", ", ".join(missing)))
+            reason = msg("gate_unseen", ", ".join(missing)) if live.run.sessions or not live.run.attended else msg("hooks_silent")
+            skip(by="agent", gate=gate, agent=agent.id if agent else "", missing=missing, reason=reason)
         elif source:
             sources[gate] = source
     task = context.task_text(live)

@@ -156,9 +156,11 @@ class Run:
         self.sessions: list[str] = []
         self.starter: str | None = None
         self.delegated: set[str] = set()           # попытки, которые начал субагент
+        self.working: set[str] = set()             # субагенты, о конце которых хук не сказал
         self.continues = 0
         self.denied: tuple[list[Any], int] = ([], 0)   # отказы последнего вызова агента и сколько раз подряд они те же
         self._denying: list[Any] = []
+        self._refused = False                      # старт субагента, о котором скажет следующее событие, отклонен
         self.branch = ""
         self.task: dict[str, Any] = {}             # входы, которые называют задачу
         self.standing = ""                         # ветка, на которой рабочую копию оставил последний шаг
@@ -229,6 +231,7 @@ class Run:
         self.requirements = record.marks.get("requirements", [])   # с решениями человека, из того же запуска, что и past
 
     def _run_resumed(self, data: dict[str, Any], record: Record) -> None:
+        self.working.clear()   # сессию могли оборвать вместе с субагентами
         for name, change in data.get("inputs", {}).items():
             self.sources[name] = change["source"]
             if name == "skip":
@@ -389,8 +392,15 @@ class Run:
 
     def _agent_subagent_started(self, data: dict[str, Any], record: Record) -> None:
         self.delegated.add(data["attempt"])
+        if not self._refused:   # субагент, которому отказано в запуске, конца не пришлет
+            self.working.add(data["subagent"])
+        self._refused = False
+
+    def _agent_subagent_finished(self, data: dict[str, Any], record: Record) -> None:
+        self.working.discard(data["subagent"])
 
     def _session_bound(self, data: dict[str, Any], record: Record) -> None:
+        self.working.clear()
         self.agent = record.event.get("agent", self.agent)
         self.sessions = [*(session for session in self.sessions if session != data["session"]), data["session"]]
         if self.step:
@@ -407,6 +417,7 @@ class Run:
     def _hook_denied(self, data: dict[str, Any], record: Record) -> None:
         if data["event"] == "prompt.submit":
             return
+        self._refused = data["event"] == "subagent.start"
         self._denying.append(data)
         if record.marks.get("more"):   # тот же вызов отклонило не одно правило
             return

@@ -123,9 +123,10 @@ def text(live: Live, step: StepRun, context: StepContext, findings: str | None, 
         more.append(_part(config, "reviewers", Text="\n\n".join(
             f"### {name.rpartition('/')[2]}\n\n{body}" for name, body in zip(reviewers, bodies, strict=True))))
     shown = {name: context[name] for name in _SHOWN if context.get(name)}  # type: ignore[literal-required]
+    data = {name: value for name, value in context["data"].items() if name not in step.input}
     parameters = {name: value for name, value in step.input.items() if name not in _OWN_PARAMETERS and value is not None}
     return _part(config, "step", Step=f"{context['stage']}.{context['step']}", Attempt=context["attempt"], Role=context["role"],
-                 Mode=context["mode"], Contract="\n\n".join(more), Input=_json({**context["data"], **parameters, **({} if patch is None else {"patch": patch})}),
+                 Mode=context["mode"], Contract="\n\n".join(more), Input=_json({**data, **parameters, **({} if patch is None else {"patch": patch})}),
                  Context=_json(shown), Form=_json(_form(config, form, context["attempt"])))
 
 

@@ -15,7 +15,8 @@ def rule(event: HookIn, run: RunView | None) -> HookOut | None:
         if here is None or step is None or step.attempt != run["attempt"] or here.run.status != "waiting":
             return None
         count = here.run.continues + 1
-        if count > here.scope.engine_limit("stopContinues"):
+        # Субагенты работают в фоне: сессия проснется с их итогом и остановится еще раз.
+        if here.run.working or count > here.scope.engine_limit("stopContinues"):
             return {"decision": "allow"}
         here.emit(Draft("engine/hook.continued", {"count": count}, run["stage"], run["step"]))
         return {"decision": "continue", "message": here.journal.text(step.text) or run["attempt"]}
