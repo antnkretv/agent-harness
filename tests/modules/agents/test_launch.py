@@ -10,5 +10,5 @@ from modules.agents.launch import shell
 def test_line_for_windows_keeps_every_argument_whole(monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
     line = shell.line(["claude", "--mcp-config", '{"a": {}}', "--deny", 'Bash(x "a & b" %PATH%)', "--cd", "C:\\R&D\\"], Path("prompt.md"))
-    assert line == ('"claude" "--mcp-config" "{""a"": {}}" "--deny" "Bash(x ""a & b"" %%cd:~,%PATH%%cd:~,%)" '
+    assert line == ('claude "--mcp-config" "{""a"": {}}" "--deny" "Bash(x ""a & b"" %%cd:~,%PATH%%cd:~,%)" '
                     '"--cd" "C:\\R&D\\\\" < "prompt.md"')
