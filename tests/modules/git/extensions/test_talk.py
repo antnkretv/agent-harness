@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.modules.git.extensions.products import COMMENT, HEAD, MAIN, OTHER
+from tests.modules.git.extensions.products import HEAD, OTHER
 
 ANSWER = {"number": 12, "template": "reply.post/answer", "slots": {"answer": "Yes", "evidence": ["a", "b"]}}
 FINDING = {"ruleId": "review/code", "level": "warning", "message": {"text": "Notes are lost\n\nSave them"},
@@ -144,25 +144,3 @@ def test_thread_is_resolved(change):
     change.done("resolve-thread", number=12, thread=thread["id"])
     assert (thread["resolved"], other["resolved"]) == (True, False)
     assert change.status("resolve-thread", number=12, thread="unknown") == "error"
-
-
-def test_talk_goes_with_the_token_of_comments_and_the_rest_with_the_main_one(change):
-    for action, given, token in (("comment", ANSWER, COMMENT), ("submit-review", REVIEW, COMMENT),
-                                 ("set-base", {"number": 12, "base": "develop"}, MAIN)):
-        change.server.tokens.clear()
-        change.done(action, **given)
-        assert set(change.server.tokens) == {token}
-
-
-def test_job_of_a_review_works_with_the_token_of_comments_alone(change):
-    change.tokens = {"AH_GIT_COMMENT_TOKEN": COMMENT}
-    change.done("get-change", number=12)
-    assert set(change.server.tokens) == {COMMENT}
-
-
-# Без токена комментариев отзыв идет с токеном задания, которому писать нельзя.
-def test_refused_review_names_the_secret_it_lacks(change):
-    [main] = [name for name in change.tokens if name != "AH_GIT_COMMENT_TOKEN"]
-    change.tokens = {main: "job-token"}
-    result = change.call("submit-review", **REVIEW)
-    assert result.code == 3 and "AH_GIT_COMMENT_TOKEN" in result.err + result.out

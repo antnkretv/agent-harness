@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterator
 from typing import Any
 from urllib.parse import parse_qsl, unquote, urlsplit
 
-MAIN, COMMENT = "main-token", "comment-token"
+MAIN = "main-token"
 HEAD, OTHER = "a" * 40, "b" * 40
 LINES = 10
 """Lines of each changed file the diff shows."""
@@ -24,7 +24,7 @@ class Refusal(Exception):
 class Product:
     """State of a project that both servers show in their own form."""
 
-    logins = {MAIN: "dev", COMMENT: "ah-ci"}
+    logins = {MAIN: "ah-ci"}
     root = ""
 
     def __init__(self) -> None:
@@ -155,6 +155,7 @@ class GitHub(Product):
         self.reviews: list[dict[str, Any]] = []
         self.proxy = False                     # прокси облачной сессии не пропускает GraphQL
         self.scopes: str | None = "repo"
+        self.approval_closed = False           # репозиторий не дает заданию одобрять PR
 
     def routes(self) -> Iterator[tuple[str, str, Callable[..., Answer]]]:
         yield "POST", "api/graphql", self.graphql
@@ -282,6 +283,8 @@ class GitHub(Product):
     def submit(self, number: str, data: dict[str, Any], login: str, **_: Any) -> Answer:
         if any(item["path"] not in self.change(number)["files"] or item["line"] > LINES for item in data.get("comments", [])):
             raise Refusal(422, "Line must be part of the diff")
+        if data["event"] == "APPROVE" and self.approval_closed:
+            raise Refusal(422, "GitHub Actions is not permitted to approve pull requests.")
         state = {"APPROVE": "APPROVED", "REQUEST_CHANGES": "CHANGES_REQUESTED"}[data["event"]]
         review = {"id": self.next(), "state": state, "sha": data["commit_id"], "body": data["body"], "author": login, "at": self.now()}
         self.reviews.append(review)
@@ -401,7 +404,7 @@ class GitLab(Product):
     def member(self, id: str, **_: Any) -> Answer:
         if id not in self.members:
             raise Refusal(404, "Not found")
-        return 200, {"access_level": {"dev": 40 if self.role == "write" else 30}.get(id, 30)}
+        return 200, {"access_level": {"ah-ci": 40 if self.role == "write" else 30}.get(id, 30)}
 
     def request(self, change: dict[str, Any]) -> dict[str, Any]:
         status = {"conflict": "conflict", "behind": "need_rebase", "approval": "not_approved"}.get(change["merging"], "mergeable")

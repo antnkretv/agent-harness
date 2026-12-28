@@ -8,7 +8,7 @@ import pytest
 
 from tests.conftest import Result
 from tests.modules.git.conftest import CALLER, OWN, GitProject
-from tests.modules.git.extensions.products import COMMENT, MAIN, GitHub, GitLab, Product
+from tests.modules.git.extensions.products import MAIN, GitHub, GitLab, Product
 
 
 class Hosted(GitProject):
@@ -53,7 +53,7 @@ class Hosted(GitProject):
 def hosted(task: GitProject, product: Any, server: Product, monkeypatch: pytest.MonkeyPatch) -> Hosted:
     found = Hosted(task.root, task.machine)
     kinds: Any = server
-    found.server, found.tokens = server, {kinds.env: MAIN, "AH_GIT_COMMENT_TOKEN": COMMENT}
+    found.server, found.tokens = server, {kinds.env: MAIN}
     for name in ("GH_TOKEN", "GITLAB_TOKEN"):
         monkeypatch.delenv(name, raising=False)
     found.url, _ = product(server)

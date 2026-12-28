@@ -2,6 +2,8 @@
 
 import pytest
 
+from tests.modules.git.extensions.products import HEAD
+
 
 @pytest.fixture
 def proxied(github):
@@ -34,3 +36,10 @@ def test_classic_token_needs_the_scope_of_repositories(github):
     for scopes in (None, ""):   # у токена приложения областей нет
         github.server.scopes = scopes
         assert not github.finds("token-scopes")
+
+
+def test_refused_approval_names_the_setting_of_the_repository(github):
+    github.server.add()
+    github.server.approval_closed = True
+    result = github.call("submit-review", number=12, headSha=HEAD, verdict="approve", body="Good", findings=[])
+    assert result.code == 3 and "Allow GitHub Actions to create and approve pull requests" in result.err
