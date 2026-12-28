@@ -27,7 +27,7 @@ def get_deploy(i: GetDeployIn) -> ActionResult[GetDeployOut]:
     if not settings.of(i["name"]).get("revision"):
         return {"status": "success", "data": {"state": "success"}}
     sha = i.get("sha") or commits.at_origin(i["ref"])
-    told = False
+    warned = False
     while True:
         try:
             if commits.stands(i["name"], i["ref"], sha):
@@ -35,9 +35,9 @@ def get_deploy(i: GetDeployIn) -> ActionResult[GetDeployOut]:
         except ApiError as error:   # после деплоя стенд может еще подниматься
             if time.monotonic() >= end:
                 raise
-            if not told:
+            if not warned:
                 print(f"ah: {' '.join(str(error).split())}", file=sys.stderr, flush=True)
-                told = True
+                warned = True
         left = end - time.monotonic()
         if left <= 0:
             return _unfinished(i)
