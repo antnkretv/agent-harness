@@ -165,7 +165,7 @@ class Run:
         self.paths: list[str] = []                 # пути, которые назвал отчет, пока диффа нет
         self.moved = False                         # ветку создал сам запуск
         self.change: int | None = None             # открытый PR
-        self.merged = False                        # PR запуска влит
+        self.merged = False                        # запуск влил PR
         self.procedures: set[tuple[str, str]] = set()   # процедуры, которые запуск прошел
         self.apply(records)
 
@@ -326,7 +326,6 @@ class Run:
         if data.get("artifact") == "change" and isinstance(output.get("number"), int):
             change = cast(ChangeArtifact, output)
             self.change = change["number"] if change.get("state", "open") == "open" else None
-            self.merged = self.merged or change.get("state") == "merged"
         elif data.get("artifact") == "merge":
             self.change, self.merged = None, True
 
