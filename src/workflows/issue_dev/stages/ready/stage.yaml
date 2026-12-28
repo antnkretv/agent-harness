@@ -22,13 +22,17 @@ steps:
   - id: given            # без PR и без текста и базы для него этапу нечего готовить
     switch:
       - {if: "${{ .data.change == null && (.data.message == null || .data.base == null) }}", next: fail}
+  - id: sync-base        # с конфликтом PR не запускает заданий CI; начатое слияние продолжает
+    if: ${{ .data.base != null }}
+    uses: git.sync-base
+    with: {branch: "${{ .data.branch }}", base: "${{ .data.base }}"}
   - id: threads          # треды PR; его еще нет - шаг пропущен
     if: ${{ .data.change != null || .steps.open != null }}
     uses: git.get-change
     with: {number: "${{ .steps.open != null ? .steps.open.output.number : .data.change }}"}
   - id: ready            # итоговый шаг: checks - все включенные гейты
     uses: agent
-    with: {role: developer, prompt: issue-dev.ready/ready, findings: "${{ .steps.ci-green.cause }}", advice: "${{ .data.findings }}", conflicts: "${{ .data.conflicts }}", threads: "${{ .steps.threads.output.threads }}", message: "${{ .steps.ready.output.message.title != null ? .steps.ready.output.message : .data.message }}", diff: change}
+    with: {role: developer, prompt: issue-dev.ready/ready, findings: "${{ .steps.ci-green.cause }}", advice: "${{ .data.findings }}", conflicts: "${{ .steps.sync-base != null ? .steps.sync-base.output.conflicts : .data.conflicts }}", threads: "${{ .steps.threads.output.threads }}", message: "${{ .steps.ready.output.message.title != null ? .steps.ready.output.message : .data.message }}", diff: change}
     report: issue-dev.ready/ready
     acceptance:
       - {gate: checks, if: "${{ .inputs.checks == \"local\" }}"}   # иначе их гонит задание CI или никто
@@ -61,6 +65,19 @@ steps:
     if: ${{ .settings.tracker != null && .data.issue != null && .data.change == null }}
     uses: tracker.link-change
     with: {key: "${{ .data.issue }}", changeUrl: "${{ .steps.open.output.url }}"}
+  - id: ci-started       # заданий долго нет - база могла уйти вперед и дать PR конфликт
+    if: ${{ .run.attended && .settings.cicd != null && .inputs.checks != "none" && .data.base != null }}
+    uses: wait
+    with: {action: cicd.get-checks, input: {headSha: "${{ .steps.push.output.head }}"}, if: "${{ len(.last.output.jobs) > 0 }}", deadline: 5m}
+    onFailure: base-now
+    next: wait-ci
+  - id: base-now
+    if: ${{ .steps.ci-started.outcome == "failure" }}
+    uses: git.sync-base
+    with: {branch: "${{ .data.branch }}", base: "${{ .data.base }}"}
+  - id: base-moved       # база в ветке новая - снова конфликты, гейты и push
+    switch:
+      - {if: "${{ .steps.base-now.outcome == \"success\" && (len(.steps.base-now.output.conflicts) > 0 || .steps.base-now.output.head != .steps.push.output.head) }}", next: sync-base}
   - id: wait-ci          # каждый ah workflow next спрашивает CI; заданий на голове еще нет - ждет дальше
     if: ${{ .run.attended && .settings.cicd != null && .inputs.checks != "none" }}
     uses: wait
@@ -78,9 +95,9 @@ steps:
   - id: mark-ready
     uses: git.mark-ready
     with: {number: "${{ .steps.open != null ? .steps.open.output.number : .data.change }}"}
-    onFailure: threads
+    onFailure: sync-base
     next: end
   - id: ci-red           # одна попытка починить; снова красный, чья бы ошибка ни была, - blocked, вливает человек
     if: ${{ .steps.ci-green.outcome == "failure" }}   # сюда ведет и пропущенный mark-ready
     maxIterations: 1
-    switch: [{next: threads}]
+    switch: [{next: sync-base}]
