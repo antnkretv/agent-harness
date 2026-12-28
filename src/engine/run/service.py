@@ -180,7 +180,7 @@ class Service:
         state = self._unfinished(run)
         settled = self._settled(state)
         told = enter(self.config.project, state.branch if settled else state.standing or state.branch, state.id,
-                     stays=not settled and self._cut(state))
+                     stays=not settled and self._cut(state), own=self._workflow(state) is None or self._branch_data(state) is not None)
         if told:
             self._warn(told)
         config = current.valid()
@@ -189,11 +189,15 @@ class Service:
     def _workflow(self, run: Run) -> Owner | None:
         return self.config.owners.get(run.workflow)
 
+    def _branch_data(self, run: Run) -> str | None:
+        """Returns the name of the data that hold the branch a run makes for itself."""
+        workflow = self._workflow(run)
+        return data.of_kind(data.declared(self.config, workflow), "branch") if workflow else None
+
     # Workflow или место без своей ветки весь запуск идут на той, с которой он начат.
     def _settled(self, run: Run) -> bool:
         """Tells whether the branch of a run is the one it stays on."""
-        workflow = self._workflow(run)
-        name = data.of_kind(data.declared(self.config, workflow), "branch") if workflow else None
+        workflow, name = self._workflow(run), self._branch_data(run)
         if workflow is None or name is None or run.data.get(name):
             return True
         stage = next((stage for place, stage in stages(self.config, workflow) if place["id"] == run.stage), None)
