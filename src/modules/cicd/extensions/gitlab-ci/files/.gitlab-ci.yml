@@ -4,7 +4,8 @@
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_PIPELINE_SOURCE =~ /^(trigger|schedule|web|api|push)$/ && $CI_COMMIT_REF_PROTECTED == "true"   # запуски ah-run.yml
+    - if: $CI_PIPELINE_SOURCE == "api"   # запуск через API идет на любой ветке и теге, например задание деплоя
+    - if: $CI_PIPELINE_SOURCE =~ /^(trigger|schedule|web|push)$/ && $CI_COMMIT_REF_PROTECTED == "true"   # запуски ah-run.yml
 include:
   - local: .gitlab/ci/ah-run.yml   # доверенные запуски; файл есть только при triggers
     rules:
