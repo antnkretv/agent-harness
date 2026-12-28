@@ -161,7 +161,7 @@ def test_reviewer_without_a_verdict_has_not_approved(issue):
 def test_review_that_did_not_happen_stops_the_run(issue):
     issue.tell(*RUN)
     issue.work(*CODE)
-    issue.work("round", code=3, verdict="blocked", body="No access to the code")
+    issue.work("round", code=3, verdict="blocked", verdicts=CHANGES["verdicts"], body="No access to the code")
     [blocked] = issue.data("engine/run.blocked")
     assert blocked["cause"] == "error" and "No access to the code" in blocked["reason"]
 

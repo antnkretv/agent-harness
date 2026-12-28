@@ -10,5 +10,6 @@ from ....messages import msg
 # С записью в checks гейт идет и на шагах без вердикта.
 def gate(input: StepGateInput) -> GateResult:
     given = input["report"]["data"]
-    asked = "changes" in (given.get("verdict"), *given.get("verdicts", {}).values())
+    said = (given.get("verdict"), *given.get("verdicts", {}).values())
+    asked = "changes" in said and "blocked" not in said   # у сорванного круга вердикты остались с прошлого
     return result(input["gate"], [msg("changes_unnamed")] if asked and not given["findings"] else [])
