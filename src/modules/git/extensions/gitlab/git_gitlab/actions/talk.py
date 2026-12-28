@@ -25,12 +25,12 @@ def comment(i: CommentIn) -> ActionResult[CommentOut]:
             raise ApiError(msg("gitlab_marker_absent"))
         return {"status": "success", "data": notes.describe(Client(), i["number"], text, marker)}
     line = texts.hidden(marker) if marker else ""
-    return {"status": "success", "data": notes.post(Client(talk=True), i["number"], texts.signed(f"{text}\n\n{line}"), line)}
+    return {"status": "success", "data": notes.post(Client(), i["number"], texts.signed(f"{text}\n\n{line}"), line)}
 
 
 # Заметка с вердиктом идет последней: по ней повтор узнает готовый отзыв.
 def submit_review(i: SubmitReviewIn) -> ActionResult[SubmitReviewOut]:
-    client, number, head = Client(talk=True), i["number"], i["headSha"]
+    client, number, head = Client(), i["number"], i["headSha"]
     done = _last(client, number, head, i.get("after", ""))
     if not done:
         ids, rest = _remarks(client, number, head, i["findings"])
@@ -42,7 +42,7 @@ def submit_review(i: SubmitReviewIn) -> ActionResult[SubmitReviewOut]:
 
 
 def get_review(i: GetReviewIn) -> ActionResult[GetReviewOut]:
-    client, number = Client(talk=True), i["number"]
+    client, number = Client(), i["number"]
     before = notes.labeled(client, number, i["beforeLabel"]) if i.get("beforeLabel") else None
     found = _last(client, number, i["headSha"], i.get("after", ""), before)
     mark = notes.VERDICT.search(found["body"]) if found else None
@@ -57,7 +57,7 @@ def get_review(i: GetReviewIn) -> ActionResult[GetReviewOut]:
 
 
 def reply_thread(i: ReplyThreadIn) -> ActionResult[CommentOut]:
-    client, number = Client(talk=True), i["number"]
+    client, number = Client(), i["number"]
     known = {item["id"]: item for item in notes.threads(client, number)}
     own = client.user["username"]
     last: CommentOut = {"id": "", "url": ""}

@@ -11,7 +11,7 @@ from modules.git.types import (
 )
 
 from ..hosting import comments, threads
-from ..hosting.client import Client
+from ..hosting.client import Client, Refused
 from ..messages import msg
 
 _MARK = "<!-- ah-review -->"
@@ -27,11 +27,11 @@ def comment(i: CommentIn) -> ActionResult[CommentOut]:
             raise ApiError(msg("github_marker_absent"))
         return {"status": "success", "data": comments.describe(Client(), i["number"], text, marker)}
     line = texts.hidden(marker) if marker else ""
-    return {"status": "success", "data": comments.post(Client(talk=True), i["number"], texts.signed(f"{text}\n\n{line}"), line)}
+    return {"status": "success", "data": comments.post(Client(), i["number"], texts.signed(f"{text}\n\n{line}"), line)}
 
 
 def submit_review(i: SubmitReviewIn) -> ActionResult[SubmitReviewOut]:
-    client, number = Client(talk=True), i["number"]
+    client, number = Client(), i["number"]
     done = _last(client, number, i["headSha"], i.get("after", ""))
     if not done:
         shown = _shown(client, number, i["headSha"]) if i["findings"] else {}
@@ -42,14 +42,20 @@ def submit_review(i: SubmitReviewIn) -> ActionResult[SubmitReviewOut]:
                 inline.append({"path": place[0], "line": place[1], "side": "RIGHT", "body": texts.remark(finding)})
             else:
                 rest.append(finding)
-        done = client.call("POST", f"/pulls/{number}/reviews", {
+        body = {
             "commit_id": i["headSha"], "event": _EVENTS[i["verdict"]], "comments": inline,
-            "body": f"{texts.listed(i['body'], rest)}\n\n{_MARK}".strip()})
+            "body": f"{texts.listed(i['body'], rest)}\n\n{_MARK}".strip()}
+        try:
+            done = client.call("POST", f"/pulls/{number}/reviews", body)
+        except Refused as refused:
+            if "not permitted to approve" not in str(refused):
+                raise
+            raise ApiError(msg("github_approval_closed", refused)) from None
     return {"status": "success", "data": {"id": str(done["id"])}}
 
 
 def get_review(i: GetReviewIn) -> ActionResult[GetReviewOut]:
-    client, number = Client(talk=True), i["number"]
+    client, number = Client(), i["number"]
     before = comments.labeled(client, number, i["beforeLabel"]) if i.get("beforeLabel") else ""
     found = _last(client, number, i["headSha"], i.get("after", ""), before)
     if not found:
@@ -62,7 +68,7 @@ def get_review(i: GetReviewIn) -> ActionResult[GetReviewOut]:
 
 
 def reply_thread(i: ReplyThreadIn) -> ActionResult[CommentOut]:
-    client, number = Client(talk=True), i["number"]
+    client, number = Client(), i["number"]
     known = {item["id"]: item for item in threads.threads(client, number)}
     own = client.login()
     last: CommentOut = {"id": "", "url": ""}

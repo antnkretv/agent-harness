@@ -29,16 +29,13 @@ class Refused(ApiError):
 class Client:
     """Repository of the project on GitHub."""
 
-    # Отзывы и комментарии идут от записи commentToken, а токена записи у задания ревью нет.
-    def __init__(self, talk: bool = False, url: str = "") -> None:
+    def __init__(self, url: str = "") -> None:
         self.settings: Mapping[str, Any] = config.settings("git.github")
         self.url: str = (url or self.settings["url"]).rstrip("/")
         address = origin.address()
         origin.require_server(address, self.url, "repo")
         self.repo = self.settings.get("repo") or _path(address)
-        tokens = [self.settings.get("token"), self.settings.get("commentToken")]
-        self.token = next(filter(None, reversed(tokens) if talk else tokens), "")
-        self._stands_in = talk and not tokens[1]   # говорит токен записи: своего у отзывов и комментариев нет
+        self.token: str = self.settings.get("token") or ""
         public = urlsplit(self.url).hostname in ("github.com", "www.github.com")
         self._rest = "https://api.github.com" if public else f"{self.url}/api/v3"
         self._graphql = "https://api.github.com/graphql" if public else f"{self.url}/api/graphql"
@@ -86,12 +83,7 @@ class Client:
         return account(self.graphql(_VIEWER, {}, user)["viewer"])
 
     def _parsed(self, method: str, path: str, answer: HttpResponse) -> Any:
-        try:
-            return parsed(method, path or self.repo, answer)
-        except Refused as refused:
-            if self._stands_in and refused.status in (401, 403):
-                raise Refused(refused.status, msg("github_comment_token", refused)) from None
-            raise
+        return parsed(method, path or self.repo, answer)
 
     # Запрос GraphQL идет методом POST, который http.request не повторяет, даже если это чтение.
     def _queried(self, body: Mapping[str, Any]) -> HttpResponse:

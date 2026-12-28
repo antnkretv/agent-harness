@@ -91,7 +91,7 @@ def close_change(i: CloseChangeIn) -> ActionResult[Empty]:
         text = texts.fill("close-change", i["slots"])
         if text in ("", texts.SIGNATURE):
             raise ApiError(msg("gitlab_reason_absent", number))
-        notes.post(Client(talk=True), number, texts.signed(text))
+        notes.post(Client(), number, texts.signed(text))
         client.call("PUT", f"/merge_requests/{number}", {"state_event": "close"})
     return {"status": "success", "data": {}}
 

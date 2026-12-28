@@ -27,16 +27,13 @@ class Refused(ApiError):
 class Client:
     """Project on GitLab."""
 
-    # Отзывы и комментарии идут от записи commentToken, а токена записи у задания ревью нет.
-    def __init__(self, talk: bool = False, url: str = "") -> None:
+    def __init__(self, url: str = "") -> None:
         self.settings: Mapping[str, Any] = config.settings("git.gitlab")
         self.url: str = (url or self.settings["url"]).rstrip("/")
         address = origin.address()
         origin.require_server(address, self.url, "project")
         self.project = self.settings.get("project") or _path(address, self.url)
-        tokens = [self.settings.get("token"), self.settings.get("commentToken")]
-        self.token = next(filter(None, reversed(tokens) if talk else tokens), "")
-        self._stands_in = talk and not tokens[1]   # говорит токен записи: своего у отзывов и комментариев нет
+        self.token: str = self.settings.get("token") or ""
 
     def call(self, method: str, path: str, body: Any = None) -> Any:
         """Returns the answer to a request about the project, which has to succeed."""
@@ -70,12 +67,7 @@ class Client:
         return self._data("GET", "/user", self._send("GET", "/user", None))
 
     def _data(self, method: str, path: str, answer: HttpResponse) -> Any:
-        try:
-            return _data(method, path or self.project, answer)
-        except Refused as refused:
-            if self._stands_in and refused.status in (401, 403):
-                raise Refused(refused.status, msg("gitlab_comment_token", refused)) from None
-            raise
+        return _data(method, path or self.project, answer)
 
     def _about(self, method: str, path: str, body: Any = None) -> HttpResponse:
         return self._send(method, f"/projects/{segment(self.project)}{path}", body)

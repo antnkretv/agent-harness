@@ -87,7 +87,7 @@ def close_change(i: CloseChangeIn) -> ActionResult[Empty]:
         text = texts.fill("close-change", i["slots"])
         if text in ("", texts.SIGNATURE):
             raise ApiError(msg("github_reason_absent", number))
-        comments.post(Client(talk=True), number, texts.signed(text))
+        comments.post(Client(), number, texts.signed(text))
         client.call("PATCH", f"/pulls/{number}", {"state": "closed"})
     return {"status": "success", "data": {}}
 
