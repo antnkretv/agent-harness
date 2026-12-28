@@ -32,6 +32,7 @@ cicd:
   use: github-actions                         # project
   runsOn: ubuntu-latest                       # default: cicd.github-actions
   schedule: "*/10 * * * *"                    # default: cicd.github-actions
+  token: "***"                                # machine: secrets.projects./home/dev/src/shop.GH_TOKEN
   agent: claude-code                          # default: единственный агент слоя project; CI читает только .ah/config.yaml базовой ветки
   triggers:
     review: {on: label, label: run-review, workflow: issue-dev, stage: review}   # project

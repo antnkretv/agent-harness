@@ -1,16 +1,17 @@
 # agent-harness: проверка MR. Пишет ah init, если у проекта нет своего CI.
 # MR без метки ah команда ah cicd check пропускает.
-# Плейсхолдер {{image}} - настройка image.
+#: Плейсхолдер {{image}} - настройка image. Строки с #: в файл проекта не идут.
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_PIPELINE_SOURCE =~ /^(trigger|schedule|web|api|push)$/ && $CI_COMMIT_REF_PROTECTED == "true"   # запуски ah-run.yml; вывод: условие
+    - if: $CI_PIPELINE_SOURCE == "api"   # задания проекта на любой ветке и теге, например деплой, и строки ah-run.yml
+    - if: $CI_PIPELINE_SOURCE =~ /^(trigger|schedule|web|push)$/ && $CI_COMMIT_REF_PROTECTED == "true"   # запуски ah-run.yml
 include:
   - local: .gitlab/ci/ah-run.yml   # доверенные запуски; файл есть только при triggers
     rules:
       - exists: [.gitlab/ci/ah-run.yml]
 ah-check:
-  image: {{image}}
+  image: {{image}}   # настройка cicd.image; ah install нужны в образе программы стеков проекта и npm для CLI агентов
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   variables:
