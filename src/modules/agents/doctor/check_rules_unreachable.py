@@ -24,7 +24,8 @@ def check() -> Iterator[Finding]:
     masks += [f"{root}skills/*/{found['skill']['file']}" for root in roots for found in formats if "skill" in found]
     # Каталог агента бывает ссылкой на общий, а git за ссылку не заходит.
     top = project.workdir()
-    names = {_name(path.relative_to(top).as_posix()) for mask in rules.masks(enabled) for path in top.glob(mask)}
+    linked = (path.relative_to(top).as_posix() for mask in rules.masks(enabled) for path in top.glob(mask))
+    names = {_name(path) for path in (*rules.of_project(rules.masks(enabled)), *linked)}
     places = sorted({mask.rpartition("rules/")[0] or mask.partition("skills/")[0] for mask in rules.masks(enabled)})
     for path in rules.of_project(masks):
         if _name(path) not in names:
