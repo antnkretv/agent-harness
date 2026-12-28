@@ -29,19 +29,18 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.11.32"
-      - name: Check tag
+      - name: Tag matches version in kit.json
         run: |
           version="$(jq -r .version src/kit.json)"
-          if [ "$TAG" = "v$version" ]; then
-            if ! git merge-base --is-ancestor HEAD origin/v2; then
-              echo "::error::выпуск $TAG идет только с коммита ветки v2"; exit 1
-            fi
-          elif [[ "${TAG#"v$version"}" =~ ^-rc\.(0|[1-9][0-9]*)$ ]]; then
-            sed -i "s/\"version\": \"$version\"/\"version\": \"${TAG#v}\"/" src/kit.json
-            git add src/kit.json
-          else
-            echo "::error::тег $TAG не сходится с версией $version в src/kit.json"; exit 1
-          fi
+          [[ "$TAG" =~ ^"v$version"(-rc\.(0|[1-9][0-9]*))?$ ]]
+      - name: Release commit is on v2
+        if: ${{ !contains(github.ref_name, '-rc.') }}
+        run: git merge-base --is-ancestor HEAD origin/v2
+      - name: Set prerelease version
+        if: contains(github.ref_name, '-rc.')
+        run: |
+          sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"${TAG#v}\"/" src/kit.json
+          git add src/kit.json
       - name: Build
         run: tools/build.sh
       - name: SBOM
@@ -79,9 +78,7 @@ jobs:
             gh release delete "$TAG" --yes
           elif [ "$draft" = false ]; then
             gh release download "$TAG" --pattern agent-harness.sha256 --output published.sha256
-            if ! cmp published.sha256 dist/agent-harness.sha256; then
-              echo "::error::выпуск $TAG уже опубликован с другим архивом: нужен тег с новой версией"; exit 1
-            fi
+            cmp published.sha256 dist/agent-harness.sha256
             echo "published=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Attest provenance
