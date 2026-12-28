@@ -74,11 +74,14 @@ def _calls(rows: list[_Row]) -> list[ToolCall]:
     found: list[ToolCall] = []
     for row, block in _blocks(rows, "tool_use"):
         name, given = tool(block["name"], block["input"])
+        done = results.get(block["id"])
+        if name != "Bash" and done and done[1].get("is_error"):   # отклонен или упал: файл не прочитан и не изменен
+            continue
         call: ToolCall = {"tool": name, "input": given, "time": row["timestamp"]}
         if "agentId" in row:
             call["subagent"] = row["agentId"]
-        if name == "Bash" and block["id"] in results:
-            code = _code(*results[block["id"]])
+        if name == "Bash" and done:
+            code = _code(*done)
             if code is not None:
                 call["exitCode"] = code
         found.append(call)

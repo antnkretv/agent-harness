@@ -44,6 +44,8 @@ def sync(i: SyncIn) -> ActionResult[SyncOut]:
             continue
         if content != before:
             entries.write(path, content)
+            if not i["remove"]:
+                findings.append({**finding("agents/sync", msg("hooks_written", path)), "level": "note"})
         records += now
     return {"status": "success", "data": {"records": records, "findings": findings}}
 

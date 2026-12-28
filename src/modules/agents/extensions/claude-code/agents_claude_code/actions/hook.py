@@ -10,7 +10,7 @@ from engine.api.types import HookCall, HookIn, HookReply, RenderHookIn
 from .tools import exit_code, tool
 
 # Поля об авторе сообщения у хука нет, но все, что пишет не человек, Claude Code заворачивает в свой тег.
-_NOT_HUMAN = re.compile(r"\s*(?:\[[^\]]{1,80}\]\s*)?<(?:wake|relay|system-reminder|system-note|task-notification|"
+_NOT_HUMAN = re.compile(r"\s*(?:\[[^\]]{1,80}\]\s*|Another Claude session sent a message:\s*)?<(?:wake|relay|system-reminder|system-note|task-notification|"
                         r"cross-session-message|agent-message|teammate-message)[\s>]")
 
 
