@@ -43,6 +43,10 @@ def branch_point(workdir: Path, base: str) -> str:
     found = git(workdir, "merge-base", "HEAD", *refs)
     if not found:
         raise Refusal(UNAVAILABLE, msg("base_unrelated", base))
+    # Слияние ждет коммита: вливаемая база уже в файлах, и от прежней точки ее правки вошли бы в дифф задачи.
+    merged = git(workdir, "merge-base", "MERGE_HEAD", *refs)
+    if merged and git(workdir, "merge-base", "--is-ancestor", found.strip(), merged.strip()) is not None:
+        found = merged
     return found.strip()
 
 
