@@ -40,13 +40,18 @@ def read() -> dict[str, Any]:
     return found
 
 
+def in_run_file() -> bool:
+    """Tells whether the job is one of ah-run.yml."""
+    return os.environ.get("GITHUB_WORKFLOW_REF", "").partition("@")[0].endswith(f"/{RUN_FILE}")
+
+
 # Файл запусков берет код ветки по умолчанию при любом событии. Ручной запуск на другой ветке исполняет файл этой ветки,
 # задание проекта на pull_request_target может исполнить код PR.
 def trusted(payload: Mapping[str, Any]) -> bool:
     """Tells whether the job is one of ah-run.yml from the default branch."""
-    file, _, ref = os.environ.get("GITHUB_WORKFLOW_REF", "").partition("@")
-    if not file.endswith(f"/{RUN_FILE}") or name() not in EVENTS:
+    if not in_run_file() or name() not in EVENTS:
         return False
+    ref = os.environ["GITHUB_WORKFLOW_REF"].partition("@")[2]
     default = (payload.get("repository") or {}).get("default_branch")
     return name() != "workflow_dispatch" or ref == f"refs/heads/{default}"
 

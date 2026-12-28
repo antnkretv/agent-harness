@@ -56,11 +56,9 @@ def _checks(sha: str, runs: Mapping[Any, Any]) -> list[Any]:
     """Returns the check runs of a commit, only the jobs of GitHub Actions when the token cannot read them."""
     try:
         return list(client.items(f"commits/{sha}/check-runs", "check_runs"))
-    except client.Refused as refused:
-        if refused.status != 403:
-            raise
-    return [{**job, "check_suite": {"id": suite}} for suite, run in runs.items() if not _own(run)
-            for job in client.items(f"actions/runs/{run['id']}/jobs", "jobs")]
+    except client.Denied:
+        return [{**job, "check_suite": {"id": suite}} for suite, run in runs.items() if not _own(run)
+                for job in client.items(f"actions/runs/{run['id']}/jobs", "jobs")]
 
 
 def _own(run: Any) -> bool:
