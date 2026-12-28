@@ -26,7 +26,7 @@ def test_squash_leaves_one_commit_on_the_base_and_repeats_nothing(two):
     tree = two.sha("HEAD^{tree}")
     done = squash(two)
     assert done == {"commit": two.sha(), "head": two.sha()}
-    assert (two.titles(), two.sha("HEAD^"), two.sha("HEAD^{tree}")) == (["feat: 7 Add notes in one commit"], base, tree)
+    assert (two.titles(), two.sha("HEAD^"), two.sha("HEAD^{tree}")) == (["feat: #7 Add notes in one commit"], base, tree)
     assert f"Task-Branch: {BRANCH}" in two.git("log", "-1", "--format=%B")
     assert two.at_origin(BRANCH) == two.sha()
     assert squash(two) == done

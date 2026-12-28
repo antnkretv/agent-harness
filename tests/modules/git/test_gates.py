@@ -90,7 +90,7 @@ def reported(project):
 
 @pytest.mark.parametrize("fields, word", [
     ({**COMMIT, "type": "feature"}, "commit-types"),
-    ({**COMMIT, "summary": "n" * 65}, "73"),   # с ключом задачи
+    ({**COMMIT, "summary": "n" * 65}, "74"),   # с ключом задачи
     ({**COMMIT, "breaking": ""}, "breaking"),
     ({}, "summary"),
 ])
