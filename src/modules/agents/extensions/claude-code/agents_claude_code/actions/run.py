@@ -29,8 +29,12 @@ def run(i: RunIn) -> ActionResult[RunOut]:
                *(["--model", settings["model"]] if settings.get("model") else []),
                *arguments(settings["permissions"][i["role"]]["allow"], _denied(Path(workdir)), i["servers"])]
     env = environment.without_git_secrets()
-    if settings.get("apiKey"):
-        env["ANTHROPIC_API_KEY"] = settings["apiKey"]
+    # Незаданный секрет CI дает пустой строкой, и пустой ключ был бы сильнее токена подписки.
+    env = {name: value for name, value in env.items() if name not in ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN")}
+    if key := settings.get("apiKey"):
+        env["ANTHROPIC_API_KEY"] = key
+    elif token := settings.get("oauthToken"):
+        env["CLAUDE_CODE_OAUTH_TOKEN"] = token
     with tempfile.TemporaryDirectory(prefix="ah-") as directory:
         prompt = Path(directory) / "prompt.md"
         prompt.write_text(i["prompt"], encoding="utf-8")

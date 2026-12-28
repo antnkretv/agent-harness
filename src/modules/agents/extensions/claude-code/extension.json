@@ -4,6 +4,7 @@
   "detect": {},
   "settings": {
     "apiKey": {"type": "string", "secret": true, "env": "ANTHROPIC_API_KEY", "description": "Agent key for headless runs"},
+    "oauthToken": {"type": "string", "secret": true, "env": "CLAUDE_CODE_OAUTH_TOKEN", "description": "Subscription token for headless runs"},
     "model":  {"type": "string", "description": "Model of headless runs"}
   },
   "actions": ["parse-hook", "render-hook", "run", "transcript", "permissions"],
