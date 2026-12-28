@@ -180,6 +180,7 @@ def test_run_without_a_session_is_judged_by_the_transcript(agents):
     assert PARALLEL in agents.rejected()
     agents.reply("agents.fake", "transcript", {"status": "failure", "findings": [{"ruleId": "t/none", "message": {"text": "none"}}]})
     assert not agents.rejected()
+    assert [skipped["gate"] for skipped in agents.data("engine/gate.skipped")] == [PARALLEL]   # транскрипта нет
 
 
 # Команду, которая продолжает запуск после обрыва, зовет и живая сессия.
