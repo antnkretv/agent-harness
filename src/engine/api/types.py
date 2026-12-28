@@ -532,8 +532,8 @@ class _GateSkippedBase(TypedDict):
 class GateSkippedByAgent(_GateSkippedBase):
     by: Literal["agent"]
     gate: str                                     # id гейта
-    agent: str                                    # агент шага
-    missing: list[str]                            # события requires, которых у агента нет
+    agent: str                                    # агент шага; пусто - хук его не назвал
+    missing: list[str]                            # события requires, которых агент не шлет или хуки не передали
     reason: str                                   # нечем сверить по fallback
 
 
@@ -764,7 +764,7 @@ class RunOut(TypedDict):
 
 
 class TranscriptIn(TypedDict):
-    session: str
+    session: str                      # пусто - сессия, которая зовет команду
 
 
 class ToolCall(TypedDict):
