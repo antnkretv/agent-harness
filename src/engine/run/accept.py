@@ -197,7 +197,7 @@ def _untracked(live: Live) -> list[str]:
 
 
 # Журнал задания на машину не попадает, и resume там нечего продолжать. Влитое новым запуском не повторить: оставшиеся
-# места идут по одному.
+# места идут по одному. Без их обязательных данных, как у ответа в чужом влитом PR, остается новый запуск.
 def _anew(live: Live, place: str | None) -> str:
     """Returns the commands that lead the run of a job on without its journal."""
     run, scope = live.run, live.scope
@@ -205,9 +205,11 @@ def _anew(live: Live, place: str | None) -> str:
     data = {**run.data, **written}
     if run.merged and run.stage is None and place in scope.ids:
         with suppress(ExpressionError):
-            return f"; {msg('run_then')}: ".join(
-                _command(run.workflow, name, {**scope.inputs(name), **{key: data.get(key) for key in scope.part(name, "reads")}})
-                for name in _ahead(scope, place))
+            names = list(_ahead(scope, place))
+            if all(data.get(key) not in (None, "") for name in names for key, need in scope.part(name, "reads").items() if need == "required"):
+                return f"; {msg('run_then')}: ".join(
+                    _command(run.workflow, name, {**scope.inputs(name), **{key: data.get(key) for key in scope.part(name, "reads")}})
+                    for name in names)
     given = {name: value for name, value in run.inputs.items() if run.sources.get(name) != "config"}
     if run.stage is None:
         return _command(run.workflow, None, given | {"skip": ",".join(run.skip)})
@@ -229,12 +231,6 @@ def _written(live: Live) -> dict[str, Any]:
     return {name: value for name, value in found.items() if value is not None}
 
 
-def _command(workflow: str, stage: str | None, flags: Mapping[str, Any]) -> str:
-    words = [word for name, value in flags.items() if value not in (None, "")
-             for word in (f"--{name}", value if isinstance(value, str) else json.dumps(value, ensure_ascii=False))]
-    return shlex.join(["ah", "workflow", "run", workflow, *(["--stage", stage] if stage else []), *words])
-
-
 def _ahead(scope: Scope, place: str) -> Iterator[str]:
     """Returns the places a run has to go through from a place to its end."""
     for way in scope.places[scope.ids.index(place):]:
@@ -244,3 +240,9 @@ def _ahead(scope: Scope, place: str) -> Iterator[str]:
             yield name
         if "end" in way.next:
             return
+
+
+def _command(workflow: str, stage: str | None, flags: Mapping[str, Any]) -> str:
+    words = [word for name, value in flags.items() if value not in (None, "")
+             for word in (f"--{name}", value if isinstance(value, str) else json.dumps(value, ensure_ascii=False))]
+    return shlex.join(["ah", "workflow", "run", workflow, *(["--stage", stage] if stage else []), *words])
