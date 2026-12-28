@@ -33,9 +33,8 @@ def sync(i: SyncIn) -> ActionResult[SyncOut]:
         now = list(entries.records(path, hooks.get(path, {})))
         try:
             content = entries.read(path)
-            before = copy.deepcopy(content)
-            entries.put(content, hooks.get(path, {}))
-            is_new = content != before
+            before, added = copy.deepcopy(content), copy.deepcopy(content)
+            entries.put(added, hooks.get(path, {}))
             for record in reversed(mine):   # обязательные поля файла стоят первыми, а уходят последними
                 if record not in now and record not in others:
                     entries.drop(content, record)
@@ -46,7 +45,7 @@ def sync(i: SyncIn) -> ActionResult[SyncOut]:
             continue
         if content != before:
             entries.write(path, content)
-            if is_new:
+            if added != before:
                 findings.append({**finding("agents/sync", msg("hooks_written", path)), "level": "note"})
         records += now
     return {"status": "success", "data": {"records": records, "findings": findings}}
