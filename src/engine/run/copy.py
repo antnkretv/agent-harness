@@ -59,9 +59,13 @@ def enter(project: Project, branch: str, run: str, *, stays: bool = False, own: 
         raise Refusal(INVALID, msg("branch_none", branch, run))
     own_directory(project.ah / "worktrees")
     git(project.root, "worktree", "prune")
-    if not own and (tree / ".git").is_file() and git(tree, "switch", "--detach", ref) is not None:
-        os.chdir(tree)
-        return None
+    # Коммиты, которых в ветке нет, переход потерял бы. Мешают правки - git сам отказывает, и копия остается как есть.
+    if (tree / ".git").is_file() and not branch_of(tree):
+        moved = (git(tree, "merge-base", "--is-ancestor", "HEAD", ref) is not None
+                 and git(tree, "switch", *([branch] if own else ["--detach", ref])) is not None)
+        if moved or not own:
+            os.chdir(tree)
+            return None
     if git(project.root, "worktree", "add", *([str(tree), branch] if own else ["--detach", str(tree), ref])) is None:
         raise Refusal(INVALID, msg("worktree_failed", branch, tree))
     os.chdir(tree)

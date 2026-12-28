@@ -104,6 +104,23 @@ def test_run_without_a_branch_of_its_own_occupies_none(flow):
     flow.git("switch", "-q", "main")
 
 
+def test_copy_without_a_branch_keeps_its_commits_and_goes_to_the_run_that_owns_the_branch(tasked):
+    tasked.workflow("t-ask", {"ask": ASK}, [{"id": "ask", "with": {"subject": "The task"}}], data={"feedback": {"type": "string"}})
+    first = working(tasked, "--issue", "A")
+    other = begun(tasked.ah("workflow", "run", "t-ask"))
+    tasked.git("switch", "-q", "main")
+    assert tasked.ah("workflow", "next", "--id", other).code == 0
+    tree = tasked.root / ".ah/worktrees/task-A/tree"
+    tasked.git("-C", str(tree), "commit", "-q", "--allow-empty", "-m", "kept")
+    made = tasked.git("-C", str(tree), "rev-parse", "HEAD").strip()
+    assert tasked.ah("workflow", "next", "--id", other).code == 0
+    assert tasked.git("-C", str(tree), "rev-parse", "HEAD").strip() == made
+    assert tasked.ah("workflow", "next", "--id", first).refused(2)
+    tasked.git("branch", "-f", "task-A", made)
+    assert tasked.ah("workflow", "next", "--id", first).code == 0
+    assert tasked.git("-C", str(tree), "branch", "--show-current").strip() == "task-A"
+
+
 def test_branch_of_an_unfinished_run_takes_another_run(tasked):
     first = working(tasked, "--issue", "A")
     result = run(tasked, "--issue", "B")
