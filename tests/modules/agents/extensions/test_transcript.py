@@ -50,6 +50,8 @@ def test_claude_code_session(built):
           said("42.000", "m2", uses("t2", "Bash", command="make lint"), 10),
           got("42.100", "t2", "ok", {"stdout": "ok", "stderr": ""}),
           said("43.000", "m3", uses("t3", "Edit", file_path="/repo/a.txt", old_string="a", new_string="b")),
+          said("43.500", "m6", uses("t6", "Edit", file_path="/repo/b.txt", old_string="a", new_string="b")),
+          got("43.600", "t6", "PreToolUse:Edit hook error", "Error: PreToolUse:Edit hook error", True),   # отказ хука
           said("44.000", "m4", uses("t4", "Agent", prompt="Go")),
           got("49.000", "t4", "done", done))
     side = {"isSidechain": True}
@@ -67,7 +69,7 @@ def test_claude_code_session(built):
                      ("Bash", "ls", None, "a1", T("46.000"))}
     assert data["subagents"] == [{"id": "a1", "start": T("45.000"), "end": T("47.000")}, {"id": "a2", "start": T("48.000")}]
     assert data["model"] == "claude-sonnet-5-6"
-    assert data["usage"] == {"inputTokens": 120, "outputTokens": 5, "cacheTokens": 25}
+    assert data["usage"] == {"inputTokens": 120, "outputTokens": 6, "cacheTokens": 30}
 
 
 @pytest.mark.parametrize("dialect", ["codex"], indirect=True)
@@ -85,6 +87,7 @@ def test_codex_session(built):
         item("42.000", type="CommandExecution", id="c1", command=["/bin/bash", "-lc", "make test"], exit_code=2, status="failed"),
         spent(10),
         item("43.000", type="FileChange", id="c2", status="completed", changes={"/repo/a.txt": {"type": "add"}, "/repo/b.txt": {"type": "update"}}),
+        item("44.000", type="FileChange", id="c3", status="declined", changes={"/repo/c.txt": {"type": "add"}}),
         spent(30))
     data = told(built)
     assert [(call["tool"], call["input"], call.get("exitCode"), call["time"]) for call in data["calls"]] == [

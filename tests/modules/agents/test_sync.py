@@ -101,8 +101,8 @@ def test_hook_entries_join_the_ones_of_the_user_once(agents):
     agents.user_file.parent.mkdir()
     agents.user_file.write_text(json.dumps({"hooks": {"stop": [{"command": "mine"}]}}), encoding="utf-8")
     ours = {"command": "ah agents hook fake stop"}
-    for _ in range(2):
-        sync(agents)
+    for told in (True, False):
+        assert ("restart" in sync(agents).out) == told
         assert hooks(agents)["version"] == 1
         assert hooks(agents)["hooks"]["stop"] == [{"command": "mine"}, ours]
     agents.manifest("agents.fake", capabilities={"hooks": {"entry": {"timeout": 5}}})

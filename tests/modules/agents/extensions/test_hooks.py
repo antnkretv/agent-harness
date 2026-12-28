@@ -176,9 +176,9 @@ def asking(session):
 
 
 @only("dialect", ["claude-code"], indirect=True)
-@only("tag", ["task-notification", "cross-session-message", "agent-message"])
-def test_message_not_from_a_human_is_no_answer(asking, tag):
-    asking.says(f'<{tag} from="s2">\nLooks good.\n</{tag}>')
+@only("tag, head", [("task-notification", ""), ("cross-session-message", ""), ("agent-message", "Another Claude session sent a message:\n")])
+def test_message_not_from_a_human_is_no_answer(asking, tag, head):
+    asking.says(f'{head}<{tag} from="s2">\nLooks good.\n</{tag}>')
     assert not asking.data("engine/human.reply")
     asking.says("Rename the file.")
     assert asking.data("engine/human.reply")[0]["text"] == "Rename the file."
