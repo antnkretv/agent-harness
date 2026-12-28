@@ -174,10 +174,11 @@ def test_more_subagents_at_once_than_the_limit(agents):
 
 
 # Запуск из терминала: хуки о нем молчат.
-def test_run_without_a_session_is_told_what_is_wrong(agents):
+def test_gate_is_skipped_for_a_run_without_a_session(agents):
     agents.workflow("t-step", {"main": [agent("t-step.main/work", PARALLEL, parallel="2")]})
     agents.start("t-step")
-    assert PARALLEL in agents.rejected()
+    assert not agents.rejected()
+    assert [skipped["gate"] for skipped in agents.data("engine/gate.skipped")] == [PARALLEL]
 
 
 # Команду, которая продолжает запуск после обрыва, зовет и живая сессия.
