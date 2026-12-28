@@ -17,7 +17,7 @@ _PAGE = 100
 
 
 class Denied(ApiError):
-    """Refusal for want of rights."""
+    """Refusal for want of a right of the token."""
 
 
 # path - от репозитория, косую черту внутри имени кодирует вызывающий
@@ -88,7 +88,9 @@ def _accepted(found: HttpResponse, method: str, path: str) -> HttpResponse:
         status, address = found["status"], path or repo()
         if status == 404:
             raise ApiError(msg("github_actions_hidden", method, address, cause))
-        raise (Denied if status == 403 else ApiError)(msg("github_actions_refused", status, method, address, cause))
+        # Предел запросов GitHub отклоняет тем же 403.
+        denied = status == 403 and str(cause).startswith("Resource not accessible")
+        raise (Denied if denied else ApiError)(msg("github_actions_refused", status, method, address, cause))
     return found
 
 
