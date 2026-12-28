@@ -10,8 +10,8 @@ from tests.modules.agents.extensions.conftest import SESSION
 T = "2026-12-27T00:30:{}Z".format
 
 
-def told(built, session=SESSION):
-    result = built.call("transcript", {"session": session})
+def told(built, session=SESSION, **env):
+    result = built.call("transcript", {"session": session}, **env)
     assert result.code == 0, result.err
     return json.loads(result.out)["data"]
 
@@ -62,6 +62,7 @@ def test_claude_code_session(built):
     write(place / SESSION / "subagents/agent-a2.jsonl",
           {"type": "user", "timestamp": T("48.000"), "message": {"role": "user", "content": "Go"}, "agentId": "a2", **side})
     data = told(built)
+    assert told(built, "", CLAUDE_CODE_SESSION_ID=SESSION) == data   # сессия без хуков
     calls = {(call["tool"], call["input"].get("command") or call["input"].get("path"), call.get("exitCode"), call.get("subagent"), call["time"])
              for call in data["calls"]}
     assert calls == {("Bash", "make test", 2, None, T("41.100")), ("Bash", "make lint", 0, None, T("42.000")),

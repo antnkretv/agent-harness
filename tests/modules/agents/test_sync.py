@@ -47,7 +47,7 @@ def test_several_agents_share_one_copy(agents):
         assert not (agents.root / ".agents" / name).is_symlink()
     assert not agents.git("status", "--porcelain")
     agents.config()
-    sync(agents)
+    assert "restart" not in sync(agents).out
     assert laid(agents) == KIT and not (agents.root / ".agents").exists()
     assert not (agents.root / ".fake-agent/skills/ah-dev/SKILL.md").is_symlink()
 
