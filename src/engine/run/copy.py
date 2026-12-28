@@ -11,15 +11,25 @@ from ..journal.log import own_directory
 from ..messages import msg
 
 
-# Нет ветки - пустая строка.
+# Коммит, на который enter поставил копию без ветки. Ссылка своя у каждой копии.
+_PLACED = "refs/worktree/ah"
+
+
+# Нет ветки - пустая строка. Копию без ветки, которую завел enter, называет ее каталог.
 def branch_of(workdir: Path) -> str:
-    """Returns the branch that stands in a working copy."""
-    return (git(workdir, "symbolic-ref", "--quiet", "--short", "HEAD") or "").strip()
+    """Returns the branch a working copy is for."""
+    place, _, name = workdir.as_posix().removesuffix("/tree").rpartition("/.ah/worktrees/")
+    return _standing(workdir) or (name if place and workdir.name == "tree" else "")
 
 
 def head_of(workdir: Path) -> str:
     """Returns the commit of a working copy."""
     return (git(workdir, "rev-parse", "HEAD") or "").strip()
+
+
+def _standing(workdir: Path) -> str:
+    """Returns the branch that stands in a working copy."""
+    return (git(workdir, "symbolic-ref", "--quiet", "--short", "HEAD") or "").strip()
 
 
 def task_directory(project: Project, branch: str) -> Path:
@@ -43,7 +53,7 @@ def copy_of(project: Project, branch: str) -> Path | None:
 # самого запуска, и копию для прежней не заводят. own - ветка создана запуском; чужую, например develop, копия не занимает.
 def enter(project: Project, branch: str, run: str, *, stays: bool = False, own: bool = True) -> str | None:
     """Makes the working copy of the branch of a run the current directory and tells when it had to be made."""
-    if not branch or branch_of(project.workdir) == branch:
+    if not branch or _standing(project.workdir) == branch:
         os.chdir(project.workdir)
         return None
     if found := copy_of(project, branch):
@@ -59,14 +69,21 @@ def enter(project: Project, branch: str, run: str, *, stays: bool = False, own: 
         raise Refusal(INVALID, msg("branch_none", branch, run))
     own_directory(project.ah / "worktrees")
     git(project.root, "worktree", "prune")
-    # Коммиты, которых в ветке нет, переход потерял бы. Мешают правки - git сам отказывает, и копия остается как есть.
-    if (tree / ".git").is_file() and not branch_of(tree):
-        moved = (git(tree, "merge-base", "--is-ancestor", "HEAD", ref) is not None
+    if (tree / ".git").is_file() and not _standing(tree):
+        # Свои коммиты копии переход потерял бы. Мешают правки - git сам отказывает.
+        moved = ((head_of(tree) == _commit(tree, _PLACED) or git(tree, "merge-base", "--is-ancestor", "HEAD", ref) is not None)
                  and git(tree, "switch", *([branch] if own else ["--detach", ref])) is not None)
         if moved or not own:
             os.chdir(tree)
-            return None
+            if moved:
+                git(tree, "update-ref", _PLACED, "HEAD")
+            return None if head_of(tree) == _commit(tree, ref) else msg("worktree_kept", tree, branch)
     if git(project.root, "worktree", "add", *([str(tree), branch] if own else ["--detach", str(tree), ref])) is None:
         raise Refusal(INVALID, msg("worktree_failed", branch, tree))
+    git(tree, "update-ref", _PLACED, "HEAD")
     os.chdir(tree)
     return msg("worktree_added", branch, tree)
+
+
+def _commit(workdir: Path, ref: str) -> str:
+    return (git(workdir, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}") or "").strip()
