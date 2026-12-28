@@ -56,11 +56,11 @@ def test_init_writes_the_app_and_names_what_a_person_adds(dotnet):
 
 # dotnet build в каталоге с двумя решениями отказывает.
 def test_init_names_the_solution_when_the_directory_has_two(dotnet):
-    solution(dotnet, "App.slnx", "Api")
-    dotnet.write("App.sln", "")
+    solution(dotnet, "My App.slnx", "Api")
+    dotnet.write("My App.sln", "")
     section, _ = dotnet.init()
-    assert [section[0][name].split()[:3] for name in ("build", "test", "format")] == [
-        ["dotnet", name, "App.slnx"] for name in ("build", "test", "format")]
+    for name in ("build", "test", "format"):   # одинарных кавычек cmd.exe не знает
+        assert section[0][name].startswith(f'dotnet {name} "My App.slnx"')
 
 
 # dotnet format не видит того, что пишет генератор, и ломает код, который от него зависит.
