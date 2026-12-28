@@ -18,9 +18,10 @@ from core.context.masks import matching
 from core.gates import gates
 from core.gates.formats import is_advice
 from core.lib.mask import mask_json
+from core.registry import calls
 from core.registry.declarations import Extension
 
-from ..api.types import AgentCapabilities
+from ..api.types import AgentCapabilities, TranscriptIn
 from ..messages import msg
 from .live import Live
 
@@ -83,7 +84,7 @@ def unseen(live: Live, gate: str) -> tuple[list[str], str | None]:
     if found is None or not needed:
         return [], None
     if live.run.unhooked:
-        return needed, "transcript" if "transcript" in found.spec.get("fallback", []) else None
+        return needed, "transcript" if "transcript" in found.spec.get("fallback", []) and _told(live.config) else None
     agent = agent_of(live.config, live.run.agent)
     if agent is None:
         return [], "hooks"
@@ -93,6 +94,13 @@ def unseen(live: Live, gate: str) -> tuple[list[str], str | None]:
         return [], "hooks"
     replaced = {"tool.after": "tool.after" in sent, "transcript": "transcript" in agent.actions}
     return missing, next((name for name in found.spec.get("fallback", []) if replaced[name]), None)
+
+
+# Пустая сессия - та, которая зовет команду. Ошибку чтения назовет сам гейт.
+def _told(config: Config) -> bool:
+    """Tells whether an agent knows the transcript of the session that calls the command."""
+    asked: TranscriptIn = {"session": ""}
+    return any(answer["status"] != "failure" for answer in calls.call_each(config, "transcript", asked).values())
 
 
 # Агента называет вызов, а если расширение одно - оно.

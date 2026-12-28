@@ -32,7 +32,7 @@ steps:
     with: {number: "${{ .steps.open != null ? .steps.open.output.number : .data.change }}"}
   - id: ready            # итоговый шаг: checks - все включенные гейты; вернул сдвиг базы - падение CI было на прошлой голове
     uses: agent
-    with: {role: developer, prompt: issue-dev.ready/ready, findings: "${{ .steps.base-now.outcome == \"success\" && (len(.steps.base-now.output.conflicts) > 0 || .steps.base-now.output.head != .steps.push.output.head) ? null : .steps.ci-green.cause }}", advice: "${{ .data.findings }}", conflicts: "${{ .steps.sync-base != null ? .steps.sync-base.output.conflicts : .data.conflicts }}", threads: "${{ .steps.threads.output.threads }}", message: "${{ .steps.ready.output.message.title != null ? .steps.ready.output.message : .data.message }}", diff: change}
+    with: {role: developer, prompt: issue-dev.ready/ready, findings: "${{ .steps.ci-started.outcome == \"failure\" && .steps.base-now.outcome == \"success\" && (len(.steps.base-now.output.conflicts) > 0 || .steps.base-now.output.head != .steps.push.output.head) ? null : .steps.ci-green.cause }}", advice: "${{ .data.findings }}", conflicts: "${{ .steps.sync-base != null ? .steps.sync-base.output.conflicts : .data.conflicts }}", threads: "${{ .steps.threads.output.threads }}", message: "${{ .steps.ready.output.message.title != null ? .steps.ready.output.message : .data.message }}", diff: change}
     report: issue-dev.ready/ready
     acceptance:
       - {gate: checks, if: "${{ .inputs.checks == \"local\" }}"}   # иначе их гонит задание CI или никто
