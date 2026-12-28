@@ -32,11 +32,7 @@ def test_token_without_check_runs_sees_the_same_checks(github):
     whole = github.ask("get-checks", {"headSha": HEAD})
     github.server.routes["GET", f"commits/{HEAD}/check-runs"] = 403, {"message": "Resource not accessible by personal access token"}
     assert github.ask("get-checks", {"headSha": HEAD}) == whole
-
-
-# Иначе упавшая проверка стороннего приложения на время пропала бы из итога.
-def test_request_limit_does_not_hide_checks(github):
-    github.server.checks(("build", "success"))
+    # Предел запросов - тоже 403: проверки сторонних приложений на время пропали бы из итога.
     github.server.routes["GET", f"commits/{HEAD}/check-runs"] = 403, {"message": "You have exceeded a secondary rate limit"}
     assert github.tried("get-checks", {"headSha": HEAD}).refused(3)
 
