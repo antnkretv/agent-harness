@@ -123,6 +123,14 @@ def test_release_that_has_failed_in_ci_goes_on_by_its_stages(shipped):
     assert shipped.data("release/release.finished") == [{"version": "1.3.0", "tag": "v1.3.0", "prerelease": False, "change": 5}]
 
 
+# PR обратного слияния мог влить и человек, и без номера повтор открыл бы второй.
+def test_back_merge_that_was_refused_in_ci_names_its_change(shipped):
+    shipped.reply("git.fake", "merge", {"status": "error", "cause": "approval is required"})
+    shipped.unattended("release", {"tag": "v1.3.0", "ref": HEAD}, stage="back-merge")
+    [stopped] = shipped.data("engine/run.blocked")
+    assert stopped["resume"] == f"ah workflow run release --stage back-merge --tag v1.3.0 --ref {HEAD} --back-merge 5"
+
+
 def test_deploy_alone_names_the_flag_it_lacks(shipped):
     shipped.tell("run", "release", "--stage", "deploy", "--environment", "prod", "--version", "1.3.0", code=2)
     assert "--mode" in shipped.said.err

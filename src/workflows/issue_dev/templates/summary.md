@@ -1,7 +1,7 @@
 PR ${change}
-Task: ${task}
-Deferred: ${deferred}
-Dropped: ${dropped}
-Tokens of agent sessions: ${inputTokens} in, ${outputTokens} out
-Cache tokens: ${cacheTokens}
-Cost: ${cost} USD
+Задача: ${task}
+Отложено: ${deferred}
+Снято: ${dropped}
+Токены сессий агента: вход ${inputTokens}, выход ${outputTokens}
+Токены кеша: ${cacheTokens}
+Стоимость: ${cost} USD
