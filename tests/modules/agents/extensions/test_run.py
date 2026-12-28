@@ -34,7 +34,7 @@ def stream(name, error=None):
     return [{"type": "system", "subtype": "init", "session_id": SESSION, "model": "m"}, result]
 
 
-def ci(built, role="developer", report=True, error=None, **settings):
+def ci(built, role="developer", report=True, error=None, secrets=None, **settings):
     """Runs a step of a role without a human and returns what the CLI was given."""
     program(built, built.dialect.cli)
     built.config({"agents": [{"use": built.dialect.name, **settings}]} if settings else None)
@@ -43,7 +43,7 @@ def ci(built, role="developer", report=True, error=None, **settings):
     plan = {"report": report, "code": 1 if error else 0, "stream": stream(built.dialect.name, error)}
     built.write(".fake/plan.json", json.dumps(plan))
     env = {**built.machine.env(), "AH_FAKE_TOKEN": "git-secret", "ANTHROPIC_API_KEY": "agent-key", "OPENAI_API_KEY": "agent-key",
-           "CURSOR_API_KEY": "agent-key"}
+           "CURSOR_API_KEY": "agent-key", **(secrets or {})}
     done = subprocess.run([sys.executable, "-c", START.format(src=str(SRC))], cwd=built.root, env=env, text=True, capture_output=True)
     assert done.returncode == 0, done.stderr
     return done.stdout.strip(), json.loads((built.root / ".fake/cli.json").read_text(encoding="utf-8"))
@@ -57,6 +57,13 @@ def test_agent_works_a_step_without_a_human(built):
     assert given["argv"][given["argv"].index("--model") + 1] == "some-model"
     [spent] = built.events("agents/usage")
     assert spent["data"] == USAGE[built.dialect.name]
+
+
+@pytest.mark.parametrize("dialect", ["claude-code"], indirect=True)
+@pytest.mark.parametrize("key, known", [("", {"CLAUDE_CODE_OAUTH_TOKEN": "sub"}), ("k", {"ANTHROPIC_API_KEY": "k"})])
+def test_claude_gets_the_key_or_the_token_of_the_subscription(built, key, known):
+    _, given = ci(built, secrets={"ANTHROPIC_API_KEY": key, "CLAUDE_CODE_OAUTH_TOKEN": "sub"})
+    assert {name: value for name, value in given["env"].items() if name in ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN")} == known
 
 
 def test_failure_of_the_cli_is_the_cause_of_the_step(built):
