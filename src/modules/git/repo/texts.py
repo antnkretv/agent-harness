@@ -9,7 +9,7 @@ from core.api import Finding, config, context
 from core.api.types import ApiError, Slots
 
 from ..messages import msg
-from ..types import ReviewFinding
+from ..types import GetReviewOut, ReviewFinding, Verdict
 from . import local
 
 SIGNATURE = "<!-- agent -->"
@@ -145,6 +145,14 @@ def unlisted(text: str) -> tuple[str, list[ReviewFinding]]:
     """Returns the text of a review without its hidden line and the findings the line keeps."""
     found = _REST.search(text)
     return (text[:found.start()], json.loads(found[1])) if found else (text, [])
+
+
+# Без находок правка была бы пустой, а новый круг пошел бы на той же голове.
+def review(id_: str, verdict: Verdict, body: str, findings: list[ReviewFinding]) -> GetReviewOut:
+    """Returns a review whose request for changes has at least its text as a finding."""
+    if verdict == "changes" and body and not findings:
+        findings = [{"ruleId": "git/review", "message": {"text": body}}]
+    return {"id": id_, "verdict": verdict, "body": body, "findings": findings}
 
 
 # Вид значений задает core.api.types.Slots.

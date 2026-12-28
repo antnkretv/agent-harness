@@ -58,8 +58,7 @@ def get_review(i: GetReviewIn) -> ActionResult[GetReviewOut]:
     remarks = [texts.finding(item["body"], item["path"], item.get("line") or item.get("original_line") or 1, known.get(str(item["id"])))
                for item in client.pages(f"/pulls/{number}/comments") if item["pull_request_review_id"] == found["id"]]
     body, rest = texts.unlisted(found["body"].rpartition(_MARK)[0].strip())
-    return {"status": "success", "data": {
-        "id": str(found["id"]), "verdict": _VERDICTS[found["state"]], "body": body, "findings": [*filter(None, remarks), *rest]}}
+    return {"status": "success", "data": texts.review(str(found["id"]), _VERDICTS[found["state"]], body, [*filter(None, remarks), *rest])}
 
 
 def reply_thread(i: ReplyThreadIn) -> ActionResult[CommentOut]:
