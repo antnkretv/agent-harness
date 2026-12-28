@@ -1,5 +1,5 @@
 """Contract of the notify module: journal event subscribers."""
-from typing import NotRequired, Protocol, TypedDict
+from typing import Protocol, TypedDict
 
 from core.api.types import ActionResult
 from engine.api.types import EventIn
@@ -19,7 +19,6 @@ class NotifyFailed(TypedDict):
     event: str                        # полный тип события
     extension: str                    # расширение-подписчик
     cause: str                        # причина сбоя доставки: cause статуса error действия send
-    target: NotRequired[str]          # куда пытались доставить
 
 
 class Notifier(Protocol):
