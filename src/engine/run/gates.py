@@ -96,13 +96,6 @@ def unseen(live: Live, gate: str) -> tuple[list[str], str | None]:
     return missing, next((name for name in found.spec.get("fallback", []) if replaced[name]), None)
 
 
-# Пустая сессия - та, которая зовет команду. Ошибку чтения назовет сам гейт.
-def _told(config: Config) -> bool:
-    """Tells whether an agent knows the transcript of the session that calls the command."""
-    asked: TranscriptIn = {"session": ""}
-    return any(answer["status"] != "failure" for answer in calls.call_each(config, "transcript", asked).values())
-
-
 # Агента называет вызов, а если расширение одно - оно.
 def agent_of(config: Config, name: str | None) -> Extension | None:
     """Returns the extension that leads agent steps."""
@@ -127,6 +120,13 @@ def skill_prefix(agent: Extension | None) -> str:
 def steady(text: str) -> str:
     """Returns a message without what differs in every run of a gate."""
     return re.sub(r"\d+\.\d+", "0", text)
+
+
+# Пустая сессия - та, которая зовет команду. Ошибку чтения назовет сам гейт.
+def _told(config: Config) -> bool:
+    """Tells whether an agent knows the transcript of the session that calls the command."""
+    asked: TranscriptIn = {"session": ""}
+    return any(answer["status"] != "failure" for answer in calls.call_each(config, "transcript", asked).values())
 
 
 # Гейт-команда идет на базе раз за запуск: коммит базы тот же, и ответ был бы тем же. Гейт на Python видит отчет и файлы, поэтому
