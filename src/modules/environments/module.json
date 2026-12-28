@@ -5,7 +5,7 @@
   "layer": "project",
   "types": "types.py",
   "capabilities": "AccessCapabilities",
-  "optional": ["observability.query", "cicd.run-job", "cicd.get-job"],
+  "optional": ["environments.exec", "observability.query", "cicd.run-job", "cicd.get-job"],
 
   "settings": {
     "deploy":     {"type": "map", "schema": "Deploy", "description": "CI job or command that deploys"},
@@ -15,12 +15,15 @@
     "url":        {"type": "string", "description": "Address of the stand"}
   },
 
+  "commands": {
+    "serve": {"usage": "serve <name>", "description": "Serve an environment to the agent"}
+  },
+
   "actions": {
     "describe":   {"in": "DescribeIn", "out": "Environment", "by": "module"},
     "deploy":     {"in": "DeployIn", "out": "DeployOut", "by": "module"},
     "get-deploy": {"in": "GetDeployIn", "out": "GetDeployOut", "by": "module"},
     "exec":       {"in": "ExecIn", "out": "ExecOut", "by": "extension"},
-    "serve":      {"in": "EnvRef", "out": "Empty", "by": "module"},
     "servers":    {"in": "Empty", "out": "map", "by": "module"}
   }
 }
