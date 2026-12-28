@@ -53,8 +53,8 @@ checks:
   git/pr-size: {on: [ci], files: 50, lines: 1500}          # project; files, lines - default: git
   stack.node/build: {on: [ci]}                             # project
   stack.node/test: {on: [ci]}                              # project
-  stack.node/diagnostic-integrity: {on: [implement, ci]}   # project
-  security.gitleaks/secrets: {on: [implement, ci]}         # project
+  stack.node/diagnostic-integrity: {on: [ci]}              # project
+  security.gitleaks/secrets: {on: [ci]}                    # project
   cicd.github-actions/ci-shell: {on: [ci]}                 # project
   cicd.github-actions/action-pins: {on: [ci]}              # project
   stack.node/lint: {on: implement}                         # local

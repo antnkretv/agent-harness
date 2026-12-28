@@ -24,5 +24,6 @@ def check(config: Config) -> Iterator[Finding]:
     own = Path(sys.argv[0]).resolve()
     found = (shutil.which("ah", path=directory) for directory in os.get_exec_path())
     for path in dict.fromkeys(Path(item).resolve() for item in found if item):
-        if path != own:
+        # sys.argv[0] запускателя Windows стоит без .exe
+        if own not in (path, path.with_suffix("")):
             yield finding("core/version", msg("other_ah", path))

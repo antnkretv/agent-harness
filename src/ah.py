@@ -2,8 +2,10 @@
 
 import importlib
 import json
+import os
 import re
 import sys
+from io import TextIOWrapper
 from pathlib import Path
 
 _OWN = Path(__file__).resolve().parent
@@ -12,6 +14,7 @@ _OWN = Path(__file__).resolve().parent
 def main() -> int:
     """Runs one ah command and returns its exit code."""
     args = sys.argv[1:]
+    _speak_utf8()
     sys.path.insert(0, str(_OWN))
     from core.lib.refusal import UNAVAILABLE, Refusal
 
@@ -24,6 +27,15 @@ def main() -> int:
             raise
         print(f"ah: {' '.join(str(error).split())}", file=sys.stderr)
         return error.code if isinstance(error, Refusal) else UNAVAILABLE
+
+
+# В Windows канал и файл Python кодирует кодировкой системы, и вывод дочерних программ на нем тоже.
+def _speak_utf8() -> None:
+    """Sets UTF-8 for the streams of this process and of the Python programs it runs."""
+    os.environ["PYTHONIOENCODING"] = "utf-8"
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if isinstance(stream, TextIOWrapper):
+            stream.reconfigure(encoding="utf-8", errors=stream.errors)
 
 
 def _run(args: list[str]) -> int:
