@@ -36,7 +36,7 @@ def get_deploy(i: GetDeployIn) -> ActionResult[GetDeployOut]:
             if time.monotonic() >= end:
                 raise
             if not warned:
-                print(f"ah: {' '.join(str(error).split())}", file=sys.stderr, flush=True)
+                print(f"ah: {' '.join(str(error).split())}", file=sys.stderr)
                 warned = True
         left = end - time.monotonic()
         if left <= 0:
