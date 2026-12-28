@@ -122,13 +122,6 @@ def steady(text: str) -> str:
     return re.sub(r"\d+\.\d+", "0", text)
 
 
-# Пустая сессия - та, которая зовет команду. Ошибку чтения назовет сам гейт.
-def _told(config: Config) -> bool:
-    """Tells whether an agent knows the transcript of the session that calls the command."""
-    asked: TranscriptIn = {"session": ""}
-    return any(answer["status"] != "failure" for answer in calls.call_each(config, "transcript", asked).values())
-
-
 # Гейт-команда идет на базе раз за запуск: коммит базы тот же, и ответ был бы тем же. Гейт на Python видит отчет и файлы, поэтому
 # идет снова, когда они другие. Не прошел гейт там вовсе, например его или его инструмент добавила сама задача, - старых находок нет.
 def _compared(live: Live, gate: str, findings: Sequence[Finding], since: str, base: str, context: Mapping[str, Any],
@@ -188,3 +181,10 @@ def _key(finding: Finding, directory: Path) -> list[str]:
     """Returns what a finding is known by on another branch."""
     files = [place.get("physicalLocation", {}).get("artifactLocation", {}).get("uri", "") for place in finding.get("locations", [])]
     return [finding["ruleId"], steady(finding["message"]["text"].replace(str(directory), "")), " ".join(files)]
+
+
+# Пустая сессия - та, которая зовет команду. Ошибку чтения назовет сам гейт.
+def _told(config: Config) -> bool:
+    """Tells whether an agent knows the transcript of the session that calls the command."""
+    asked: TranscriptIn = {"session": ""}
+    return any(answer["status"] != "failure" for answer in calls.call_each(config, "transcript", asked).values())
