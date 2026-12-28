@@ -135,8 +135,12 @@ def edited(cwd: Path | None = None) -> bool:
     # status называет правкой и файл, у которого сменились одни концы строк: содержимое сверяет diff. Новый файл в подмодуле
     # diff без ключа не видит.
     listed = names("status", "--porcelain", "--untracked-files=normal", "-z", cwd=cwd)
-    return any(not line.startswith(" M ") for line in listed) or bool(listed) and not attempt(
-        "diff", "--quiet", "--ignore-submodules=none", cwd=cwd)[0]
+    if any(not line.startswith(" M ") for line in listed) or listed and not attempt(
+            "diff", "--quiet", "--ignore-submodules=none", cwd=cwd)[0]:
+        return True
+    if listed:   # иначе git не вольет и не переключит ветку, где такой файл другой: add обновит о нем запись индекса
+        attempt("add", "--update", cwd=cwd)
+    return False
 
 
 def require_clean(copy: Path) -> None:

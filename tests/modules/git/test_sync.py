@@ -36,6 +36,12 @@ def test_sync_that_would_touch_edits_leaves_them_and_merges_nothing(task):
     assert (task.root / "README.md").read_text(encoding="utf-8") == "edited\n"
 
 
+def test_sync_brings_a_file_whose_line_ends_alone_differ(task):
+    base = task.pushed_by_colleague("main", "README.md")
+    task.other_line_ends("README.md")
+    assert task.done("sync-base", branch=BRANCH, base="main") == {"head": base, "conflicts": []}
+
+
 def test_push_takes_commits_of_origin_and_repeats_with_the_same_head(task):
     task.work()
     task.done("push", branch=BRANCH)

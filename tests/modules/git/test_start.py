@@ -39,12 +39,7 @@ def test_worktree_leaves_the_main_clone_on_the_base(repo):
 
 # Так файл выглядит в Windows после ah sync: размер другой, а содержимое для git то же.
 def test_line_ends_alone_are_not_an_edit(repo):
-    repo.git("config", "core.autocrlf", "true")
-    text = (repo.root / "README.md").read_bytes()
-    (repo.root / "README.md").unlink()
-    repo.git("checkout", "-q", "README.md")
-    (repo.root / "README.md").write_bytes(text)
-    assert repo.git("status", "--porcelain")
+    repo.other_line_ends("README.md")
     repo.start()
     assert repo.start(worktree=True)["tree"]
 

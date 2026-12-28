@@ -64,6 +64,15 @@ class GitProject(Project):
         sha: str = self.done("commit", branch=branch, issue="7", message={**COMMIT, **message})["commit"]
         return sha
 
+    def other_line_ends(self, path: str) -> None:
+        """Leaves a file that git status calls modified though only its line ends differ."""
+        self.git("config", "core.autocrlf", "true")
+        text = (self.root / path).read_bytes()
+        (self.root / path).unlink()
+        self.git("checkout", "-q", path)
+        (self.root / path).write_bytes(text)
+        assert self.git("status", "--porcelain")
+
     def colleague_at(self, branch: str) -> None:
         """Puts the clone of the colleague on a branch as origin has it."""
         self.git_in(self.colleague, "fetch", "-q", "origin")
