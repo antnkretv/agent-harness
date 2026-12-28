@@ -78,8 +78,9 @@ jobs:
           if [ "$draft" = true ]; then
             gh release delete "$TAG" --yes
           elif [ "$draft" = false ]; then
-            if ! gh release download "$TAG" --pattern agent-harness.sha256 --output - | cmp - dist/agent-harness.sha256; then
-              echo "::error::выпуск $TAG уже опубликован с другим архивом: поднимите version в src/kit.json"; exit 1
+            gh release download "$TAG" --pattern agent-harness.sha256 --output published.sha256
+            if ! cmp published.sha256 dist/agent-harness.sha256; then
+              echo "::error::выпуск $TAG уже опубликован с другим архивом: нужен тег с новой версией"; exit 1
             fi
             echo "published=true" >> "$GITHUB_OUTPUT"
           fi
