@@ -160,3 +160,11 @@ def test_sync_gets_the_records_of_other_projects_that_use_the_kit(project, tmp_p
     others = [one.ah("sync").out.split()[-1] for one in (project, other, project)]
     shutil.rmtree(other.root / ".ah")
     assert [*others, project.ah("sync", "--remove").out.split()[-1]] == ["0", "1", "1", "0"]
+
+
+# Так Python кодирует канал в Windows: кодировкой системы, где кириллицы может не быть.
+def test_text_goes_through_pipes_in_utf8(project):
+    project.write("tool.py", 'print("Заметка")\n')
+    project.config({"checks": {"project/tool": {"run": f"{sys.executable} tool.py", "format": "lines"}}})
+    found = project.ah("gate", "project/tool", env={"PYTHONIOENCODING": "cp1252"})
+    assert found.code == 1 and "Заметка" in found.out, found.err
