@@ -82,7 +82,7 @@ ParseRefOut: TypeAlias = InvalidRef | CommitTitleRef | TaskBranchRef | VersionBr
 # render-ref: пустая переменная выпадает вместе со своими скобками и разделителем; им берет имена веток workflow release
 class RenderRefIn(TypedDict):
     kind: RefTemplate
-    vars: dict[str, str]              # переменные шаблона: Type, Scope, Breaking, IssueKey, IssueKeyLower, Summary, Flow, Slug, Version, Tag
+    vars: dict[str, str]              # переменные шаблона: Type, Scope, Breaking, IssueKey, IssueKeyLower, Summary, Flow, Slug, Version
 
 
 class RenderRefOut(TypedDict):
