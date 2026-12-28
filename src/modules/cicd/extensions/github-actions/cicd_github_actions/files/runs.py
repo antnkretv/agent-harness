@@ -16,7 +16,7 @@ from .project import filled, template
 
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")
 _FORM = 25   # входов у workflow_dispatch
-_STAGES = {"review": {"contents": "read", "issues": "read", "pull-requests": "read"}, "deploy": {"contents": "read"}}
+_STAGES = {"review": {"contents": "read", "issues": "read", "pull-requests": "write"}, "deploy": {"contents": "read"}}
 _WRITES = {"contents": "write", "pull-requests": "write", "issues": "write"}
 _WORKFLOWS = {
     "issue-dev": _WRITES, "reply": _WRITES, "diagnose": {"contents": "read", "issues": "write"},
@@ -105,12 +105,12 @@ def _permissions(name: str, row: Trigger) -> dict[str, str]:
 
 
 # Проверяющему токен записи не дают, даже если под другим именем настройки его просит и другое расширение. Задачу и PR
-# он читает токеном задания.
+# он читает и отзыв пишет токеном задания.
 def _secrets(row: Trigger) -> dict[str, str]:
     """Returns the secrets of a row by the names of their variables."""
     found = {str(setting["env"]): f"${{{{ secrets.{setting['env']} }}}}" for _, setting in _declared()}
     if row.get("stage") == "review":
-        found |= {str(setting["env"]): "${{ github.token }}" for name, setting in _declared("git") if name != "commentToken"}
+        found |= {str(setting["env"]): "${{ github.token }}" for _, setting in _declared("git")}
     return dict(sorted(found.items()))
 
 

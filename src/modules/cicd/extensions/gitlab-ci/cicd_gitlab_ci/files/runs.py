@@ -39,8 +39,7 @@ def text() -> str | None:
     head, block = template("files/ah-run.yml").split("#: {{#rows}}\n")
     block = block.partition("#: {{/rows}}")[0]
     return filled(head, {"image": config.settings("cicd.gitlab-ci")["image"], "form": _form()}) + "".join(filled(block, {
-        "row": name, "source": _source(name, row), "protection": _protection(row),
-        "env": _review_env() if row.get("stage") == "review" else ""}) for name, row in rows.items())
+        "row": name, "source": _source(name, row), "protection": _protection(row)}) for name, row in rows.items())
 
 
 def cron(row: Trigger) -> str:
@@ -80,19 +79,6 @@ def _protection(row: Trigger) -> str | None:
     name = row.get("environment")
     found: str | None = config.get(f"environments.{name}.protection") if name else None
     return found
-
-
-# Проверяющему токен записи не дают: на его месте токен комментариев, прочие секреты git сняты.
-def _review_env() -> str:
-    """Returns the command that starts a review without the write token of the git server."""
-    secrets = {name: setting["env"] for extension in config.extensions("git").values()
-               for name, setting in extension.get("settings", {}).items() if setting.get("secret")}
-    comment = secrets.pop("commentToken", None)
-    write = secrets.pop("token", None) if comment else None
-    parts = [f"-u {name}" for name in sorted(secrets.values())]
-    if write:
-        parts.append(f'{write}="${comment}"')
-    return f"env {' '.join(parts)} " if parts else ""
 
 
 def _typed() -> dict[str, Mapping[str, Any]]:

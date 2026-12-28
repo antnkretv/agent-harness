@@ -9,8 +9,6 @@
 #:                     schedule -> schedule и manual -> web, строку называет AH_ROW; release -> push тега;
 #:                     у строк с on: event своего события нет, их начинает только dispatch
 #:   {{protection}}  - поле protection окружения строки; у строк без окружения ключ environment не пишется
-#:   {{env}}         - у строки этапа review 'env GITLAB_TOKEN="$AH_GIT_COMMENT_TOKEN" ', у остальных пусто: переменные проекта GitLab
-#:                     видны всем заданиям, поэтому токен записи этому заданию заменяет commentToken, им читаются задача и MR
 #: Задание dispatch - pipeline через API с переменными AH_ROW и AH_INPUTS: он запускает только строку AH_ROW.
 # agent-harness: доверенные запуски строк triggers. Пишет ah sync, руками не правь.
 # Запуск - pipeline на защищенной ветке: переменные токенов Protected есть только там, .ah/ и lock.json берутся из нее,
@@ -46,5 +44,5 @@ ah-{{row}}:
   resource_group: ah-{{row}}          # один запуск строки за раз
   environment: {name: {{protection}}}
   script:
-    - {{env}}ah cicd ci {{row}}     # исполняет строку, если событие ей подходит и у MR есть метка ah
+    - ah cicd ci {{row}}     # исполняет строку, если событие ей подходит и у MR есть метка ah
 #: {{/rows}}
