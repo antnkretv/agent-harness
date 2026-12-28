@@ -4,7 +4,7 @@ import pytest
 
 from tests.modules.git.extensions.products import HEAD, OTHER
 
-ANSWER = {"number": 12, "template": "reply.post/answer", "slots": {"answer": "Yes", "evidence": ["a", "b"]}}
+ANSWER = {"number": 12, "template": "reply.post/answer", "slots": {"answer": "Yes\n\n- a\n- b", "evidence": ""}}
 FINDING = {"ruleId": "review/code", "level": "warning", "message": {"text": "Notes are lost\n\nSave them"},
            "locations": [{"physicalLocation": {"artifactLocation": {"uri": "notes.txt"}, "region": {"startLine": 3}}}]}
 OUTSIDE = {**FINDING, "message": {"text": "Out of the diff"}, "locations": [
