@@ -16,7 +16,7 @@ def told(events: Sequence[Event]) -> TranscriptOut | None:
     """Returns the calls in order of time and the subagents of the run since the first of the events, nothing when no agent can tell them."""
     since = at(events[0]["time"])
     known: list[TranscriptOut] = []
-    for session in dict.fromkeys(_leading(since)):
+    for session in dict.fromkeys(_leading(since)) or [""]:   # хук сессию не назвал - агент знает свою сам
         asked: TranscriptIn = {"session": session}
         answers = call_each("transcript", asked).values()
         found = [answer["data"] for answer in answers if answer["status"] == "success"]

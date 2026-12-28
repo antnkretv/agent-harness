@@ -59,6 +59,6 @@ def _calls(time: str, item: Mapping[str, Any]) -> Iterator[ToolCall]:
         if isinstance(item.get("exit_code"), int):
             call["exitCode"] = item["exit_code"]
         yield call
-    elif item["type"] == "FileChange" and item["status"] == "completed":
+    elif item["type"] == "FileChange" and item.get("status", "completed") == "completed":
         for path in item["changes"]:
             yield {"tool": "edit", "input": {"path": path}, "time": time}

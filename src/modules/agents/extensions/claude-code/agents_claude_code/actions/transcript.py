@@ -19,11 +19,13 @@ _Row = dict[str, Any]
 
 
 def transcript(i: TranscriptIn) -> ActionResult[TranscriptOut]:
+    # Сессию без хуков движок не знает, а команде, которую она зовет, ее называет сам агент.
+    session = i["session"] or os.environ.get("CLAUDE_CODE_SESSION_ID", "")
     home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
-    file = next((home / "projects").glob(f"*/{i['session']}.jsonl"), None)
+    file = next((home / "projects").glob(f"*/{session}.jsonl"), None) if session else None
     if file is None:
         return {"status": "failure", "findings": [
-            {"ruleId": "agents.claude-code/transcript", "message": {"text": msg("claude_no_session", i["session"])}}]}
+            {"ruleId": "agents.claude-code/transcript", "message": {"text": msg("claude_no_session", session)}}]}
     subagents = {path.stem.removeprefix("agent-"): list(_rows(path))
                  for path in sorted((file.with_suffix("") / "subagents").glob("agent-*.jsonl"))}
     everything = [*_rows(file), *(row for rows in subagents.values() for row in rows)]
