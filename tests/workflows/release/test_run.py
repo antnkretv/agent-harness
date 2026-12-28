@@ -39,7 +39,7 @@ def shipped(project: Project) -> ReleaseProject:
     found.config({
         "tracker": found.connect("tracker", {"find-or-create": {"issue": {"key": "8"}, "created": True, "reopened": False}}),
         "cicd": found.connect("cicd", {"get-checks": {"state": "success", "jobs": [{"name": "build", "state": "success", "url": "https://x/job"}]}}),
-        "environments": {"prod": {"use": "web"}}})
+        "environments": {"prod": {"use": "web"}}, "workflows": {"release": {"settings": {"main": "stable"}}}})
     found.commit("modules")
     found.version("1.3.0", HEAD)
     return found
@@ -54,10 +54,10 @@ def test_version_is_merged_deployed_tagged_and_merged_back(shipped, kind):
                                     "git.create-branch", "git.merge"]
     assert shipped.given("git.next-version")[0]["kind"] == kind
     assert [ref["kind"] for ref in shipped.given("git.render-ref")] == [f"{kind}-branch", "commit-title", "back-merge-branch", "commit-title"]
-    assert shipped.given("environments.deploy") == [{"name": "prod", "mode": "release", "ref": "main", "sha": merged, "version": "1.3.0"}]
+    assert shipped.given("environments.deploy") == [{"name": "prod", "mode": "release", "ref": "stable", "sha": merged, "version": "1.3.0"}]
     assert shipped.given("git.create-tag") == [{"name": "v1.3.0", "sha": merged}]
     opened = shipped.given("git.open-change")
-    assert [change["base"] for change in opened] == ["main", "main"]
+    assert [change["base"] for change in opened] == ["stable", "main"]
     assert ["1.3.0" in change["slots"].get("Body", "") for change in opened] == [True, True]
     assert shipped.data("release/release.finished") == [{"version": "1.3.0", "tag": "v1.3.0", "prerelease": False, "change": 5}]
     assert shipped.events("engine/run.finished")
@@ -174,3 +174,17 @@ def test_version_older_than_the_kit_is_not_rolled_back_to(shipped):
 def test_version_the_project_does_not_have_stops_the_rollback(shipped):
     shipped.tell(*ROLLBACK, code=3)
     assert "v1.2.0" in shipped.data("engine/run.blocked")[0]["reason"]
+
+
+# Шаг встал до правки, которая его пропускает: resume спрашивает условие снова.
+def test_release_without_a_development_branch_ends_with_the_tag(shipped):
+    shipped.reply("environments", "deploy", {"status": "failure", "findings": [FINDING]})
+    shipped.tell("run", "release", "--environment", "prod", code=1)
+    shipped.reply("environments", "deploy", {"status": "success"})
+    shipped.reply("git.fake", "open-change", {"status": "error", "cause": "No commits between main and back-merge/v1.3.0"})
+    shipped.tell("resume", code=3)
+    file = shipped.root / ".ah/config.yaml"
+    file.write_text(file.read_text(encoding="utf-8").replace('"main": "stable"', '"main": "main"'), encoding="utf-8")
+    shipped.tell("resume")
+    assert shipped.went("git.create-tag", "git.merge") == ["git.merge", "git.create-tag"]
+    assert shipped.data("release/release.finished")
