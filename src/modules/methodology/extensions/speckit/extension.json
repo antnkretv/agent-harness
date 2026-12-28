@@ -4,16 +4,22 @@
   "detect": {"action": "detect"},
   "actions": ["detect", "init"],
   "tools": {
-    "specify": {"version": "<pinned Spec Kit version>"}
+    "specify": {
+      "version": "1.5.1",
+      "install": "uv venv --python \">=3.11\" --relocatable --no-project . && uv pip install --python . specify-cli=={version}"
+    }
   },
   "procedures": {
     "plan":      {"prompt": "prompts/plan.md"},
     "implement": {"prompt": "prompts/implement.md", "requires": "plan"}
   },
   "gates": {
-    "spec-tracks": {"run": "methodology_speckit/gates/spec_tracks.py", "format": "sarif", "paths": ["specs/**"]}
+    "spec-tracks": {"run": "methodology_speckit/gates/spec_tracks.py", "format": "sarif"}
   },
   "capabilities": {
-    "writes": [".specify/**", "specs/**"]
+    "writes": [
+      ".specify/**", "specs/**",
+      ".claude/skills/speckit-*/**", ".agents/skills/speckit-*/**", ".cursor/skills/speckit-*/**"
+    ]
   }
 }

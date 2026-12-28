@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <AhDiagnosticsLog>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'ah-diagnostics.sarif'))</AhDiagnosticsLog>
+    <ErrorLog>$(AhDiagnosticsLog),version=2.1</ErrorLog>
+  </PropertyGroup>
+  <ItemGroup>
+    <CustomAdditionalCompileOutputs Include="$(AhDiagnosticsLog)" />
+  </ItemGroup>
+  <Target Name="AhDiagnostics" AfterTargets="CoreCompile" Condition="Exists('$(AhDiagnosticsLog)')">
+    <Copy SourceFiles="$(AhDiagnosticsLog)" DestinationFiles="$(AhDiagnostics)/$([System.Guid]::NewGuid()).sarif" />
+  </Target>
+</Project>

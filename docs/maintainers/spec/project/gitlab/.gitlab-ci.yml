@@ -3,13 +3,14 @@
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_PIPELINE_SOURCE =~ /^(trigger|schedule|web|api|push)$/ && $CI_COMMIT_REF_PROTECTED == "true"   # запуски ah-run.yml
+    - if: $CI_PIPELINE_SOURCE == "api"   # задания проекта на любой ветке и теге, например деплой, и строки ah-run.yml
+    - if: $CI_PIPELINE_SOURCE =~ /^(trigger|schedule|web|push)$/ && $CI_COMMIT_REF_PROTECTED == "true"   # запуски ah-run.yml
 include:
   - local: .gitlab/ci/ah-run.yml   # доверенные запуски; файл есть только при triggers
     rules:
       - exists: [.gitlab/ci/ah-run.yml]
 ah-check:
-  image: ghcr.io/astral-sh/uv:python3.12-bookworm   # вывод: умолчание настройки image - образ с uv и git
+  image: ghcr.io/astral-sh/uv:python3.12-bookworm   # настройка cicd.image; ah install нужны в образе программы стеков проекта и npm для CLI агентов
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   variables:

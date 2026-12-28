@@ -1,37 +1,46 @@
-# agent-harness: доверенные запуски строк triggers. Пишет ah sync, только если в конфиге есть triggers.
+# agent-harness: доверенные запуски строк triggers. Пишет ah sync, руками не правь.
 # Итог генерации для строк, которые команда добавила в .ah/config.yaml после ah init:
 #   cicd:
 #     triggers:
 #       review:    {on: label, label: run-review, workflow: issue-dev, stage: review}
 #       issue-dev: {on: mention}
 # Запуск - pipeline на защищенной ветке: переменные токенов Protected есть только там, .ah/ и lock.json берутся из нее,
-# код MR не исполняется. Метку и упоминание переводит в trigger вебхук, который заводит действие init расширения cicd.gitlab-ci.
+# код MR не исполняется. Метку и упоминание переводит в trigger вебхук, который заводит действие sync расширения cicd.gitlab-ci.
 .ah-run:
-  image: ghcr.io/astral-sh/uv:python3.12-bookworm   # вывод: умолчание настройки image
+  image: ghcr.io/astral-sh/uv:python3.12-bookworm   # настройка cicd.image; ah install нужны в образе программы стеков проекта и npm для CLI агентов
   variables:
     GIT_DEPTH: 0
   before_script:
     - export PATH="$HOME/.local/bin:$PATH"
+    - export GIT_AUTHOR_NAME="$GITLAB_USER_NAME" GIT_AUTHOR_EMAIL="$GITLAB_USER_EMAIL"
+    - export GIT_COMMITTER_NAME="$GITLAB_USER_NAME" GIT_COMMITTER_EMAIL="$GITLAB_USER_EMAIL"
+    # в адресе origin стоит токен задания, а ему push по умолчанию закрыт
+    - export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=remote.origin.pushurl GIT_CONFIG_VALUE_0="$CI_PROJECT_URL.git"
+    - export GIT_CONFIG_KEY_1="credential.$CI_SERVER_URL.helper" GIT_CONFIG_VALUE_1='!f() { echo username=oauth2; echo "password=$GITLAB_TOKEN"; }; f'
     - uv tool install ah-harness
     - ah install
+    - env -u GITLAB_TOKEN ah sync     # хуки агента, по ним судят гейты agents; без токена сервер не меняется
   after_script:
+    - export PATH="$HOME/.local/bin:$PATH"
     - ah workflow log show            # журнал запуска в лог задания
   artifacts:
     when: always
-    paths: [.ah/state/]
+    paths: [.ah/state/]               # каталог целиком: что в нем лежит, знает только хранилище
 
 ah-review:
   extends: .ah-run
   rules:
     - if: $CI_PIPELINE_SOURCE == "trigger" && $CI_COMMIT_REF_PROTECTED == "true"
-  resource_group: ah-review
+    - if: $CI_PIPELINE_SOURCE == "api" && $AH_ROW == "review" && $CI_COMMIT_REF_PROTECTED == "true"
+  resource_group: ah-review          # один запуск строки за раз
   script:
-    - env -u GITLAB_TOKEN ah cicd ci review   # исполняет строку, если событие ей подходит и у MR есть метка ah; из секретов git - только AH_GIT_COMMENT_TOKEN
+    - ah cicd ci review     # исполняет строку, если событие ей подходит и у MR есть метка ah
 
 ah-issue-dev:
   extends: .ah-run
   rules:
     - if: $CI_PIPELINE_SOURCE == "trigger" && $CI_COMMIT_REF_PROTECTED == "true"
-  resource_group: ah-issue-dev
+    - if: $CI_PIPELINE_SOURCE == "api" && $AH_ROW == "issue-dev" && $CI_COMMIT_REF_PROTECTED == "true"
+  resource_group: ah-issue-dev          # один запуск строки за раз
   script:
-    - ah cicd ci issue-dev
+    - ah cicd ci issue-dev     # исполняет строку, если событие ей подходит и у MR есть метка ah
