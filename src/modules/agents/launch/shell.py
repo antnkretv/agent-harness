@@ -9,8 +9,7 @@ from pathlib import Path
 
 def line(command: Sequence[str], prompt: Path) -> str:
     """Returns a shell line that gives the CLI its prompt from a file."""
-    *words, file = [_quoted(word) for word in (*command, str(prompt))]
-    return f"{' '.join(words)} < {file}"
+    return f"{' '.join(map(_quoted, command))} < {_quoted(str(prompt))}"
 
 
 # list2cmdline берет в кавычки только слова с пробелом, а cmd.exe вне кавычек исполнил бы и &.
